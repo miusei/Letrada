@@ -7,12 +7,13 @@ Como usar (precisa de Python 3 e internet, não precisa instalar nada):
     python baixar_verbetes.py                 # as 2500 respostas mais raras
     python baixar_verbetes.py --quantas 4000  # mais palavras
 
-O script lê o palavras.json da pasta acima (a raiz do repositório). As respostas
+O script procura o palavras.json ao lado dele ou na pasta acima (a raiz do
+repositório). Se não achar, baixa a lista do site do jogo. As respostas
 ficam em ordem de frequência, da mais comum para a mais rara; o script pega as
 últimas da lista. Plurais ficam de fora.
 
 O arquivo significados.json aparece na raiz do repositório, ao lado do
-index.html. Envie-o junto com o resto e o jogo passa a mostrar o verbete no fim
+index.html (ou ao lado do script, se ele estiver numa pasta sozinho). Envie-o junto com o resto e o jogo passa a mostrar o verbete no fim
 da partida quando a resposta for uma dessas palavras.
 
 Boas maneiras com o Wikcionário: o script se identifica, guarda cada página em
@@ -40,6 +41,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 PASTA_CACHE = os.path.join(AQUI, "cache_wikcionario")
 API = "https://pt.wiktionary.org/w/api.php"
+SITE = "https://miusei.github.io/Letrada/"
 AGENTE = "LetradaBot/1.0 (jogo de palavras; https://github.com/miusei/Letrada)"
 PAUSA = 0.25          # segundos entre chamadas novas
 MAX_DEF = 2           # significados por palavra
@@ -272,15 +274,32 @@ def buscar_pagina(palavra):
     return texto
 
 
+def achar_palavras(caminho):
+    """Lê a lista de respostas: do caminho dado, de perto do script ou do site do jogo."""
+    candidatos = [caminho] if caminho else [os.path.join(AQUI, "palavras.json"), os.path.join(RAIZ, "palavras.json")]
+    for arquivo in candidatos:
+        if os.path.exists(arquivo):
+            with open(arquivo, encoding="utf-8") as f:
+                return json.load(f)["respostas"].split()
+    if caminho:
+        sys.exit(f"Não achei o arquivo {caminho}.")
+    print("palavras.json não está nesta pasta; baixando a lista do site do jogo...")
+    pedido = urllib.request.Request(SITE + "palavras.json", headers={"User-Agent": AGENTE})
+    with urllib.request.urlopen(pedido, timeout=60) as resposta:
+        return json.load(resposta)["respostas"].split()
+
+
 def main():
     args = argparse.ArgumentParser(description="Gera significados.json a partir do Wikcionário.")
     args.add_argument("--quantas", type=int, default=2500, help="quantas respostas mais raras (padrão: 2500)")
-    args.add_argument("--palavras", default=os.path.join(RAIZ, "palavras.json"), help="caminho do palavras.json")
-    args.add_argument("--saida", default=os.path.join(RAIZ, "significados.json"), help="arquivo a gerar")
+    args.add_argument("--palavras", default=None, help="caminho do palavras.json (opcional)")
+    args.add_argument("--saida", default=None, help="arquivo a gerar (opcional)")
     opcoes = args.parse_args()
 
-    with open(opcoes.palavras, encoding="utf-8") as f:
-        respostas = json.load(f)["respostas"].split()
+    respostas = achar_palavras(opcoes.palavras)
+    if not opcoes.saida:                # dentro do projeto: na raiz; sozinho: ao lado do script
+        no_projeto = os.path.exists(os.path.join(RAIZ, "index.html"))
+        opcoes.saida = os.path.join(RAIZ if no_projeto else AQUI, "significados.json")
     raras = [w for w in respostas if not w.endswith("*")][-opcoes.quantas:]
     print(f"{len(raras)} palavras para buscar (cache em {PASTA_CACHE})")
 
@@ -302,11 +321,11 @@ def main():
     }
     with open(opcoes.saida, "w", encoding="utf-8") as f:
         json.dump(saida, f, ensure_ascii=False, separators=(",", ":"))
-    with open(os.path.join(AQUI, "sem_verbete.txt"), "w", encoding="utf-8") as f:
+    with open(os.path.join(os.path.dirname(opcoes.saida), "sem_verbete.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(sem))
     tamanho = os.path.getsize(opcoes.saida) / 1024
     print(f"\nPronto: {len(verbetes)} verbetes em {opcoes.saida} ({tamanho:.0f} KB).")
-    print(f"{len(sem)} palavras ficaram sem verbete (lista em ferramentas/sem_verbete.txt).")
+    print(f"{len(sem)} palavras ficaram sem verbete (lista em sem_verbete.txt, na mesma pasta).")
 
 
 if __name__ == "__main__":
