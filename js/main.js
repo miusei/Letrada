@@ -88,6 +88,13 @@ const MODAL_ACTIONS = {
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
   keep: () => closeModal(),
+  hidepk: () => {
+    secrets.unlocked = secrets.unlocked.filter(x => x !== 'pokemon');
+    store.set('secrets', secrets);
+    refreshPokemonTheme();
+    if (mode === 'pokemon') setMode('classic');
+    closeModal(); toast('Tema Pokémon escondido. Para trazer de volta, você sabe o que digitar 😉');
+  },
   restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
   st: (button, data) => {
     $('#stSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));

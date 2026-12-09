@@ -45,6 +45,13 @@ const DONATION = {
    ===================================================================== */
 const POKEMON_THEME = false;
 
+/* Easter egg: digitar POKEMON (em qualquer modo) libera o tema escondido no
+   aparelho de quem digitou. Se um dia colocar anúncios, deixe false. */
+const POKEMON_EASTER_EGG = true;
+
+/* Recado que aparece quando alguém digita MYUSEI. */
+const DEV_MESSAGE = 'Oi! Aqui é o Raphael (Myusei), quem fez o Letrada. Obrigado por jogar e por encontrar este segredo. Boas palavras!';
+
 /* =====================================================================
    PALAVRA DO DIA
    Todo mundo recebe a mesma palavra no mesmo dia, sem servidor: o jogo
@@ -57,6 +64,15 @@ const DAILY = {
   start: [2026, 12, 9],   // dia da Palavra do dia nº 1 (ano, mês, dia)
   letters: 5,
   attempts: 6,
+  /* Datas especiais ('MM-DD'): a palavra do dia vira esta e ganha um enfeite.
+     Só valem a partir do nº 2, para não mudar o primeiro dia. */
+  special: {
+    '01-01': ['festa', '🎆'],
+    '04-01': ['piada', '🤡'],
+    '06-24': ['milho', '🌽'],
+    '12-09': ['letra', '🎂'],   // aniversário do Letrada
+    '12-25': ['natal', '🎄'],
+  },
 };
 
 /* =====================================================================

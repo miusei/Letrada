@@ -300,3 +300,9 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 @media (max-width:380px){.chip{padding:0 12px}.chip.daily{padding:0 11px}.modes{gap:6px}}
 .chip[aria-pressed=true] .dot{display:none}   /* já está no modo: o aviso é desnecessário */
 @media (min-width:900px) and (min-height:600px){.modes{gap:6px}.chip{padding:0 12px}.chip.daily{padding:0 12px}.chip.more{gap:4px}}
+
+/* Easter eggs: chuva de letras */
+.rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
+.rain span{position:absolute;top:-60px;font-family:Lexend,Inter,sans-serif;font-weight:700;color:var(--mute);opacity:.85;animation:rain 2.2s cubic-bezier(.3,.1,.7,1) forwards}
+.rain span.c{color:var(--ok)}.rain span.p{color:var(--mid)}
+@keyframes rain{to{transform:translateY(110vh) rotate(25deg);opacity:0}}

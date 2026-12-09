@@ -29,8 +29,11 @@ const donationConfigured = () => !!DONATION.pix.key.trim() || DONATION.links.som
  * Desligado, ele some dos menus, mas a lista continua carregada para não
  * quebrar partidas salvas nem salas online de quem ainda tem o tema.
  */
-const POKEMON_ON = POKEMON_THEME === true || (POKEMON_THEME === 'auto' && !donationConfigured());
-WORD_SOURCES.pokemon.off = !POKEMON_ON;
+/** Easter eggs: os segredos que a pessoa já encontrou e o que está liberado. */
+let secrets = { found: [], unlocked: [], ...store.get('secrets', {}) };
+
+const pokemonOn = () => POKEMON_THEME === true || (POKEMON_THEME === 'auto' && !donationConfigured())
+  || (POKEMON_EASTER_EGG && secrets.unlocked.includes('pokemon'));
 
 /**
  * Modos de jogo. `theme` aparece no menu Temas, `lock` mostra "em breve",
@@ -41,7 +44,7 @@ WORD_SOURCES.pokemon.off = !POKEMON_ON;
 const MODES = [
   { id: 'classic', name: 'Clássico' },
   { id: 'daily', name: 'Palavra do dia', short: 'Do dia' },
-  { id: 'pokemon', name: 'Pokémon', theme: true, off: !POKEMON_ON, desc: 'Os 151 da 1ª geração', icon: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>' },
+  { id: 'pokemon', name: 'Pokémon', theme: true, off: true, desc: 'Os 151 da 1ª geração', icon: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>' },
   { id: 'food', name: 'Comidas', theme: true, desc: 'Frutas, pratos, doces e bebidas', icon: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>' },
   { id: 'places', name: 'Lugares', theme: true, desc: 'Países, capitais, estados e cidades', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"/>' },
   { id: 'names', name: 'Nomes', theme: true, lock: true, desc: 'Nomes de pessoas', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
@@ -49,6 +52,14 @@ const MODES = [
   { id: 'coop', name: 'Jogar junto', hidden: true },
   { id: 'versus', name: 'Versus', hidden: true },
 ];
+
+/** Liga ou desliga o tema Pokémon nos menus conforme a configuração e os segredos. */
+function refreshPokemonTheme() {
+  const off = !pokemonOn();
+  WORD_SOURCES.pokemon.off = off;
+  MODES.find(m => m.id === 'pokemon').off = off;
+}
+refreshPokemonTheme();
 
 const modeName = id => MODES.find(m => m.id === id).name;
 const isSoloMode = id => id !== 'coop' && id !== 'versus';
@@ -86,6 +97,13 @@ const dailyAnswer = day => dailyWords[((day - 1) % dailyWords.length + dailyWord
 /** A Palavra do dia só funciona com a lista completa, para ser igual em todos os aparelhos. */
 const dailyAvailable = () => !!(fullDictionary && dailyWords && dailyWords.length);
 
+/** Palavra e enfeite de uma data especial (DAILY.special), se hoje for uma. */
+function specialDay(now = new Date()) {
+  const key = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const entry = DAILY.special && DAILY.special[key];
+  return entry && normalizeWord(entry[0]).length === DAILY.letters ? entry : null;
+}
+
 /** Já terminou a Palavra do dia de hoje? */
 function dailyDoneToday() {
   const saved = store.get('daily', null);
@@ -98,10 +116,12 @@ function newDailyGame() {
   if (saved && saved.day === day && saved.ans && 'tm' in saved) {
     game = { ...saved, anim: -1, used: -1 };
   } else {
-    const answer = dailyAnswer(day);
+    const special = day > 1 && specialDay();
+    const answer = special ? { w: special[0], n: normalizeWord(special[0]) } : dailyAnswer(day);
     game = createGame({ mode: 'daily', src: 'classic', len: DAILY.letters, rows: DAILY.attempts, maxH: 0 });
     game.ans = answer;
     game.day = day;
+    game.deco = special ? special[1] : '';
   }
   afterStateChange();
 }
@@ -413,7 +433,54 @@ function afterRowEdit() {
 }
 
 /** Escreve uma letra na casa selecionada e avança para a próxima casa vazia. */
+/* =====================================================================
+   EASTER EGGS
+   O jogo guarda as últimas letras digitadas (mesmo com a linha cheia),
+   então um segredo funciona em qualquer modo e tamanho de palavra.
+   Se o segredo não for uma palavra válida, a linha é limpa e nenhuma
+   tentativa é gasta; se for (como TERMO), o palpite segue normal.
+   ===================================================================== */
+
+const SECRETS = {
+  POKEMON: () => {
+    if (!POKEMON_EASTER_EGG) return false;
+    if (secrets.unlocked.includes('pokemon')) { toast('O tema Pokémon já está liberado em Outros modos → Temas'); return true; }
+    secrets.unlocked.push('pokemon');
+    refreshPokemonTheme();
+    letterRain('⚡');
+    showSecretUnlocked();
+    return true;
+  },
+  LETRADA: () => { letterRain(); toast('Obrigado por jogar o Letrada! 💚'); return true; },
+  MYUSEI: () => { showDevMessage(); return true; },
+  WORDLE: () => { toast('Aqui é Letrada! 😉'); return true; },
+  TERMO: () => { toast('Aqui é Letrada! 😉'); return true; },
+};
+const SECRET_COUNT = Object.keys(SECRETS).length;
+let typedLetters = '';
+
+/** Registra a letra digitada e dispara o segredo se as últimas letras formarem um. */
+function trackSecret(letter) {
+  typedLetters = (typedLetters + letter).slice(-12);
+  const word = Object.keys(SECRETS).find(w => typedLetters.endsWith(w));
+  if (!word || !SECRETS[word]()) return false;
+  typedLetters = '';
+  if (!secrets.found.includes(word)) secrets.found.push(word);
+  store.set('secrets', secrets);
+  vibrate([20, 40, 20]);
+  return true;
+}
+
 function typeLetter(letter) {
+  if (trackSecret(letter) && game && !game.over) {
+    // o segredo não é uma palavra válida aqui: limpa a linha sem gastar tentativa
+    const cells = currentCells(); cells[cursorIndex()] = letter;
+    const row = cells.join('');
+    if (!(row.length === game.L && !row.includes(' ') && isAcceptedGuess(game.src, row))) {
+      if (canEditRow()) { setCurrentCells(Array(game.L).fill(' ')); game.pos = 0; afterRowEdit(); }
+      return;
+    }
+  }
   if (!canEditRow()) return;
   const cells = currentCells(), at = cursorIndex();
   cells[at] = letter;
@@ -427,6 +494,7 @@ function typeLetter(letter) {
 
 /** Apaga a casa selecionada; se ela já estiver vazia, volta uma casa e apaga. */
 function eraseLetter() {
+  typedLetters = typedLetters.slice(0, -1);
   if (!canEditRow()) return;
   const cells = currentCells();
   let at = cursorIndex();
@@ -482,6 +550,7 @@ const flipDuration = () => game.L * 220 + 520;
  * @param {boolean} [fromRemote] palpite enviado pelo convidado (quem decide é o anfitrião).
  */
 function submitGuess(fromRemote) {
+  if (!fromRemote) typedLetters = '';
   if (isReconnecting() && !fromRemote) return toast('Reconectando…');
   if (animating || game.over) return;
   if (!isMyTurn(fromRemote)) return fromRemote ? null : warnNotYourTurn();

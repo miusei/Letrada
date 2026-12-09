@@ -94,7 +94,7 @@ function updateCountdowns() {
 function renderLengthOrTurn() {
   const el = $('#lens');
   if (game.mode === 'daily') {
-    el.innerHTML = `<div class="turn daily-tag"><span>Palavra do dia <b>nº ${game.day}</b>`
+    el.innerHTML = `<div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>nº ${game.day}</b>`
       + (game.over ? ` · nova em <b data-countdown></b>` : '') + '</span></div>';
     updateCountdowns();
     return;
@@ -369,7 +369,7 @@ function shareText() {
   const hints = game.hints ? ` · 💡${game.hints}` : '';
   if (game.mode === 'daily') {
     const link = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
-    return `Letrada · Palavra do dia nº ${game.day} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
+    return `Letrada · Palavra do dia nº ${game.day}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
   }
   return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n');
 }
@@ -387,8 +387,8 @@ async function shareResult() {
 }
 
 /** Créditos de terceiros (resumo; o texto completo fica em LICENCAS/LEIAME.txt). */
-const CREDITS = 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT).'
-  + (POKEMON_ON ? ' Pokémon: dados da PokéAPI; Pokémon é marca de Nintendo, Creatures e GAME FREAK. Projeto de fã, sem ligação com essas empresas.' : '')
+const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT).'
+  + (pokemonOn() ? ' Pokémon: dados da PokéAPI; Pokémon é marca de Nintendo, Creatures e GAME FREAK. Projeto de fã, sem ligação com essas empresas.' : '')
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 
 function showHelp() {
@@ -404,7 +404,7 @@ function showHelp() {
   <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
   <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, acertar a palavra <b>+${VERSUS_POINTS.solve}</b>. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
   <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>
-  <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${CREDITS}</p>`);
+  <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`);
 }
 
 /* ---------- estatísticas ---------- */
@@ -722,7 +722,12 @@ function showSettings() {
       : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
     <h2 class="sec">Sobre</h2>
     <div class="about">${LOGO_SVG}<div><b>Letrada</b><div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div></div>
-    <p class="note">${CREDITS}</p>
+    <p class="note">${credits()}</p>
+    <h2 class="sec">Segredos</h2>
+    <p class="note" style="margin-top:4px">${secrets.found.length
+      ? `Você encontrou ${secrets.found.length} de ${SECRET_COUNT} segredos.`
+      : 'Dizem que algumas palavras fazem coisas diferentes por aqui…'}</p>
+    ${secrets.unlocked.includes('pokemon') && POKEMON_EASTER_EGG ? `<div class="tg"><div><b style="font-weight:600">Tema Pokémon</b><div class="sub">Liberado por um segredo</div></div><button class="btn" style="flex:none;padding:0 16px" data-hidepk>Esconder</button></div>` : ''}
     <h2 class="sec">Dados</h2>
     <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Apagar estatísticas</b><div class="sub">Zera os números de todos os modos</div></div><button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button></div>`, true);
   draw();
@@ -739,6 +744,45 @@ function showSettings() {
     if (game) renderKeys();
     draw();
   };
+}
+
+/* =====================================================================
+   EFEITOS DOS SEGREDOS
+   ===================================================================== */
+
+/** Chuva de letras (ou de um símbolo) caindo pela tela. Respeita "Reduzir animações". */
+function letterRain(symbol) {
+  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layer = document.createElement('div');
+  layer.className = 'rain';
+  layer.setAttribute('aria-hidden', 'true');
+  const letters = 'LETRADA';
+  for (let i = 0; i < 36; i++) {
+    const drop = document.createElement('span');
+    drop.textContent = symbol && i % 3 === 0 ? symbol : letters[i % letters.length];
+    drop.style.left = Math.random() * 100 + '%';
+    drop.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
+    drop.style.fontSize = (16 + Math.random() * 22).toFixed(0) + 'px';
+    if (i % 4 === 1) drop.className = 'p';
+    else if (i % 4 === 2) drop.className = 'c';
+    layer.appendChild(drop);
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 3600);
+}
+
+function showSecretUnlocked() {
+  openModal(`<h2>Segredo encontrado! ⚡</h2>
+    <p>Você liberou o tema <b>Pokémon</b>. Ele aparece em <b>Outros modos → Temas</b>, só neste aparelho.</p>
+    <p class="note">Nomes de Pokémon usados num projeto de fã, sem ligação com Nintendo, Creatures, GAME FREAK ou The Pokémon Company.</p>
+    <div class="btns"><button class="btn" data-keep>Depois</button><button class="btn pri" data-pick="pokemon">Jogar agora</button></div>`);
+}
+
+function showDevMessage() {
+  openModal(`<h2>Um recado 💌</h2>
+    <div class="about" style="margin:10px 0 6px">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
+    <p>${escapeHtml(DEV_MESSAGE)}</p>
+    <div class="btns"><button class="btn pri" data-keep>Valeu!</button></div>`);
 }
 
 /* =====================================================================
