@@ -311,6 +311,31 @@ const isModalOpen = () => $('#ov').classList.contains('on');
 /** Resposta como deve aparecer: Pokémon com o nome original, o resto em maiúsculas com acento. */
 const answerDisplay = () => (game.src === 'pokemon' ? game.ans.w : displayLetters(game.ans.w).join(''));
 
+/** Cartão com o verbete da palavra (classe, sílabas, significado, origem). Vazio se não houver. */
+function verbeteHtml(answer) {
+  const v = meaningOf(answer);
+  if (!v || !v.defs || !v.defs.length) return '';
+  let tonicUsed = false;
+  const syllables = (v.silabas || '').split('·').filter(Boolean).map(s => {
+    if (!tonicUsed && v.tonica && s === v.tonica) { tonicUsed = true; return `<u>${escapeHtml(s)}</u>`; }
+    return escapeHtml(s);
+  }).join('<i>·</i>');
+  const defs = v.defs.length > 1
+    ? `<ol>${v.defs.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ol>`
+    : `<p>${escapeHtml(v.defs[0])}</p>`;
+  const extra = [
+    v.etim ? `<p class="vx"><b>Origem:</b> ${escapeHtml(v.etim)}</p>` : '',
+    v.sin ? `<p class="vx"><b>Sinônimos:</b> ${escapeHtml(v.sin.join(', '))}</p>` : '',
+    v.ant ? `<p class="vx"><b>Antônimos:</b> ${escapeHtml(v.ant.join(', '))}</p>` : '',
+  ].join('');
+  const link = 'https://pt.wiktionary.org/wiki/' + encodeURIComponent(v.w);
+  return `<div class="verbete">
+    <div class="vh"><span class="vs">${syllables || escapeHtml(v.w)}</span><span class="vc">${escapeHtml(v.classe)}</span></div>
+    ${defs}${extra}
+    <a class="vf" href="${link}" target="_blank" rel="noopener">Wikcionário · CC BY-SA 4.0 ↗</a>
+  </div>`;
+}
+
 function showGameEnd() {
   const coop = game.coop;
   const finalPlayer = coop && game.won ? playerName(game.who[game.g.length - 1]) : '';
@@ -336,6 +361,7 @@ function showGameEnd() {
     <div class="sub">${summary}</div>
     <div class="word">${escapeHtml(answerDisplay())}</div>
     ${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
+    ${verbeteHtml(game.ans)}
     ${details}
     <div class="btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>
     ${supportNudge()}`);
@@ -356,7 +382,7 @@ function showRoundEnd() {
     ? '<button class="btn" data-exit>Sair</button><button class="btn pri" data-new>Revanche</button>'
     : '<button class="btn pri" data-next>Próxima rodada</button>';
   openModal(`<h2>${title}</h2><div class="sub">${why}${v.matchOver ? '' : ` · rodada ${v.round}`}</div>
-    <div class="word">${escapeHtml(answerDisplay())}</div>${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
+    <div class="word">${escapeHtml(answerDisplay())}</div>${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}${verbeteHtml(game.ans)}
     <h3>${heading}</h3><div class="rsl">${row(0)}${row(1)}</div>
     <div class="btns">${buttons}</div>`);
 }
@@ -387,7 +413,7 @@ async function shareResult() {
 }
 
 /** Créditos de terceiros (resumo; o texto completo fica em LICENCAS/LEIAME.txt). */
-const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT).'
+const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT). Verbetes: Wikcionário (CC BY-SA 4.0), com cortes.'
   + (pokemonOn() ? ' Pokémon: dados da PokéAPI; Pokémon é marca de Nintendo, Creatures e GAME FREAK. Projeto de fã, sem ligação com essas empresas.' : '')
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 

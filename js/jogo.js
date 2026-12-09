@@ -104,6 +104,26 @@ function specialDay(now = new Date()) {
   return entry && normalizeWord(entry[0]).length === DAILY.letters ? entry : null;
 }
 
+/* =====================================================================
+   VERBETES
+   significados.json (gerado por ferramentas/baixar_verbetes.py) traz o
+   verbete do Wikcionário das palavras menos comuns. Ele é opcional: se o
+   arquivo não existir, o jogo simplesmente não mostra verbete.
+   ===================================================================== */
+
+let meanings = null;
+
+/** Carrega os verbetes em segundo plano (não atrasa o início do jogo). */
+function loadMeanings() {
+  fetch('significados.json')
+    .then(r => (r.ok ? r.json() : null))
+    .then(data => { meanings = (data && data.verbetes) || {}; })
+    .catch(() => { meanings = {}; });
+}
+
+/** Verbete da resposta, se ela for uma das palavras com verbete. */
+const meaningOf = answer => (meanings && answer && answer.n && meanings[answer.n]) || null;
+
 /** Já terminou a Palavra do dia de hoje? */
 function dailyDoneToday() {
   const saved = store.get('daily', null);

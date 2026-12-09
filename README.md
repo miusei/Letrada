@@ -47,6 +47,18 @@ Uma palavra de 5 letras por dia, a mesma para todo mundo, com 6 tentativas e sem
 
 Depois de divulgar o jogo, não mude a data de início nem a ordem da lista, senão as palavras dos dias mudam. Para aumentar a lista, acrescente palavras no fim. O progresso e as estatísticas (com sequência de dias) ficam salvos no aparelho de cada jogador.
 
+## Verbetes
+
+Quando a resposta é uma palavra pouco comum, o fim da partida mostra o verbete dela: divisão silábica (com a sílaba tônica), classe, significado, origem e sinônimos, com link para o Wikcionário.
+
+Os verbetes ficam em `significados.json`, que é opcional (sem ele, o jogo funciona normalmente, só não mostra verbete). Para gerar ou atualizar, rode no seu computador, com internet:
+
+```
+python ferramentas/baixar_verbetes.py
+```
+
+Por padrão ele busca as 2.500 respostas mais raras; use `--quantas 4000` para mais. O arquivo aparece na raiz do projeto. As palavras que ficaram sem verbete vão para `ferramentas/sem_verbete.txt`.
+
 ## Tema Pokémon
 
 Pokémon é marca da Nintendo. Em `js/config.js`, a opção `POKEMON_THEME` controla o tema:
@@ -64,4 +76,5 @@ O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos r
 - O `palavras.json` é derivado dessas duas listas, com alterações descritas em `LICENCAS/LEIAME.txt`, e é distribuído sob as mesmas licenças. O script que o gera está em `ferramentas/gera_palavras.py`.
 - QR Code: "QRCode for JavaScript", de Kazuhiko Arase (MIT), na versão do qrcode-terminal (Apache 2.0).
 - PeerJS (MIT) e as fontes Lexend e Inter (OFL) são carregados de fora, não fazem parte do repositório.
+- Verbetes: [Wikcionário](https://pt.wiktionary.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), com cortes (detalhes em `LICENCAS/LEIAME.txt`).
 - Pokémon: dados da [PokéAPI](https://pokeapi.co). Pokémon é marca de Nintendo, Creatures e GAME FREAK; projeto de fã, sem ligação com essas empresas.

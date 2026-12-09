@@ -306,3 +306,12 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .rain span{position:absolute;top:-60px;font-family:Lexend,Inter,sans-serif;font-weight:700;color:var(--mute);opacity:.85;animation:rain 2.2s cubic-bezier(.3,.1,.7,1) forwards}
 .rain span.c{color:var(--ok)}.rain span.p{color:var(--mid)}
 @keyframes rain{to{transform:translateY(110vh) rotate(25deg);opacity:0}}
+
+/* Verbete do Wikcionário no fim da partida */
+.verbete{text-align:left;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0 4px;font-size:14px;line-height:1.5}
+.verbete .vh{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.verbete .vs{font-weight:600}.verbete .vs u{text-decoration-thickness:2px;text-underline-offset:3px}.verbete .vs i{font-style:normal;color:var(--mute);margin:0 1px}
+.verbete .vc{font-size:12px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.verbete p{margin:2px 0}.verbete ol{margin:2px 0;padding-left:20px}
+.verbete .vx{color:var(--mute);font-size:13px}.verbete .vx b{font-weight:600;color:var(--ink)}
+.verbete .vf{display:inline-block;margin-top:6px;font-size:12px;color:var(--mute)}

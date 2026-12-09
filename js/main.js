@@ -176,6 +176,7 @@ function registerServiceWorker() {
 /** Espera os arquivos de palavras por até 2,5 s e começa; sem eles, usa as listas embutidas. */
 function boot(hotData) {
   const begin = () => startApp(hotData);
+  loadMeanings();
   Promise.race([loadExternalData(), new Promise(resolve => setTimeout(resolve, 2500))]).then(begin, begin);
 }
 
