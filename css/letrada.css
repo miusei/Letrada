@@ -298,3 +298,5 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .countdown{text-align:center;margin-top:14px;color:var(--mute);font-size:14px}
 .countdown b,.daily-tag b[data-countdown],.hb small span{font-variant-numeric:tabular-nums}
 @media (max-width:380px){.chip{padding:0 12px}.chip.daily{padding:0 11px}.modes{gap:6px}}
+.chip[aria-pressed=true] .dot{display:none}   /* já está no modo: o aviso é desnecessário */
+@media (min-width:900px) and (min-height:600px){.modes{gap:6px}.chip{padding:0 12px}.chip.daily{padding:0 12px}.chip.more{gap:4px}}
