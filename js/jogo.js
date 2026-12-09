@@ -44,6 +44,8 @@ const pokemonOn = () => POKEMON_THEME === true || (POKEMON_THEME === 'auto' && !
 const MODES = [
   { id: 'classic', name: 'Clássico' },
   { id: 'daily', name: 'Palavra do dia', short: 'Do dia' },
+  { id: 'dupla', name: 'Dupla', words: 2, desc: 'Duas palavras com os mesmos palpites', icon: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/>' },
+  { id: 'quadra', name: 'Quadra', words: 4, desc: 'Quatro palavras de uma vez', icon: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>' },
   { id: 'pokemon', name: 'Pokémon', theme: true, off: true, desc: 'Os 151 da 1ª geração', icon: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>' },
   { id: 'food', name: 'Comidas', theme: true, desc: 'Frutas, pratos, doces e bebidas', icon: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>' },
   { id: 'places', name: 'Lugares', theme: true, desc: 'Países, capitais, estados e cidades', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"/>' },
@@ -63,6 +65,10 @@ refreshPokemonTheme();
 
 const modeName = id => MODES.find(m => m.id === id).name;
 const isSoloMode = id => id !== 'coop' && id !== 'versus';
+/** Fonte de palavras de um modo solo (Dupla e Quadra usam o Clássico). */
+const modeSource = id => (WORD_SOURCES[id] ? id : 'classic');
+/** Quantas palavras ao mesmo tempo um modo solo usa. */
+const modeWords = id => (MODES.find(m => m.id === id) || {}).words || 1;
 
 /* =====================================================================
    PALAVRA DO DIA
@@ -160,16 +166,16 @@ let mode = store.get('mode', 'classic');
 if (!MODES.some(m => m.id === mode && !m.lock && !m.off)) mode = 'classic';
 
 /** Tamanho de palavra escolhido em cada modo solo ('auto' = qualquer). */
-let lengthPref = { classic: 5, pokemon: 'auto', food: 'auto', places: 'auto', ...store.get('lens', {}) };
+let lengthPref = { classic: 5, dupla: 5, quadra: 5, pokemon: 'auto', food: 'auto', places: 'auto', ...store.get('lens', {}) };
 
 /** Regras do Personalizar no solo. */
 let soloRules = { custom: false, timer: 'off', tGame: 180, tMove: 30, att: 0, max: DEFAULT_MAX_HINTS, ...store.get('solo', {}) };
 
 /** Regras do coop (mesmo aparelho ou online). */
-let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
+let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
 
 /** Regras do versus. */
-let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
+let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
 for (const rules of [coopRules, versusRules]) {      // fonte salva que não existe mais ou foi desligada
   if (!WORD_SOURCES[rules.src] || WORD_SOURCES[rules.src].off) { rules.src = 'classic'; if (rules.len === 'auto') rules.len = 5; }
 }
@@ -186,6 +192,9 @@ let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false,
    ans           resposta {w: com acento, n: normalizada, ctx: dica do tema}
    g, e, who     palpites, avaliações ('c' certa, 'p' outra posição,
                  'a' ausente) e índice de quem jogou cada linha
+   xa, xe        várias palavras (Dupla, Quadra): respostas e avaliações dos
+                 tabuleiros 2, 3 e 4. Num tabuleiro já resolvido, as linhas
+                 seguintes ficam null. O tabuleiro 1 continua em ans/e.
    cur, pos      letras da linha em edição (espaço = vazia) e casa selecionada
    blocked       linhas perdidas (dica ou tempo da jogada)
    hints, maxH   dicas usadas e limite      rev, elim, ctx  efeitos das dicas
@@ -214,18 +223,48 @@ function vibrate(pattern) {
 }
 
 /* =====================================================================
+   VÁRIAS PALAVRAS (Dupla, Quadra e a opção nos modos coop e versus)
+   ===================================================================== */
+
+/** Linhas a mais quando há várias palavras (como nos jogos do gênero). */
+const EXTRA_ROWS = { 1: 0, 2: 1, 4: 3 };
+
+const boardCount = () => 1 + (game.xa ? game.xa.length : 0);
+const isMulti = () => boardCount() > 1;
+const boardAnswer = b => (b ? game.xa[b - 1] : game.ans);
+const boardEvals = b => (b ? game.xe[b - 1] : game.e);
+/** Linha em que o tabuleiro foi resolvido (-1 se ainda não foi). */
+const solvedRow = b => boardEvals(b).findIndex(row => row && row.every(s => s === 'c'));
+const isSolved = b => solvedRow(b) >= 0;
+const solvedCount = () => [...Array(boardCount()).keys()].filter(isSolved).length;
+/** Respostas na ordem dos tabuleiros. */
+const allAnswers = () => [...Array(boardCount()).keys()].map(boardAnswer);
+
+/* =====================================================================
    CRIAÇÃO DE PARTIDAS
    ===================================================================== */
 
-/** Sorteia a palavra e monta uma partida nova a partir das opções. */
+/** Sorteia a(s) palavra(s) e monta uma partida nova a partir das opções. */
 function createGame(options) {
   const items = WORD_SOURCES[options.src].items;
   let pool = options.len === 'auto' ? items : items.filter(x => x.n.length === options.len);
   if (!pool.length) pool = items;
   const answer = randomItem(pool), L = answer.n.length;
+  const words = options.words || 1;
+  const extra = [];
+  if (words > 1) {                                   // as outras palavras: mesmo tamanho, sem repetir
+    const sameSize = pool.filter(x => x.n.length === L && x.n !== answer.n);
+    const shuffled = sameSize.sort(() => Math.random() - 0.5);
+    for (const item of shuffled) {
+      if (extra.length === words - 1) break;
+      if (!extra.some(x => x.n === item.n)) extra.push(item);
+    }
+  }
+  const baseRows = options.rows || ATTEMPTS_BY_LENGTH[L];
   return {
-    mode: options.mode, src: options.src, L, rows: options.rows || ATTEMPTS_BY_LENGTH[L], ans: answer,
-    g: [], e: [], who: [], cur: '', pos: 0, blocked: 0, hints: 0, maxH: options.maxH,
+    mode: options.mode, src: options.src, L, rows: baseRows + (EXTRA_ROWS[extra.length + 1] || 0), ans: answer,
+    ...(extra.length ? { xa: extra, xe: extra.map(() => []) } : {}),
+    g: [], e: [], who: [], cur: '', pos: 0, blocked: 0, hints: 0, maxH: extra.length ? 0 : options.maxH,
     rev: {}, elim: [], ctx: false, over: false, won: false, reason: '', log: [], anim: -1, used: -1,
     coop: options.coop || null, vs: options.vs || null, tm: options.timer ? options.timer(L) : null, custom: !!options.custom,
   };
@@ -259,14 +298,14 @@ function newGame(modeId = mode, players) {
   if (modeId === 'coop') {
     const r = coopRules;
     options = {
-      mode: modeId, src: r.src, len: r.len, maxH: r.custom ? r.max : DEFAULT_MAX_HINTS, custom: r.custom,
+      mode: modeId, src: r.src, len: r.len, words: r.words, maxH: r.custom ? r.max : DEFAULT_MAX_HINTS, custom: r.custom,
       coop: players || { ...game.coop, turn: 0 },
       timer: r.custom && r.timer === 'game' ? gameTimer(r.tGame) : null,
     };
   } else {
     const r = soloRules;
     options = {
-      mode: modeId, src: modeId, len: lengthPref[modeId], rows: r.custom && r.att ? r.att : 0,
+      mode: modeId, src: modeSource(modeId), len: lengthPref[modeId], words: modeWords(modeId), rows: r.custom && r.att ? r.att : 0,
       maxH: r.custom ? r.max : DEFAULT_MAX_HINTS, custom: r.custom,
       timer: !r.custom ? null : r.timer === 'game' ? gameTimer(r.tGame) : r.timer === 'move' ? moveTimer(r.tMove) : null,
     };
@@ -284,9 +323,9 @@ function startMatch(players) {
 function startRound(match, players) {
   const rules = match.cfg;
   game = createGame({
-    mode: 'versus', src: rules.src, len: rules.len, maxH: 2,
+    mode: 'versus', src: rules.src, len: rules.len, words: rules.words, maxH: 2,
     coop: { ...players, turn: match.starter },
-    vs: { ...match, rp: [0, 0], hb: [0, 0], roundOver: false, last: null },
+    vs: { ...match, rp: [0, 0], hb: [0, 0], bs: [0, 0], roundOver: false, last: null },
     timer: L => versusTimer(rules, L),
   });
   afterStateChange();
@@ -329,29 +368,34 @@ function evaluate(guess, answer) {
   return result;
 }
 
-/** Cor de cada tecla do teclado, considerando palpites e dicas. */
-function keyboardStates() {
-  const states = {}, rank = { a: 1, p: 2, c: 3 };
+/**
+ * Cor de cada tecla do teclado, considerando palpites e dicas.
+ * @param {number} [b] tabuleiro (com várias palavras, cada um tem as suas cores)
+ */
+function keyboardStates(b = 0) {
+  const states = {}, rank = { a: 1, p: 2, c: 3 }, evals = boardEvals(b);
   const put = (ch, s) => { if (!states[ch] || rank[s] > rank[states[ch]]) states[ch] = s; };
-  game.g.forEach((guess, r) => [...guess].forEach((ch, i) => put(ch, game.e[r][i])));
-  Object.values(game.rev).forEach(ch => put(ch, 'c'));
-  game.elim.forEach(ch => put(ch, 'a'));
+  game.g.forEach((guess, r) => { if (evals[r]) [...guess].forEach((ch, i) => put(ch, evals[r][i])); });
+  if (b === 0) {
+    Object.values(game.rev).forEach(ch => put(ch, 'c'));
+    game.elim.forEach(ch => put(ch, 'a'));
+  }
   return states;
 }
 
-/** Posições já descobertas (verdes ou reveladas por dica). */
-function knownPositions() {
+/** Posições já descobertas (verdes ou reveladas por dica) num tabuleiro. */
+function knownPositions(b = 0) {
   const known = new Set();
-  game.e.forEach(row => row.forEach((s, i) => s === 'c' && known.add(i)));
-  Object.keys(game.rev).forEach(i => known.add(+i));
+  boardEvals(b).forEach(row => row && row.forEach((s, i) => s === 'c' && known.add(i)));
+  if (b === 0) Object.keys(game.rev).forEach(i => known.add(+i));
   return known;
 }
 
 /** Pontos de um palpite no versus: só verdes em posições novas e amarelas de letras ainda não vistas. */
-function versusPoints(guess, result) {
-  const greens = knownPositions(), seenLetters = new Set(), scored = new Set();
-  game.e.forEach((row, r) => row.forEach((s, i) => { if (s !== 'a') seenLetters.add(game.g[r][i]); }));
-  Object.values(game.rev).forEach(ch => seenLetters.add(ch));
+function versusPoints(guess, result, b = 0) {
+  const greens = knownPositions(b), seenLetters = new Set(), scored = new Set();
+  boardEvals(b).forEach((row, r) => row && row.forEach((s, i) => { if (s !== 'a') seenLetters.add(game.g[r][i]); }));
+  if (b === 0) Object.values(game.rev).forEach(ch => seenLetters.add(ch));
   let points = 0;
   result.forEach((s, i) => { if (s === 'c' && !greens.has(i)) { points += VERSUS_POINTS.green; scored.add(guess[i]); } });
   result.forEach((s, i) => {
@@ -558,8 +602,9 @@ function rejectGuess(message, fromRemote) {
   if (fromRemote) return sendMessage({ t: 'err', msg: message });
   toast(message);
   vibrate([40, 40, 40]);
-  const row = $('#board').children[game.g.length];
-  if (row) { row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); }
+  document.querySelectorAll('#board .row.edit').forEach(row => {
+    row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
+  });
 }
 
 /** Tempo das peças girando antes de mostrar o resultado. */
@@ -585,15 +630,27 @@ function submitGuess(fromRemote) {
     return;
   }
 
-  const result = evaluate(game.cur, game.ans.n), player = currentTurn();
-  const points = game.vs ? versusPoints(game.cur, result) : 0;
-  const solved = result.every(s => s === 'c');
-  game.g.push(game.cur); game.e.push(result); game.who.push(player);
+  const player = currentTurn(), boards = boardCount();
+  // cada tabuleiro ainda aberto avalia o palpite; os resolvidos recebem null
+  const results = [...Array(boards).keys()].map(b => (isSolved(b) ? null : evaluate(game.cur, boardAnswer(b).n)));
+  let points = 0;
+  if (game.vs) results.forEach((result, b) => { if (result) points += versusPoints(game.cur, result, b); });
+  const newlySolved = results.filter(r => r && r.every(s => s === 'c')).length;
+  game.g.push(game.cur); game.who.push(player);
+  results.forEach((result, b) => boardEvals(b).push(result));
   game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
   if (game.vs) {
+    if (boards > 1 && newlySolved) {                 // várias palavras: cada palavra resolvida rende o bônus na hora
+      points += newlySolved * VERSUS_POINTS.solve;
+      game.vs.bs[player] += newlySolved;
+    }
     game.vs.rp[player] += points;
     if (points && game.vs.cfg.fmt === 'points') announce(`+${points} para ${playerName(player)}`);
+    else if (newlySolved && boards > 1) announce(`${playerName(player)} resolveu ${newlySolved > 1 ? newlySolved + ' palavras' : 'uma palavra'}`);
+  } else if (newlySolved && boards > 1 && solvedCount() < boards) {
+    toast(`${solvedCount()} de ${boards} palavras`);
   }
+  const solved = solvedCount() === boards;
   if (solved) { game.over = true; game.won = true; }
   else if (game.g.length >= availableRows()) game.over = true;
 
@@ -607,7 +664,10 @@ function submitGuess(fromRemote) {
 function afterGuessRevealed(player, solved) {
   animating = false;
   game.anim = -1;
-  if (game.vs && game.over) return endRound(solved ? player : -1, solved ? 'solve' : 'rows');
+  if (game.vs && game.over) {
+    if (isMulti()) return endRound(multiRoundWinner(), solved ? 'solve' : 'rows', true);
+    return endRound(solved ? player : -1, solved ? 'solve' : 'rows');
+  }
   if (game.coop && !game.over) {
     if (game.tm && game.tm.kind === 'dm') game.tm.bank[player] += game.tm.bonus;
     game.coop.turn ^= 1;
@@ -629,10 +689,10 @@ function afterGuessRevealed(player, solved) {
  * @param {number} winner índice do vencedor ou -1 se ninguém levou
  * @param {'solve'|'rows'|'bank'} reason
  */
-function endRound(winner, reason) {
+function endRound(winner, reason, bonusPaid) {
   const v = game.vs;
   game.over = true; game.cur = ''; game.won = reason === 'solve'; v.roundOver = true;
-  if (winner >= 0) { v.rp[winner] += VERSUS_POINTS.solve; v.wins[winner]++; }
+  if (winner >= 0) { if (!bonusPaid) v.rp[winner] += VERSUS_POINTS.solve; v.wins[winner]++; }
   v.score = v.score.map((s, i) => s + v.rp[i]);
   v.last = { w: winner, reason, rp: [...v.rp] };
   if (v.cfg.fmt === 'best') {
@@ -643,6 +703,18 @@ function endRound(winner, reason) {
   }
   render(); saveGame(); syncState();
   finishGame();
+}
+
+/**
+ * Vencedor da rodada com várias palavras: quem resolveu mais palavras;
+ * empate decide pelos pontos da rodada; empate total, ninguém leva.
+ */
+function multiRoundWinner() {
+  const [a, b] = game.vs.bs;
+  if (a !== b) return a > b ? 0 : 1;
+  const [pa, pb] = game.vs.rp;
+  if (a > 0 && pa !== pb) return pa > pb ? 0 : 1;
+  return -1;
 }
 
 /** Acabou o tempo da partida inteira (solo/coop). */
@@ -681,7 +753,7 @@ function onMoveTimeout() {
 function finishGame() {
   vibrate(game.won ? [30, 60, 30, 60, 120] : 250);
   if (game.won) {
-    $('#board').children[game.g.length - 1]?.classList.add('win');
+    if (!isMulti()) $('#board').children[game.g.length - 1]?.classList.add('win');
     if (!game.vs) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
   }
   if (game.reason === 'time') toast('Tempo esgotado');
@@ -737,6 +809,7 @@ function tickClock() {
 /** Motivo para não poder usar dica agora ('' = pode). */
 function hintBlockReason(fromRemote) {
   if (game.over) return 'Rodada encerrada';
+  if (isMulti()) return 'Sem dicas no modo de várias palavras';
   if (!isMyTurn(fromRemote)) return `Vez de ${playerName(game.coop.turn)}`;
   if (game.vs) {
     if (game.vs.hb[currentTurn()] >= 1) return 'Cada jogador tem 1 dica por rodada';

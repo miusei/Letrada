@@ -105,7 +105,7 @@ function renderLengthOrTurn() {
     el.innerHTML = `<div class="turn p${turn}"><i></i><span>${text}</span></div>`;
     return;
   }
-  const options = (mode === 'classic' ? [] : ['auto']).concat([4, 5, 6, 7, 8]);
+  const options = (modeSource(mode) === 'classic' ? [] : ['auto']).concat([4, 5, 6, 7, 8]);
   el.innerHTML = options.map(v =>
     `<button class="len" data-l="${v}" aria-pressed="${lengthPref[mode] === v}">${v === 'auto' ? 'Qualquer' : v}</button>`).join('')
     + `<button class="len gear${soloRules.custom ? ' on' : ''}" data-adj aria-label="Personalizar partida" title="Personalizar">${svgIcon(ICONS.sliders)}</button>`;
@@ -135,18 +135,34 @@ function renderTimer() {
 let announcedRows = 0;
 
 function renderBoard() {
-  const letters = displayLetters(game.ans.w);
-  let html = '';
-  for (let r = 0; r < game.rows; r++) {
-    if (r >= availableRows()) html += lostRowHtml(r);
-    else if (r < game.g.length) html += playedRowHtml(r, letters);
-    else if (r === game.g.length && !game.over) html += editingRowHtml(letters);
-    else html += `<div class="row" role="row">${'<div class="tile"></div>'.repeat(game.L)}</div>`;
+  const board = $('#board'), boards = boardCount();
+  board.classList.toggle('multi', boards > 1);
+  board.classList.toggle('four', boards === 4);
+  if (boards === 1) board.innerHTML = boardRowsHtml(0);
+  else {
+    board.innerHTML = [...Array(boards).keys()].map(b => {
+      const done = isSolved(b), lost = game.over && !done;
+      return `<div class="bd${done ? ' ok' : ''}${lost ? ' miss' : ''}" role="grid" aria-label="Palavra ${b + 1}${done ? ', resolvida' : ''}">${boardRowsHtml(b)}</div>`;
+    }).join('');
   }
-  $('#board').innerHTML = html;
   fitBoard();
   announceNewRows();
   $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
+}
+
+/** Linhas de um tabuleiro. Num tabuleiro resolvido, as linhas seguintes ficam apagadas. */
+function boardRowsHtml(b) {
+  const letters = displayLetters(boardAnswer(b).w), evals = boardEvals(b), solvedAt = solvedRow(b);
+  const empty = cls => `<div class="row${cls}" role="row">${'<div class="tile"></div>'.repeat(game.L)}</div>`;
+  let html = '';
+  for (let r = 0; r < game.rows; r++) {
+    if (r >= availableRows()) html += lostRowHtml(r);
+    else if (r < game.g.length && evals[r]) html += playedRowHtml(r, letters, evals[r]);
+    else if (solvedAt >= 0 && r > solvedAt) html += empty(' after');
+    else if (r === game.g.length && !game.over) html += editingRowHtml(letters, b);
+    else html += empty('');
+  }
+  return html;
 }
 
 /** Linha perdida por dica ou tempo (listrada). */
@@ -156,20 +172,20 @@ function lostRowHtml(r) {
 }
 
 /** Palpite já feito; letras certas aparecem com acento. */
-function playedRowHtml(r, letters) {
+function playedRowHtml(r, letters, evals = game.e[r]) {
   let cls = 'row';
   if (r === game.anim) cls += ' flip';
   if (game.coop && game.who) cls += ' by p' + game.who[r];
   let cells = '';
   for (let i = 0; i < game.L; i++) {
-    const state = game.e[r][i], ch = state === 'c' ? letters[i] : game.g[r][i];
+    const state = evals[i], ch = state === 'c' ? letters[i] : game.g[r][i];
     cells += `<div class="tile ${state}" style="--i:${i}" data-r="${r}">${escapeHtml(ch)}</div>`;
   }
   return `<div class="${cls}" role="row">${cells}</div>`;
 }
 
 /** Linha em edição: casas tocáveis, seleção e letras reveladas por dica (pontilhadas). */
-function editingRowHtml(letters) {
+function editingRowHtml(letters, b = 0) {
   let cls = 'row edit';
   if (game.coop) cls += ' cur p' + game.coop.turn;
   const typed = [...(game.cur || '')], selected = cursorIndex();
@@ -179,7 +195,7 @@ function editingRowHtml(letters) {
     const sel = i === selected && !animating ? ' sel' : '';
     const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${ch ? ', ' + ch : ', vazia'}"`;
     if (ch) cells += `<div class="tile f${sel}" ${attrs}>${escapeHtml(ch)}</div>`;
-    else if (game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i])}</div>`;
+    else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i])}</div>`;
     else cells += `<div class="tile${sel}" ${attrs}></div>`;
   }
   return `<div class="${cls}" role="row">${cells}</div>`;
@@ -189,12 +205,16 @@ function editingRowHtml(letters) {
 function announceNewRows() {
   if (game.g.length < announcedRows) announcedRows = 0;
   if (game.anim >= 0 || game.g.length <= announcedRows) return;
+  const boards = boardCount();
   const rows = game.g.slice(announcedRows).map((guess, k) => {
     const r = announcedRows + k;
-    return `${guess}: ` + [...guess].map((ch, i) => `${ch} ${STATE_LABEL[game.e[r][i]]}`).join(', ');
+    const describe = evals => [...guess].map((ch, i) => `${ch} ${STATE_LABEL[evals[i]]}`).join(', ');
+    if (boards === 1) return `${guess}: ${describe(game.e[r])}`;
+    return `${guess}: ` + [...Array(boards).keys()].filter(b => boardEvals(b)[r])
+      .map(b => `palavra ${b + 1}: ${describe(boardEvals(b)[r])}`).join('; ');
   });
   const ending = game.over
-    ? '. ' + (game.won ? 'Acertou!' : `A palavra era ${answerDisplay()}`)
+    ? '. ' + (game.won ? 'Acertou!' : boards > 1 ? `As respostas eram ${answerDisplay()}` : `A palavra era ${answerDisplay()}`)
     : `. Restam ${availableRows() - game.g.length} tentativas.`;
   $('#sr').textContent = rows.join('. ') + ending;
   announcedRows = game.g.length;
@@ -232,7 +252,18 @@ function renderHints() {
 /* '>' = enviar, '<' = apagar */
 const KEYBOARD_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', '>ZXCVBNM<'];
 
+/** Cores da tecla em cada tabuleiro ainda aberto (várias palavras): um gradiente dividido. */
+const STATE_COLOR = { c: 'var(--ok)', p: 'var(--mid)', a: 'var(--no)', '': 'var(--key)' };
+function multiKeyStyle(parts) {
+  const n = parts.length;
+  if (n === 2) return `background:linear-gradient(90deg,${STATE_COLOR[parts[0]]} 50%,${STATE_COLOR[parts[1]]} 50%)`;
+  const [a, b, c, d] = parts.map(s => STATE_COLOR[s]);
+  return `background:conic-gradient(from -90deg at 50% 50%,${a} 0 25%,${b} 0 50%,${d} 0 75%,${c} 0)`;   // mesma posição dos tabuleiros
+}
+
 function renderKeys() {
+  const boards = boardCount();
+  if (boards > 1) return renderMultiKeys(boards);
   const states = keyboardStates();
   const key = ch => {
     if (ch === '>') return `<button class="k w" data-k="Enter" aria-label="Enviar palpite" title="Enviar (Enter)">${svgIcon('<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>')}</button>`;
@@ -246,15 +277,51 @@ function renderKeys() {
   }).join('');
 }
 
+/** Teclado com várias palavras: cada tecla mostra a cor dela em cada tabuleiro. */
+function renderMultiKeys(boards) {
+  const per = [...Array(boards).keys()].map(b => (isSolved(b) ? null : keyboardStates(b)));
+  const open = per.filter(Boolean);
+  const special = {
+    '>': `<button class="k w" data-k="Enter" aria-label="Enviar palpite" title="Enviar (Enter)">${svgIcon('<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>')}</button>`,
+    '<': `<button class="k w" data-k="Backspace" aria-label="Apagar">${svgIcon('<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>')}</button>`,
+  };
+  const key = ch => {
+    if (special[ch]) return special[ch];
+    const parts = per.map(states => (states ? states[ch] || '' : 'a'));   // tabuleiro resolvido: tecla apagada naquele pedaço
+    const label = parts.map((s, b) => (per[b] ? `palavra ${b + 1} ${s ? STATE_LABEL[s] : 'sem informação'}` : '')).filter(Boolean).join(', ');
+    const same = open.every(states => (states[ch] || '') === (open[0][ch] || ''));
+    if (!open.length || same) {
+      const s = open.length ? open[0][ch] || '' : 'a';
+      return `<button class="k ${s}" data-k="${ch}" aria-label="${ch}${label ? ', ' + label : ''}">${ch}</button>`;
+    }
+    const light = parts.some(s => s === '');
+    return `<button class="k mix${light ? ' lt' : ''}" style="${multiKeyStyle(parts)}" data-k="${ch}" aria-label="${ch}, ${label}">${ch}</button>`;
+  };
+  $('#kb').innerHTML = KEYBOARD_ROWS.map((row, i) => {
+    const pad = i === 1 ? '<span class="sp"></span>' : '';
+    return `<div class="kr">${pad}${[...row].map(key).join('')}${pad}</div>`;
+  }).join('');
+}
+
 /** Calcula o tamanho das peças para o tabuleiro caber no espaço disponível. */
 function fitBoard() {
   if (!game) return;
-  const area = $('#wrap'), gap = 6;
+  const area = $('#wrap'), gap = 6, boards = boardCount();
   const maxTile = innerWidth >= 700 && innerHeight >= 900 ? 92 : innerWidth >= 700 ? 78 : 64;
-  const byWidth = (area.clientWidth - 28 - (game.L - 1) * gap) / game.L;   // 28 px para as bolinhas de quem jogou
-  const byHeight = (area.clientHeight - 12 - (game.rows - 1) * gap) / game.rows;
-  const size = Math.floor(Math.min(byWidth, byHeight, maxTile));
-  $('#board').style.setProperty('--t', Math.max(size, 22) + 'px');
+  const boardGap = boards === 1 ? 0 : 14;           // espaço entre os tabuleiros
+  const tileGap = boards === 1 ? gap : 4;
+  const frame = boards === 1 ? 0 : 12;              // borda e respiro de cada tabuleiro
+  const tileFor = (cols, gridRows) => {
+    const width = (area.clientWidth - (boards === 1 ? 28 : 8) - boardGap * (cols - 1)) / cols - frame;  // 28 px: bolinhas de quem jogou
+    const height = (area.clientHeight - 12 - boardGap * (gridRows - 1)) / gridRows - frame;
+    return Math.min((width - (game.L - 1) * tileGap) / game.L, (height - (game.rows - 1) * tileGap) / game.rows);
+  };
+  // Quadra: 2×2 ou os quatro lado a lado (telas largas), o que der peças maiores
+  let layout = boards === 1 ? [1, 1] : boards === 2 ? [2, 1] : [2, 2];
+  if (boards === 4 && tileFor(4, 1) > tileFor(2, 2)) layout = [4, 1];
+  $('#board').classList.toggle('wide', layout[0] === 4);
+  const size = Math.floor(Math.min(tileFor(...layout), maxTile));
+  $('#board').style.setProperty('--t', Math.max(size, boards === 1 ? 22 : 9) + 'px');
 }
 
 /** Balão com quem digitou um palpite (coop e versus). */
@@ -309,7 +376,13 @@ function closeModal() {
 const isModalOpen = () => $('#ov').classList.contains('on');
 
 /** Resposta como deve aparecer: Pokémon com o nome original, o resto em maiúsculas com acento. */
-const answerDisplay = () => (game.src === 'pokemon' ? game.ans.w : displayLetters(game.ans.w).join(''));
+const wordDisplay = answer => (game.src === 'pokemon' ? answer.w : displayLetters(answer.w).join(''));
+/** A resposta (ou as respostas, separadas por ·) como aparece no fim. */
+const answerDisplay = () => allAnswers().map(wordDisplay).join(' · ');
+/** Respostas com marcação de resolvida (várias palavras). */
+const answersHtml = () => (isMulti()
+  ? `<div class="words">${allAnswers().map((a, b) => `<span class="${isSolved(b) ? 'ok' : 'miss'}">${escapeHtml(wordDisplay(a))}</span>`).join('')}</div>`
+  : `<div class="word">${escapeHtml(answerDisplay())}</div>`);
 
 /** Cartão com o verbete da palavra (classe, sílabas, significado, origem). Vazio se não houver. */
 function verbeteHtml(answer) {
@@ -342,7 +415,9 @@ function showGameEnd() {
   const guessesBy = i => game.who.filter(w => w === i).length;
   const title = game.reason === 'time' ? 'Tempo esgotado'
     : game.won ? (coop ? 'Vocês acertaram!' : 'Você acertou!') : 'Não foi dessa vez';
-  const summary = (game.won ? `Em ${game.g.length} de ${availableRows()} tentativas` : 'A resposta era')
+  const multi = isMulti();
+  const summary = (game.won ? `Em ${game.g.length} de ${availableRows()} tentativas`
+    : multi ? `Acertou ${solvedCount()} de ${boardCount()} palavras` : 'A resposta era')
     + (game.hints ? ` · ${game.hints} dica${game.hints > 1 ? 's' : ''}` : '')
     + (finalPlayer ? ` · palpite final de ${escapeHtml(finalPlayer)}` : '');
   let details;
@@ -359,9 +434,9 @@ function showGameEnd() {
   const mainButton = daily ? '<button class="btn pri" data-exit>Jogar o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
-    <div class="word">${escapeHtml(answerDisplay())}</div>
-    ${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
-    ${verbeteHtml(game.ans)}
+    ${answersHtml()}
+    ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
+    ${multi ? '' : verbeteHtml(game.ans)}
     ${details}
     <div class="btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>
     ${supportNudge()}`);
@@ -372,7 +447,11 @@ function showRoundEnd() {
   const v = game.vs, last = v.last || { w: -1, reason: 'rows', rp: [0, 0] }, byPoints = v.cfg.fmt === 'points';
   const title = v.matchOver ? `${escapeHtml(playerName(v.champ))} venceu!`
     : last.w >= 0 ? `Rodada de ${escapeHtml(playerName(last.w))}` : 'Ninguém levou a rodada';
-  const why = last.reason === 'solve' ? `${escapeHtml(playerName(last.w))} acertou a palavra`
+  const multi = isMulti();
+  const why = multi && last.reason !== 'bank'
+    ? `Palavras resolvidas: ${escapeHtml(playerName(0))} ${v.bs[0]} × ${v.bs[1]} ${escapeHtml(playerName(1))}`
+      + (v.bs[0] === v.bs[1] && last.w >= 0 ? ' · desempate nos pontos' : '')
+    : last.reason === 'solve' ? `${escapeHtml(playerName(last.w))} acertou a palavra`
     : last.reason === 'bank' ? `${escapeHtml(playerName(1 - last.w))} ficou sem tempo no banco` : 'As tentativas acabaram';
   const row = i => `<div class="rs p${i}${v.matchOver && v.champ === i ? ' champ' : ''}"><i></i><span>${escapeHtml(playerName(i))}</span>`
     + (byPoints ? `<em>${last.rp[i] >= 0 ? '+' : ''}${last.rp[i]} na rodada</em>` : '')
@@ -382,7 +461,7 @@ function showRoundEnd() {
     ? '<button class="btn" data-exit>Sair</button><button class="btn pri" data-new>Revanche</button>'
     : '<button class="btn pri" data-next>Próxima rodada</button>';
   openModal(`<h2>${title}</h2><div class="sub">${why}${v.matchOver ? '' : ` · rodada ${v.round}`}</div>
-    <div class="word">${escapeHtml(answerDisplay())}</div>${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}${verbeteHtml(game.ans)}
+    ${answersHtml()}${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}${multi ? '' : verbeteHtml(game.ans)}
     <h3>${heading}</h3><div class="rsl">${row(0)}${row(1)}</div>
     <div class="btns">${buttons}</div>`);
 }
@@ -396,6 +475,13 @@ function shareText() {
   if (game.mode === 'daily') {
     const link = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
     return `Letrada · Palavra do dia nº ${game.day}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
+  }
+  if (isMulti()) {
+    const boards = boardCount(), words = ` · ${solvedCount()}/${boards} palavras`;
+    const line = b => r => (boardEvals(b)[r] ? boardEvals(b)[r].map(s => squares[s]).join('') : '⬜'.repeat(game.L));
+    const pair = (b1, b2) => game.g.map((_, r) => line(b1)(r) + '  ' + line(b2)(r)).join('\n');
+    const grid = boards === 2 ? pair(0, 1) : pair(0, 1) + '\n\n' + pair(2, 3);
+    return `Letrada · ${modeName(game.mode)}${players}${words} · ${score}\n` + grid;
   }
   return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n');
 }
@@ -425,6 +511,7 @@ function showHelp() {
   ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
   ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
   <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p>
+  <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Outros modos), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
   <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar três letras do teclado ou, nos temas, ver uma pista sobre a resposta.</p>
   <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
@@ -528,7 +615,9 @@ function wordFields(c) {
   if (c.src === 'classic' && c.len === 'auto') c.len = 5;
   const sources = Object.entries(WORD_SOURCES).filter(([, s]) => !s.off).map(([key, s]) => [key, s.name]);
   const lengths = (c.src === 'classic' ? [] : [['auto', 'Qualquer']]).concat([4, 5, 6, 7, 8].map(n => [n, n]));
-  return `<h3>Palavras</h3>${segmented(c, 'src', sources)}<h3>Tamanho</h3>${segmented(c, 'len', lengths)}`;
+  return `<h3>Palavras</h3>${segmented(c, 'src', sources)}<h3>Tamanho</h3>${segmented(c, 'len', lengths)}`
+    + `<h3>Palavras ao mesmo tempo</h3>${segmented(c, 'words', [[1, '1'], [2, '2'], [4, '4']])}`
+    + (c.words > 1 ? '<p class="note">Cada palpite vale para todas as palavras. Sem dicas, com tentativas a mais.</p>' : '');
 }
 
 const HINT_OPTIONS = [[0, 'Nenhuma'], [1, '1'], [2, '2'], [3, '3']];
@@ -681,6 +770,7 @@ function showModesMenu(view = 'root') {
   if (view === 'root') {
     openModal(`<h2>Outros modos</h2><div class="ml">
       ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
+      ${menuItem('data-view="multi"', MODES.find(m => m.id === 'quadra').icon, 'Várias palavras', mode === 'dupla' || mode === 'quadra' ? `Jogando: ${modeName(mode)}` : 'Dupla e Quadra', CHEVRON)}
       ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
       ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Disputa por pontos, melhor de 3 ou deathmatch', mode === 'versus' ? CHECKMARK : CHEVRON)}</div>`);
   } else if (view === 'themes') {
@@ -688,6 +778,9 @@ function showModesMenu(view = 'root') {
       `data-pick="${m.id}"${m.lock ? ' aria-disabled="true"' : ''}`, m.icon, m.name, m.desc,
       m.lock ? '<small class="tag">em breve</small>' : m.id === mode ? CHECKMARK : ''));
     openModal(`${backButton('root', 'Outros modos')}<h2>Temas</h2><div class="ml">${items.join('')}</div>`);
+  } else if (view === 'multi') {
+    const items = MODES.filter(m => m.words).map(m => menuItem(`data-pick="${m.id}"`, m.icon, m.name, m.desc, m.id === mode ? CHECKMARK : ''));
+    openModal(`${backButton('root', 'Outros modos')}<h2>Várias palavras</h2><p class="sub" style="margin-bottom:14px">Cada palpite vale para todas as palavras ao mesmo tempo. Há algumas tentativas a mais e nenhuma dica.</p><div class="ml">${items.join('')}</div>`);
   } else if (view === 'coop' || view === 'versus') {
     const intro = view === 'versus'
       ? 'Mesmo tabuleiro, palpites revezados. Cada palpite seu também ajuda o adversário.'

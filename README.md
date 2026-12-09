@@ -2,7 +2,7 @@
 
 Jogo de adivinhar palavras em português, no estilo Wordle/Termo.
 
-- **Modos:** Palavra do dia, Clássico, Temas (Comidas, Lugares; Pokémon pronto, mas desligado), Jogar junto (coop) e Versus (pontos, melhor de 3/5 e deathmatch)
+- **Modos:** Palavra do dia, Clássico, Dupla e Quadra (2 ou 4 palavras com os mesmos palpites, também no coop e no versus), Temas (Comidas, Lugares; Pokémon pronto, mas desligado), Jogar junto (coop) e Versus (pontos, melhor de 3/5 e deathmatch)
 - **Multiplayer:** no mesmo aparelho ou online, com código de sala
 - **Personalizar:** tempo por partida ou por jogada, tentativas e dicas
 - **Acessibilidade:** alto contraste para daltonismo, símbolos nas letras, texto grande, menos animações, tempo extra e leitor de tela
