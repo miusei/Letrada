@@ -41,6 +41,14 @@ Abra `js/config.js` e preencha o bloco `DONATION`:
 
 Com algum campo preenchido, aparecem o botão de coração no topo, a seção "Apoie o Letrada" nas Configurações e um lembrete discreto no fim das partidas. Campos vazios ficam escondidos.
 
+## Novidades
+
+O aviso de novidades fica em `js/novidades.js`. Para anunciar uma atualização, acrescente um item no topo da lista, com a data, um título e o que mudou. Quem ainda não viu a novidade mais recente recebe o aviso sozinho, no máximo uma vez por dia; o botão de alto-falante no topo abre a lista quando a pessoa quiser. Quem abre o jogo pela primeira vez vê só o "Como jogar".
+
+## Horário
+
+Tudo que depende do dia (Palavra do dia, virada da meia-noite, datas especiais e o aviso de novidades) segue o horário de Brasília, em qualquer fuso do aparelho.
+
 ## Palavra do dia
 
 Uma palavra de 5 letras por dia, a mesma para todo mundo, com 6 tentativas e sem dicas. Não precisa de servidor: o jogo pega a palavra da lista `diarias` do `palavras.json` na posição do dia, contando a partir da data de início em `js/config.js` (`DAILY.start`). A lista foi revisada à mão (sem nomes próprios, estrangeirismos, verbos conjugados e palavras sensíveis) e tem 1.103 palavras, uns 3 anos.

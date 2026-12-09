@@ -331,3 +331,14 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .words .ok{color:var(--ok)}.words .miss{color:var(--ink);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--no) 70%,transparent);text-decoration-thickness:2px}
 #board.multi .row.by::before{display:none}
 #board.multi.wide{grid-template-columns:repeat(4,auto)}
+
+/* Novidades */
+#bNews{position:relative}
+#bNews .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--bg)}
+.news{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;text-align:left}
+.news.top{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.news .nh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.news .nh small{margin-left:auto;color:var(--mute);font-size:12px}
+.news .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--ok);color:#fff}
+.news ul{margin:6px 0 0;padding-left:18px;line-height:1.5;font-size:14px}
+.news li{margin:3px 0}

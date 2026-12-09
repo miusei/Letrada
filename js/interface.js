@@ -866,6 +866,47 @@ function showSettings() {
 }
 
 /* =====================================================================
+   NOVIDADES (lista em js/novidades.js)
+   ===================================================================== */
+
+const latestNews = () => (typeof NOVIDADES !== 'undefined' && NOVIDADES[0]) || null;
+/** Há novidade que a pessoa ainda não viu? */
+const hasUnseenNews = () => !!latestNews() && store.get('newsSeen', '') < latestNews().data;
+
+/** Mostra ou esconde o pontinho do botão de novidades. */
+function renderNewsButton() {
+  $('#bNews').hidden = !latestNews();
+  $('#bNews .dot').hidden = !hasUnseenNews();
+}
+
+/** Data 'AAAA-MM-DD' por extenso curto: '9 de dezembro'. */
+function newsDate(iso) {
+  const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} de ${months[m - 1]}${y !== brasiliaNow().y ? ' de ' + y : ''}`;
+}
+
+function showNews() {
+  const seenBefore = store.get('newsSeen', '');
+  const entry = (n, i) => `<section class="news${i === 0 ? ' top' : ''}">
+    <div class="nh"><b>${escapeHtml(n.titulo)}</b>${n.data > seenBefore && seenBefore ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
+    <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
+  openModal(`<h2>Novidades</h2>${NOVIDADES.map(entry).join('')}
+    <div class="btns"><button class="btn pri" data-keep>Bora jogar</button></div>`);
+  store.set('newsSeen', latestNews().data);
+  store.set('newsDay', brasiliaDate());
+  renderNewsButton();
+}
+
+/** Ao abrir o jogo: mostra as novidades sozinhas no máximo uma vez por dia, se houver algo novo. */
+function maybeShowNews() {
+  if (latestNews() && !store.get('newsSeen', '')) store.set('newsSeen', latestNews().data);  // primeira visita: só o "Como jogar"
+  renderNewsButton();
+  if (!latestNews() || isModalOpen()) return;
+  if (hasUnseenNews() && store.get('newsDay', '') !== brasiliaDate()) showNews();
+}
+
+/* =====================================================================
    EFEITOS DOS SEGREDOS
    ===================================================================== */
 

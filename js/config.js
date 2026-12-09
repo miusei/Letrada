@@ -54,7 +54,8 @@ const DEV_MESSAGE = 'Oi! Aqui é o Raphael (Myusei), quem fez o Letrada. Obrigad
 
 /* =====================================================================
    PALAVRA DO DIA
-   Todo mundo recebe a mesma palavra no mesmo dia, sem servidor: o jogo
+   Todo mundo recebe a mesma palavra no mesmo dia (horário de Brasília,
+   em qualquer fuso), sem servidor: o jogo
    pega a palavra da lista "diarias" do palavras.json na posição do dia
    (nº 1 = data de início). A lista tem 1.103 palavras (uns 3 anos).
    ATENÇÃO: depois de divulgar, não mude a data de início nem a ordem da

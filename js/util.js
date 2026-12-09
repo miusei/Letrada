@@ -78,3 +78,34 @@ function copyText(text, successMessage) {
   if (!navigator.clipboard) return fallback();
   navigator.clipboard.writeText(text).then(() => toast(successMessage), fallback);
 }
+
+/* =====================================================================
+   HORÁRIO DE BRASÍLIA
+   O jogo inteiro (Palavra do dia, virada da meia-noite, datas especiais e
+   novidades) segue o horário de Brasília, seja qual for o fuso do aparelho.
+   ===================================================================== */
+
+let brasiliaFormat = null;
+try {
+  brasiliaFormat = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+} catch (e) { /* navegador sem fusos: usa UTC−3 fixo abaixo */ }
+
+/** Data e hora de agora em Brasília: {y, m, d, h, mi, s} (mês de 1 a 12). */
+function brasiliaNow(now = new Date()) {
+  if (brasiliaFormat) {
+    const p = {};
+    brasiliaFormat.formatToParts(now).forEach(({ type, value }) => { p[type] = +value; });
+    return { y: p.year, m: p.month, d: p.day, h: p.hour % 24, mi: p.minute, s: p.second };
+  }
+  const t = new Date(now.getTime() - 3 * 3600 * 1000);   // Brasília sem horário de verão: UTC−3
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes(), s: t.getUTCSeconds() };
+}
+
+/** Data de hoje em Brasília no formato 'AAAA-MM-DD'. */
+function brasiliaDate(now = new Date()) {
+  const { y, m, d } = brasiliaNow(now);
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}

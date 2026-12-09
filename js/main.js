@@ -62,6 +62,7 @@ function startNewFromHeader() {
 let pendingRestart = null;
 $('#bNew').addEventListener('click', startNewFromHeader);
 $('#bHelp').addEventListener('click', showHelp);
+$('#bNews').addEventListener('click', showNews);
 $('#bStats').addEventListener('click', showStats);
 $('#bSet').addEventListener('click', showSettings);
 $('#bSupport').addEventListener('click', showDonation);
@@ -162,6 +163,7 @@ function startApp(hotData) {
   }
 
   if (!store.get('seen', false)) { store.set('seen', true); showHelp(); }
+  maybeShowNews();
 }
 
 function registerServiceWorker() {

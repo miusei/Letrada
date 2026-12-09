@@ -76,22 +76,21 @@ const modeWords = id => (MODES.find(m => m.id === id) || {}).words || 1;
    palavras.json, revisada à mão), andando uma posição por dia. Como depende
    só da data, todos os aparelhos chegam à mesma palavra, sem servidor.
    O progresso do dia fica salvo à parte ('daily'), para não se perder
-   quando a pessoa troca de modo e volta.
+   quando a pessoa troca de modo e volta. O dia segue o horário de Brasília.
    ===================================================================== */
 
 const DAY_MS = 86400000;
 
-/** Número da Palavra do dia de hoje (nº 1 = DAILY.start), pela data do aparelho. */
+/** Número da Palavra do dia de hoje (nº 1 = DAILY.start), pela data de Brasília. */
 function todayNumber(now = new Date()) {
-  const [y, m, d] = DAILY.start;
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.floor((today - Date.UTC(y, m - 1, d)) / DAY_MS) + 1;
+  const [y, m, d] = DAILY.start, b = brasiliaNow(now);
+  return Math.floor((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(y, m - 1, d)) / DAY_MS) + 1;
 }
 
-/** Segundos até a meia-noite (quando chega a próxima palavra). */
+/** Segundos até a meia-noite de Brasília (quando chega a próxima palavra). */
 function secondsToNextDay(now = new Date()) {
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return Math.max(0, Math.ceil((midnight - now) / 1000));
+  const { h, mi, s } = brasiliaNow(now);
+  return Math.max(0, 86400 - (h * 3600 + mi * 60 + s));
 }
 
 /** Palavras do dia, na ordem em que saem (campo "diarias" do palavras.json). */
@@ -105,7 +104,7 @@ const dailyAvailable = () => !!(fullDictionary && dailyWords && dailyWords.lengt
 
 /** Palavra e enfeite de uma data especial (DAILY.special), se hoje for uma. */
 function specialDay(now = new Date()) {
-  const key = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  const key = brasiliaDate(now).slice(5);   // 'MM-DD' em Brasília
   const entry = DAILY.special && DAILY.special[key];
   return entry && normalizeWord(entry[0]).length === DAILY.letters ? entry : null;
 }
