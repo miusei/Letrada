@@ -1,0 +1,836 @@
+/**
+ * Letrada — tudo o que desenha a tela: barra de modos, placar, tabuleiro,
+ * teclado, relógio, janelas, formulários do Personalizar, menus,
+ * configurações e a área de apoio (doações).
+ *
+ * Valores vindos do jogador ou do outro aparelho (nomes, palavras) sempre
+ * passam por escapeHtml antes de entrar no HTML.
+ *
+ * Depende de: util.js, config.js, jogo.js, online.js
+ */
+
+/* =====================================================================
+   ÍCONES (conteúdo de <svg viewBox="0 0 24 24">)
+   ===================================================================== */
+
+const ICONS = {
+  themes: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  coop: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.8-3.6 3.2-5.5 6-5.5s5.2 1.9 6 5.5M15 14.6c2.6-.3 4.9 1.3 5.6 4.4"/>',
+  versus: '<path d="M4 4l7 7M4 4h4M4 4v4M20 4l-9.5 9.5M20 4h-4M20 4v4M7.5 14.5l2 2M5 17l2-2 2 2-2 2zM16.5 14.5l-2 2M19 17l-2-2-2 2 2 2z"/>',
+  device: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  link: '<rect x="2" y="6" width="8" height="13" rx="2"/><rect x="14" y="6" width="8" height="13" rx="2"/><path d="M10 10.5h4M10 14.5h4"/>',
+  sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  heart: '<path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.4 5 6.6 5c2 0 3.4 1.1 4.2 2.4h2.4C14 6.1 15.4 5 17.4 5c3.2 0 5 3.3 3.6 6.4C19 15.6 12 20 12 20z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+};
+const svgIcon = (paths, cls = '') => `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const STATE_LABEL = { c: 'certa', p: 'em outra posição', a: 'não está' };
+
+/* =====================================================================
+   TELA PRINCIPAL
+   ===================================================================== */
+
+function render() {
+  renderModes();
+  renderBar();
+  renderBoard();
+  renderHints();
+  renderKeys();
+  renderTimer();
+}
+
+/** Botões "Clássico" e "Outros modos" (que mostra o modo atual quando não é o Clássico). */
+function renderModes() {
+  const current = MODES.find(m => m.id === mode), other = mode !== 'classic' && mode !== 'daily';
+  const where = isOnline() ? 'Online' : 'Neste aparelho';
+  let label = 'Outros modos';
+  if (other && current.theme) label = `<em>Temas ·</em> ${current.name}`;
+  else if (mode === 'coop') label = `<em>Jogar junto ·</em> ${where}`;
+  else if (mode === 'versus') label = `<em>${game?.vs?.cfg.dm ? 'Deathmatch' : 'Versus'} ·</em> ${where}`;
+  const dailyDot = dailyDoneToday() ? '' : '<i class="dot" aria-hidden="true"></i>';
+  $('#modes').innerHTML = `<button class="chip daily" data-m="daily" aria-pressed="${mode === 'daily'}" title="Palavra do dia"${dailyDot ? ' aria-label="Palavra do dia, ainda não jogada hoje"' : ''}>Do dia${dailyDot}</button>
+  <button class="chip" data-m="classic" aria-pressed="${mode === 'classic'}">Clássico</button>
+  <button class="chip more" data-more aria-pressed="${other}" aria-haspopup="dialog"><span>${label}</span>${svgIcon('<path d="M6 9l6 6 6-6"/>')}</button>`;
+}
+
+/** Linha abaixo dos modos: placar (versus), vez (coop) ou tamanhos (solo), mais as informações. */
+function renderBar() {
+  $('#sb').hidden = !game.vs;
+  $('#lens').hidden = !!game.vs;
+  if (game.vs) renderScoreboard();
+  else renderLengthOrTurn();
+  const source = WORD_SOURCES[game.src];
+  $('#info').textContent = `${game.L} letras · ${game.rows} tentativas`
+    + (game.custom ? ' · Personalizado' : '')
+    + (game.coop ? ' · ' + source.name : '')
+    + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
+}
+
+function renderScoreboard() {
+  const v = game.vs, turn = game.coop.turn, byPoints = v.cfg.fmt === 'points';
+  const card = i => {
+    const value = byPoints ? v.score[i] + (v.roundOver ? 0 : v.rp[i]) : v.wins[i];
+    const caption = game.tm && game.tm.kind === 'dm'
+      ? `Banco <span id="bank${i}">${formatClock(game.tm.bank[i])}</span>`
+      : byPoints ? 'pontos' : v.wins[i] === 1 ? 'rodada' : 'rodadas';
+    return `<div class="pc p${i}${!game.over && turn === i ? ' on' : ''}">
+      <span class="nm">${escapeHtml(playerName(i))}${isOnline() && i === myIndex ? ' · você' : ''}</span>
+      <b>${value}</b><small>${caption}</small></div>`;
+  };
+  $('#sb').innerHTML = card(0)
+    + `<div class="mid"><small>Rodada ${v.round}</small><small>${byPoints ? 'até ' + v.cfg.target : 'melhor de ' + v.cfg.best}</small></div>`
+    + card(1);
+}
+
+/** Atualiza todos os contadores "próxima palavra em…" da tela (chamado pelo relógio). */
+function updateCountdowns() {
+  const nodes = document.querySelectorAll('[data-countdown]');
+  if (!nodes.length) return;
+  const s = secondsToNextDay(), text = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+  nodes.forEach(node => { node.textContent = text; });
+}
+
+function renderLengthOrTurn() {
+  const el = $('#lens');
+  if (game.mode === 'daily') {
+    el.innerHTML = `<div class="turn daily-tag"><span>Palavra do dia <b>nº ${game.day}</b>`
+      + (game.over ? ` · nova em <b data-countdown></b>` : '') + '</span></div>';
+    updateCountdowns();
+    return;
+  }
+  if (game.coop) {
+    const turn = game.coop.turn, mine = !isOnline() || turn === myIndex;
+    const text = game.over ? 'Partida encerrada' : mine && isOnline() ? '<b>Sua vez</b>' : `Vez de <b>${escapeHtml(playerName(turn))}</b>`;
+    el.innerHTML = `<div class="turn p${turn}"><i></i><span>${text}</span></div>`;
+    return;
+  }
+  const options = (mode === 'classic' ? [] : ['auto']).concat([4, 5, 6, 7, 8]);
+  el.innerHTML = options.map(v =>
+    `<button class="len" data-l="${v}" aria-pressed="${lengthPref[mode] === v}">${v === 'auto' ? 'Qualquer' : v}</button>`).join('')
+    + `<button class="len gear${soloRules.custom ? ' on' : ''}" data-adj aria-label="Personalizar partida" title="Personalizar">${svgIcon(ICONS.sliders)}</button>`;
+}
+
+/** Relógio, barra de tempo e bancos do deathmatch. Chamado várias vezes por segundo. */
+function renderTimer() {
+  const t = game && game.tm, clock = $('#clock'), bar = $('#tbar');
+  clock.hidden = bar.hidden = !t;
+  if (!t) return;
+  const left = Math.max(0, t.kind === 'game' ? t.game : t.mleft);
+  const total = t.kind === 'game' ? t.total : t.limit;
+  const low = !game.over && left <= Math.min(10, total * 0.3);
+  clock.textContent = formatClock(left);
+  clock.classList.toggle('low', low);
+  bar.className = 'tbar' + (low ? ' low' : '') + (game.coop && t.kind !== 'game' ? ' p' + game.coop.turn : '');
+  bar.firstElementChild.style.width = (game.over ? 0 : (left / total) * 100) + '%';
+  if (t.kind === 'dm') {
+    [0, 1].forEach(i => {
+      const el = $('#bank' + i);
+      if (el) { el.textContent = formatClock(t.bank[i]); el.classList.toggle('low', t.bank[i] <= 15); }
+    });
+  }
+}
+
+/** Quantos palpites já foram lidos pelo leitor de tela. */
+let announcedRows = 0;
+
+function renderBoard() {
+  const letters = displayLetters(game.ans.w);
+  let html = '';
+  for (let r = 0; r < game.rows; r++) {
+    if (r >= availableRows()) html += lostRowHtml(r);
+    else if (r < game.g.length) html += playedRowHtml(r, letters);
+    else if (r === game.g.length && !game.over) html += editingRowHtml(letters);
+    else html += `<div class="row" role="row">${'<div class="tile"></div>'.repeat(game.L)}</div>`;
+  }
+  $('#board').innerHTML = html;
+  fitBoard();
+  announceNewRows();
+  $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
+}
+
+/** Linha perdida por dica ou tempo (listrada). */
+function lostRowHtml(r) {
+  const cls = 'row used' + (r === game.used ? ' new' : '');
+  return `<div class="${cls}" role="row">${'<div class="tile" title="Tentativa perdida"></div>'.repeat(game.L)}</div>`;
+}
+
+/** Palpite já feito; letras certas aparecem com acento. */
+function playedRowHtml(r, letters) {
+  let cls = 'row';
+  if (r === game.anim) cls += ' flip';
+  if (game.coop && game.who) cls += ' by p' + game.who[r];
+  let cells = '';
+  for (let i = 0; i < game.L; i++) {
+    const state = game.e[r][i], ch = state === 'c' ? letters[i] : game.g[r][i];
+    cells += `<div class="tile ${state}" style="--i:${i}" data-r="${r}">${escapeHtml(ch)}</div>`;
+  }
+  return `<div class="${cls}" role="row">${cells}</div>`;
+}
+
+/** Linha em edição: casas tocáveis, seleção e letras reveladas por dica (pontilhadas). */
+function editingRowHtml(letters) {
+  let cls = 'row edit';
+  if (game.coop) cls += ' cur p' + game.coop.turn;
+  const typed = [...(game.cur || '')], selected = cursorIndex();
+  let cells = '';
+  for (let i = 0; i < game.L; i++) {
+    const ch = typed[i] && typed[i] !== ' ' ? typed[i] : '';
+    const sel = i === selected && !animating ? ' sel' : '';
+    const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${ch ? ', ' + ch : ', vazia'}"`;
+    if (ch) cells += `<div class="tile f${sel}" ${attrs}>${escapeHtml(ch)}</div>`;
+    else if (game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i])}</div>`;
+    else cells += `<div class="tile${sel}" ${attrs}></div>`;
+  }
+  return `<div class="${cls}" role="row">${cells}</div>`;
+}
+
+/** Lê em voz alta (leitor de tela) os palpites novos depois que a animação termina. */
+function announceNewRows() {
+  if (game.g.length < announcedRows) announcedRows = 0;
+  if (game.anim >= 0 || game.g.length <= announcedRows) return;
+  const rows = game.g.slice(announcedRows).map((guess, k) => {
+    const r = announcedRows + k;
+    return `${guess}: ` + [...guess].map((ch, i) => `${ch} ${STATE_LABEL[game.e[r][i]]}`).join(', ');
+  });
+  const ending = game.over
+    ? '. ' + (game.won ? 'Acertou!' : `A palavra era ${answerDisplay()}`)
+    : `. Restam ${availableRows() - game.g.length} tentativas.`;
+  $('#sr').textContent = rows.join('. ') + ending;
+  announcedRows = game.g.length;
+}
+
+/**
+ * O que o botão grande do fim de partida faz (aparece no lugar das dicas).
+ * Devolve null enquanto a partida está em andamento.
+ */
+function nextStepAction() {
+  if (!game.over || game.anim >= 0) return null;
+  if (game.mode === 'daily') return { label: 'Jogar o Clássico', sub: 'Nova palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
+  if (game.vs && !game.vs.matchOver) return { label: 'Próxima rodada', run: () => nextRound() };
+  return { label: game.vs ? 'Revanche' : 'Nova partida', run: () => newGame(game.mode) };
+}
+
+function renderHints() {
+  const next = nextStepAction();
+  $('#hAgain').hidden = !next;
+  if (next) $('#hAgain').innerHTML = `<b>${next.label}</b>${next.sub ? `<small>${next.sub}</small>` : ''}`;
+  ['#hLetter', '#hElim', '#hCtx'].forEach(id => { $(id).hidden = !!next; });
+  $('#hints').classList.toggle('done', !!next);
+  if (next) { $('#hints').style.display = ''; $('#hints').title = ''; updateCountdowns(); return; }
+
+  const blocked = hintBlockReason();
+  const cost = game.vs && game.vs.cfg.fmt === 'points' ? '−2 pontos' : '−1 tentativa';
+  $('#hLetter').disabled = !!blocked;
+  $('#hElim').disabled = !!blocked;
+  $('#hCtx').disabled = !!blocked || !game.ans.ctx || game.ctx;
+  document.querySelectorAll('#hints small').forEach(s => { s.textContent = cost; });
+  $('#hints').style.display = game.vs || game.maxH ? '' : 'none';
+  $('#hints').title = blocked;
+}
+
+/* '>' = enviar, '<' = apagar */
+const KEYBOARD_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', '>ZXCVBNM<'];
+
+function renderKeys() {
+  const states = keyboardStates();
+  const key = ch => {
+    if (ch === '>') return `<button class="k w" data-k="Enter" aria-label="Enviar palpite" title="Enviar (Enter)">${svgIcon('<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>')}</button>`;
+    if (ch === '<') return `<button class="k w" data-k="Backspace" aria-label="Apagar">${svgIcon('<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>')}</button>`;
+    const s = states[ch] || '';
+    return `<button class="k ${s}" data-k="${ch}" aria-label="${ch}${s ? ', ' + STATE_LABEL[s] : ''}">${ch}</button>`;
+  };
+  $('#kb').innerHTML = KEYBOARD_ROWS.map((row, i) => {
+    const pad = i === 1 ? '<span class="sp"></span>' : '';
+    return `<div class="kr">${pad}${[...row].map(key).join('')}${pad}</div>`;
+  }).join('');
+}
+
+/** Calcula o tamanho das peças para o tabuleiro caber no espaço disponível. */
+function fitBoard() {
+  if (!game) return;
+  const area = $('#wrap'), gap = 6;
+  const maxTile = innerWidth >= 700 && innerHeight >= 900 ? 92 : innerWidth >= 700 ? 78 : 64;
+  const byWidth = (area.clientWidth - 28 - (game.L - 1) * gap) / game.L;   // 28 px para as bolinhas de quem jogou
+  const byHeight = (area.clientHeight - 12 - (game.rows - 1) * gap) / game.rows;
+  const size = Math.floor(Math.min(byWidth, byHeight, maxTile));
+  $('#board').style.setProperty('--t', Math.max(size, 22) + 'px');
+}
+
+/** Balão com quem digitou um palpite (coop e versus). */
+let whoTipTimer = null;
+function showWhoTyped(row, tileEl) {
+  if (!game.coop || game.who[row] === undefined) return;
+  const tip = $('#tip'), player = game.who[row], rect = tileEl.getBoundingClientRect();
+  tip.className = 'tip p' + player;
+  tip.innerHTML = `<i></i>${escapeHtml(playerName(player))}<span>· palpite ${row + 1}</span>`;
+  tip.hidden = false;
+  const width = tip.offsetWidth;
+  tip.style.left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), innerWidth - width - 8) + 'px';
+  tip.style.top = Math.max(8, rect.top - tip.offsetHeight - 8) + 'px';
+  clearTimeout(whoTipTimer);
+  whoTipTimer = setTimeout(() => { tip.hidden = true; }, 1800);
+}
+
+/** Aviso vermelho de reconexão, com a contagem regressiva. */
+function renderConnectionBanner() {
+  const el = $('#conn');
+  if (!isReconnecting()) { el.hidden = true; return; }
+  const seconds = Math.max(0, Math.ceil((reconnectDeadline - performance.now()) / 1000));
+  el.hidden = false;
+  el.textContent = `Conexão perdida. Reconectando… ${seconds}s`;
+}
+
+/* =====================================================================
+   JANELAS
+   ===================================================================== */
+
+const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+
+/**
+ * Abre a janela com o conteúdo dado.
+ * @param {string} html
+ * @param {boolean} [keepHandler] redesenho de um formulário: mantém o clique e a rolagem
+ */
+function openModal(html, keepHandler) {
+  const panel = $('#md');
+  if (!keepHandler) panel.onclick = null;
+  const scroll = panel.scrollTop;
+  panel.innerHTML = CLOSE_BUTTON + html;
+  if (keepHandler) panel.scrollTop = scroll;
+  $('#ov').classList.add('on');
+}
+
+function closeModal() {
+  $('#md').onclick = null;
+  $('#ov').classList.remove('on');
+}
+
+const isModalOpen = () => $('#ov').classList.contains('on');
+
+/** Resposta como deve aparecer: Pokémon com o nome original, o resto em maiúsculas com acento. */
+const answerDisplay = () => (game.src === 'pokemon' ? game.ans.w : displayLetters(game.ans.w).join(''));
+
+function showGameEnd() {
+  const coop = game.coop;
+  const finalPlayer = coop && game.won ? playerName(game.who[game.g.length - 1]) : '';
+  const guessesBy = i => game.who.filter(w => w === i).length;
+  const title = game.reason === 'time' ? 'Tempo esgotado'
+    : game.won ? (coop ? 'Vocês acertaram!' : 'Você acertou!') : 'Não foi dessa vez';
+  const summary = (game.won ? `Em ${game.g.length} de ${availableRows()} tentativas` : 'A resposta era')
+    + (game.hints ? ` · ${game.hints} dica${game.hints > 1 ? 's' : ''}` : '')
+    + (finalPlayer ? ` · palpite final de ${escapeHtml(finalPlayer)}` : '');
+  let details;
+  if (coop) {
+    details = `<div class="team">${[0, 1].map(i =>
+      `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>`;
+  } else if (game.custom) {
+    details = '<p class="note">Partida personalizada: não entra nas estatísticas.</p>';
+  } else {
+    details = `<h3>${escapeHtml(modeName(game.mode))}</h3>${statsHtml(game.mode, game.won ? game.g.length : 0)}`;
+  }
+  const daily = game.mode === 'daily';
+  if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p>';
+  const mainButton = daily ? '<button class="btn pri" data-exit>Jogar o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
+  openModal(`<h2>${title}</h2>
+    <div class="sub">${summary}</div>
+    <div class="word">${escapeHtml(answerDisplay())}</div>
+    ${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
+    ${details}
+    <div class="btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>
+    ${supportNudge()}`);
+  updateCountdowns();
+}
+
+function showRoundEnd() {
+  const v = game.vs, last = v.last || { w: -1, reason: 'rows', rp: [0, 0] }, byPoints = v.cfg.fmt === 'points';
+  const title = v.matchOver ? `${escapeHtml(playerName(v.champ))} venceu!`
+    : last.w >= 0 ? `Rodada de ${escapeHtml(playerName(last.w))}` : 'Ninguém levou a rodada';
+  const why = last.reason === 'solve' ? `${escapeHtml(playerName(last.w))} acertou a palavra`
+    : last.reason === 'bank' ? `${escapeHtml(playerName(1 - last.w))} ficou sem tempo no banco` : 'As tentativas acabaram';
+  const row = i => `<div class="rs p${i}${v.matchOver && v.champ === i ? ' champ' : ''}"><i></i><span>${escapeHtml(playerName(i))}</span>`
+    + (byPoints ? `<em>${last.rp[i] >= 0 ? '+' : ''}${last.rp[i]} na rodada</em>` : '')
+    + `<b>${byPoints ? v.score[i] : v.wins[i]}</b></div>`;
+  const heading = v.matchOver ? 'Placar final' : byPoints ? `Placar · até ${v.cfg.target}` : `Rodadas · melhor de ${v.cfg.best}`;
+  const buttons = v.matchOver
+    ? '<button class="btn" data-exit>Sair</button><button class="btn pri" data-new>Revanche</button>'
+    : '<button class="btn pri" data-next>Próxima rodada</button>';
+  openModal(`<h2>${title}</h2><div class="sub">${why}${v.matchOver ? '' : ` · rodada ${v.round}`}</div>
+    <div class="word">${escapeHtml(answerDisplay())}</div>${game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
+    <h3>${heading}</h3><div class="rsl">${row(0)}${row(1)}</div>
+    <div class="btns">${buttons}</div>`);
+}
+
+/** Texto para compartilhar com os quadradinhos coloridos. */
+function shareText() {
+  const squares = { c: '🟩', p: '🟨', a: '⬛' };
+  const players = game.coop ? ` (${game.coop.names.join(' e ')})` : '';
+  const score = `${game.won ? game.g.length : 'X'}/${availableRows()}`;
+  const hints = game.hints ? ` · 💡${game.hints}` : '';
+  if (game.mode === 'daily') {
+    const link = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
+    return `Letrada · Palavra do dia nº ${game.day} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
+  }
+  return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n');
+}
+
+async function shareResult() {
+  const text = shareText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Resultado copiado');
+  } catch (e) {
+    // sem acesso à área de transferência: mostra o texto para copiar à mão
+    $('#md').insertAdjacentHTML('beforeend', `<textarea rows="${game.e.length + 2}" readonly>${escapeHtml(text)}</textarea>`);
+    $('#md textarea').select();
+  }
+}
+
+/** Créditos de terceiros (resumo; o texto completo fica em LICENCAS/LEIAME.txt). */
+const CREDITS = 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT).'
+  + (POKEMON_ON ? ' Pokémon: dados da PokéAPI; Pokémon é marca de Nintendo, Creatures e GAME FREAK. Projeto de fã, sem ligação com essas empresas.' : '')
+  + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
+
+function showHelp() {
+  const example = (word, index, state) =>
+    `<div class="ex">${[...word].map((ch, j) => `<div class="tile ${j === index ? state : ''}">${ch}</div>`).join('')}</div>`;
+  openModal(`<h2>Como jogar</h2><p>Descubra a palavra escondida. Cada palpite precisa ser uma palavra válida do modo escolhido.</p>
+  ${example('TIGRE', 0, 'c')}<p><b>T</b> está na palavra e na posição certa.</p>
+  ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
+  ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
+  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p>
+  <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
+  <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar três letras do teclado ou, nos temas, ver uma pista sobre a resposta.</p>
+  <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
+  <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, acertar a palavra <b>+${VERSUS_POINTS.solve}</b>. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
+  <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>
+  <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${CREDITS}</p>`);
+}
+
+/* ---------- estatísticas ---------- */
+
+function statsHtml(modeId, highlightRow) {
+  const s = store.get('stats', {})[modeId] || emptyStats();
+  const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
+  const maxRow = Math.max(...Object.keys(s.dist).map(Number), 6), top = Math.max(1, ...Object.values(s.dist));
+  let bars = '';
+  for (let i = 1; i <= maxRow; i++) {
+    const count = s.dist[i] || 0;
+    bars += `<span>${i}</span><i class="${highlightRow === i ? 'me' : ''}" style="width:${Math.max(8, (count / top) * 100)}%">${count}</i>`;
+  }
+  return `<div class="stats"><div><b>${s.played}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
+    + `<div><b>${s.streak}</b><span>Sequência</span></div><div><b>${s.best}</b><span>Melhor</span></div></div>`
+    + `<h3>Acertos por tentativa</h3><div class="dist">${bars}</div>`;
+}
+
+function showStats() {
+  const visible = MODES.filter(m => !m.lock && !m.hidden && !m.off);
+  const selected = visible.some(m => m.id === mode) ? mode : 'classic';
+  openModal(`<h2>Estatísticas</h2>
+    <div class="seg" id="stSeg">${visible.map(m => `<button data-st="${m.id}" aria-pressed="${m.id === selected}">${m.short || m.name}</button>`).join('')}</div>
+    <div id="stBody" style="margin-top:16px">${statsHtml(selected)}</div>
+    <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
+}
+
+/* =====================================================================
+   FORMULÁRIOS
+   Os campos guardam o valor no objeto de regras `c` e redesenham a janela.
+   data-set/data-v = opção, data-step = mais/menos, data-sw = liga/desliga.
+   ===================================================================== */
+
+const segmented = (c, key, options) => `<div class="seg">${options.map(([value, label]) =>
+  `<button data-set="${key}" data-v="${value}" aria-pressed="${c[key] === value}">${label}</button>`).join('')}</div>`;
+
+const stepper = (c, key, min, max, step, format = x => x) => `<div class="step">
+  <button data-step="${key}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Menos">−</button>
+  <output>${format(c[key])}</output>
+  <button data-step="${key}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="Mais">+</button></div>`;
+
+const toggle = (c, key, title, subtitle) => `<div class="tg"><div><b style="font-weight:600">${title}</b>${subtitle ? `<div class="sub">${subtitle}</div>` : ''}</div>
+  <button class="sw" role="switch" aria-checked="${!!c[key]}" aria-label="${title}" data-sw="${key}"></button></div>`;
+
+const nameInput = (key, value, placeholder) =>
+  `<input class="in" data-in="${key}" maxlength="14" autocomplete="off" value="${escapeHtml(value)}" placeholder="${placeholder}">`;
+
+/** Aplica o clique de um campo ao objeto de regras. Devolve true se era um campo. */
+function applyFormClick(c, data) {
+  if (data.set) {
+    const raw = data.v;
+    c[data.set] = raw === '' || isNaN(raw) ? raw : +raw;
+    return true;
+  }
+  if (data.step) {
+    const key = data.step;
+    let value = c[key] + Number(data.d);
+    if (key === 'att' && value > 0 && value < 3) value = Number(data.d) > 0 ? 3 : 0; // tentativas: Auto ou de 3 em diante
+    c[key] = Math.min(Number(data.max), Math.max(Number(data.min), value));
+    return true;
+  }
+  if (data.sw) { c[data.sw] = !c[data.sw]; return true; }
+  return false;
+}
+
+/** Copia os nomes digitados para o objeto de regras ("names.0" ou "me"). */
+function readNameInputs(c) {
+  document.querySelectorAll('#md [data-in]').forEach(input => {
+    const [key, index] = input.dataset.in.split('.'), value = input.value.trim().slice(0, 14);
+    if (index !== undefined) c[key][+index] = value || `Jogador ${+index + 1}`;
+    else c[key] = value || 'Jogador';
+  });
+}
+
+/**
+ * Liga um formulário à janela.
+ * @param {object} c objeto de regras sendo editado
+ * @param {Function} draw redesenha a janela
+ * @param {Object<string, Function>} actions botões com data-<ação> (ex.: data-go)
+ */
+function bindForm(c, draw, actions) {
+  draw();
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (applyFormClick(c, button.dataset)) { readNameInputs(c); draw(); return; }
+    for (const action in actions) {
+      if (action in button.dataset) { readNameInputs(c); actions[action](button); return; }
+    }
+  };
+}
+
+/** Escolha de fonte de palavras e tamanho (coop e versus). */
+function wordFields(c) {
+  if (c.src === 'classic' && c.len === 'auto') c.len = 5;
+  const sources = Object.entries(WORD_SOURCES).filter(([, s]) => !s.off).map(([key, s]) => [key, s.name]);
+  const lengths = (c.src === 'classic' ? [] : [['auto', 'Qualquer']]).concat([4, 5, 6, 7, 8].map(n => [n, n]));
+  return `<h3>Palavras</h3>${segmented(c, 'src', sources)}<h3>Tamanho</h3>${segmented(c, 'len', lengths)}`;
+}
+
+const HINT_OPTIONS = [[0, 'Nenhuma'], [1, '1'], [2, '2'], [3, '3']];
+
+function showSoloRules() {
+  const c = { ...soloRules };
+  const timerFields = () => {
+    if (c.timer === 'game') return `<h3>Tempo da partida</h3>${stepper(c, 'tGame', 60, 600, 30, formatClock)}`;
+    if (c.timer === 'move') return `<h3>Tempo por jogada</h3>${stepper(c, 'tMove', 10, 120, 5, formatSeconds)}<p class="note">Se o tempo acabar, você perde a tentativa.</p>`;
+    return '';
+  };
+  bindForm(c, () => openModal(`<h2>Personalizar</h2><p class="sub">Vale para o Clássico e os Temas.</p>
+    ${toggle(c, 'custom', 'Regras personalizadas', 'Desligado: sem tempo, tentativas conforme o tamanho e 2 dicas')}
+    ${c.custom ? `<h3>Tempo</h3>${segmented(c, 'timer', [['off', 'Sem tempo'], ['game', 'Por partida'], ['move', 'Por jogada']])}
+      ${timerFields()}
+      <h3>Tentativas</h3>${stepper(c, 'att', 0, 10, 1, v => v || 'Auto')}
+      <h3>Dicas por partida</h3>${segmented(c, 'max', HINT_OPTIONS)}
+      <p class="note">Partidas personalizadas não entram nas estatísticas.</p>` : ''}
+    <div class="btns"><button class="btn pri" data-go>Jogar</button></div>`, true),
+  { go: () => { soloRules = c; store.set('solo', c); closeModal(); newGame(); } });
+}
+
+function coopFields(c) {
+  return `${wordFields(c)}${toggle(c, 'custom', 'Personalizar', 'Padrão: sem tempo e 2 dicas')}
+  ${c.custom ? `<h3>Tempo</h3>${segmented(c, 'timer', [['off', 'Sem tempo'], ['game', 'Por partida']])}
+    ${c.timer === 'game' ? `<div style="margin-top:10px">${stepper(c, 'tGame', 60, 600, 30, formatClock)}</div>` : ''}
+    <h3>Dicas por partida</h3>${segmented(c, 'max', HINT_OPTIONS)}` : ''}`;
+}
+
+function versusFields(c) {
+  const goal = c.fmt === 'points'
+    ? segmented(c, 'target', [[10, 'até 10'], [20, 'até 20'], [30, 'até 30']])
+    : segmented(c, 'best', [[3, '3 rodadas'], [5, '5 rodadas']]);
+  const defaults = c.dm
+    ? 'Padrão: banco de 90 a 150 s e 20 a 30 s por jogada, conforme o tamanho'
+    : 'Padrão: 30 a 45 s por jogada, conforme o tamanho';
+  const timeFields = c.dm
+    ? `<h3>Banco de cada jogador</h3>${stepper(c, 'bank', 30, 300, 15, formatSeconds)}
+       <h3>Limite por jogada</h3>${stepper(c, 'dmMove', 10, 120, 5, formatSeconds)}
+       <h3>Tempo devolvido por palpite</h3>${stepper(c, 'bonus', 0, 5, 1, v => v + ' s')}`
+    : `<h3>Tempo por jogada</h3>${stepper(c, 'tMove', 10, 120, 5, formatSeconds)}`;
+  return `<h3>Tipo</h3>${segmented(c, 'dm', [[0, 'Normal'], [1, 'Deathmatch']])}
+  <h3>Formato</h3>${segmented(c, 'fmt', [['points', 'Por pontos'], ['best', 'Melhor de']])}
+  <div style="margin-top:8px">${goal}</div>
+  ${wordFields(c)}
+  ${toggle(c, 'custom', 'Personalizar tempo', defaults)}
+  ${c.custom ? timeFields : ''}`;
+}
+
+/** Cópia editável das regras de coop/versus (o deathmatch vira 0/1 para os botões). */
+function editableRules(kind) {
+  const source = kind === 'versus' ? versusRules : coopRules;
+  return { ...source, names: [...source.names], dm: source.dm ? 1 : 0 };
+}
+
+/** Guarda as regras editadas (o deathmatch volta a ser verdadeiro/falso). */
+function saveRules(kind, c) {
+  if (kind === 'versus') { versusRules = { ...c, dm: !!c.dm }; store.set('vs', versusRules); }
+  else { coopRules = { ...c }; store.set('coop', coopRules); }
+}
+
+/** O nome usado no online vale para coop e versus. */
+function saveMyName(name) {
+  coopRules.me = versusRules.me = name;
+  store.set('coop', coopRules);
+  store.set('vs', versusRules);
+}
+
+const setupTitle = kind => (kind === 'versus' ? 'Versus' : 'Jogar junto');
+
+function showLocalSetup(kind) {
+  const c = editableRules(kind);
+  bindForm(c, () => openModal(`${backButton(kind, setupTitle(kind))}<h2>Neste aparelho</h2>
+    <h3>Jogadores</h3><div class="two">${nameInput('names.0', c.names[0], 'Jogador 1')}${nameInput('names.1', c.names[1], 'Jogador 2')}</div>
+    ${kind === 'versus' ? versusFields(c) : coopFields(c)}
+    <div class="btns"><button class="btn pri" data-go>Começar</button></div>`, true),
+  {
+    go: () => {
+      saveRules(kind, c);
+      closeModal();
+      leaveOnline(true);
+      mode = kind;
+      store.set('mode', mode);
+      game = null;
+      const players = { type: 'local', names: [...c.names], turn: 0 };
+      if (kind === 'versus') startMatch(players);
+      else newGame('coop', players);
+      toast(`${c.names[0]} começa`);
+    },
+  });
+}
+
+function showOnlineSetup(kind) {
+  if (isOnline()) {
+    openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
+      <p>Vocês estão na sala <b>${escapeHtml(game.coop.room || roomCode)}</b>.</p>
+      <div class="btns"><button class="btn" data-leave>Sair da sala</button></div>`);
+    return;
+  }
+  const c = editableRules(kind);
+  const draw = () => {
+    const createdRoom = $('#croom')?.innerHTML;   // mantém o código da sala ao redesenhar
+    openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
+      <h3>Seu nome</h3>${nameInput('me', c.me, 'Seu nome')}
+      <p class="sub" id="cst" aria-live="polite" style="margin:8px 0 0;color:var(--ink)"></p>
+      <div class="box"><b>Criar uma sala</b><span class="sub">Você define as regras e passa o código</span>
+        ${kind === 'versus' ? versusFields(c) : coopFields(c)}
+        <div id="croom"></div><div class="btns"><button class="btn pri" data-host>Criar sala</button></div></div>
+      <div class="box"><b>Entrar numa sala</b><span class="sub">Digite o código que te passaram</span>
+        <div class="two"><input class="in code-in" id="jcode" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABC12"><button class="btn pri" data-join>Entrar</button></div></div>`, true);
+    if (createdRoom) showRoomCode(null, createdRoom);
+  };
+  bindForm(c, draw, {
+    host: () => { saveRules(kind, c); saveMyName(c.me); hostRoom(kind); },
+    join: () => { saveMyName(c.me); joinRoom($('#jcode').value); },
+    copy: button => copyText(button.dataset.copy, 'Código copiado'),
+  });
+}
+
+/** Mostra o código da sala criada e esconde o botão "Criar sala". */
+function showRoomCode(code, existingHtml) {
+  const box = $('#croom');
+  if (!box) return;
+  box.innerHTML = existingHtml || `<div class="code">${code}</div>
+    <p class="sub" style="text-align:center;margin:0 0 10px">Aguardando o outro jogador entrar…</p>
+    <button class="btn" data-copy="${code}">Copiar código</button>`;
+  const createButton = $('[data-host]');
+  if (createButton) createButton.parentNode.style.display = 'none';
+}
+
+/* =====================================================================
+   MENU DE MODOS
+   ===================================================================== */
+
+const CHEVRON = svgIcon('<path d="M9 6l6 6-6 6"/>', 'ch');
+const CHECKMARK = svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'ok');
+
+const menuItem = (attrs, icon, title, desc, trailing) =>
+  `<button class="mi" ${attrs}><i>${svgIcon(icon)}</i><span><b>${title}</b><small>${desc}</small></span>${trailing}</button>`;
+
+const backButton = (view, label) =>
+  `<button class="backb" data-view="${view}">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}${label}</button>`;
+
+/**
+ * Menu "Outros modos" e seus submenus.
+ * @param {string} view 'root', 'themes', 'coop', 'versus', 'local-coop', 'online-versus', …
+ */
+function showModesMenu(view = 'root') {
+  const current = MODES.find(m => m.id === mode);
+  if (view === 'root') {
+    openModal(`<h2>Outros modos</h2><div class="ml">
+      ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
+      ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
+      ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Disputa por pontos, melhor de 3 ou deathmatch', mode === 'versus' ? CHECKMARK : CHEVRON)}</div>`);
+  } else if (view === 'themes') {
+    const items = MODES.filter(m => m.theme && !m.off).map(m => menuItem(
+      `data-pick="${m.id}"${m.lock ? ' aria-disabled="true"' : ''}`, m.icon, m.name, m.desc,
+      m.lock ? '<small class="tag">em breve</small>' : m.id === mode ? CHECKMARK : ''));
+    openModal(`${backButton('root', 'Outros modos')}<h2>Temas</h2><div class="ml">${items.join('')}</div>`);
+  } else if (view === 'coop' || view === 'versus') {
+    const intro = view === 'versus'
+      ? 'Mesmo tabuleiro, palpites revezados. Cada palpite seu também ajuda o adversário.'
+      : 'Vocês dividem o tabuleiro e revezam os palpites. As dicas também são do time.';
+    openModal(`${backButton('root', 'Outros modos')}<h2>${setupTitle(view)}</h2><p class="sub" style="margin-bottom:14px">${intro}</p><div class="ml">
+      ${menuItem(`data-view="local-${view}"`, ICONS.device, 'Neste aparelho', 'Passem o celular a cada palpite', CHEVRON)}
+      ${menuItem(`data-view="online-${view}"`, ICONS.link, 'Em aparelhos diferentes', 'Cada um no seu, com código de sala', isOnline() && mode === view ? CHECKMARK : CHEVRON)}</div>`);
+  } else if (view.startsWith('local-')) {
+    showLocalSetup(view.slice(6));
+  } else if (view.startsWith('online-')) {
+    showOnlineSetup(view.slice(7));
+  }
+}
+
+/* =====================================================================
+   CONFIGURAÇÕES, TEMA E ACESSIBILIDADE
+   ===================================================================== */
+
+/** Aplica o tema escolhido no jogo. Usa um atributo próprio (data-mode) que vence o do visualizador. */
+function applyTheme(choice) {
+  const root = document.documentElement;
+  if (choice === 'light' || choice === 'dark') root.dataset.mode = choice;
+  else delete root.dataset.mode;
+  $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+}
+
+/** Liga as classes de acessibilidade no <html>. */
+function applyAccessibility() {
+  const data = document.documentElement.dataset;
+  const set = (key, on, value = '1') => { if (on) data[key] = value; else delete data[key]; };
+  set('cb', a11y.cb);
+  set('sym', a11y.sym);
+  set('motion', a11y.motion);
+  set('text', a11y.text === 'lg', 'lg');
+}
+
+const LOGO_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true">' + [
+  [2, 2, 'ok'], [9, 2, 'line'], [16, 2, 'line'], [2, 9, 'ok'], [9, 9, 'line'], [16, 9, 'mid'], [2, 16, 'ok'], [9, 16, 'ok'], [16, 16, 'ok'],
+].map(([x, y, color]) => `<rect x="${x}" y="${y}" width="6" height="6" rx="1.5" fill="var(--${color})"/>`).join('') + '</svg>';
+
+function showSettings() {
+  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto') };
+  const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
+  const draw = () => openModal(`<h2>Configurações</h2>
+    <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
+    <h2 class="sec">Acessibilidade</h2>
+    <h3>Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
+    <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
+    ${toggle(c, 'sym', 'Símbolos nas letras', 'Marca as letras certas e as de outra posição com um sinal, além da cor')}
+    <h3>Tamanho do texto</h3>${segmented(c, 'text', [['normal', 'Normal'], ['lg', 'Grande']])}
+    ${toggle(c, 'motion', 'Reduzir animações', 'Desliga giros, tremidas e transições')}
+    ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
+    ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
+    <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>
+    <h2 class="sec">Apoie o Letrada</h2>
+    ${hasDonationMethods()
+      ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
+      : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
+    <h2 class="sec">Sobre</h2>
+    <div class="about">${LOGO_SVG}<div><b>Letrada</b><div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div></div>
+    <p class="note">${CREDITS}</p>
+    <h2 class="sec">Dados</h2>
+    <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Apagar estatísticas</b><div class="sub">Zera os números de todos os modos</div></div><button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button></div>`, true);
+  draw();
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button || !applyFormClick(c, button.dataset)) return;
+    store.set('theme', c.theme);
+    applyTheme(c.theme);
+    const { theme, ...options } = c;
+    a11y = { ...options, cb: !!options.cb };
+    store.set('a11y', a11y);
+    applyAccessibility();
+    if (button.dataset.sw === 'vib' && c.vib) vibrate(40);
+    if (game) renderKeys();
+    draw();
+  };
+}
+
+/* =====================================================================
+   APOIO (DOAÇÕES)
+   Os dados ficam em config.js (DONATION). Sem dados, nada aparece além
+   do aviso "em breve" nas Configurações.
+   ===================================================================== */
+
+const donationLinks = () => DONATION.links.filter(link => link.url && /^https?:\/\//.test(link.url));
+const hasPix = () => !!DONATION.pix.key.trim();
+const hasDonationMethods = () => hasPix() || donationLinks().length > 0;
+
+/** Mostra o botão de coração no topo quando há alguma forma de apoio configurada. */
+function renderSupportButton() {
+  $('#bSupport').hidden = !hasDonationMethods();
+}
+
+/** Lembrete discreto no fim de partida, só quando há formas de apoio. */
+const supportNudge = () => (hasDonationMethods()
+  ? `<button class="nudge" data-donate>${svgIcon(ICONS.heart)}Curtiu? Apoie o Letrada</button>` : '');
+
+function showDonation() {
+  if (!hasDonationMethods()) return toast('Em breve');
+  const pixCode = hasPix() ? buildPixCode(DONATION.pix) : '';
+  const links = donationLinks().map(link =>
+    `<a class="btn link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}${svgIcon(ICONS.external)}</a>`).join('');
+  openModal(`<h2>Apoie o Letrada</h2>
+    <p>${escapeHtml(DONATION.message)}</p>
+    ${pixCode ? `<div class="pix">
+      <h3>Pix</h3>
+      <div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
+      <p class="sub">Aponte a câmera do app do banco ou use o código abaixo.</p>
+      <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button>
+      <div class="pixkey"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b><button class="ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div>
+    </div>` : ''}
+    ${links ? `<h3>${pixCode ? 'Outras formas' : 'Formas de apoio'}</h3><div class="links">${links}</div>` : ''}
+    <p class="foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>`);
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if ('copyPix' in button.dataset) copyText(pixCode, 'Código Pix copiado');
+    if ('copyKey' in button.dataset) copyText(DONATION.pix.key, 'Chave Pix copiada');
+  };
+  if (pixCode) drawPixQr(pixCode);
+}
+
+/** Desenha o QR Code do Pix em SVG. O gerador (js/vendor/qrcode.js) só carrega quando a janela abre. */
+function drawPixQr(code) {
+  const box = $('#pixQr');
+  const draw = () => {
+    if (!box.isConnected) return;
+    const qr = QRCodeEncoder.create(code), quiet = 2, size = qr.size + quiet * 2;
+    let path = '';
+    for (let r = 0; r < qr.size; r++) {
+      for (let c = 0; c < qr.size; c++) if (qr.isDark(r, c)) path += `M${c + quiet} ${r + quiet}h1v1h-1z`;
+    }
+    box.innerHTML = `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR Code do Pix"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+  };
+  if (window.QRCodeEncoder) return draw();
+  const script = document.createElement('script');
+  script.src = 'js/vendor/qrcode.js';
+  script.onload = draw;
+  script.onerror = () => box.remove();   // sem o gerador, fica só o copia e cola
+  document.head.append(script);
+}
+
+/**
+ * Monta o "Pix copia e cola" (BR Code estático, padrão EMV do Banco Central)
+ * a partir da chave, nome e cidade. Sem valor fixo: quem paga escolhe.
+ */
+function buildPixCode({ key, name, city }) {
+  const field = (id, value) => id + String(value.length).padStart(2, '0') + value;
+  const clean = (text, max) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .\-]/g, '').trim().slice(0, max) || 'NA';
+  const account = field('00', 'br.gov.bcb.pix') + field('01', key.trim());
+  const payload = field('00', '01')
+    + field('26', account)
+    + field('52', '0000')            // categoria do comerciante: não informada
+    + field('53', '986')             // moeda: real
+    + field('58', 'BR')
+    + field('59', clean(name, 25))
+    + field('60', clean(city, 15))
+    + field('62', field('05', '***'))
+    + '6304';
+  return payload + crc16(payload);
+}
+
+/** CRC16-CCITT (polinômio 0x1021, início 0xFFFF), exigido no fim do BR Code. */
+function crc16(text) {
+  let crc = 0xffff;
+  for (const byte of new TextEncoder().encode(text)) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}

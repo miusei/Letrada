@@ -1,0 +1,756 @@
+/**
+ * Letrada — regras e estado da partida.
+ *
+ * Aqui fica tudo o que decide o jogo: sorteio da palavra, avaliação dos
+ * palpites, linha em edição, dicas, rodadas do versus, relógios e
+ * estatísticas. O desenho da tela fica em interface.js e a conexão entre
+ * aparelhos em online.js.
+ *
+ * Depende de: util.js, config.js, dados.js
+ */
+
+/* =====================================================================
+   MODOS E FONTES DE PALAVRAS
+   ===================================================================== */
+
+/** De onde vêm as palavras de cada modo. `only` é o aviso quando o palpite não é do tema. */
+const WORD_SOURCES = {
+  classic: { name: 'Clássico', items: CLASSIC_FALLBACK, only: '' },
+  pokemon: { name: 'Pokémon', items: POKEMON, only: 'Só vale nome de Pokémon' },
+  food: { name: 'Comidas', items: FOOD, only: 'Só vale nome de comida' },
+  places: { name: 'Lugares', items: PLACES, only: 'Só vale nome de lugar' },
+};
+
+/** Há alguma forma de doação preenchida em config.js? */
+const donationConfigured = () => !!DONATION.pix.key.trim() || DONATION.links.some(l => (l.url || '').trim());
+
+/**
+ * O tema Pokémon fica disponível? Veja POKEMON_THEME em config.js.
+ * Desligado, ele some dos menus, mas a lista continua carregada para não
+ * quebrar partidas salvas nem salas online de quem ainda tem o tema.
+ */
+const POKEMON_ON = POKEMON_THEME === true || (POKEMON_THEME === 'auto' && !donationConfigured());
+WORD_SOURCES.pokemon.off = !POKEMON_ON;
+
+/**
+ * Modos de jogo. `theme` aparece no menu Temas, `lock` mostra "em breve",
+ * `hidden` não aparece em listas (coop e versus têm menu próprio),
+ * `off` é um tema desligado nas configurações (não aparece em lugar nenhum).
+ * `icon` é o conteúdo de um <svg viewBox="0 0 24 24">.
+ */
+const MODES = [
+  { id: 'classic', name: 'Clássico' },
+  { id: 'daily', name: 'Palavra do dia', short: 'Do dia' },
+  { id: 'pokemon', name: 'Pokémon', theme: true, off: !POKEMON_ON, desc: 'Os 151 da 1ª geração', icon: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>' },
+  { id: 'food', name: 'Comidas', theme: true, desc: 'Frutas, pratos, doces e bebidas', icon: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>' },
+  { id: 'places', name: 'Lugares', theme: true, desc: 'Países, capitais, estados e cidades', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"/>' },
+  { id: 'names', name: 'Nomes', theme: true, lock: true, desc: 'Nomes de pessoas', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
+  { id: 'soon', name: 'Em breve', theme: true, lock: true, desc: 'Novos temas a caminho', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
+  { id: 'coop', name: 'Jogar junto', hidden: true },
+  { id: 'versus', name: 'Versus', hidden: true },
+];
+
+const modeName = id => MODES.find(m => m.id === id).name;
+const isSoloMode = id => id !== 'coop' && id !== 'versus';
+
+/* =====================================================================
+   PALAVRA DO DIA
+   A palavra sai de uma lista fixa e já embaralhada (campo "diarias" do
+   palavras.json, revisada à mão), andando uma posição por dia. Como depende
+   só da data, todos os aparelhos chegam à mesma palavra, sem servidor.
+   O progresso do dia fica salvo à parte ('daily'), para não se perder
+   quando a pessoa troca de modo e volta.
+   ===================================================================== */
+
+const DAY_MS = 86400000;
+
+/** Número da Palavra do dia de hoje (nº 1 = DAILY.start), pela data do aparelho. */
+function todayNumber(now = new Date()) {
+  const [y, m, d] = DAILY.start;
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.floor((today - Date.UTC(y, m - 1, d)) / DAY_MS) + 1;
+}
+
+/** Segundos até a meia-noite (quando chega a próxima palavra). */
+function secondsToNextDay(now = new Date()) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return Math.max(0, Math.ceil((midnight - now) / 1000));
+}
+
+/** Palavras do dia, na ordem em que saem (campo "diarias" do palavras.json). */
+let dailyWords = null;
+
+/** A palavra do dia `day` (o ciclo recomeça depois que a lista acaba). */
+const dailyAnswer = day => dailyWords[((day - 1) % dailyWords.length + dailyWords.length) % dailyWords.length];
+
+/** A Palavra do dia só funciona com a lista completa, para ser igual em todos os aparelhos. */
+const dailyAvailable = () => !!(fullDictionary && dailyWords && dailyWords.length);
+
+/** Já terminou a Palavra do dia de hoje? */
+function dailyDoneToday() {
+  const saved = store.get('daily', null);
+  return !!(saved && saved.day === todayNumber() && saved.over);
+}
+
+/** Abre a Palavra do dia: retoma a de hoje, se já começou, ou cria a nova. */
+function newDailyGame() {
+  const day = todayNumber(), saved = store.get('daily', null);
+  if (saved && saved.day === day && saved.ans && 'tm' in saved) {
+    game = { ...saved, anim: -1, used: -1 };
+  } else {
+    const answer = dailyAnswer(day);
+    game = createGame({ mode: 'daily', src: 'classic', len: DAILY.letters, rows: DAILY.attempts, maxH: 0 });
+    game.ans = answer;
+    game.day = day;
+  }
+  afterStateChange();
+}
+
+/** Passou da meia-noite com o jogo aberto: troca para a palavra nova se a de ontem acabou ou nem começou. */
+function checkDailyRollover() {
+  if (!game || game.mode !== 'daily' || game.day === todayNumber() || animating || isModalOpen()) return;
+  if (game.over || !game.g.length) { newDailyGame(); toast('Nova Palavra do dia'); }
+}
+
+/* =====================================================================
+   PREFERÊNCIAS SALVAS
+   ===================================================================== */
+
+let mode = store.get('mode', 'classic');
+if (!MODES.some(m => m.id === mode && !m.lock && !m.off)) mode = 'classic';
+
+/** Tamanho de palavra escolhido em cada modo solo ('auto' = qualquer). */
+let lengthPref = { classic: 5, pokemon: 'auto', food: 'auto', places: 'auto', ...store.get('lens', {}) };
+
+/** Regras do Personalizar no solo. */
+let soloRules = { custom: false, timer: 'off', tGame: 180, tMove: 30, att: 0, max: DEFAULT_MAX_HINTS, ...store.get('solo', {}) };
+
+/** Regras do coop (mesmo aparelho ou online). */
+let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
+
+/** Regras do versus. */
+let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
+for (const rules of [coopRules, versusRules]) {      // fonte salva que não existe mais ou foi desligada
+  if (!WORD_SOURCES[rules.src] || WORD_SOURCES[rules.src].off) { rules.src = 'classic'; if (rules.len === 'auto') rules.len = 5; }
+}
+
+/** Opções de acessibilidade. */
+let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false, vib: true, ...store.get('a11y', {}) };
+
+/* =====================================================================
+   ESTADO DA PARTIDA
+   O objeto `game` é salvo no navegador e enviado ao outro aparelho no
+   online, por isso os campos têm nomes curtos e estáveis:
+
+   mode, src     modo e fonte de palavras        L, rows  letras e linhas
+   ans           resposta {w: com acento, n: normalizada, ctx: dica do tema}
+   g, e, who     palpites, avaliações ('c' certa, 'p' outra posição,
+                 'a' ausente) e índice de quem jogou cada linha
+   cur, pos      letras da linha em edição (espaço = vazia) e casa selecionada
+   blocked       linhas perdidas (dica ou tempo da jogada)
+   hints, maxH   dicas usadas e limite      rev, elim, ctx  efeitos das dicas
+   over, won, reason   fim de jogo ('time' se acabou o relógio)
+   log           pistas exibidas sob o tabuleiro
+   anim, used    linha animando agora e linha recém-perdida (só visual)
+   coop          {type: 'local'|'online', names, turn, room} em multijogador
+   vs            placar e regras do versus
+   tm            relógio: {kind: 'game'|'move'|'vs'|'dm', …}
+   custom        partida com regras personalizadas (não entra nas estatísticas)
+   ===================================================================== */
+
+let game = null;
+/** Verdadeiro enquanto as peças giram após um palpite; bloqueia novas ações. */
+let animating = false;
+
+const availableRows = () => game.rows - game.blocked;
+const currentTurn = () => (game.coop ? game.coop.turn : 0);
+const playerName = i => (game.coop && game.coop.names[i]) || `Jogador ${i + 1}`;
+const timeMultiplier = () => (a11y.extra ? EXTRA_TIME_FACTOR : 1);
+
+/** Vibra o celular, se a opção estiver ligada e o aparelho permitir. */
+function vibrate(pattern) {
+  if (!a11y.vib) return;
+  try { navigator.vibrate && navigator.vibrate(pattern); } catch (e) { /* sem suporte */ }
+}
+
+/* =====================================================================
+   CRIAÇÃO DE PARTIDAS
+   ===================================================================== */
+
+/** Sorteia a palavra e monta uma partida nova a partir das opções. */
+function createGame(options) {
+  const items = WORD_SOURCES[options.src].items;
+  let pool = options.len === 'auto' ? items : items.filter(x => x.n.length === options.len);
+  if (!pool.length) pool = items;
+  const answer = randomItem(pool), L = answer.n.length;
+  return {
+    mode: options.mode, src: options.src, L, rows: options.rows || ATTEMPTS_BY_LENGTH[L], ans: answer,
+    g: [], e: [], who: [], cur: '', pos: 0, blocked: 0, hints: 0, maxH: options.maxH,
+    rev: {}, elim: [], ctx: false, over: false, won: false, reason: '', log: [], anim: -1, used: -1,
+    coop: options.coop || null, vs: options.vs || null, tm: options.timer ? options.timer(L) : null, custom: !!options.custom,
+  };
+}
+
+/* Fábricas de relógio: recebem o tamanho da palavra e devolvem o estado inicial. */
+const gameTimer = seconds => () => { const s = Math.round(seconds * timeMultiplier()); return { kind: 'game', game: s, total: s }; };
+const moveTimer = seconds => () => { const s = Math.round(seconds * timeMultiplier()); return { kind: 'move', limit: s, mleft: s }; };
+
+function versusTimer(rules, L) {
+  if (rules.dm) {
+    const bank = rules.custom ? rules.bank : DEFAULT_TIMES.deathmatchBank(L);
+    const move = rules.custom ? rules.dmMove : DEFAULT_TIMES.deathmatchMove(L);
+    return { kind: 'dm', limit: move, mleft: move, bank: [bank, bank], full: bank, bonus: rules.custom ? rules.bonus : DEATHMATCH_BONUS };
+  }
+  const move = rules.custom ? rules.tMove : DEFAULT_TIMES.versusMove(L);
+  return { kind: 'vs', limit: move, mleft: move };
+}
+
+/**
+ * Começa uma partida nova no modo indicado.
+ * @param {string} modeId
+ * @param {object} [players] jogadores do coop/versus ({type, names, turn, room}); sem ele, reaproveita os atuais.
+ */
+function newGame(modeId = mode, players) {
+  if (!isSoloMode(modeId) && isGuest() && !players) return sendMessage({ t: 'new' });
+  if (modeId === 'daily') return newDailyGame();
+  if (modeId === 'versus') return startMatch(players || game.coop);
+
+  let options;
+  if (modeId === 'coop') {
+    const r = coopRules;
+    options = {
+      mode: modeId, src: r.src, len: r.len, maxH: r.custom ? r.max : DEFAULT_MAX_HINTS, custom: r.custom,
+      coop: players || { ...game.coop, turn: 0 },
+      timer: r.custom && r.timer === 'game' ? gameTimer(r.tGame) : null,
+    };
+  } else {
+    const r = soloRules;
+    options = {
+      mode: modeId, src: modeId, len: lengthPref[modeId], rows: r.custom && r.att ? r.att : 0,
+      maxH: r.custom ? r.max : DEFAULT_MAX_HINTS, custom: r.custom,
+      timer: !r.custom ? null : r.timer === 'game' ? gameTimer(r.tGame) : r.timer === 'move' ? moveTimer(r.tMove) : null,
+    };
+  }
+  game = createGame(options);
+  afterStateChange();
+}
+
+/** Começa uma disputa de versus do zero (placar zerado). */
+function startMatch(players) {
+  startRound({ cfg: { ...versusRules }, score: [0, 0], wins: [0, 0], round: 1, starter: 0, matchOver: false, champ: -1 }, players);
+}
+
+/** Começa uma rodada do versus mantendo o placar. */
+function startRound(match, players) {
+  const rules = match.cfg;
+  game = createGame({
+    mode: 'versus', src: rules.src, len: rules.len, maxH: 2,
+    coop: { ...players, turn: match.starter },
+    vs: { ...match, rp: [0, 0], hb: [0, 0], roundOver: false, last: null },
+    timer: L => versusTimer(rules, L),
+  });
+  afterStateChange();
+}
+
+function nextRound() {
+  if (isGuest()) return sendMessage({ t: 'next' });
+  const v = game.vs;
+  startRound({ ...v, round: v.round + 1, starter: v.starter ^ 1 }, game.coop);
+}
+
+/** Depois de trocar a partida inteira: libera ações, salva, redesenha e avisa o outro aparelho. */
+function afterStateChange() {
+  animating = false;
+  saveGame();
+  render();
+  syncState();
+}
+
+/** Salva a partida no navegador (a online não, porque depende da conexão). */
+function saveGame() {
+  if (game && !isOnline()) store.set('game', game);
+  if (game && game.mode === 'daily') store.set('daily', game);
+}
+
+/* =====================================================================
+   AVALIAÇÃO
+   ===================================================================== */
+
+/** Compara o palpite com a resposta, tratando letras repetidas como no Wordle. */
+function evaluate(guess, answer) {
+  const result = Array(answer.length).fill('a'), remaining = {};
+  [...answer].forEach((ch, i) => {
+    if (guess[i] === ch) result[i] = 'c';
+    else remaining[ch] = (remaining[ch] || 0) + 1;
+  });
+  [...guess].forEach((ch, i) => {
+    if (result[i] !== 'c' && remaining[ch]) { result[i] = 'p'; remaining[ch]--; }
+  });
+  return result;
+}
+
+/** Cor de cada tecla do teclado, considerando palpites e dicas. */
+function keyboardStates() {
+  const states = {}, rank = { a: 1, p: 2, c: 3 };
+  const put = (ch, s) => { if (!states[ch] || rank[s] > rank[states[ch]]) states[ch] = s; };
+  game.g.forEach((guess, r) => [...guess].forEach((ch, i) => put(ch, game.e[r][i])));
+  Object.values(game.rev).forEach(ch => put(ch, 'c'));
+  game.elim.forEach(ch => put(ch, 'a'));
+  return states;
+}
+
+/** Posições já descobertas (verdes ou reveladas por dica). */
+function knownPositions() {
+  const known = new Set();
+  game.e.forEach(row => row.forEach((s, i) => s === 'c' && known.add(i)));
+  Object.keys(game.rev).forEach(i => known.add(+i));
+  return known;
+}
+
+/** Pontos de um palpite no versus: só verdes em posições novas e amarelas de letras ainda não vistas. */
+function versusPoints(guess, result) {
+  const greens = knownPositions(), seenLetters = new Set(), scored = new Set();
+  game.e.forEach((row, r) => row.forEach((s, i) => { if (s !== 'a') seenLetters.add(game.g[r][i]); }));
+  Object.values(game.rev).forEach(ch => seenLetters.add(ch));
+  let points = 0;
+  result.forEach((s, i) => { if (s === 'c' && !greens.has(i)) { points += VERSUS_POINTS.green; scored.add(guess[i]); } });
+  result.forEach((s, i) => {
+    const ch = guess[i];
+    if (s === 'p' && !seenLetters.has(ch) && !scored.has(ch)) { points += VERSUS_POINTS.yellow; scored.add(ch); }
+  });
+  return points;
+}
+
+/* =====================================================================
+   PALPITES ACEITOS E DADOS EXTERNOS
+   ===================================================================== */
+
+/** Banco completo do Clássico (palavras.json). Enquanto não carrega, vale FALLBACK_ACCEPTED. */
+let fullDictionary = null;
+
+function isAcceptedGuess(src, word) {
+  if (src === 'classic') return (fullDictionary || FALLBACK_ACCEPTED).has(word);
+  return WORD_SOURCES[src].items.some(x => x.n === word);
+}
+
+/** Carrega palavras.json e pokemon.json, se existirem ao lado do jogo. Falhas são silenciosas. */
+async function loadExternalData() {
+  try {
+    const response = await fetch('palavras.json');
+    if (!response.ok) throw new Error(response.status);
+    const data = await response.json();
+    const accepted = new Set();
+    // cada tamanho vem como uma sequência sem separador: "CASAGATO…" com blocos de L letras
+    for (const [length, packed] of Object.entries(data.aceitas)) {
+      const L = +length;
+      for (let i = 0; i < packed.length; i += L) accepted.add(packed.slice(i, i + L));
+    }
+    // respostas com "*" no fim são plurais (marcadas para um futuro modo só de plurais)
+    const answers = uniquePlayable(data.respostas.split(' ').map(word => {
+      const plural = word.endsWith('*');
+      const w = word.replace('*', '');
+      return { w, n: normalizeWord(w), pl: plural };
+    }));
+    if (accepted.size > 1000 && answers.length > 500) {
+      answers.forEach(x => accepted.add(x.n));
+      fullDictionary = accepted;
+      WORD_SOURCES.classic.items = answers;
+      if (data.diarias) {
+        dailyWords = data.diarias.split(' ').map(w => ({ w, n: normalizeWord(w) })).filter(x => x.n.length === DAILY.letters);
+      }
+    }
+  } catch (e) { /* sem o arquivo: usa as listas embutidas */ }
+
+  try {
+    const response = await fetch('pokemon.json');
+    if (!response.ok) throw new Error(response.status);
+    const data = await response.json();
+    const list = uniquePlayable(data.map(p => ({
+      w: p.nome, n: normalizeWord(p.nome),
+      ctx: `Pokédex nº ${p.id} · ${p.geracao}ª geração · Tipo ${p.tipos.join(' e ')}`,
+    })));
+    if (data.length > 151 && list.length > 100) {
+      WORD_SOURCES.pokemon.items = list;
+      MODES.find(m => m.id === 'pokemon').desc = `${list.length} Pokémon, da 1ª à ${Math.max(...data.map(p => p.geracao))}ª geração`;
+    }
+  } catch (e) { /* sem o arquivo: usa a 1ª geração embutida */ }
+}
+
+/* =====================================================================
+   LINHA EM EDIÇÃO
+   game.cur guarda as letras (espaço = casa vazia) e game.pos a casa selecionada.
+   ===================================================================== */
+
+/** No online só quem está na vez joga; no mesmo aparelho todos jogam. */
+function isMyTurn(fromRemote) {
+  if (!isOnline()) return true;
+  return fromRemote ? game.coop.turn === 1 : game.coop.turn === myIndex;
+}
+
+const warnNotYourTurn = () => toast(`Vez de ${playerName(game.coop.turn)}`);
+
+function currentCells() {
+  const cells = [...(game.cur || '')].slice(0, game.L);
+  while (cells.length < game.L) cells.push(' ');
+  return cells;
+}
+const setCurrentCells = cells => { game.cur = cells.join('').replace(/\s+$/, ''); };
+const cursorIndex = () => Math.min(Math.max(game.pos | 0, 0), game.L - 1);
+const rowIsFull = () => currentCells().every(ch => ch !== ' ');
+
+/** Pode mexer na linha agora? Avisa o motivo quando não pode. */
+function canEditRow() {
+  if (isReconnecting()) { toast('Reconectando…'); return false; }
+  if (animating || game.over) return false;
+  if (!isMyTurn()) { warnNotYourTurn(); return false; }
+  return true;
+}
+
+/** Depois de editar a linha: redesenha e mostra a digitação ao outro jogador. */
+function afterRowEdit() {
+  renderBoard();
+  sendTyping();
+}
+
+/** Escreve uma letra na casa selecionada e avança para a próxima casa vazia. */
+function typeLetter(letter) {
+  if (!canEditRow()) return;
+  const cells = currentCells(), at = cursorIndex();
+  cells[at] = letter;
+  setCurrentCells(cells);
+  let next = cells.findIndex((ch, i) => i > at && ch === ' ');   // próxima vazia à direita
+  if (next < 0) next = cells.indexOf(' ');                        // senão, a primeira vazia
+  if (next < 0) next = Math.min(at + 1, game.L - 1);              // linha cheia: avança uma casa
+  game.pos = next;
+  afterRowEdit();
+}
+
+/** Apaga a casa selecionada; se ela já estiver vazia, volta uma casa e apaga. */
+function eraseLetter() {
+  if (!canEditRow()) return;
+  const cells = currentCells();
+  let at = cursorIndex();
+  if (cells[at] === ' ' && at > 0) at--;
+  cells[at] = ' ';
+  setCurrentCells(cells);
+  game.pos = at;
+  afterRowEdit();
+}
+
+/** Apaga a casa selecionada sem mover a seleção (tecla Delete). */
+function clearSelectedCell() {
+  if (!canEditRow()) return;
+  const cells = currentCells();
+  cells[cursorIndex()] = ' ';
+  setCurrentCells(cells);
+  afterRowEdit();
+}
+
+function moveCursor(delta) {
+  if (!canEditRow()) return;
+  game.pos = Math.min(Math.max(cursorIndex() + delta, 0), game.L - 1);
+  afterRowEdit();
+}
+
+/** Toque numa casa da linha atual: seleciona; se tiver letra, apaga. */
+function selectCell(index) {
+  if (!canEditRow()) return;
+  const cells = currentCells();
+  if (cells[index] !== ' ') { cells[index] = ' '; setCurrentCells(cells); }
+  game.pos = index;
+  afterRowEdit();
+}
+
+/* =====================================================================
+   ENVIO DO PALPITE
+   ===================================================================== */
+
+/** Recusa o palpite: avisa e treme a linha (ou devolve o erro ao outro aparelho). */
+function rejectGuess(message, fromRemote) {
+  if (fromRemote) return sendMessage({ t: 'err', msg: message });
+  toast(message);
+  vibrate([40, 40, 40]);
+  const row = $('#board').children[game.g.length];
+  if (row) { row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); }
+}
+
+/** Tempo das peças girando antes de mostrar o resultado. */
+const flipDuration = () => game.L * 220 + 520;
+
+/**
+ * Envia o palpite da linha atual.
+ * @param {boolean} [fromRemote] palpite enviado pelo convidado (quem decide é o anfitrião).
+ */
+function submitGuess(fromRemote) {
+  if (isReconnecting() && !fromRemote) return toast('Reconectando…');
+  if (animating || game.over) return;
+  if (!isMyTurn(fromRemote)) return fromRemote ? null : warnNotYourTurn();
+  if (!rowIsFull()) return rejectGuess(fromRemote ? 'Faltam letras' : `Preencha as ${game.L} letras`, fromRemote);
+  if (!isAcceptedGuess(game.src, game.cur)) {
+    return rejectGuess(game.src === 'classic' ? 'Palavra fora da lista' : WORD_SOURCES[game.src].only, fromRemote);
+  }
+  if (isGuest()) {
+    animating = true;
+    sendMessage({ t: 'submit', cur: game.cur });
+    setTimeout(() => { animating = false; }, 4000); // destrava se a resposta do anfitrião não vier
+    return;
+  }
+
+  const result = evaluate(game.cur, game.ans.n), player = currentTurn();
+  const points = game.vs ? versusPoints(game.cur, result) : 0;
+  const solved = result.every(s => s === 'c');
+  game.g.push(game.cur); game.e.push(result); game.who.push(player);
+  game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
+  if (game.vs) {
+    game.vs.rp[player] += points;
+    if (points && game.vs.cfg.fmt === 'points') announce(`+${points} para ${playerName(player)}`);
+  }
+  if (solved) { game.over = true; game.won = true; }
+  else if (game.g.length >= availableRows()) game.over = true;
+
+  animating = true;
+  renderBoard();
+  syncState();
+  setTimeout(() => afterGuessRevealed(player, solved), flipDuration());
+}
+
+/** Depois que as peças giram: passa a vez, reinicia o relógio da jogada e trata o fim. */
+function afterGuessRevealed(player, solved) {
+  animating = false;
+  game.anim = -1;
+  if (game.vs && game.over) return endRound(solved ? player : -1, solved ? 'solve' : 'rows');
+  if (game.coop && !game.over) {
+    if (game.tm && game.tm.kind === 'dm') game.tm.bank[player] += game.tm.bonus;
+    game.coop.turn ^= 1;
+    if (isHost() && game.coop.turn === myIndex) vibrate([30, 50, 30]);
+  }
+  if (game.tm && game.tm.limit) game.tm.mleft = game.tm.limit;
+  renderBoard(); renderBar(); renderKeys(); renderHints();
+  if (game.over) finishGame();
+  saveGame();
+  syncState();
+}
+
+/* =====================================================================
+   FIM DE PARTIDA E DE RODADA
+   ===================================================================== */
+
+/**
+ * Encerra a rodada do versus e atualiza o placar.
+ * @param {number} winner índice do vencedor ou -1 se ninguém levou
+ * @param {'solve'|'rows'|'bank'} reason
+ */
+function endRound(winner, reason) {
+  const v = game.vs;
+  game.over = true; game.cur = ''; game.won = reason === 'solve'; v.roundOver = true;
+  if (winner >= 0) { v.rp[winner] += VERSUS_POINTS.solve; v.wins[winner]++; }
+  v.score = v.score.map((s, i) => s + v.rp[i]);
+  v.last = { w: winner, reason, rp: [...v.rp] };
+  if (v.cfg.fmt === 'best') {
+    if (winner >= 0 && v.wins[winner] >= Math.ceil(v.cfg.best / 2)) { v.matchOver = true; v.champ = winner; }
+  } else {
+    const [a, b] = v.score;
+    if (Math.max(a, b) >= v.cfg.target && a !== b) { v.matchOver = true; v.champ = a > b ? 0 : 1; }
+  }
+  render(); saveGame(); syncState();
+  finishGame();
+}
+
+/** Acabou o tempo da partida inteira (solo/coop). */
+function endByTimeout() {
+  game.over = true; game.won = false; game.reason = 'time'; game.cur = '';
+  render(); saveGame(); syncState();
+  finishGame();
+}
+
+/** Acabou o tempo da jogada. */
+function onMoveTimeout() {
+  const t = game.tm;
+  game.cur = '';
+  if (t.kind === 'move') {   // solo: perde a tentativa
+    game.blocked++;
+    game.log.push('Jogada sem palpite: −1 tentativa');
+    t.mleft = t.limit;
+    if (game.g.length >= availableRows()) return endByTimeout();
+    toast('Tempo da jogada esgotado');
+    render(); saveGame();
+    return;
+  }
+  const player = game.coop.turn;   // versus: perde a vez (no deathmatch também perde tempo do banco)
+  if (t.kind === 'dm') {
+    t.bank[player] -= DEATHMATCH_PENALTY;
+    if (t.bank[player] <= 0) { t.bank[player] = 0; return endRound(1 - player, 'bank'); }
+  }
+  announce(`Tempo esgotado · vez de ${playerName(1 - player)}`);
+  if (isOnline() && game.coop.turn !== myIndex) vibrate([30, 50, 30]);
+  game.coop.turn ^= 1;
+  t.mleft = t.limit;
+  render(); saveGame(); syncState();
+}
+
+/** Efeitos de fim: vibração, comemoração, estatísticas e janela de resultado. */
+function finishGame() {
+  vibrate(game.won ? [30, 60, 30, 60, 120] : 250);
+  if (game.won) {
+    $('#board').children[game.g.length - 1]?.classList.add('win');
+    if (!game.vs) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
+  }
+  if (game.reason === 'time') toast('Tempo esgotado');
+  const delay = game.won ? 900 : 500;
+  if (game.vs) return setTimeout(showRoundEnd, delay);
+  recordStats();
+  if (game.mode === 'daily') { saveGame(); renderModes(); }   // tira o aviso de "ainda não jogou hoje"
+  setTimeout(showGameEnd, delay);
+}
+
+/* =====================================================================
+   RELÓGIO
+   Um único intervalo atualiza todos os tipos de tempo. Pausa durante as
+   animações, com janela aberta (fora do online) e durante reconexões.
+   O convidado só mostra o tempo; quem decide quando acaba é o anfitrião.
+   ===================================================================== */
+
+let lastTick = performance.now(), lastClockSync = 0;
+
+function tickClock() {
+  const now = performance.now(), elapsed = (now - lastTick) / 1000;
+  lastTick = now;
+  updateCountdowns();
+  checkDailyRollover();
+  if (!game || !game.tm || game.over || animating) return;
+  if (!isOnline() && isModalOpen()) return;
+  if (isReconnecting()) return;
+
+  const t = game.tm;
+  if (t.kind === 'game') t.game -= elapsed;
+  else {
+    t.mleft -= elapsed;
+    if (t.kind === 'dm') t.bank[game.coop.turn] -= elapsed;
+  }
+
+  if (!isGuest()) {
+    if (t.kind === 'game' && t.game <= 0) { t.game = 0; endByTimeout(); }
+    else if (t.kind === 'dm' && t.bank[game.coop.turn] <= 0) { t.bank[game.coop.turn] = 0; endRound(1 - game.coop.turn, 'bank'); }
+    else if (t.kind !== 'game' && t.mleft <= 0) onMoveTimeout();
+    if (isHost() && now - lastClockSync > 4000) { lastClockSync = now; syncState(); } // corrige a diferença no convidado
+  }
+
+  const left = t.kind === 'game' ? t.game : t.mleft;
+  if (left <= 5 && left > 0 && !t.warned && isMyTurn()) { t.warned = 1; vibrate(80); }
+  else if (left > 5) t.warned = 0;
+  renderTimer();
+}
+
+/* =====================================================================
+   DICAS
+   ===================================================================== */
+
+/** Motivo para não poder usar dica agora ('' = pode). */
+function hintBlockReason(fromRemote) {
+  if (game.over) return 'Rodada encerrada';
+  if (!isMyTurn(fromRemote)) return `Vez de ${playerName(game.coop.turn)}`;
+  if (game.vs) {
+    if (game.vs.hb[currentTurn()] >= 1) return 'Cada jogador tem 1 dica por rodada';
+    if (game.vs.cfg.fmt === 'points') return ''; // no versus por pontos a dica custa pontos, não tentativa
+  } else {
+    if (!game.maxH) return 'Dicas desligadas neste modo';
+    if (game.hints >= game.maxH) return `Limite de ${game.maxH} dicas por partida`;
+  }
+  if (game.g.length >= availableRows() - 1) return 'Não sobra tentativa para pagar a dica';
+  return '';
+}
+
+/**
+ * Usa uma dica.
+ * @param {'letter'|'elim'|'ctx'} kind revelar letra, eliminar letras ou dica do tema
+ * @param {boolean} [fromRemote] pedida pelo convidado
+ */
+function useHint(kind, fromRemote) {
+  if (animating) return;
+  const reply = message => (fromRemote ? sendMessage({ t: 'err', msg: message }) : toast(message));
+  const blocked = hintBlockReason(fromRemote);
+  if (blocked) return reply(blocked);
+  if (isGuest()) return sendMessage({ t: 'hint', kind });
+
+  const letters = displayLetters(game.ans.w), player = currentTurn();
+  const prefix = game.vs ? `${playerName(player)}: ` : '';
+  if (kind === 'letter') {
+    const known = knownPositions();
+    const options = [...Array(game.L).keys()].filter(i => !known.has(i));
+    if (!options.length) return reply('Todas as posições já são conhecidas');
+    const i = randomItem(options);
+    game.rev[i] = game.ans.n[i];
+    game.log.push(`${prefix}${i + 1}ª letra: ${letters[i]}`);
+  } else if (kind === 'elim') {
+    const states = keyboardStates();
+    const options = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(ch => !game.ans.n.includes(ch) && states[ch] !== 'a');
+    if (!options.length) return reply('Não há mais letras para eliminar');
+    const removed = options.sort(() => Math.random() - 0.5).slice(0, 3);
+    game.elim.push(...removed);
+    game.log.push(`${prefix ? prefix + 'sem' : 'Sem'} ${removed.join(', ')}`);
+  } else {
+    if (!game.ans.ctx) return reply('Sem dica de tema no Clássico');
+    if (game.ctx) return reply('Dica do tema já usada');
+    game.ctx = true;
+    game.log.push(prefix + game.ans.ctx);
+  }
+
+  game.hints++;
+  vibrate(20);
+  if (game.vs) {
+    game.vs.hb[player]++;
+    if (game.vs.cfg.fmt === 'points') {
+      game.vs.rp[player] += VERSUS_POINTS.hint;
+      announce(`${VERSUS_POINTS.hint} para ${playerName(player)}`);
+      render(); syncState(); saveGame();
+      return;
+    }
+  }
+  game.blocked++;                          // a dica custa uma tentativa
+  game.used = game.rows - game.blocked;    // marca a linha para animar
+  render(); syncState();
+  game.used = -1;
+  saveGame();
+}
+
+/* =====================================================================
+   ESTATÍSTICAS (só partidas solo com regras padrão)
+   ===================================================================== */
+
+const emptyStats = () => ({ played: 0, wins: 0, streak: 0, best: 0, dist: {} });
+
+function recordStats() {
+  if (game.coop || game.vs || game.custom) return;
+  const all = store.get('stats', {}), s = all[game.mode] || emptyStats();
+  if (game.mode === 'daily') {
+    if (s.last === game.day) return;                         // cada dia conta uma vez só
+    if (s.last !== game.day - 1) s.streak = 0;               // pulou um dia: a sequência recomeça
+    s.last = game.day;
+  }
+  s.played++;
+  if (game.won) {
+    s.wins++; s.streak++; s.best = Math.max(s.best, s.streak);
+    s.dist[game.g.length] = (s.dist[game.g.length] || 0) + 1;
+  } else {
+    s.streak = 0;
+  }
+  all[game.mode] = s;
+  store.set('stats', all);
+}
+
+/* =====================================================================
+   TROCA DE MODO
+   ===================================================================== */
+
+function setMode(modeId) {
+  const target = MODES.find(m => m.id === modeId);
+  if (!target || target.off) return;
+  if (target.lock) return toast(modeId === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
+  if (modeId === 'daily' && !dailyAvailable()) return toast('A Palavra do dia precisa da lista de palavras. Verifique a conexão e tente de novo');
+  if (isOnline()) leaveOnline();
+  mode = modeId;
+  store.set('mode', modeId);
+  game = null;
+  newGame(modeId);
+  if (modeId !== 'classic') toast(`Modo ${modeName(modeId)}`);
+}

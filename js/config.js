@@ -1,0 +1,88 @@
+/**
+ * Letrada — configurações que você pode editar sem mexer no resto do código.
+ */
+
+/* =====================================================================
+   DOAÇÕES
+   Preencha os campos abaixo e a área "Apoiar" aparece sozinha no jogo
+   (botão de coração no topo e seção nas Configurações).
+   Campos vazios ficam escondidos. Com tudo vazio, o jogo mostra
+   "em breve" no lugar das formas de pagamento.
+   ===================================================================== */
+const DONATION = {
+  /* Texto que aparece no topo da janela de apoio. */
+  message: 'O Letrada é gratuito e sem anúncios. Se você curte o jogo, pode ajudar a mantê-lo e a criar novos modos.',
+
+  /* Pix. O jogo gera sozinho o QR Code e o "Pix copia e cola" a partir destes dados.
+     key:  sua chave Pix (e-mail, telefone com +55, CPF/CNPJ só números, ou chave aleatória)
+     name: nome de quem recebe, como está no banco (até 25 letras, sem acento é mais seguro)
+     city: cidade de quem recebe (até 15 letras) */
+  pix: {
+    key: '',
+    name: '',
+    city: '',
+  },
+
+  /* Outras formas de apoio. Cada item vira um botão que abre o link.
+     Deixe a url vazia para esconder o botão. */
+  links: [
+    { label: 'PayPal', url: '' },
+    { label: 'Ko-fi', url: '' },
+    { label: 'Apoia.se', url: '' },
+    { label: 'Livepix', url: '' },
+  ],
+};
+
+/* =====================================================================
+   TEMA POKÉMON
+   Pokémon é marca da Nintendo. Num jogo de fã gratuito o risco é baixo,
+   mas pedir dinheiro (doações, anúncios) junto com o tema é o que
+   costuma motivar pedidos de remoção.
+     'auto' → o tema aparece só enquanto não houver doação configurada
+     true   → sempre aparece (por sua conta e risco)
+     false  → nunca aparece
+   Se um dia colocar anúncios, deixe false.
+   ===================================================================== */
+const POKEMON_THEME = false;
+
+/* =====================================================================
+   PALAVRA DO DIA
+   Todo mundo recebe a mesma palavra no mesmo dia, sem servidor: o jogo
+   pega a palavra da lista "diarias" do palavras.json na posição do dia
+   (nº 1 = data de início). A lista tem 1.103 palavras (uns 3 anos).
+   ATENÇÃO: depois de divulgar, não mude a data de início nem a ordem da
+   lista, senão as palavras dos dias mudam. Para aumentar, acrescente no fim.
+   ===================================================================== */
+const DAILY = {
+  start: [2026, 12, 9],   // dia da Palavra do dia nº 1 (ano, mês, dia)
+  letters: 5,
+  attempts: 6,
+};
+
+/* =====================================================================
+   REGRAS DO JOGO
+   ===================================================================== */
+
+/** Tentativas por tamanho de palavra (regra padrão). */
+const ATTEMPTS_BY_LENGTH = { 4: 6, 5: 6, 6: 7, 7: 7, 8: 8 };
+
+/** Dicas por partida no solo e no coop (regra padrão). */
+const DEFAULT_MAX_HINTS = 2;
+
+/** Tempos padrão, em segundos. Crescem com o tamanho da palavra. */
+const DEFAULT_TIMES = {
+  game: L => (L <= 5 ? 180 : L <= 7 ? 240 : 300),           // solo/coop: partida inteira
+  versusMove: L => (L <= 5 ? 30 : L <= 7 ? 40 : 45),        // versus: por jogada
+  deathmatchBank: L => (L <= 5 ? 90 : L <= 7 ? 120 : 150),  // deathmatch: banco de cada jogador
+  deathmatchMove: L => (L <= 5 ? 20 : L <= 7 ? 25 : 30),    // deathmatch: por jogada
+};
+
+/** Pontuação do versus. Só pontua o que é novo no tabuleiro. */
+const VERSUS_POINTS = { green: 2, yellow: 1, solve: 5, hint: -2 };
+
+/** Deathmatch: segundos tirados do banco ao estourar a jogada e devolvidos a cada palpite. */
+const DEATHMATCH_PENALTY = 10;
+const DEATHMATCH_BONUS = 3;
+
+/** Multiplicador da opção de acessibilidade "Tempo extra" (só solo e coop). */
+const EXTRA_TIME_FACTOR = 1.5;

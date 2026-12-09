@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="author" content="Raphael V. (Myusei)">
+<meta name="theme-color" content="#2f9d6a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/letrada-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Letrada">
+<title>Letrada</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjExMiIgZmlsbD0iI2ZmZmZmZiIvPgogIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwNiAxMDYpIj4KICAgIDxyZWN0IHg9IjAiICAgeT0iMCIgICB3aWR0aD0iODgiIGhlaWdodD0iODgiIHJ4PSIxOCIgZmlsbD0iIzJmOWQ2YSIvPgogICAgPHJlY3QgeD0iMTA2IiB5PSIwIiAgIHdpZHRoPSI4OCIgaGVpZ2h0PSI4OCIgcng9IjE4IiBmaWxsPSIjZGNkZmU0Ii8+CiAgICA8cmVjdCB4PSIyMTIiIHk9IjAiICAgd2lkdGg9Ijg4IiBoZWlnaHQ9Ijg4IiByeD0iMTgiIGZpbGw9IiNkY2RmZTQiLz4KICAgIDxyZWN0IHg9IjAiICAgeT0iMTA2IiB3aWR0aD0iODgiIGhlaWdodD0iODgiIHJ4PSIxOCIgZmlsbD0iIzJmOWQ2YSIvPgogICAgPHJlY3QgeD0iMTA2IiB5PSIxMDYiIHdpZHRoPSI4OCIgaGVpZ2h0PSI4OCIgcng9IjE4IiBmaWxsPSIjZGNkZmU0Ii8+CiAgICA8cmVjdCB4PSIyMTIiIHk9IjEwNiIgd2lkdGg9Ijg4IiBoZWlnaHQ9Ijg4IiByeD0iMTgiIGZpbGw9IiNkNmEwMjAiLz4KICAgIDxyZWN0IHg9IjAiICAgeT0iMjEyIiB3aWR0aD0iODgiIGhlaWdodD0iODgiIHJ4PSIxOCIgZmlsbD0iIzJmOWQ2YSIvPgogICAgPHJlY3QgeD0iMTA2IiB5PSIyMTIiIHdpZHRoPSI4OCIgaGVpZ2h0PSI4OCIgcng9IjE4IiBmaWxsPSIjMmY5ZDZhIi8+CiAgICA8cmVjdCB4PSIyMTIiIHk9IjIxMiIgd2lkdGg9Ijg4IiBoZWlnaHQ9Ijg4IiByeD0iMTgiIGZpbGw9IiMyZjlkNmEiLz4KICA8L2c+Cjwvc3ZnPgo=">
+<meta name="claude:search" content="Letrada: jogo de adivinhar palavras em português no estilo Wordle e Termo. O jogador escolhe o modo (Clássico ou temas como Pokémon, Comidas e Lugares) e o tamanho da palavra, digita palpites num teclado na tela e as letras ficam verdes, amarelas ou cinzas. Tem modos coop e versus (no mesmo aparelho ou online), temporizador, dicas, estatísticas e modo escuro, num visual limpo e moderno.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="css/letrada.css">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="app">
+<header>
+  <div class="brand"><i aria-hidden="true"><b class="g"></b><b class="n"></b><b class="n"></b><b class="g"></b><b class="n"></b><b class="y"></b><b class="g"></b><b class="g"></b><b class="g"></b></i>Letrada</div>
+  <button class="ib" id="bNew" aria-label="Nova partida" title="Nova partida"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg></button>
+  <button class="ib" id="bSupport" aria-label="Apoiar o Letrada" title="Apoiar" hidden><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.4 5 6.6 5c2 0 3.4 1.1 4.2 2.4h2.4C14 6.1 15.4 5 17.4 5c3.2 0 5 3.3 3.6 6.4C19 15.6 12 20 12 20z"/></svg></button>
+  <button class="ib" id="bHelp" aria-label="Como jogar" title="Como jogar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.3-2.5 4M12 17.2h.01"/></svg></button>
+  <button class="ib" id="bStats" aria-label="Estatísticas" title="Estatísticas"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></button>
+  <button class="ib" id="bSet" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+<div class="main">
+<nav class="modes" id="modes" aria-label="Modos de jogo"></nav>
+<div class="bar"><div class="sb" id="sb" hidden></div><div class="lens" id="lens" role="group" aria-label="Tamanho da palavra"></div><div class="info" id="info"></div><div class="clock" id="clock" hidden></div><div class="tbar" id="tbar" hidden><i></i></div></div>
+
+<main class="wrap" id="wrap"><div id="board" role="grid" aria-label="Tabuleiro"></div></main>
+
+<div class="log" id="log" aria-live="polite"></div>
+<div class="hints" id="hints">
+  <button class="hb" id="hLetter"><b>Revelar letra</b><small>−1 tentativa</small></button>
+  <button class="hb" id="hElim"><b>Eliminar letras</b><small>−1 tentativa</small></button>
+  <button class="hb" id="hCtx"><b>Dica do tema</b><small>−1 tentativa</small></button>
+  <button class="hb again" id="hAgain" hidden><b>Nova partida</b></button>
+</div>
+<div class="kb" id="kb"></div>
+<div class="tips"><b>Jogando no computador</b><p>Digite com o teclado. <kbd>Enter</kbd> envia o palpite e <kbd>Backspace</kbd> apaga. Acentos e ç não precisam ser digitados.</p></div>
+</div>
+</div>
+
+<div class="toasts" id="toasts"></div><div class="conn" id="conn" role="status" hidden></div><div class="sr" id="sr" aria-live="polite"></div><div class="tip" id="tip" role="status" hidden></div>
+<div class="ov" id="ov"><div class="md" role="dialog" aria-modal="true" id="md"></div></div>
+
+<!-- Ordem importa: cada arquivo usa o que os anteriores definem. -->
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/dados.js"></script>
+<script src="js/jogo.js"></script>
+<script src="js/online.js"></script>
+<script src="js/interface.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

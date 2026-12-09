@@ -1,0 +1,186 @@
+/**
+ * Letrada — ponto de entrada: liga os eventos da tela e inicia o jogo.
+ * Carregado por último, quando todas as funções dos outros arquivos já existem.
+ */
+
+/* =====================================================================
+   EVENTOS DA TELA PRINCIPAL
+   ===================================================================== */
+
+$('#modes').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if ('more' in button.dataset) showModesMenu();
+  else if (button.dataset.m) setMode(button.dataset.m);
+});
+
+$('#lens').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if ('adj' in button.dataset) return showSoloRules();
+  lengthPref[mode] = button.dataset.l === 'auto' ? 'auto' : +button.dataset.l;
+  store.set('lens', lengthPref);
+  newGame();
+});
+
+$('#board').addEventListener('click', event => {
+  const tile = event.target.closest('.tile');
+  if (!tile || !game) return;
+  if (tile.dataset.i !== undefined) return selectCell(+tile.dataset.i);   // linha em edição
+  if (tile.dataset.r !== undefined) showWhoTyped(+tile.dataset.r, tile);  // palpite já feito
+});
+
+$('#kb').addEventListener('click', event => {
+  const button = event.target.closest('[data-k]');
+  if (!button) return;
+  const key = button.dataset.k;
+  if (key === 'Enter') submitGuess();
+  else if (key === 'Backspace') eraseLetter();
+  else typeLetter(key);
+});
+
+$('#hLetter').addEventListener('click', () => useHint('letter'));
+$('#hElim').addEventListener('click', () => useHint('elim'));
+$('#hCtx').addEventListener('click', () => useHint('ctx'));
+
+$('#hAgain').addEventListener('click', () => { const next = nextStepAction(); if (next) next.run(); });
+
+/** Começa outra partida. Se a atual já tem palpites, pergunta antes de descartar. */
+function startNewFromHeader() {
+  const start = () => { newGame(); toast(game.vs ? 'Nova disputa' : 'Nova partida'); };
+  if (game.mode === 'daily') {
+    if (game.over) return setMode('classic');
+    return toast('A Palavra do dia é uma só. Termine esta ou jogue o Clássico');
+  }
+  const inProgress = !game.over && (game.g.length > 0 || game.hints > 0 || (game.vs && game.vs.round > 1));
+  if (!inProgress) return start();
+  openModal(`<h2>${game.vs ? 'Abandonar a disputa?' : 'Abandonar esta partida?'}</h2>
+    <p>${game.vs ? 'O placar atual será perdido.' : 'A palavra atual será descartada.'}</p>
+    <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn pri" data-restart>${game.vs ? 'Nova disputa' : 'Nova partida'}</button></div>`);
+  pendingRestart = start;
+}
+let pendingRestart = null;
+$('#bNew').addEventListener('click', startNewFromHeader);
+$('#bHelp').addEventListener('click', showHelp);
+$('#bStats').addEventListener('click', showStats);
+$('#bSet').addEventListener('click', showSettings);
+$('#bSupport').addEventListener('click', showDonation);
+
+/* =====================================================================
+   EVENTOS DAS JANELAS
+   Botões comuns a várias janelas. Os formulários têm o próprio clique
+   (ver bindForm em interface.js).
+   ===================================================================== */
+
+const MODAL_ACTIONS = {
+  view: (button, data) => showModesMenu(data.view),
+  pick: (button, data) => {
+    if (button.getAttribute('aria-disabled')) {
+      return toast(data.pick === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
+    }
+    closeModal();
+    setMode(data.pick);
+  },
+  share: () => shareResult(),
+  new: () => { closeModal(); newGame(game.mode); },
+  next: () => { closeModal(); nextRound(); },
+  exit: () => { closeModal(); setMode('classic'); },
+  leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
+  donate: () => showDonation(),
+  keep: () => closeModal(),
+  restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
+  st: (button, data) => {
+    $('#stSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
+    $('#stBody').innerHTML = statsHtml(data.st);
+  },
+  reset: () => { store.set('stats', {}); toast('Estatísticas apagadas'); },
+};
+
+$('#ov').addEventListener('click', event => {
+  if (event.target === $('#ov') || event.target.closest('[data-close]')) return closeModal();
+  const button = event.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  const action = Object.keys(MODAL_ACTIONS).find(name => name in data);
+  if (action) MODAL_ACTIONS[action](button, data);
+});
+
+/* =====================================================================
+   TECLADO FÍSICO
+   ===================================================================== */
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && isModalOpen()) return closeModal();
+  if (isModalOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+  switch (event.key) {
+    case 'Enter': event.preventDefault(); submitGuess(); break;
+    case 'Backspace': eraseLetter(); break;
+    case 'Delete': clearSelectedCell(); break;
+    case 'ArrowLeft': moveCursor(-1); break;
+    case 'ArrowRight': moveCursor(1); break;
+    default: {
+      const letter = normalizeWord(event.key);
+      if (letter.length === 1 && event.key.length === 1) typeLetter(letter);
+    }
+  }
+});
+
+/* =====================================================================
+   INÍCIO
+   ===================================================================== */
+
+/** Retoma a partida salva quando possível; senão começa uma nova. */
+function startApp(hotData) {
+  const saved = (hotData && hotData.G) || store.get('game', null);
+  if (mode === 'daily' && !dailyAvailable()) mode = 'classic';   // sem a lista completa, a palavra seria diferente
+  const canResume = saved && saved.ans && saved.mode === mode && saved.mode !== 'daily' && !saved.over && WORD_SOURCES[saved.src]
+    && !(saved.coop && saved.coop.type === 'online') && 'tm' in saved;
+
+  if (canResume) {
+    game = { ...saved, anim: -1, used: -1 };
+    render();
+  } else {
+    const savedLocalGroup = saved && saved.coop && saved.coop.type === 'local' && saved.mode === mode;
+    if (!isSoloMode(mode) && !savedLocalGroup) mode = 'classic';   // online não continua após recarregar
+    if (mode === 'versus' && saved && saved.vs) {
+      game = saved;
+      if (saved.vs.matchOver) startMatch(saved.coop);
+      else nextRound();
+    } else if (mode === 'coop' && saved && saved.coop) {
+      game = saved;
+      newGame('coop', { ...saved.coop, turn: 0 });
+    } else {
+      newGame();
+    }
+  }
+
+  if (!store.get('seen', false)) { store.set('seen', true); showHelp(); }
+}
+
+function registerServiceWorker() {
+  try {
+    const isPreview = /claude\.ai|claudeusercontent/.test(location.hostname);
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && !isPreview) {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* sem modo offline */ });
+    }
+  } catch (e) { /* navegador sem suporte */ }
+}
+
+/** Espera os arquivos de palavras por até 2,5 s e começa; sem eles, usa as listas embutidas. */
+function boot(hotData) {
+  const begin = () => startApp(hotData);
+  Promise.race([loadExternalData(), new Promise(resolve => setTimeout(resolve, 2500))]).then(begin, begin);
+}
+
+applyTheme(store.get('theme', 'auto'));
+applyAccessibility();
+renderSupportButton();
+new ResizeObserver(fitBoard).observe($('#wrap'));
+setInterval(tickClock, 200);
+setInterval(heartbeat, 1000);
+registerServiceWorker();
+
+// Visualizador do Claude: preserva a partida ao atualizar a página.
+window.claude?.hot?.snapshot?.(() => ({ G: game }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
+else boot(window.claude?.hot?.data ?? {});

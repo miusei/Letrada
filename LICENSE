@@ -1,0 +1,12 @@
+Letrada
+Copyright (c) 2026 Raphael V. (Myusei). Todos os direitos reservados.
+
+O código, os ícones, o visual e as listas próprias do Letrada (temas Comidas e
+Lugares e as palavras embutidas em js/dados.js) pertencem ao autor. Você pode
+jogar e ver o código aqui, mas não pode copiar, modificar ou redistribuir sem
+autorização.
+
+Isto NÃO vale para os arquivos de terceiros, que seguem as próprias licenças:
+  - palavras.json e ferramentas/gera_palavras.py: MPL-2.0 e CC BY-SA 4.0
+  - js/vendor/qrcode.js: MIT (Kazuhiko Arase) e Apache-2.0 (qrcode-terminal)
+Veja a pasta LICENCAS/ para os detalhes.

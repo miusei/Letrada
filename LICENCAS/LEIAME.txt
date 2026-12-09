@@ -1,0 +1,80 @@
+LETRADA — LICENÇAS E CRÉDITOS DE TERCEIROS
+==========================================
+
+O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos
+reservados (veja o arquivo LICENSE na raiz). Os itens abaixo são de outras
+pessoas e seguem as licenças delas.
+
+
+1. LISTA DE PALAVRAS (palavras.json)
+------------------------------------
+O arquivo palavras.json foi gerado pelo script ferramentas/gera_palavras.py
+a partir de duas listas:
+
+a) Dicionário — projeto pythonprobr/palavras
+   https://github.com/pythonprobr/palavras
+   Derivado do corretor ortográfico do LibreOffice (VERO).
+   Licença: Mozilla Public License 2.0 (MPL-2.0)
+
+     This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+b) Frequência de palavras — "FrequencyWords", de Hermit Dave
+   https://github.com/hermitdave/FrequencyWords (lista pt_br_50k, 2018)
+   Feita a partir de legendas do OpenSubtitles (https://www.opensubtitles.org).
+   Licença: Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional
+   (CC BY-SA 4.0) — https://creativecommons.org/licenses/by-sa/4.0/deed.pt_BR
+
+Alterações feitas (exigido pelas duas licenças):
+  - acentos removidos e letras em maiúsculas;
+  - só palavras de 4 a 8 letras;
+  - conjugações regulares acrescentadas para verbos frequentes;
+  - lista de respostas: palavras com 300 ou mais ocorrências, sem palavras
+    funcionais (artigos, preposições...), impróprias ou verbos conjugados;
+  - as duas listas foram combinadas num único arquivo JSON.
+
+O palavras.json é distribuído sob as MESMAS licenças das listas de origem
+(MPL-2.0 e CC BY-SA 4.0). Quem quiser reaproveitá-lo pode, desde que mantenha
+estes créditos e as mesmas licenças. O arquivo é texto simples (JSON) e o
+script que o gera está em ferramentas/gera_palavras.py.
+
+As listas são fornecidas "como estão", sem garantias.
+
+
+2. GERADOR DE QR CODE (js/vendor/qrcode.js)
+-------------------------------------------
+"QRCode for JavaScript" — Copyright (c) 2009 Kazuhiko Arase. Licença MIT.
+Texto completo: LICENCAS/MIT-qrcode.txt
+
+Versão adaptada pelo projeto qrcode-terminal 0.12.0
+(https://github.com/gtanner/qrcode-terminal), de Gord Tanner e Michael Brooks.
+Licença: Apache 2.0. Texto completo: LICENCAS/APACHE-2.0-qrcode-terminal.txt
+
+Alteração feita no Letrada: os arquivos de vendor/QRCode foram juntados num só
+arquivo para rodar no navegador, com uma função de entrada própria
+(QRCodeEncoder.create). A lógica de geração não foi alterada.
+
+"QR Code" é marca registrada da DENSO WAVE INCORPORATED.
+
+
+3. COMPONENTES CARREGADOS DE FORA (não estão nesta pasta)
+---------------------------------------------------------
+- PeerJS 1.5.4 (modo online) — licença MIT — https://github.com/peers/peerjs
+  Carregado de unpkg.com ou cdn.jsdelivr.net quando o jogador entra numa sala.
+- Fontes Lexend e Inter — SIL Open Font License 1.1 — https://openfontlicense.org
+  Carregadas do Google Fonts.
+
+
+4. POKÉMON
+----------
+Os nomes e dados dos Pokémon (pokemon.json e a lista embutida em js/dados.js)
+vêm da PokéAPI (https://pokeapi.co).
+
+Pokémon e os nomes dos Pokémon são marcas de Nintendo, Creatures Inc. e
+GAME FREAK inc. O Letrada é um projeto de fã, gratuito, sem ligação com essas
+empresas nem com The Pokémon Company. Nenhuma imagem, som ou logotipo de
+Pokémon é usado.
+
+Atualmente o tema Pokémon está DESLIGADO (POKEMON_THEME = false em
+js/config.js); os arquivos continuam no projeto, mas não aparecem no jogo.

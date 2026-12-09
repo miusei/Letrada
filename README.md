@@ -1,2 +1,67 @@
 # Letrada
-um jogo chamado Letrada
+
+Jogo de adivinhar palavras em português, no estilo Wordle/Termo.
+
+- **Modos:** Palavra do dia, Clássico, Temas (Comidas, Lugares; Pokémon pronto, mas desligado), Jogar junto (coop) e Versus (pontos, melhor de 3/5 e deathmatch)
+- **Multiplayer:** no mesmo aparelho ou online, com código de sala
+- **Personalizar:** tempo por partida ou por jogada, tentativas e dicas
+- **Acessibilidade:** alto contraste para daltonismo, símbolos nas letras, texto grande, menos animações, tempo extra e leitor de tela
+- Instalável no celular (PWA) e funciona offline
+
+Desenvolvido por **Raphael V. (Myusei)**.
+
+## Arquivos
+
+| Arquivo | Para que serve |
+|---|---|
+| `index.html` | Estrutura da página |
+| `css/letrada.css` | Visual, temas claro/escuro, layouts e acessibilidade |
+| `js/config.js` | **Configurações editáveis: doações e regras (tentativas, tempos, pontos)** |
+| `js/util.js` | Funções de apoio (normalizar palavras, avisos, armazenamento) |
+| `js/dados.js` | Listas embutidas (usadas se os arquivos .json faltarem) e o tema Lugares |
+| `js/jogo.js` | Regras: sorteio, avaliação, dicas, rodadas, relógios e estatísticas |
+| `js/online.js` | Multijogador online (PeerJS) com reconexão |
+| `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
+| `js/main.js` | Liga os eventos e inicia o jogo |
+| `js/vendor/qrcode.js` | Gerador de QR Code do Pix (Kazuhiko Arase, MIT) |
+| `palavras.json` | Banco de palavras do Clássico (palpites aceitos e respostas) |
+| `LICENSE`, `LICENCAS/` | Direitos do código próprio e licenças de terceiros |
+| `ferramentas/gera_palavras.py` | Gera o `palavras.json` a partir das listas de origem |
+| `pokemon.json` | Lista completa de Pokémon (opcional; gere com `ferramentas/baixar_pokemon.py`) |
+| `manifest.webmanifest`, `sw.js`, `icones/` | Instalação como app e modo offline |
+
+Ao publicar uma versão nova, troque o número de `VERSAO` no `sw.js`.
+
+## Ativar as doações
+
+Abra `js/config.js` e preencha o bloco `DONATION`:
+
+- **Pix:** `key` (sua chave), `name` (nome como no banco, até 25 letras) e `city` (até 15 letras). O jogo gera sozinho o QR Code e o "Pix copia e cola".
+- **Outras plataformas:** coloque o endereço em `url` (PayPal, Ko-fi, Apoia.se, Livepix…). Pode apagar ou adicionar itens.
+
+Com algum campo preenchido, aparecem o botão de coração no topo, a seção "Apoie o Letrada" nas Configurações e um lembrete discreto no fim das partidas. Campos vazios ficam escondidos.
+
+## Palavra do dia
+
+Uma palavra de 5 letras por dia, a mesma para todo mundo, com 6 tentativas e sem dicas. Não precisa de servidor: o jogo pega a palavra da lista `diarias` do `palavras.json` na posição do dia, contando a partir da data de início em `js/config.js` (`DAILY.start`). A lista foi revisada à mão (sem nomes próprios, estrangeirismos, verbos conjugados e palavras sensíveis) e tem 1.103 palavras, uns 3 anos.
+
+Depois de divulgar o jogo, não mude a data de início nem a ordem da lista, senão as palavras dos dias mudam. Para aumentar a lista, acrescente palavras no fim. O progresso e as estatísticas (com sequência de dias) ficam salvos no aparelho de cada jogador.
+
+## Tema Pokémon
+
+Pokémon é marca da Nintendo. Em `js/config.js`, a opção `POKEMON_THEME` controla o tema:
+
+- `false` (atual): o tema fica desligado. O código e as listas continuam no projeto para quando precisar.
+- `'auto'`: o tema aparece só enquanto não houver doação configurada.
+- `true`: sempre aparece.
+
+## Licenças e créditos
+
+O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos reservados (arquivo `LICENSE`). Os itens de terceiros seguem as próprias licenças; os detalhes e os textos completos estão na pasta `LICENCAS/`.
+
+- Dicionário: [pythonprobr/palavras](https://github.com/pythonprobr/palavras), derivado do corretor do LibreOffice — [MPL-2.0](https://mozilla.org/MPL/2.0/).
+- Frequência de palavras: [FrequencyWords](https://github.com/hermitdave/FrequencyWords), de Hermit Dave, a partir do OpenSubtitles — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- O `palavras.json` é derivado dessas duas listas, com alterações descritas em `LICENCAS/LEIAME.txt`, e é distribuído sob as mesmas licenças. O script que o gera está em `ferramentas/gera_palavras.py`.
+- QR Code: "QRCode for JavaScript", de Kazuhiko Arase (MIT), na versão do qrcode-terminal (Apache 2.0).
+- PeerJS (MIT) e as fontes Lexend e Inter (OFL) são carregados de fora, não fazem parte do repositório.
+- Pokémon: dados da [PokéAPI](https://pokeapi.co). Pokémon é marca de Nintendo, Creatures e GAME FREAK; projeto de fã, sem ligação com essas empresas.
