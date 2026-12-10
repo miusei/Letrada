@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-10 4',
+    titulo: 'Aparência: temas, animações e sons',
+    itens: [
+      'Novo menu em Configurações → Aparência, com prévia ao vivo.',
+      'Tema Terminal: verde-fósforo, fonte de código e letras caindo ao fundo.',
+      'Animações para escolher: Máquina de escrever, Teclado mecânico e Caligrafia.',
+      'Sons opcionais, combinando com cada animação (desligados por padrão).',
+    ],
+  },
+  {
     data: '2026-12-10 3',
     titulo: 'Dicas, versus e palavras',
     itens: [

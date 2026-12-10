@@ -41,6 +41,16 @@ Abra `js/config.js` e preencha o bloco `DONATION`:
 
 Com algum campo preenchido, aparecem o botão de coração no topo, a seção "Apoie o Letrada" nas Configurações e um lembrete discreto no fim das partidas. Campos vazios ficam escondidos.
 
+## Aparência
+
+Em Configurações → Aparência, cada pessoa escolhe:
+
+- **Tema:** Papel e tinta (padrão), Clássico ou Terminal.
+- **Animação:** Padrão, Máquina de escrever, Teclado mecânico ou Caligrafia.
+- **Sons:** desligados por padrão; são gerados pelo próprio jogo (Web Audio), sem arquivos de áudio.
+
+"Reduzir animações", nas opções de acessibilidade, desliga os estilos e a chuva de letras do Terminal.
+
 ## Novidades
 
 O aviso de novidades fica em `js/novidades.js`. Para anunciar uma atualização, acrescente um item no topo da lista, com a data, um título e o que mudou. Quem ainda não viu a novidade mais recente recebe o aviso sozinho, no máximo uma vez por dia; o botão de alto-falante no topo abre a lista quando a pessoa quiser. Quem abre o jogo pela primeira vez vê só o "Como jogar".
@@ -95,6 +105,6 @@ O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos r
 - Frequência de palavras: [FrequencyWords](https://github.com/hermitdave/FrequencyWords), de Hermit Dave, a partir do OpenSubtitles — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - O `palavras.json` é derivado dessas duas listas, com alterações descritas em `LICENCAS/LEIAME.txt`, e é distribuído sob as mesmas licenças. O script que o gera está em `ferramentas/gera_palavras.py`.
 - QR Code: "QRCode for JavaScript", de Kazuhiko Arase (MIT), na versão do qrcode-terminal (Apache 2.0).
-- PeerJS (MIT) e as fontes Fraunces, Lexend e Inter (OFL) são carregados de fora, não fazem parte do repositório.
+- PeerJS (MIT) e as fontes Fraunces, Lexend, Inter, Caveat e JetBrains Mono (OFL) e Special Elite (Apache 2.0) são carregados de fora, não fazem parte do repositório.
 - Verbetes: [Wikcionário](https://pt.wiktionary.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), com cortes (detalhes em `LICENCAS/LEIAME.txt`).
 - Pokémon: dados da [PokéAPI](https://pokeapi.co). Pokémon é marca de Nintendo, Creatures e GAME FREAK; projeto de fã, sem ligação com essas empresas.

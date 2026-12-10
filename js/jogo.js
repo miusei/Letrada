@@ -548,6 +548,8 @@ const SECRETS = {
 };
 const SECRET_COUNT = Object.keys(SECRETS).length;
 let typedLetters = '';
+/** Casa que acabou de receber uma letra (para animar só ela). */
+let justTyped = -1;
 
 /** Registra a letra digitada e dispara o segredo se as últimas letras formarem um. */
 function trackSecret(letter) {
@@ -579,6 +581,8 @@ function typeLetter(letter) {
   if (next < 0) next = cells.indexOf(' ');                        // senão, a primeira vazia
   if (next < 0) next = Math.min(at + 1, game.L - 1);              // linha cheia: avança uma casa
   game.pos = next;
+  justTyped = at;                          // só esta casa anima ao redesenhar
+  playSound('key');
   afterRowEdit();
 }
 
@@ -627,6 +631,7 @@ function selectCell(index) {
 function rejectGuess(message, fromRemote) {
   if (fromRemote) return sendMessage({ t: 'err', msg: message });
   toast(message);
+  playSound('error');
   vibrate([40, 40, 40]);
   document.querySelectorAll('#board .row.edit').forEach(row => {
     row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
@@ -670,6 +675,7 @@ function submitGuess(fromRemote) {
   game.g.push(game.cur); game.who.push(player);
   results.forEach((result, b) => boardEvals(b).push(result));
   game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
+  playSound('enter');
   if (game.vs) {
     if (newlySolved) (game.vs.bs = game.vs.bs || [0, 0])[player] += newlySolved;   // o bônus de acerto já entrou em points
     game.vs.rp[player] += points;
@@ -785,6 +791,7 @@ function finishGame() {
     if (!isMulti()) $('#board').children[game.g.length - 1]?.classList.add('win');
     if (!game.vs) {
       stamped = showStamp();                        // carimbo sobre o tabuleiro
+      playSound('win');
       if (!stamped) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
     }
   }

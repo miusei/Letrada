@@ -63,7 +63,10 @@ arquivo para rodar no navegador, com uma função de entrada própria
 ---------------------------------------------------------
 - PeerJS 1.5.4 (modo online) — licença MIT — https://github.com/peers/peerjs
   Carregado de unpkg.com ou cdn.jsdelivr.net quando o jogador entra numa sala.
-- Fontes Fraunces, Lexend e Inter — SIL Open Font License 1.1 — https://openfontlicense.org
+- Fontes Fraunces, Lexend, Inter, Caveat e JetBrains Mono — SIL Open Font License 1.1 —
+  https://openfontlicense.org
+- Fonte Special Elite (Astigmatic) — Apache License 2.0 —
+  https://www.apache.org/licenses/LICENSE-2.0
   Carregadas do Google Fonts.
 
 

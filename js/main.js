@@ -93,6 +93,7 @@ const MODAL_ACTIONS = {
   donate: () => showDonation(),
   keep: () => closeModal(),
   news: () => showNews(),
+  appearance: () => showAppearance(),
   hidepk: () => {
     secrets.unlocked = secrets.unlocked.filter(x => x !== 'pokemon');
     store.set('secrets', secrets);
@@ -184,6 +185,7 @@ function boot(hotData) {
 }
 
 applySkin(store.get('skin', 'papel'));
+applyAnim(store.get('anim', 'padrao'));
 applyTheme(store.get('theme', 'auto'));
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
 applyAccessibility();

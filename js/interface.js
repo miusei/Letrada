@@ -192,6 +192,7 @@ function renderBoard() {
       return `<div class="bd${done ? ' ok' : ''}${lost ? ' miss' : ''}" role="grid" aria-label="Palavra ${b + 1}${done ? ', resolvida' : ''}">${boardRowsHtml(b)}</div>`;
     }).join('');
   }
+  justTyped = -1;
   fitBoard();
   announceNewRows();
   $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
@@ -241,7 +242,8 @@ function editingRowHtml(letters, b = 0) {
     const ch = typed[i] && typed[i] !== ' ' ? typed[i] : '';
     const sel = i === selected && !animating ? ' sel' : '';
     const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${ch ? ', ' + ch : ', vazia'}"`;
-    if (ch) cells += `<div class="tile f${sel}" ${attrs}>${escapeHtml(ch)}</div>`;
+    const fresh = i === justTyped ? ' nw' : '';
+    if (ch) cells += `<div class="tile f${sel}${fresh}" ${attrs}>${escapeHtml(ch)}</div>`;
     else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i])}</div>`;
     else cells += `<div class="tile${sel}" ${attrs}></div>`;
   }
@@ -877,12 +879,160 @@ function showModesMenu(view = 'root') {
    ===================================================================== */
 
 /** Aplica o tema escolhido no jogo. Usa um atributo próprio (data-mode) que vence o do visualizador. */
-/** Visual do jogo: 'papel' (padrão) ou 'classico'. */
+/* =====================================================================
+   APARÊNCIA: tema visual, estilo de animação e sons
+   ===================================================================== */
+
+const SKINS = [
+  { id: 'papel', name: 'Papel e tinta', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'] },
+  { id: 'classico', name: 'Clássico', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
+  { id: 'terminal', name: 'Terminal', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'] },
+];
+const ANIMS = [
+  { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
+  { id: 'maquina', name: 'Máquina de escrever', desc: 'O tipo bate no papel e o carro volta' },
+  { id: 'mecanico', name: 'Teclado mecânico', desc: 'As casas afundam como teclas' },
+  { id: 'caligrafia', name: 'Caligrafia', desc: 'Escrita à mão e marca-texto' },
+];
+let soundOn = store.get('sound', false);
+let rainStop = null;
+
+/** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */
 function applySkin(choice) {
   const root = document.documentElement;
-  if (choice === 'classico') root.dataset.skin = 'classico';
+  if (choice === 'classico' || choice === 'terminal') root.dataset.skin = choice;
   else delete root.dataset.skin;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+  if (rainStop) { rainStop(); rainStop = null; }
+  if (choice === 'terminal') rainStop = startCodeRain();
+}
+
+/** Estilo de animação ao digitar e revelar. */
+function applyAnim(choice) {
+  document.documentElement.dataset.anim = ANIMS.some(a => a.id === choice) ? choice : 'padrao';
+}
+
+/** Chuva de letras ao fundo do tema Terminal (pausa com "Reduzir animações" ou aba escondida). */
+function startCodeRain() {
+  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'coderain';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.prepend(canvas);
+  const ctx = canvas.getContext('2d'), glyphs = 'ABCDEFGHIJLMNOPQRSTUVXZÁÉÍÓÚÂÊÔÃÕÇ0123456789';
+  let drops = [], size = 16, last = 0, frame = 0;
+  const resize = () => {
+    canvas.width = innerWidth; canvas.height = innerHeight;
+    drops = Array.from({ length: Math.ceil(innerWidth / size) }, () => Math.random() * -40);
+  };
+  const draw = now => {
+    frame = requestAnimationFrame(draw);
+    if (now - last < 60 || document.hidden) return;            // ~16 quadros por segundo bastam
+    last = now;
+    ctx.fillStyle = 'rgba(2, 6, 4, 0.16)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = `600 ${size - 2}px "JetBrains Mono", monospace`;
+    drops.forEach((y, i) => {
+      ctx.fillStyle = Math.random() < 0.04 ? '#c9ffd8' : '#1fbf55';
+      ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], i * size, y * size);
+      drops[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
+    });
+  };
+  resize();
+  addEventListener('resize', resize);
+  frame = requestAnimationFrame(draw);
+  return () => { cancelAnimationFrame(frame); removeEventListener('resize', resize); canvas.remove(); };
+}
+
+/* ---------- sons sintetizados (sem arquivos de áudio) ---------- */
+let audio = null;
+
+/** Toca um som curto: 'key', 'enter', 'error' ou 'win'. Só com o som ligado. */
+function playSound(kind) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const style = document.documentElement.dataset.anim || 'padrao', t = audio.currentTime;
+    const tone = (freq, dur, vol, type = 'sine', at = 0) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g).connect(audio.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+    };
+    const noise = (dur, vol, freq, q = 1, at = 0) => {
+      const length = Math.floor(audio.sampleRate * dur), buffer = audio.createBuffer(1, length, audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), g = audio.createGain();
+      src.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = q;
+      g.gain.value = vol;
+      src.connect(filter).connect(g).connect(audio.destination); src.start(t + at);
+    };
+    if (kind === 'key') {
+      if (style === 'maquina') { noise(0.04, 0.9, 2400, 1.2); tone(130, 0.05, 0.25, 'triangle'); }
+      else if (style === 'mecanico') { noise(0.025, 0.6, 4200, 0.8); tone(190, 0.06, 0.3, 'triangle'); }
+      else if (style === 'caligrafia') noise(0.09, 0.18, 6500, 0.7);
+      else tone(880, 0.03, 0.06);
+    } else if (kind === 'enter') {
+      if (style === 'maquina') { noise(0.22, 0.25, 1200, 0.6); tone(2093, 0.9, 0.12, 'sine', 0.18); tone(4186, 0.6, 0.04, 'sine', 0.18); }
+      else if (style === 'mecanico') { noise(0.03, 0.7, 3000, 0.8); tone(140, 0.09, 0.35, 'triangle'); }
+      else tone(520, 0.08, 0.08, 'triangle');
+    } else if (kind === 'error') {
+      tone(140, 0.16, 0.12, 'square');
+    } else if (kind === 'win') {
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 0.08, 'triangle', 0.9 + i * 0.09));
+    }
+  } catch (e) { /* sem áudio: segue em silêncio */ }
+}
+
+/** Menu de Aparência: escolhe tema, animação e sons, com prévia ao vivo. */
+function showAppearance() {
+  const skin = store.get('skin', 'papel'), anim = store.get('anim', 'padrao');
+  const skinCard = s => `<button class="look${s.id === skin ? ' on' : ''}" data-look-skin="${s.id}" aria-pressed="${s.id === skin}">
+      <span class="swatch" style="background:${s.sample[3]}">${s.sample.slice(0, 3).map(c => `<i style="background:${c}"></i>`).join('')}</span>
+      <b>${s.name}</b><small>${s.desc}</small></button>`;
+  const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
+      <b>${a.name}</b><small>${a.desc}</small></button>`;
+  openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
+    <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
+    <h3>Tema</h3><div class="looks">${SKINS.map(skinCard).join('')}</div>
+    <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
+    <h3>Sons</h3>
+    <div class="tg"><div><b style="font-weight:600">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
+      <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>`, true);
+  $('#md').onclick = e => {
+    const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-back]');
+    if (!el) return;
+    if ('lookBack' in el.dataset) return showSettings();
+    if (el.dataset.lookSkin) { store.set('skin', el.dataset.lookSkin); applySkin(el.dataset.lookSkin); }
+    if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
+    if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
+    showAppearance();
+    playDemo();
+  };
+  playDemo();
+}
+
+/** Prévia: digita LETRA e revela, com o estilo escolhido. */
+let demoTimers = [];
+function playDemo() {
+  demoTimers.forEach(clearTimeout); demoTimers = [];
+  const row = $('#demoRow');
+  if (!row) return;
+  const word = 'LETRA', states = ['c', 'p', 'a', 'c', 'c'];
+  [...word].forEach((ch, i) => demoTimers.push(setTimeout(() => {
+    if (!$('#demoRow')) return;
+    const tile = row.children[i];
+    tile.className = 'tile f nw'; tile.textContent = ch;
+    playSound('key');
+  }, 250 + i * 170)));
+  demoTimers.push(setTimeout(() => {
+    if (!$('#demoRow')) return;
+    playSound('enter');
+    row.className = 'row flip';
+    [...row.children].forEach((tile, i) => { tile.style.setProperty('--i', i); tile.className = 'tile ' + states[i]; });
+  }, 250 + word.length * 170 + 250));
 }
 
 function applyTheme(choice) {
@@ -909,7 +1059,8 @@ function showSettings() {
   const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
   const draw = () => openModal(`<h2>Configurações</h2>
     <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
-    <h3>Visual</h3>${segmented(c, 'skin', [['papel', 'Papel e tinta'], ['classico', 'Clássico']])}
+    <h3>Aparência</h3>
+    <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>
     <h2 class="sec">Acessibilidade</h2>
     <h3>Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
     <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
@@ -938,8 +1089,7 @@ function showSettings() {
     const button = event.target.closest('button');
     if (!button || !applyFormClick(c, button.dataset)) return;
     store.set('theme', c.theme);
-    store.set('skin', c.skin);
-    applySkin(c.skin);
+
     applyTheme(c.theme);
     const { theme, skin, ...options } = c;
     a11y = { ...options, cb: !!options.cb };
