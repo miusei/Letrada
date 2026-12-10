@@ -1084,7 +1084,8 @@ function showSettings() {
       : 'Dizem que algumas palavras fazem coisas diferentes por aqui…'}</p>
     ${secrets.unlocked.includes('pokemon') && POKEMON_EASTER_EGG ? `<div class="tg"><div><b style="font-weight:600">Tema Pokémon</b><div class="sub">Liberado por um segredo</div></div><button class="btn" style="flex:none;padding:0 16px" data-hidepk>Esconder</button></div>` : ''}
     <h2 class="sec">Dados</h2>
-    <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Apagar estatísticas</b><div class="sub">Zera os números de todos os modos</div></div><button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button></div>`, true);
+    <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Guardar progresso</b><div class="sub">Leve estatísticas, sequências e segredos para outro aparelho, sem conta</div></div><button class="btn" style="flex:none;padding:0 16px" data-backup>Abrir</button></div>
+    <div class="tg"><div><b style="font-weight:600">Apagar estatísticas</b><div class="sub">Zera os números de todos os modos</div></div><button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button></div>`, true);
   draw();
   $('#md').onclick = event => {
     const button = event.target.closest('button');
@@ -1099,6 +1100,142 @@ function showSettings() {
     if (button.dataset.sw === 'vib' && c.vib) vibrate(40);
     if (game) renderKeys();
     draw();
+  };
+}
+
+/* =====================================================================
+   GUARDAR PROGRESSO (EXPORTAR E IMPORTAR)
+   Tudo fica no aparelho: o jogador baixa um arquivo pequeno ou copia um
+   código, e no outro aparelho importa. Não passa por servidor nenhum.
+   A partida em andamento fica de fora; o resto (estatísticas, sequências,
+   segredos, aparência, ajustes) vai junto e substitui o que houver.
+   ===================================================================== */
+
+const BACKUP_KEYS = ['stats', 'daily', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
+  'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
+const BACKUP_PREFIX = 'LETRADA1.';
+
+function backupData() {
+  const dados = {};
+  for (const key of BACKUP_KEYS) {
+    const value = store.get(key, undefined);
+    if (value !== undefined) dados[key] = value;
+  }
+  return { app: 'letrada', formato: 1, data: brasiliaDate(), versao: appVersion ? appVersion.versao : '', dados };
+}
+
+function backupCode() {
+  const bytes = new TextEncoder().encode(JSON.stringify(backupData()));
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return BACKUP_PREFIX + btoa(binary);
+}
+
+/** Lê um arquivo ou código de progresso. Devolve o objeto ou null se não for válido. */
+function parseBackup(text) {
+  try {
+    text = String(text || '').trim();
+    let json = text;
+    if (text.startsWith(BACKUP_PREFIX)) {
+      const binary = atob(text.slice(BACKUP_PREFIX.length).replace(/\s+/g, ''));
+      json = new TextDecoder().decode(Uint8Array.from(binary, ch => ch.charCodeAt(0)));
+    }
+    const data = JSON.parse(json);
+    if (!data || data.app !== 'letrada' || typeof data.dados !== 'object' || !data.dados) return null;
+    if (data.formato > 1) return { tooNew: true };
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Resumo legível do que está num progresso (para o jogador confirmar antes de importar). */
+function backupSummary(data) {
+  const stats = data.dados.stats || {};
+  const played = Object.values(stats).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
+  const daily = stats.daily;
+  const found = (data.dados.secrets && data.dados.secrets.found || []).length;
+  const parts = [`${played} ${played === 1 ? 'partida' : 'partidas'}`];
+  if (daily && daily.best) parts.push(`melhor sequência do dia: ${daily.best}`);
+  if (found) parts.push(`${found} ${found === 1 ? 'segredo' : 'segredos'}`);
+  const [y, m, d] = String(data.data || '').split('-');
+  return { when: d ? `${d}/${m}/${y}` : 'data desconhecida', text: parts.join(' · ') };
+}
+
+function downloadBackup() {
+  const blob = new Blob([JSON.stringify(backupData(), null, 1)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `letrada-progresso-${brasiliaDate()}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  toast('Arquivo salvo');
+}
+
+function applyBackup(data) {
+  for (const key of BACKUP_KEYS) {
+    try { localStorage.removeItem('palpite:' + key); } catch (e) { /* ignora */ }
+  }
+  for (const [key, value] of Object.entries(data.dados)) {
+    if (BACKUP_KEYS.includes(key)) store.set(key, value);
+  }
+  try { localStorage.removeItem('palpite:game'); } catch (e) { /* ignora */ }
+  location.reload();
+}
+
+function showBackup() {
+  let pending = null;
+  const draw = () => {
+    if (pending) {
+      const sum = backupSummary(pending);
+      openModal(`<h2>Importar progresso?</h2>
+        <p class="note">Progresso salvo em <b>${escapeHtml(sum.when)}</b>: ${escapeHtml(sum.text)}.</p>
+        <p class="note">Isso <b>substitui</b> as estatísticas, segredos e ajustes deste aparelho. A partida em andamento é encerrada.</p>
+        <div class="row" style="display:flex;gap:10px;margin-top:16px"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
+      return;
+    }
+    openModal(`<h2>Guardar progresso</h2>
+      <p class="note">Leva suas estatísticas, sequências, segredos e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
+      <h3>Exportar deste aparelho</h3>
+      <div style="display:flex;gap:10px;margin-top:8px"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
+      <h3>Importar em outro aparelho</h3>
+      <button class="btn" style="width:100%;margin-top:8px" data-bk-pick>Escolher arquivo</button>
+      <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
+      <textarea id="bkCode" rows="3" placeholder="…ou cole aqui o código (começa com LETRADA1.)" spellcheck="false" autocomplete="off"></textarea>
+      <button class="btn pri" style="width:100%;margin-top:10px" data-bk-code>Importar código</button>
+      <button class="btn" style="width:100%;margin-top:18px" data-bk-settings>Voltar</button>`, true);
+    $('#bkFile').onchange = event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 2e6) return toast('Esse arquivo não é de progresso do Letrada');
+      file.text().then(useText);
+    };
+  };
+  const useText = text => {
+    const data = parseBackup(text);
+    if (!data) return toast('Esse não é um progresso válido do Letrada', 2600);
+    if (data.tooNew) return toast('Esse progresso é de uma versão mais nova. Atualize o jogo primeiro.', 3000);
+    pending = data;
+    draw();
+  };
+  draw();
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('bkFile' in data) downloadBackup();
+    else if ('bkCopy' in data) {
+      const code = backupCode();
+      const showInBox = () => { const box = $('#bkCode'); box.value = code; box.select(); toast('Copie o código que apareceu na caixa', 2600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => toast('Código copiado. Guarde em um lugar seguro.', 2400), showInBox);
+      else showInBox();
+    }
+    else if ('bkPick' in data) $('#bkFile').click();
+    else if ('bkCode' in data) useText($('#bkCode').value);
+    else if ('bkBack' in data) { pending = null; draw(); }
+    else if ('bkApply' in data && pending) applyBackup(pending);
+    else if ('bkSettings' in data) showSettings();
   };
 }
 

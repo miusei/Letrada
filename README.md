@@ -51,6 +51,10 @@ Em Configurações → Aparência, cada pessoa escolhe:
 
 "Reduzir animações", nas opções de acessibilidade, desliga os estilos e a chuva de letras do Terminal.
 
+## Guardar progresso
+
+Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, segredos, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/interface.js`.
+
 ## Publicar uma atualização
 
 1. Aumente a versão em `versao.json` (por exemplo, de `1.0.0` para `1.1.0`) e coloque a mesma em `sw.js` (`VERSAO = 'letrada-1.1.0'`). Os testes conferem se as duas estão iguais.

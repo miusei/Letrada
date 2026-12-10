@@ -94,6 +94,7 @@ const MODAL_ACTIONS = {
   keep: () => closeModal(),
   news: () => showNews(),
   appearance: () => showAppearance(),
+  backup: () => showBackup(),
   hidepk: () => {
     secrets.unlocked = secrets.unlocked.filter(x => x !== 'pokemon');
     store.set('secrets', secrets);
