@@ -48,10 +48,17 @@ def teste_service_worker_lista_arquivos_existentes(t):
     arquivos = re.findall(r"'([^']+\.(?:html|json|js|css|png|svg|webmanifest))'", sw)
     faltando = [a for a in arquivos if not os.path.exists(os.path.join(RAIZ, a))]
     t.confere(not faltando, f"o sw.js guarda arquivos que não existem: {faltando}")
-    t.confere(re.search(r"VERSAO = 'letrada-v\d+'", sw), "o sw.js precisa de uma VERSAO no formato letrada-vN")
+    t.confere(re.search(r"VERSAO = 'letrada-\d+\.\d+\.\d+'", sw), "o sw.js precisa de uma VERSAO no formato letrada-1.2.3")
 
 
 def teste_novidades_em_ordem(t):
     datas = re.findall(r"data: '([^']+)'", ler("js/novidades.js"))
     t.confere(datas, "nenhuma novidade encontrada")
     t.igual(datas, sorted(datas, reverse=True), "as novidades devem estar da mais nova para a mais antiga")
+
+
+def teste_versao_igual_no_versao_json_e_no_sw(t):
+    versao = json.loads(ler("versao.json"))["versao"]
+    t.confere(re.fullmatch(r"\d+\.\d+\.\d+", versao), f"versão fora do formato 1.2.3: {versao!r}")
+    sw = re.search(r"VERSAO = 'letrada-([^']+)'", ler("sw.js")).group(1)
+    t.igual(sw, versao, "a versão do sw.js precisa ser a mesma do versao.json")

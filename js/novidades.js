@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-10 5',
+    titulo: 'Versão 1.0.0 e aviso de atualização',
+    itens: [
+      'O jogo agora tem número de versão: ele aparece aqui e em Configurações → Sobre.',
+      'Quando sair uma versão nova com o jogo aberto, aparece um aviso com o botão Atualizar. Sua partida fica salva.',
+      'No online, o aviso espera a rodada acabar, e a sala avisa se vocês estiverem em versões diferentes.',
+    ],
+  },
+  {
     data: '2026-12-10 4',
     titulo: 'Aparência: temas, animações e sons',
     itens: [

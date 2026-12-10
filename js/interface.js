@@ -39,6 +39,7 @@ function render() {
   renderKeys();
   renderTimer();
   renderSide();
+  if (newerVersion && $('#upd').hidden) showUpdateBar();
 }
 
 const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 5 5.8 5 11a5 5 0 0 1-10 0c0-2.4 1.1-3.9 2.3-5 .3 1.6 1 2.6 2 3 0-3.4-.4-6.3.7-9z"/></svg>';
@@ -1075,7 +1076,7 @@ function showSettings() {
       ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
       : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
     <h2 class="sec">Sobre</h2>
-    <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b><div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
+    <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
     <p class="note">${credits()}</p>
     <h2 class="sec">Segredos</h2>
     <p class="note" style="margin-top:4px">${secrets.found.length
@@ -1099,6 +1100,50 @@ function showSettings() {
     if (game) renderKeys();
     draw();
   };
+}
+
+/* =====================================================================
+   VERSÃO E AVISO DE ATUALIZAÇÃO
+   versao.json diz a versão publicada. O jogo guarda a versão com que abriu
+   e, de tempos em tempos, confere se saiu outra; se saiu, mostra um aviso
+   discreto com o botão Atualizar. Numa partida online, espera a rodada acabar.
+   ===================================================================== */
+
+let appVersion = null;          // { versao, data } com que este jogo abriu
+let newerVersion = null;        // versão nova encontrada, à espera de ser mostrada
+
+async function fetchVersion() {
+  try {
+    const response = await fetch('versao.json', { cache: 'no-store' });
+    return response.ok ? await response.json() : null;
+  } catch (e) { return null; }
+}
+
+/** Confere se há versão nova publicada (chamado ao abrir, a cada 10 min e ao voltar para o jogo). */
+async function checkForUpdate() {
+  const latest = await fetchVersion();
+  if (!latest) return;
+  if (!appVersion) { appVersion = latest; return; }
+  if (latest.versao !== appVersion.versao) { newerVersion = latest; showUpdateBar(); }
+}
+
+/** Mostra o aviso, a menos que haja uma partida online em andamento. */
+function showUpdateBar() {
+  const bar = $('#upd');
+  if (!newerVersion || !bar) return;
+  if (isOnline() && game && !game.over) return;            // não interrompe a partida online
+  bar.innerHTML = `<span>Nova versão ${escapeHtml(newerVersion.versao)} disponível</span>
+    <button class="ub" data-update>Atualizar</button><button class="ux" data-update-later aria-label="Agora não">✕</button>`;
+  bar.hidden = false;
+}
+
+/** Recarrega o jogo com a versão nova (a partida em andamento fica salva). */
+function applyUpdate() {
+  saveGame();
+  const reload = () => location.reload();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistration().then(r => (r ? r.update() : null)).catch(() => {}).finally(reload);
+  } else reload();
 }
 
 /* =====================================================================
@@ -1127,7 +1172,8 @@ function showNews() {
   const entry = (n, i) => `<section class="news${i === 0 ? ' top' : ''}">
     <div class="nh"><b>${escapeHtml(n.titulo)}</b>${n.data > seenBefore && seenBefore ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
     <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
-  openModal(`<h2>Novidades</h2>${NOVIDADES.map(entry).join('')}
+  const version = appVersion ? `<p class="sub" style="margin:-4px 0 6px">Você está na versão ${escapeHtml(appVersion.versao)}</p>` : '';
+  openModal(`<h2>Novidades</h2>${version}${NOVIDADES.map(entry).join('')}
     <div class="btns"><button class="btn pri" data-keep>Bora jogar</button></div>`);
   store.set('newsSeen', latestNews().data);
   store.set('newsDay', brasiliaDate());

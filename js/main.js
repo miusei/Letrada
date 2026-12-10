@@ -187,6 +187,13 @@ function boot(hotData) {
 applySkin(store.get('skin', 'papel'));
 applyAnim(store.get('anim', 'padrao'));
 applyTheme(store.get('theme', 'auto'));
+$('#upd').addEventListener('click', e => {
+  if (e.target.closest('[data-update]')) applyUpdate();
+  if (e.target.closest('[data-update-later]')) { $('#upd').hidden = true; newerVersion = null; }
+});
+checkForUpdate();
+setInterval(checkForUpdate, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
 applyAccessibility();
 renderSupportButton();

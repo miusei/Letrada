@@ -521,3 +521,12 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .sw-btn i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .sw-btn.on{background:var(--ok)}.sw-btn.on i{transform:translateX(18px)}
 @media (max-width:380px){.looks{grid-template-columns:1fr 1fr}}
+
+/* Aviso de versão nova e número da versão */
+.upd{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:10px;
+  padding:8px 8px 8px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25);
+  white-space:nowrap;animation:fade .3s ease both;max-width:calc(100vw - 24px)}
+.upd span{overflow:hidden;text-overflow:ellipsis}
+.upd .ub{height:34px;padding:0 14px;border-radius:10px;background:var(--ok);color:#fff;font-weight:700}
+.upd .ux{width:30px;height:30px;border-radius:8px;color:var(--bg);opacity:.7}
+.ver{font:600 12px Inter,sans-serif;color:var(--mute);margin-left:4px}

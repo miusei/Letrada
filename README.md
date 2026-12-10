@@ -51,6 +51,14 @@ Em Configurações → Aparência, cada pessoa escolhe:
 
 "Reduzir animações", nas opções de acessibilidade, desliga os estilos e a chuva de letras do Terminal.
 
+## Publicar uma atualização
+
+1. Aumente a versão em `versao.json` (por exemplo, de `1.0.0` para `1.1.0`) e coloque a mesma em `sw.js` (`VERSAO = 'letrada-1.1.0'`). Os testes conferem se as duas estão iguais.
+2. Se quiser anunciar, acrescente um item no topo de `js/novidades.js`.
+3. Envie para o GitHub.
+
+Quem abrir o jogo depois já pega a versão nova. Quem estiver com ele aberto vê, em até 10 minutos (ou ao voltar para o jogo), o aviso "Nova versão disponível · Atualizar". Numa partida online, o aviso espera a rodada acabar. A versão aparece em Configurações → Sobre e no aviso de novidades.
+
 ## Novidades
 
 O aviso de novidades fica em `js/novidades.js`. Para anunciar uma atualização, acrescente um item no topo da lista, com a data, um título e o que mudou. Quem ainda não viu a novidade mais recente recebe o aviso sozinho, no máximo uma vez por dia; o botão de alto-falante no topo abre a lista quando a pessoa quiser. Quem abre o jogo pela primeira vez vê só o "Como jogar".

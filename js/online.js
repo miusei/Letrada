@@ -149,7 +149,7 @@ async function joinRoom(typedCode) {
     myIndex = 1;
     roomCode = code;
     bindConnection(outgoing);
-    outgoing.on('open', () => outgoing.send({ t: 'hi', name: coopRules.me }));
+    outgoing.on('open', () => outgoing.send({ t: 'hi', name: coopRules.me, v: appVersion && appVersion.versao }));
   });
 }
 
@@ -296,6 +296,10 @@ const MESSAGE_HANDLERS = {
     if (hostingMode === 'versus') startMatch(players);
     else newGame('coop', players);
     toast(`${guestName} entrou na sala`);
+    const mine = appVersion && appVersion.versao;
+    if (m.v && mine && m.v !== mine) {
+      setTimeout(() => announce(`Vocês estão em versões diferentes do jogo (${mine} e ${m.v}). Atualizem depois desta partida.`), 1500);
+    }
   },
 
   /** Convidado: novo estado da partida. */
