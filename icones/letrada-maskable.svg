@@ -1,14 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="0" fill="#ffffff"/>
-  <g transform="translate(106 106)">
-    <rect x="0"   y="0"   width="88" height="88" rx="18" fill="#2f9d6a"/>
-    <rect x="106" y="0"   width="88" height="88" rx="18" fill="#dcdfe4"/>
-    <rect x="212" y="0"   width="88" height="88" rx="18" fill="#dcdfe4"/>
-    <rect x="0"   y="106" width="88" height="88" rx="18" fill="#2f9d6a"/>
-    <rect x="106" y="106" width="88" height="88" rx="18" fill="#dcdfe4"/>
-    <rect x="212" y="106" width="88" height="88" rx="18" fill="#d6a020"/>
-    <rect x="0"   y="212" width="88" height="88" rx="18" fill="#2f9d6a"/>
-    <rect x="106" y="212" width="88" height="88" rx="18" fill="#2f9d6a"/>
-    <rect x="212" y="212" width="88" height="88" rx="18" fill="#2f9d6a"/>
+  <rect width="512" height="512" fill="#3d8b56"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/>
+    <circle cx="372" cy="150" r="30" fill="#e3ad3c"/>
   </g>
 </svg>

@@ -23,6 +23,12 @@
 --ok:light-dark(#2f9d6a,#36a874);--mid:light-dark(#d6a020,#c79a2c);--no:light-dark(#7a808a,#3c4048);
 --p0:light-dark(#2a6fd6,#5a9bf0);--p1:light-dark(#c93a76,#e76a9d);
 --shade:light-dark(rgba(20,24,30,.45),rgba(0,0,0,.6))}
+:root:not([data-skin=classico]){
+/* Visual "papel e tinta" (padrão): papel creme no claro, nanquim no escuro, tinta verde e ocre */
+--bg:light-dark(#faf6ee,#17150f);--ink:light-dark(#29241c,#efe8da);--mute:light-dark(#786e60,#a89f90);
+--line:light-dark(#e3d9c7,#38322a);--surf:light-dark(#f2ebdd,#221f19);--key:light-dark(#eae0cd,#312c24);
+--ok:light-dark(#3d8b56,#4fa067);--mid:light-dark(#cf9a2e,#c99a35);--no:light-dark(#8b8274,#4b453c);
+--face:light-dark(#fffdf8,#28241d);--shade:light-dark(rgba(41,36,28,.45),rgba(0,0,0,.6))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* escolha feita dentro do jogo: atributo próprio, vence o tema do navegador e do visualizador */
 :root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
@@ -349,3 +355,59 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .pick select{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font:600 15px Inter,sans-serif;padding:0 38px 0 14px;appearance:none;-webkit-appearance:none;cursor:pointer;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
 .pick select:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+
+/* =====================================================================
+   VISUAL "PAPEL E TINTA" (padrão; o antigo fica em data-skin=classico)
+   As letras viram peças: face clara com uma borda inferior, como tipos
+   de impressão ou peças de jogo. As teclas afundam ao toque.
+   ===================================================================== */
+.brand .logo{display:none;width:30px;height:30px;flex:none}
+:root:not([data-skin=classico]) .brand{font:700 27px/1 Fraunces,Georgia,serif;letter-spacing:-.01em;gap:10px}
+:root:not([data-skin=classico]) .brand .logo{display:block}
+:root:not([data-skin=classico]) .brand i{display:none}
+:root:not([data-skin=classico]) .md h2{font-family:Fraunces,Georgia,serif;letter-spacing:-.01em}
+:root:not([data-skin=classico]) .tile{border-radius:9px}
+:root:not([data-skin=classico]) .tile.f{background:var(--face);border-color:var(--mute);box-shadow:inset 0 -3px 0 var(--line)}
+:root:not([data-skin=classico]) .tile.c,:root:not([data-skin=classico]) .tile.p,:root:not([data-skin=classico]) .tile.a{box-shadow:inset 0 calc(var(--t,48px)*-.07) 0 rgba(0,0,0,.16)}
+:root:not([data-skin=classico]) .k{box-shadow:inset 0 -3px 0 rgba(0,0,0,.09);transition:background .2s,color .2s,transform .06s,box-shadow .06s}
+:root:not([data-skin=classico]) .k:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.09)}
+:root:not([data-skin=classico]) .k.c,:root:not([data-skin=classico]) .k.p,:root:not([data-skin=classico]) .k.a,:root:not([data-skin=classico]) .k.mix{box-shadow:inset 0 -3px 0 rgba(0,0,0,.16)}
+:root:not([data-skin=classico]) .chip[aria-pressed=true]{box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+:root:not([data-skin=classico]) .btn.pri{box-shadow:inset 0 -3px 0 rgba(0,0,0,.16)}
+:root:not([data-skin=classico]) .btn.pri:active{transform:translateY(1px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.16)}
+
+/* =====================================================================
+   MOMENTOS: carimbo da vitória, resposta "escrita" na derrota, sequência
+   ===================================================================== */
+.wrap{position:relative}
+.stamp{position:absolute;left:50%;top:50%;z-index:5;pointer-events:none;display:grid;place-items:center;text-align:center;
+  width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:4px double var(--ok);color:var(--ok);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);animation:stamp 1.7s cubic-bezier(.2,.9,.3,1.2) forwards}
+.stamp b{display:block;font:700 34px/1 Fraunces,Georgia,serif}
+.stamp small{display:block;font:700 12px/1.2 Lexend,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin-top:6px}
+@keyframes stamp{0%{opacity:0;transform:scale(2.2) rotate(-24deg)}22%{opacity:1;transform:scale(1) rotate(-9deg)}
+  30%{transform:scale(1.05) rotate(-9deg)}36%{transform:scale(1) rotate(-9deg)}82%{opacity:1;transform:scale(1) rotate(-9deg)}100%{opacity:0;transform:scale(.96) rotate(-9deg)}}
+.word.typed span{display:inline-block;animation:ink .45s ease both;animation-delay:calc(.25s + var(--i)*.09s)}
+@keyframes ink{from{opacity:0;transform:translateY(6px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.streak{display:inline-flex;align-items:center;gap:6px;margin:2px auto 8px;padding:5px 12px 5px 9px;border-radius:999px;
+  background:color-mix(in srgb,var(--mid) 16%,var(--bg));color:var(--ink);font-weight:600;font-size:14px;animation:bump .6s .35s cubic-bezier(.2,.9,.3,1.4) both}
+.streak svg{width:18px;height:18px;fill:var(--mid);stroke:none}
+.streak b{font:700 17px Lexend,sans-serif}
+@keyframes bump{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}
+
+/* painel da Palavra do dia na coluna lateral (computador) */
+.side{display:none}
+@media (min-width:900px) and (min-height:600px){
+ .side{display:block;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:16px;background:var(--surf)}
+ .side .st{display:flex;align-items:center;justify-content:space-between;gap:10px}
+ .side h4{margin:0;font:700 17px Fraunces,Georgia,serif}
+ .side p{margin:6px 0 0;font-size:14px;color:var(--mute)}
+ .side p b{color:var(--ink);font-variant-numeric:tabular-nums}
+ .side .btn{flex:none;min-height:36px;padding:0 14px;font-size:14px}
+}
+.side .streak-line{display:flex;align-items:center;gap:6px}
+.side .fl{width:16px;height:16px;fill:var(--mid)}
+.hb.again{flex-direction:column!important;justify-content:center!important;gap:2px}
+.hb.again small{color:rgba(255,255,255,.88)}
+.side h4{color:var(--ink)}
+:root[data-skin=classico] .side h4{font-family:Lexend,sans-serif;font-size:15px}

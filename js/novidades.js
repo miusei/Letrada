@@ -2,7 +2,8 @@
    NOVIDADES
    Para anunciar uma atualização, acrescente um item NO TOPO da lista.
 
-   - data:   dia do anúncio, 'AAAA-MM-DD'. Quem ainda não viu a novidade
+   - data:   dia do anúncio, 'AAAA-MM-DD'. Para uma segunda novidade no
+             mesmo dia, acrescente um número: '2026-12-10 2'. Quem ainda não viu a novidade
              mais recente recebe o aviso sozinho, no máximo uma vez por dia
              (horário de Brasília). O botão de novidades no topo abre a
              lista quando a pessoa quiser.
@@ -14,11 +15,14 @@
 
 const NOVIDADES = [
   {
-    data: '2026-12-10',
-    titulo: 'Estatísticas organizadas',
+    data: '2026-12-10 2',
+    titulo: 'Cara nova: papel e tinta',
     itens: [
-      'Nas estatísticas, os modos agora ficam num seletor separado por grupos (Diário, Palavras e Temas), com quantos jogos você fez em cada um.',
-      'Este aviso de novidades: ele aparece sozinho quando tem algo novo, no máximo uma vez por dia. Para rever, toque no alto-falante no topo da tela ou em Configurações → Sobre.',
+      'Visual novo, com cara de papel e tinta: letras que parecem peças, teclas que afundam ao toque e um logo próprio.',
+      'Acertou? A partida ganha um carimbo. Errou? A resposta aparece escrita, letra por letra.',
+      'Na Palavra do dia, sua sequência de dias aparece no fim da partida (e, no computador, num painel ao lado).',
+      'Prefere o visual antigo? Ele continua em Configurações → Visual → Clássico.',
+      'As estatísticas agora têm um seletor de modos, separado por grupos.',
     ],
   },
   {

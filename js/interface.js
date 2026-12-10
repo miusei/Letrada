@@ -38,6 +38,44 @@ function render() {
   renderHints();
   renderKeys();
   renderTimer();
+  renderSide();
+}
+
+const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 5 5.8 5 11a5 5 0 0 1-10 0c0-2.4 1.1-3.9 2.3-5 .3 1.6 1 2.6 2 3 0-3.4-.4-6.3.7-9z"/></svg>';
+
+/** Sequência atual da Palavra do dia (zera se a pessoa pulou um dia). */
+function currentStreak() {
+  const s = store.get('stats', {}).daily;
+  return s && s.last >= todayNumber() - 1 ? s.streak : 0;
+}
+
+/** Painel da Palavra do dia na coluna lateral (só aparece no computador). */
+function renderSide() {
+  const el = $('#side');
+  if (!el) return;
+  if (!dailyAvailable()) { el.innerHTML = ''; el.hidden = true; return; }
+  el.hidden = false;
+  const done = dailyDoneToday(), streak = currentStreak();
+  const status = done ? 'Feita ✓ · nova em <b data-countdown></b>' : 'Você ainda não jogou hoje';
+  const button = !done && mode !== 'daily' ? '<button class="btn pri" data-go-daily>Jogar</button>' : '';
+  el.innerHTML = `<div class="st"><h4>Palavra do dia nº ${todayNumber()}</h4>${button}</div><p>${status}</p>`
+    + (streak ? `<p class="streak-line">${FLAME.replace('<svg', '<svg class="fl"')} Sequência: <b>${streak} ${streak === 1 ? 'dia' : 'dias'}</b></p>` : '');
+  updateCountdowns();
+}
+
+/** Carimbo que aparece sobre o tabuleiro na vitória. */
+function showStamp() {
+  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const tries = game.g.length, rows = availableRows();
+  const word = tries === 1 ? 'Genial' : tries === 2 ? 'Brilhante' : tries === 3 ? 'Excelente'
+    : tries >= rows ? 'Ufa!' : tries === 4 ? 'Muito bem' : 'Boa';
+  const stamp = document.createElement('div');
+  stamp.className = 'stamp';
+  stamp.setAttribute('aria-hidden', 'true');
+  stamp.innerHTML = `<div><b>${tries}/${rows}</b><small>${word}</small></div>`;
+  $('#wrap').appendChild(stamp);
+  setTimeout(() => stamp.remove(), 1800);
+  return true;
 }
 
 /** Botões "Clássico" e "Outros modos" (que mostra o modo atual quando não é o Clássico). */
@@ -380,9 +418,12 @@ const wordDisplay = answer => (game.src === 'pokemon' ? answer.w : displayLetter
 /** A resposta (ou as respostas, separadas por ·) como aparece no fim. */
 const answerDisplay = () => allAnswers().map(wordDisplay).join(' · ');
 /** Respostas com marcação de resolvida (várias palavras). */
-const answersHtml = () => (isMulti()
-  ? `<div class="words">${allAnswers().map((a, b) => `<span class="${isSolved(b) ? 'ok' : 'miss'}">${escapeHtml(wordDisplay(a))}</span>`).join('')}</div>`
-  : `<div class="word">${escapeHtml(answerDisplay())}</div>`);
+const answersHtml = (typed = false) => {
+  if (isMulti()) return `<div class="words">${allAnswers().map((a, b) => `<span class="${isSolved(b) ? 'ok' : 'miss'}">${escapeHtml(wordDisplay(a))}</span>`).join('')}</div>`;
+  if (!typed) return `<div class="word">${escapeHtml(answerDisplay())}</div>`;
+  // derrota: a resposta aparece "escrita", letra por letra
+  return `<div class="word typed" aria-label="${escapeHtml(answerDisplay())}">${[...answerDisplay()].map((ch, i) => `<span style="--i:${i}" aria-hidden="true">${ch === ' ' ? '&nbsp;' : escapeHtml(ch)}</span>`).join('')}</div>`;
+};
 
 /** Cartão com o verbete da palavra (classe, sílabas, significado, origem). Vazio se não houver. */
 function verbeteHtml(answer) {
@@ -434,7 +475,8 @@ function showGameEnd() {
   const mainButton = daily ? '<button class="btn pri" data-exit>Jogar o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
-    ${answersHtml()}
+    ${answersHtml(!game.won)}
+    ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div style="text-align:center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
     ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
     ${multi ? '' : verbeteHtml(game.ans)}
     ${details}
@@ -814,6 +856,14 @@ function showModesMenu(view = 'root') {
    ===================================================================== */
 
 /** Aplica o tema escolhido no jogo. Usa um atributo próprio (data-mode) que vence o do visualizador. */
+/** Visual do jogo: 'papel' (padrão) ou 'classico'. */
+function applySkin(choice) {
+  const root = document.documentElement;
+  if (choice === 'classico') root.dataset.skin = 'classico';
+  else delete root.dataset.skin;
+  $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+}
+
 function applyTheme(choice) {
   const root = document.documentElement;
   if (choice === 'light' || choice === 'dark') root.dataset.mode = choice;
@@ -831,15 +881,14 @@ function applyAccessibility() {
   set('text', a11y.text === 'lg', 'lg');
 }
 
-const LOGO_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true">' + [
-  [2, 2, 'ok'], [9, 2, 'line'], [16, 2, 'line'], [2, 9, 'ok'], [9, 9, 'line'], [16, 9, 'mid'], [2, 16, 'ok'], [9, 16, 'ok'], [16, 16, 'ok'],
-].map(([x, y, color]) => `<rect x="${x}" y="${y}" width="6" height="6" rx="1.5" fill="var(--${color})"/>`).join('') + '</svg>';
+const LOGO_SVG = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="104" fill="#2f7a4a"/><rect x="24" y="24" width="464" height="430" rx="104" fill="#3d8b56"/><path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/><circle cx="372" cy="150" r="30" fill="#e3ad3c"/></svg>';
 
 function showSettings() {
-  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto') };
+  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: store.get('skin', 'papel') };
   const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
   const draw = () => openModal(`<h2>Configurações</h2>
     <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
+    <h3>Visual</h3>${segmented(c, 'skin', [['papel', 'Papel e tinta'], ['classico', 'Clássico']])}
     <h2 class="sec">Acessibilidade</h2>
     <h3>Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
     <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
@@ -868,8 +917,10 @@ function showSettings() {
     const button = event.target.closest('button');
     if (!button || !applyFormClick(c, button.dataset)) return;
     store.set('theme', c.theme);
+    store.set('skin', c.skin);
+    applySkin(c.skin);
     applyTheme(c.theme);
-    const { theme, ...options } = c;
+    const { theme, skin, ...options } = c;
     a11y = { ...options, cb: !!options.cb };
     store.set('a11y', a11y);
     applyAccessibility();
@@ -896,7 +947,7 @@ function renderNewsButton() {
 /** Data 'AAAA-MM-DD' por extenso curto: '9 de dezembro'. */
 function newsDate(iso) {
   const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const [y, m, d] = iso.split('-').map(Number);
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   return `${d} de ${months[m - 1]}${y !== brasiliaNow().y ? ' de ' + y : ''}`;
 }
 

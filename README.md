@@ -83,6 +83,6 @@ O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos r
 - Frequência de palavras: [FrequencyWords](https://github.com/hermitdave/FrequencyWords), de Hermit Dave, a partir do OpenSubtitles — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - O `palavras.json` é derivado dessas duas listas, com alterações descritas em `LICENCAS/LEIAME.txt`, e é distribuído sob as mesmas licenças. O script que o gera está em `ferramentas/gera_palavras.py`.
 - QR Code: "QRCode for JavaScript", de Kazuhiko Arase (MIT), na versão do qrcode-terminal (Apache 2.0).
-- PeerJS (MIT) e as fontes Lexend e Inter (OFL) são carregados de fora, não fazem parte do repositório.
+- PeerJS (MIT) e as fontes Fraunces, Lexend e Inter (OFL) são carregados de fora, não fazem parte do repositório.
 - Verbetes: [Wikcionário](https://pt.wiktionary.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), com cortes (detalhes em `LICENCAS/LEIAME.txt`).
 - Pokémon: dados da [PokéAPI](https://pokeapi.co). Pokémon é marca de Nintendo, Creatures e GAME FREAK; projeto de fã, sem ligação com essas empresas.

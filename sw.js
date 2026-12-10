@@ -1,6 +1,6 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número abaixo para os jogadores receberem a atualização.
-const VERSAO = 'letrada-v18';
+const VERSAO = 'letrada-v19';
 const ARQUIVOS = ['./', 'index.html', 'palavras.json', 'pokemon.json', 'manifest.webmanifest', 'css/letrada.css',
   'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/online.js', 'js/interface.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];

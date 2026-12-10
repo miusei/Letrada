@@ -180,7 +180,9 @@ function boot(hotData) {
   Promise.race([loadExternalData(), new Promise(resolve => setTimeout(resolve, 2500))]).then(begin, begin);
 }
 
+applySkin(store.get('skin', 'papel'));
 applyTheme(store.get('theme', 'auto'));
+$('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
 applyAccessibility();
 renderSupportButton();
 new ResizeObserver(fitBoard).observe($('#wrap'));

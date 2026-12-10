@@ -751,15 +751,19 @@ function onMoveTimeout() {
 /** Efeitos de fim: vibração, comemoração, estatísticas e janela de resultado. */
 function finishGame() {
   vibrate(game.won ? [30, 60, 30, 60, 120] : 250);
+  let stamped = false;
   if (game.won) {
     if (!isMulti()) $('#board').children[game.g.length - 1]?.classList.add('win');
-    if (!game.vs) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
+    if (!game.vs) {
+      stamped = showStamp();                        // carimbo sobre o tabuleiro
+      if (!stamped) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
+    }
   }
   if (game.reason === 'time') toast('Tempo esgotado');
-  const delay = game.won ? 900 : 500;
+  const delay = stamped ? 1500 : game.won ? 900 : 500;
   if (game.vs) return setTimeout(showRoundEnd, delay);
   recordStats();
-  if (game.mode === 'daily') { saveGame(); renderModes(); }   // tira o aviso de "ainda não jogou hoje"
+  if (game.mode === 'daily') { saveGame(); renderModes(); renderSide(); }   // tira o aviso de "ainda não jogou hoje"
   setTimeout(showGameEnd, delay);
 }
 
