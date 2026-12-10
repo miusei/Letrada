@@ -366,9 +366,12 @@ function fitBoard() {
   const boardGap = boards === 1 ? 0 : 14;           // espaço entre os tabuleiros
   const tileGap = boards === 1 ? gap : 4;
   const frame = boards === 1 ? 0 : 12;              // borda e respiro de cada tabuleiro
+  const style = getComputedStyle(area);                 // espaço útil, descontando o respiro da área
+  const innerW = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const innerH = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   const tileFor = (cols, gridRows) => {
-    const width = (area.clientWidth - (boards === 1 ? 28 : 8) - boardGap * (cols - 1)) / cols - frame;  // 28 px: bolinhas de quem jogou
-    const height = (area.clientHeight - 12 - boardGap * (gridRows - 1)) / gridRows - frame;
+    const width = (innerW - (boards === 1 ? 28 : 8) - boardGap * (cols - 1)) / cols - frame;  // 28 px: bolinhas de quem jogou
+    const height = (innerH - 4 - boardGap * (gridRows - 1)) / gridRows - frame;
     return Math.min((width - (game.L - 1) * tileGap) / game.L, (height - (game.rows - 1) * tileGap) / game.rows);
   };
   // Quadra: 2×2 ou os quatro lado a lado (telas largas), o que der peças maiores

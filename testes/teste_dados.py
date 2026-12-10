@@ -1,0 +1,57 @@
+"""Conferências nos arquivos de dados, sem abrir o navegador."""
+import json
+import os
+import re
+import unicodedata
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def ler(caminho):
+    with open(os.path.join(RAIZ, caminho), encoding="utf-8") as f:
+        return f.read()
+
+
+def normalizar(palavra):
+    return "".join(c for c in unicodedata.normalize("NFD", palavra) if unicodedata.category(c) != "Mn").upper()
+
+
+def teste_lista_de_palavras(t):
+    dados = json.loads(ler("palavras.json"))
+    respostas = [w.rstrip("*") for w in dados["respostas"].split()]
+    t.confere(len(respostas) > 5000, "poucas respostas no palavras.json")
+    t.igual(len(respostas), len(set(map(normalizar, respostas))), "respostas repetidas")
+    for tamanho, sequencia in dados["aceitas"].items():
+        t.igual(len(sequencia) % int(tamanho), 0, f"lista de {tamanho} letras com tamanho quebrado")
+    for tamanho in dados.get("extras", []):
+        extra = json.loads(ler(f"palavras-{tamanho}.json"))["aceitas"]
+        t.igual(len(extra) % tamanho, 0, f"palavras-{tamanho}.json com tamanho quebrado")
+
+
+def teste_palavras_do_dia(t):
+    diarias = json.loads(ler("palavras.json"))["diarias"].split()
+    t.confere(len(diarias) >= 1000, "lista da Palavra do dia curta demais")
+    t.confere(all(len(normalizar(w)) == 5 for w in diarias), "Palavra do dia fora de 5 letras")
+    t.igual(len(diarias), len(set(diarias)), "Palavra do dia repetida")
+
+
+def teste_respostas_sem_palavras_excluidas(t):
+    script = ler("ferramentas/gera_palavras.py")
+    fora = set(re.search(r'RESPOSTAS_FORA=set\("""(.*?)"""', script, re.S).group(1).split())
+    respostas = {w.rstrip("*") for w in json.loads(ler("palavras.json"))["respostas"].split()}
+    sobrando = sorted(fora & respostas)
+    t.confere(not sobrando, f"palavras excluídas ainda saem como resposta: {sobrando[:10]}")
+
+
+def teste_service_worker_lista_arquivos_existentes(t):
+    sw = ler("sw.js")
+    arquivos = re.findall(r"'([^']+\.(?:html|json|js|css|png|svg|webmanifest))'", sw)
+    faltando = [a for a in arquivos if not os.path.exists(os.path.join(RAIZ, a))]
+    t.confere(not faltando, f"o sw.js guarda arquivos que não existem: {faltando}")
+    t.confere(re.search(r"VERSAO = 'letrada-v\d+'", sw), "o sw.js precisa de uma VERSAO no formato letrada-vN")
+
+
+def teste_novidades_em_ordem(t):
+    datas = re.findall(r"data: '([^']+)'", ler("js/novidades.js"))
+    t.confere(datas, "nenhuma novidade encontrada")
+    t.igual(datas, sorted(datas, reverse=True), "as novidades devem estar da mais nova para a mais antiga")

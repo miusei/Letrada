@@ -75,6 +75,18 @@ Pokémon é marca da Nintendo. Em `js/config.js`, a opção `POKEMON_THEME` cont
 - `'auto'`: o tema aparece só enquanto não houver doação configurada.
 - `true`: sempre aparece.
 
+## Testes
+
+A pasta `testes/` tem testes automáticos que jogam partidas num navegador de verdade. O GitHub roda todos a cada envio (aba Actions). Para rodar no seu computador:
+
+```
+pip install -r testes/requisitos.txt
+python -m playwright install chromium
+python testes/rodar.py
+```
+
+Detalhes em `testes/LEIAME.md`.
+
 ## Licenças e créditos
 
 O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos reservados (arquivo `LICENSE`). Os itens de terceiros seguem as próprias licenças; os detalhes e os textos completos estão na pasta `LICENCAS/`.
