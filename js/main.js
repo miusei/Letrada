@@ -89,6 +89,7 @@ const MODAL_ACTIONS = {
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
   keep: () => closeModal(),
+  news: () => showNews(),
   hidepk: () => {
     secrets.unlocked = secrets.unlocked.filter(x => x !== 'pokemon');
     store.set('secrets', secrets);
@@ -97,10 +98,6 @@ const MODAL_ACTIONS = {
     closeModal(); toast('Tema Pokémon escondido. Para trazer de volta, você sabe o que digitar 😉');
   },
   restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
-  st: (button, data) => {
-    $('#stSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
-    $('#stBody').innerHTML = statsHtml(data.st);
-  },
   reset: () => { store.set('stats', {}); toast('Estatísticas apagadas'); },
 };
 
@@ -162,8 +159,9 @@ function startApp(hotData) {
     }
   }
 
-  if (!store.get('seen', false)) { store.set('seen', true); showHelp(); }
-  maybeShowNews();
+  const firstVisit = !store.get('seen', false);
+  if (firstVisit) { store.set('seen', true); showHelp(); }
+  maybeShowNews(firstVisit);
 }
 
 function registerServiceWorker() {

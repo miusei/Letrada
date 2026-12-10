@@ -14,6 +14,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-10',
+    titulo: 'Estatísticas organizadas',
+    itens: [
+      'Nas estatísticas, os modos agora ficam num seletor separado por grupos (Diário, Palavras e Temas), com quantos jogos você fez em cada um.',
+      'Este aviso de novidades: ele aparece sozinho quando tem algo novo, no máximo uma vez por dia. Para rever, toque no alto-falante no topo da tela ou em Configurações → Sobre.',
+    ],
+  },
+  {
     data: '2026-12-09',
     titulo: 'Dupla, Quadra e mais',
     itens: [

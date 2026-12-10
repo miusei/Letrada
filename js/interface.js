@@ -536,13 +536,27 @@ function statsHtml(modeId, highlightRow) {
     + `<h3>Acertos por tentativa</h3><div class="dist">${bars}</div>`;
 }
 
+/** Grupos de modos no seletor das estatísticas. */
+const STATS_GROUPS = [
+  ['Diário', m => m.id === 'daily'],
+  ['Palavras', m => m.id === 'classic' || m.words],
+  ['Temas', m => m.theme],
+];
+
 function showStats() {
   const visible = MODES.filter(m => !m.lock && !m.hidden && !m.off);
   const selected = visible.some(m => m.id === mode) ? mode : 'classic';
+  const played = id => ((store.get('stats', {})[id] || {}).played || 0);
+  const option = m => `<option value="${m.id}"${m.id === selected ? ' selected' : ''}>${escapeHtml(m.name)}${played(m.id) ? ` · ${played(m.id)} ${played(m.id) === 1 ? 'jogo' : 'jogos'}` : ''}</option>`;
+  const groups = STATS_GROUPS.map(([label, test]) => {
+    const items = visible.filter(test);
+    return items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
+  }).join('');
   openModal(`<h2>Estatísticas</h2>
-    <div class="seg" id="stSeg">${visible.map(m => `<button data-st="${m.id}" aria-pressed="${m.id === selected}">${m.short || m.name}</button>`).join('')}</div>
+    <label class="pick"><span>Modo</span><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></label>
     <div id="stBody" style="margin-top:16px">${statsHtml(selected)}</div>
     <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
+  $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
 }
 
 /* =====================================================================
@@ -840,7 +854,7 @@ function showSettings() {
       ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
       : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
     <h2 class="sec">Sobre</h2>
-    <div class="about">${LOGO_SVG}<div><b>Letrada</b><div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div></div>
+    <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b><div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
     <p class="note">${credits()}</p>
     <h2 class="sec">Segredos</h2>
     <p class="note" style="margin-top:4px">${secrets.found.length
@@ -899,8 +913,8 @@ function showNews() {
 }
 
 /** Ao abrir o jogo: mostra as novidades sozinhas no máximo uma vez por dia, se houver algo novo. */
-function maybeShowNews() {
-  if (latestNews() && !store.get('newsSeen', '')) store.set('newsSeen', latestNews().data);  // primeira visita: só o "Como jogar"
+function maybeShowNews(firstVisit) {
+  if (firstVisit && latestNews()) store.set('newsSeen', latestNews().data);  // primeira visita: só o "Como jogar"
   renderNewsButton();
   if (!latestNews() || isModalOpen()) return;
   if (hasUnseenNews() && store.get('newsDay', '') !== brasiliaDate()) showNews();
