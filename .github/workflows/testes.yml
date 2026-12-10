@@ -12,7 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # O repositório usa o formato SHA-256 do Git, que a ação actions/checkout
+      # ainda não suporta; por isso o código é baixado com comandos do Git.
+      - name: Baixar o código
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth 1 origin "${{ github.sha }}" || git fetch --depth 1 origin "${{ github.ref }}"
+          git checkout --quiet FETCH_HEAD
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
