@@ -99,7 +99,8 @@ function renderBar() {
   if (game.vs) renderScoreboard();
   else renderLengthOrTurn();
   const source = WORD_SOURCES[game.src];
-  $('#info').textContent = `${game.L} letras · ${game.rows} tentativas`
+  const showsLength = !game.vs && !game.coop && game.mode !== 'daily';   // o seletor já diz o tamanho
+  $('#info').textContent = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `${game.L} letras · `) + `${game.rows} tentativas`
     + (game.custom ? ' · Personalizado' : '')
     + (game.coop ? ' · ' + source.name : '')
     + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
@@ -143,11 +144,19 @@ function renderLengthOrTurn() {
     el.innerHTML = `<div class="turn p${turn}"><i></i><span>${text}</span></div>`;
     return;
   }
-  const options = (modeSource(mode) === 'classic' ? [] : ['auto']).concat([4, 5, 6, 7, 8]);
-  el.innerHTML = options.map(v =>
-    `<button class="len" data-l="${v}" aria-pressed="${lengthPref[mode] === v}">${v === 'auto' ? 'Qualquer' : v}</button>`).join('')
-    + `<button class="len gear${soloRules.custom ? ' on' : ''}" data-adj aria-label="Personalizar partida" title="Personalizar">${svgIcon(ICONS.sliders)}</button>`;
+  // seletor compacto: ‹ 5 letras › e, ao lado, o botão de personalizar
+  const options = lengthOptions(), at = Math.max(0, options.indexOf(lengthPref[mode]));
+  const value = options[at];
+  const label = value === 'auto' ? '<b>Qualquer</b> tamanho' : `<b>${value}</b> letras`;
+  const arrow = (dir, path, text, off) => `<button class="la" data-l="${dir}" aria-label="${text}"${off ? ' disabled' : ''}>${svgIcon(path)}</button>`;
+  el.innerHTML = `<div class="lsz">${arrow('prev', '<path d="M15 6l-6 6 6 6"/>', 'Menos letras', at === 0)}`
+    + `<span class="lv" aria-live="polite">${label}</span>`
+    + `${arrow('next', '<path d="M9 6l6 6-6 6"/>', 'Mais letras', at === options.length - 1)}</div>`
+    + `<button class="lcfg${soloRules.custom ? ' on' : ''}" data-adj aria-label="Personalizar partida">${svgIcon(ICONS.sliders)}<span>${soloRules.custom ? 'Personalizado' : 'Personalizar'}</span></button>`;
 }
+
+/** Tamanhos possíveis no modo atual ('auto' = qualquer tamanho, nos temas). */
+const lengthOptions = () => (modeSource(mode) === 'classic' ? [] : ['auto']).concat([4, 5, 6, 7, 8]);
 
 /** Relógio, barra de tempo e bancos do deathmatch. Chamado várias vezes por segundo. */
 function renderTimer() {

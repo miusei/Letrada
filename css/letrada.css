@@ -411,3 +411,20 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .hb.again small{color:rgba(255,255,255,.88)}
 .side h4{color:var(--ink)}
 :root[data-skin=classico] .side h4{font-family:Lexend,sans-serif;font-size:15px}
+
+/* Seletor de tamanho compacto: ‹ 5 letras ›  e  Personalizar */
+.lens{background:none;padding:0;gap:8px;align-items:center}
+.lsz{display:flex;align-items:center;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:2px;height:38px}
+.la{width:34px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--ink);transition:background .15s}
+.la:hover:not(:disabled){background:var(--bg)}
+.la:disabled{opacity:.3;cursor:default}
+.la svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.lv{min-width:96px;text-align:center;font-size:14px;color:var(--mute);white-space:nowrap}
+.lv b{font:700 17px Lexend,sans-serif;color:var(--ink);margin-right:2px}
+.lcfg{display:flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surf);font-size:13px;font-weight:600;color:var(--mute);transition:border-color .15s}
+.lcfg:hover{border-color:var(--mute)}
+.lcfg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.lcfg.on{background:var(--ok);border-color:var(--ok);color:#fff}
+@media (max-height:700px){.lsz,.lcfg{height:34px}.la{height:28px}}
+@media (max-width:440px){.lcfg span{display:none}.lcfg{padding:0 10px}.lv{min-width:84px}}
+@media (min-width:900px) and (min-height:600px){.lens{justify-content:stretch}.lsz{flex:1;justify-content:space-between}.lcfg{flex:none}}

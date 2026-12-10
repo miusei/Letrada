@@ -18,7 +18,10 @@ $('#lens').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if ('adj' in button.dataset) return showSoloRules();
-  lengthPref[mode] = button.dataset.l === 'auto' ? 'auto' : +button.dataset.l;
+  const options = lengthOptions(), at = Math.max(0, options.indexOf(lengthPref[mode]));
+  const next = at + (button.dataset.l === 'next' ? 1 : -1);
+  if (next < 0 || next >= options.length) return;
+  lengthPref[mode] = options[next];
   store.set('lens', lengthPref);
   newGame();
 });
