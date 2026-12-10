@@ -94,8 +94,16 @@ const DEFAULT_TIMES = {
   deathmatchMove: L => (L <= 5 ? 20 : L <= 7 ? 25 : 30),    // deathmatch: por jogada
 };
 
-/** Pontuação do versus. Só pontua o que é novo no tabuleiro. */
-const VERSUS_POINTS = { green: 2, yellow: 1, solve: 5, hint: -2 };
+/**
+ * Pontuação do versus. Só pontua o que é novo no tabuleiro.
+ *  - green / yellow: posição verde descoberta / letra amarela nova
+ *  - maxPerGuess: teto de pontos de descoberta por palpite (em cada palavra),
+ *    para um palpite de sorte não decidir a partida sozinho
+ *  - acertar a palavra: solve + perUnknown × posições que ainda não eram verdes
+ *    (acertar cedo vale mais, mas o palpite que acerta não soma as descobertas)
+ *  - hint: custo de uma dica no formato por pontos
+ */
+const VERSUS_POINTS = { green: 2, yellow: 1, maxPerGuess: 6, solve: 3, perUnknown: 1, hint: -2 };
 
 /** Deathmatch: segundos tirados do banco ao estourar a jogada e devolvidos a cada palpite. */
 const DEATHMATCH_PENALTY = 10;

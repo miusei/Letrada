@@ -24,7 +24,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
 | `js/main.js` | Liga os eventos e inicia o jogo |
 | `js/vendor/qrcode.js` | Gerador de QR Code do Pix (Kazuhiko Arase, MIT) |
-| `palavras.json` | Banco de palavras do Clássico (palpites aceitos e respostas) |
+| `palavras.json`, `palavras-7.json`, `palavras-8.json` | Banco de palavras: respostas, Palavra do dia e palpites aceitos (7 e 8 letras em arquivos à parte, baixados depois) |
 | `LICENSE`, `LICENCAS/` | Direitos do código próprio e licenças de terceiros |
 | `ferramentas/gera_palavras.py` | Gera o `palavras.json` a partir das listas de origem |
 | `pokemon.json` | Lista completa de Pokémon (opcional; gere com `ferramentas/baixar_pokemon.py`) |

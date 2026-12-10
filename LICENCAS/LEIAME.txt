@@ -6,7 +6,7 @@ reservados (veja o arquivo LICENSE na raiz). Os itens abaixo são de outras
 pessoas e seguem as licenças delas.
 
 
-1. LISTA DE PALAVRAS (palavras.json)
+1. LISTA DE PALAVRAS (palavras.json, palavras-7.json e palavras-8.json)
 ------------------------------------
 O arquivo palavras.json foi gerado pelo script ferramentas/gera_palavras.py
 a partir de duas listas:
@@ -34,7 +34,8 @@ Alterações feitas (exigido pelas duas licenças):
     funcionais (artigos, preposições...), impróprias ou verbos conjugados;
   - as duas listas foram combinadas num único arquivo JSON.
 
-O palavras.json é distribuído sob as MESMAS licenças das listas de origem
+Os palpites de 7 e 8 letras ficam em palavras-7.json e palavras-8.json,
+que seguem as mesmas regras. O palavras.json é distribuído sob as MESMAS licenças das listas de origem
 (MPL-2.0 e CC BY-SA 4.0). Quem quiser reaproveitá-lo pode, desde que mantenha
 estes créditos e as mesmas licenças. O arquivo é texto simples (JSON) e o
 script que o gera está em ferramentas/gera_palavras.py.

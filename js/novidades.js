@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-10 3',
+    titulo: 'Dicas, versus e palavras',
+    itens: [
+      'Dicas mais úteis: "Eliminar letras" agora tira quatro das letras mais comuns, e cada dica mostra quantas respostas possíveis sobraram.',
+      'No fim da partida aparece o resumo das dicas que você usou.',
+      'Versus mais equilibrado: cada palpite rende no máximo 6 pontos de descoberta, e acertar cedo vale mais do que acertar no fim.',
+      'Menos respostas estranhas: saíram verbos conjugados (como "direi" e "porei") e alguns nomes próprios.',
+      'O jogo abre mais rápido no celular: as listas de 7 e 8 letras chegam depois, em segundo plano.',
+    ],
+  },
+  {
     data: '2026-12-10 2',
     titulo: 'Cara nova: papel e tinta',
     itens: [

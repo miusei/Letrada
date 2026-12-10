@@ -338,6 +338,7 @@ function nextRound() {
 
 /** Depois de trocar a partida inteira: libera ações, salva, redesenha e avisa o outro aparelho. */
 function afterStateChange() {
+  if (game && game.L >= 7 && !loadedLengths.has(game.L)) loadExtraLength(game.L);
   animating = false;
   saveGame();
   render();
@@ -401,8 +402,11 @@ function versusPoints(guess, result, b = 0) {
     const ch = guess[i];
     if (s === 'p' && !seenLetters.has(ch) && !scored.has(ch)) { points += VERSUS_POINTS.yellow; scored.add(ch); }
   });
-  return points;
+  return Math.min(points, VERSUS_POINTS.maxPerGuess);
 }
+
+/** Bônus por acertar uma palavra: maior quanto menos dela já se sabia. */
+const solveBonus = b => VERSUS_POINTS.solve + VERSUS_POINTS.perUnknown * (game.L - knownPositions(b).size);
 
 /* =====================================================================
    PALPITES ACEITOS E DADOS EXTERNOS
@@ -410,9 +414,29 @@ function versusPoints(guess, result, b = 0) {
 
 /** Banco completo do Clássico (palavras.json). Enquanto não carrega, vale FALLBACK_ACCEPTED. */
 let fullDictionary = null;
+/** Tamanhos cuja lista completa já chegou (7 e 8 letras vêm em arquivos à parte). */
+const loadedLengths = new Set();
+
+/** Baixa a lista de palpites de um tamanho que veio separada (palavras-7.json, palavras-8.json). */
+async function loadExtraLength(L) {
+  if (!fullDictionary || loadedLengths.has(L)) return;
+  loadedLengths.add(L);
+  try {
+    const response = await fetch(`palavras-${L}.json`);
+    if (!response.ok) throw new Error(response.status);
+    const packed = (await response.json()).aceitas;
+    for (let i = 0; i < packed.length; i += L) fullDictionary.add(packed.slice(i, i + L));
+  } catch (e) {
+    loadedLengths.delete(L);            // tenta de novo na próxima vez
+  }
+}
 
 function isAcceptedGuess(src, word) {
-  if (src === 'classic') return (fullDictionary || FALLBACK_ACCEPTED).has(word);
+  if (src === 'classic') {
+    if (fullDictionary && fullDictionary.has(word)) return true;
+    // lista completa ausente, ou deste tamanho ainda baixando: vale a lista embutida
+    return (!fullDictionary || !loadedLengths.has(word.length)) && FALLBACK_ACCEPTED.has(word);
+  }
   return WORD_SOURCES[src].items.some(x => x.n === word);
 }
 
@@ -427,6 +451,7 @@ async function loadExternalData() {
     for (const [length, packed] of Object.entries(data.aceitas)) {
       const L = +length;
       for (let i = 0; i < packed.length; i += L) accepted.add(packed.slice(i, i + L));
+      loadedLengths.add(L);
     }
     // respostas com "*" no fim são plurais (marcadas para um futuro modo só de plurais)
     const answers = uniquePlayable(data.respostas.split(' ').map(word => {
@@ -438,6 +463,8 @@ async function loadExternalData() {
       answers.forEach(x => accepted.add(x.n));
       fullDictionary = accepted;
       WORD_SOURCES.classic.items = answers;
+      // 7 e 8 letras: baixa em segundo plano, um pouco depois de o jogo abrir
+      (data.extras || []).forEach(L => setTimeout(() => loadExtraLength(L), 2500));
       if (data.diarias) {
         dailyWords = data.diarias.split(' ').map(w => ({ w, n: normalizeWord(w) })).filter(x => x.n.length === DAILY.letters);
       }
@@ -633,16 +660,18 @@ function submitGuess(fromRemote) {
   // cada tabuleiro ainda aberto avalia o palpite; os resolvidos recebem null
   const results = [...Array(boards).keys()].map(b => (isSolved(b) ? null : evaluate(game.cur, boardAnswer(b).n)));
   let points = 0;
-  if (game.vs) results.forEach((result, b) => { if (result) points += versusPoints(game.cur, result, b); });
+  if (game.vs) {
+    results.forEach((result, b) => {
+      if (!result) return;
+      points += result.every(s => s === 'c') ? solveBonus(b) : versusPoints(game.cur, result, b);
+    });
+  }
   const newlySolved = results.filter(r => r && r.every(s => s === 'c')).length;
   game.g.push(game.cur); game.who.push(player);
   results.forEach((result, b) => boardEvals(b).push(result));
   game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
   if (game.vs) {
-    if (boards > 1 && newlySolved) {                 // várias palavras: cada palavra resolvida rende o bônus na hora
-      points += newlySolved * VERSUS_POINTS.solve;
-      game.vs.bs[player] += newlySolved;
-    }
+    if (newlySolved) (game.vs.bs = game.vs.bs || [0, 0])[player] += newlySolved;   // o bônus de acerto já entrou em points
     game.vs.rp[player] += points;
     if (points && game.vs.cfg.fmt === 'points') announce(`+${points} para ${playerName(player)}`);
     else if (newlySolved && boards > 1) announce(`${playerName(player)} resolveu ${newlySolved > 1 ? newlySolved + ' palavras' : 'uma palavra'}`);
@@ -665,7 +694,7 @@ function afterGuessRevealed(player, solved) {
   game.anim = -1;
   if (game.vs && game.over) {
     if (isMulti()) return endRound(multiRoundWinner(), solved ? 'solve' : 'rows', true);
-    return endRound(solved ? player : -1, solved ? 'solve' : 'rows');
+    return endRound(solved ? player : -1, solved ? 'solve' : 'rows', solved);
   }
   if (game.coop && !game.over) {
     if (game.tm && game.tm.kind === 'dm') game.tm.bank[player] += game.tm.bonus;
@@ -830,6 +859,20 @@ function hintBlockReason(fromRemote) {
  * @param {'letter'|'elim'|'ctx'} kind revelar letra, eliminar letras ou dica do tema
  * @param {boolean} [fromRemote] pedida pelo convidado
  */
+/** Ordem das letras do mais para o menos comum em português (para a dica de eliminar). */
+const LETTERS_BY_FREQUENCY = 'AEOSRINDMUTCLPVGHQBFZJXKWY';
+/** Quantas letras a dica "Eliminar letras" tira. */
+const ELIM_LETTERS = 4;
+
+/** Quantas respostas da lista ainda combinam com tudo o que se sabe (palpites e dicas). */
+function possibleAnswers() {
+  const rev = Object.entries(game.rev);
+  return WORD_SOURCES[game.src].items.filter(x => x.n.length === game.L
+    && rev.every(([i, ch]) => x.n[+i] === ch)
+    && game.elim.every(ch => !x.n.includes(ch))
+    && game.g.every((guess, r) => !game.e[r] || evaluate(guess, x.n).join('') === game.e[r].join(''))).length;
+}
+
 function useHint(kind, fromRemote) {
   if (animating) return;
   const reply = message => (fromRemote ? sendMessage({ t: 'err', msg: message }) : toast(message));
@@ -839,6 +882,8 @@ function useHint(kind, fromRemote) {
 
   const letters = displayLetters(game.ans.w), player = currentTurn();
   const prefix = game.vs ? `${playerName(player)}: ` : '';
+  const before = possibleAnswers();
+  let effect = '';                         // o que a dica fez, para mostrar na hora
   if (kind === 'letter') {
     const known = knownPositions();
     const options = [...Array(game.L).keys()].filter(i => !known.has(i));
@@ -846,19 +891,29 @@ function useHint(kind, fromRemote) {
     const i = randomItem(options);
     game.rev[i] = game.ans.n[i];
     game.log.push(`${prefix}${i + 1}ª letra: ${letters[i]}`);
+    effect = `${i + 1}ª letra: ${letters[i]}`;
   } else if (kind === 'elim') {
     const states = keyboardStates();
-    const options = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(ch => !game.ans.n.includes(ch) && states[ch] !== 'a');
+    // tira primeiro as letras mais comuns: é aí que a dica realmente ajuda
+    const options = [...LETTERS_BY_FREQUENCY].filter(ch => !game.ans.n.includes(ch) && states[ch] !== 'a');
     if (!options.length) return reply('Não há mais letras para eliminar');
-    const removed = options.sort(() => Math.random() - 0.5).slice(0, 3);
+    const removed = options.slice(0, ELIM_LETTERS);
     game.elim.push(...removed);
     game.log.push(`${prefix ? prefix + 'sem' : 'Sem'} ${removed.join(', ')}`);
+    effect = `Sem ${removed.join(', ')}`;
+    flashKeys(removed);
   } else {
     if (!game.ans.ctx) return reply('Sem dica de tema no Clássico');
     if (game.ctx) return reply('Dica do tema já usada');
     game.ctx = true;
     game.log.push(prefix + game.ans.ctx);
   }
+  if (effect && !game.vs) {                // quanto a dica ajudou: respostas que ainda servem
+    const after = possibleAnswers();
+    const fmt = n => n.toLocaleString('pt-BR');
+    if (after < before) toast(`${effect} · de ${fmt(before)} para ${fmt(after)} ${after === 1 ? 'resposta possível' : 'respostas possíveis'}`);
+    else toast(effect);
+  } else if (effect) announce(prefix + effect);
 
   game.hints++;
   vibrate(20);

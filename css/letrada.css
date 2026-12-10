@@ -428,3 +428,8 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 @media (max-height:700px){.lsz,.lcfg{height:34px}.la{height:28px}}
 @media (max-width:440px){.lcfg span{display:none}.lcfg{padding:0 10px}.lv{min-width:84px}}
 @media (min-width:900px) and (min-height:600px){.lens{justify-content:stretch}.lsz{flex:1;justify-content:space-between}.lcfg{flex:none}}
+
+/* Dicas: teclas eliminadas piscam; resumo das dicas no fim */
+.k.gone{animation:gone .7s ease}
+@keyframes gone{0%{transform:scale(1)}35%{transform:scale(1.12);box-shadow:0 0 0 3px color-mix(in srgb,var(--mid) 70%,transparent)}100%{transform:scale(1)}}
+.hintsum{margin:4px 0 6px;font-size:13px;color:var(--mute);text-align:center}

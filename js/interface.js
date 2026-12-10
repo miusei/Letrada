@@ -308,6 +308,14 @@ function multiKeyStyle(parts) {
   return `background:conic-gradient(from -90deg at 50% 50%,${a} 0 25%,${b} 0 50%,${d} 0 75%,${c} 0)`;   // mesma posição dos tabuleiros
 }
 
+/** Destaca por um instante as teclas que uma dica acabou de eliminar. */
+function flashKeys(letters) {
+  setTimeout(() => letters.forEach(ch => {
+    const key = document.querySelector(`#kb [data-k="${ch}"]`);
+    if (key) { key.classList.remove('gone'); void key.offsetWidth; key.classList.add('gone'); }
+  }), 50);
+}
+
 function renderKeys() {
   const boards = boardCount();
   if (boards > 1) return renderMultiKeys(boards);
@@ -487,6 +495,7 @@ function showGameEnd() {
     ${answersHtml(!game.won)}
     ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div style="text-align:center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
     ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
+    ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
     ${multi ? '' : verbeteHtml(game.ans)}
     ${details}
     <div class="btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>
@@ -564,9 +573,9 @@ function showHelp() {
   <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p>
   <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Outros modos), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
-  <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar três letras do teclado ou, nos temas, ver uma pista sobre a resposta.</p>
+  <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>
   <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
-  <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, acertar a palavra <b>+${VERSUS_POINTS.solve}</b>. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
+  <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
   <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>
   <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`);
 }
