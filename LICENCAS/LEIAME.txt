@@ -70,8 +70,8 @@ arquivo para rodar no navegador, com uma função de entrada própria
   Carregadas do Google Fonts.
 
 
-4. VERBETES (significados.json, quando existir)
------------------------------------------------
+4. VERBETES (significados.json)
+------------------------------
 Os verbetes mostrados no fim da partida vêm do Wikcionário em português
 (https://pt.wiktionary.org), escritos pelos colaboradores do projeto.
 Licença: Creative Commons Atribuição-CompartilhaIgual 4.0 (CC BY-SA 4.0) —
@@ -79,7 +79,8 @@ https://creativecommons.org/licenses/by-sa/4.0/deed.pt_BR
 
 Alterações feitas: só a seção em português; no máximo dois significados por
 palavra, cortados em até 200 caracteres; exemplos, traduções e notas retirados;
-significados marcados como chulos ou ofensivos retirados. Cada verbete no jogo
+significados marcados como chulos ou ofensivos retirados, assim como sentidos
+antigos e remissões a outras grafias ("ver ...", "o mesmo que ..."). Cada verbete no jogo
 tem um link para a página original. O significados.json é gerado por
 ferramentas/baixar_verbetes.py e é distribuído sob a mesma licença CC BY-SA 4.0.
 

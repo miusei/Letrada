@@ -1,0 +1,475 @@
+-- =====================================================================
+-- LETRADA — estrutura do servidor (Supabase)
+--
+-- Como usar: no painel do Supabase, abra SQL Editor → New query, cole este
+-- arquivo inteiro e clique em Run. Depois faça o mesmo com palavras.sql e
+-- com diarias.sql (veja o LEIAME.md desta pasta). Pode rodar de novo quando
+-- este arquivo mudar: nada é apagado.
+--
+-- Ideia geral
+--   • O jogo nunca envia pontos nem resultados: envia palpites. O servidor
+--     confere cada um, grava e calcula tentativas, tempo e sequência.
+--   • A palavra do dia só existe aqui. Ela só é revelada quando a partida
+--     acaba (acertou ou usou as 6 tentativas).
+--   • Quem não entra com Google joga a Palavra do dia sem conta e sem nada
+--     gravado (conferir_dia). Quem entra com Google entra no ranking e
+--     guarda o progresso na nuvem.
+--   • Tabelas ficam no esquema "privado", que a API do Supabase não expõe.
+--     O jogo só conversa com as funções do esquema "public" abaixo.
+--
+-- Espaço: resumo de partida ~60–100 bytes, guardado por 30 dias; estatísticas
+-- de cada jogador num bloco só (até 16 KB, normalmente < 1 KB).
+-- =====================================================================
+
+create schema if not exists privado;
+revoke all on schema privado from public;
+do $$ begin
+  execute 'revoke all on schema privado from anon, authenticated';
+exception when undefined_object then null;
+end $$;
+
+-- Dia da Palavra do dia em Brasília (nº 1 = 09/12/2026), igual ao jogo.
+create or replace function privado.hoje() returns int
+language sql stable set search_path = '' as $$
+  select ((now() at time zone 'America/Sao_Paulo')::date - date '2026-12-08')::int
+$$;
+
+/* ---------------------------------------------------------------------
+   TABELAS
+   --------------------------------------------------------------------- */
+
+-- Palavras de 5 letras aceitas como palpite (sem acento, maiúsculas).
+create table if not exists privado.palavras_validas (
+  n text primary key
+);
+
+-- Ordem secreta das palavras do dia (diarias.sql). "w" é como aparece, com acento.
+create table if not exists privado.palavras_do_dia (
+  ordem int primary key,
+  n text not null,
+  w text not null
+);
+
+-- Datas especiais ('MM-DD'), iguais ao DAILY.special do jogo.
+create table if not exists privado.datas_especiais (
+  mmdd text primary key,
+  n text not null,
+  w text not null,
+  emoji text not null default ''
+);
+
+-- Um jogador por conta Google. As estatísticas da Palavra do dia são
+-- calculadas aqui; "progresso" é a cópia do resto (modos locais, segredos,
+-- aparência), enviada pelo jogo, só para sincronizar entre aparelhos.
+create table if not exists privado.jogadores (
+  id int generated always as identity primary key,
+  usuario uuid not null unique references auth.users (id) on delete cascade,
+  nome text,
+  criado timestamptz not null default now(),
+  visto timestamptz not null default now(),
+  jogos int not null default 0,
+  vitorias int not null default 0,
+  sequencia smallint not null default 0,
+  melhor smallint not null default 0,
+  ultimo_dia smallint not null default 0,
+  dist smallint[] not null default '{0,0,0,0,0,0}',
+  progresso jsonb,
+  progresso_em timestamptz
+);
+create unique index if not exists jogadores_nome_unico on privado.jogadores (lower(nome)) where nome is not null;
+
+-- Partidas da Palavra do dia (só de quem entrou com Google). Ficam 30 dias,
+-- para os rankings do dia e da semana; depois a limpeza apaga.
+create table if not exists privado.partidas_dia (
+  jogador int not null references privado.jogadores (id) on delete cascade,
+  dia smallint not null,
+  palpites text not null default '',      -- palpites juntos: 'MUNDOCASAS…'
+  tentativas smallint not null default 0,
+  ganhou boolean,                         -- vazio enquanto a partida não acaba
+  inicio timestamptz not null default now(),
+  segundos int,
+  primary key (jogador, dia)
+);
+create index if not exists partidas_ranking on privado.partidas_dia (dia, tentativas, segundos) where ganhou;
+
+-- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
+alter table privado.palavras_validas enable row level security;
+alter table privado.palavras_do_dia enable row level security;
+alter table privado.datas_especiais enable row level security;
+alter table privado.jogadores enable row level security;
+alter table privado.partidas_dia enable row level security;
+
+/* ---------------------------------------------------------------------
+   FUNÇÕES INTERNAS
+   --------------------------------------------------------------------- */
+
+-- Palavra (e enfeite) de um dia. Datas especiais valem a partir do nº 2.
+create or replace function privado.palavra(p_dia int, out n text, out w text, out emoji text)
+language plpgsql stable set search_path = '' as $$
+declare
+  v_total int;
+begin
+  if p_dia > 1 then
+    select e.n, e.w, e.emoji into n, w, emoji
+      from privado.datas_especiais e
+     where e.mmdd = to_char(date '2026-12-08' + p_dia, 'MM-DD');
+    if found then return; end if;
+  end if;
+  select count(*) into v_total from privado.palavras_do_dia;
+  if v_total = 0 then
+    raise exception 'A lista de palavras do dia está vazia: rode o diarias.sql';
+  end if;
+  select p.n, p.w into n, w
+    from privado.palavras_do_dia p
+   where p.ordem = ((p_dia - 1) % v_total + v_total) % v_total + 1;
+  emoji := '';
+end $$;
+
+-- Cores de um palpite, igual ao jogo: c = posição certa, p = outra posição, a = não tem.
+create or replace function privado.avaliar(p_palpite text, p_resposta text) returns text
+language plpgsql immutable set search_path = '' as $$
+declare
+  r text[] := array_fill('a'::text, array[length(p_resposta)]);
+  resto text := '';
+  i int;
+  pos int;
+begin
+  for i in 1 .. length(p_resposta) loop
+    if substr(p_palpite, i, 1) = substr(p_resposta, i, 1) then r[i] := 'c';
+    else resto := resto || substr(p_resposta, i, 1);
+    end if;
+  end loop;
+  for i in 1 .. length(p_palpite) loop
+    if r[i] <> 'c' then
+      pos := strpos(resto, substr(p_palpite, i, 1));
+      if pos > 0 then
+        r[i] := 'p';
+        resto := overlay(resto placing '' from pos for 1);
+      end if;
+    end if;
+  end loop;
+  return array_to_string(r, '');
+end $$;
+
+create or replace function privado.valida(p text) returns boolean
+language sql stable set search_path = '' as $$
+  select p ~ '^[A-Z]{5}$' and exists (select 1 from privado.palavras_validas v where v.n = p)
+$$;
+
+-- Jogador da conta que está chamando. Exige login com Google; cria o
+-- jogador na primeira vez.
+create or replace function privado.jogador_atual() returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_id int;
+  v_visto timestamptz;
+begin
+  if v_uid is null then
+    raise exception 'precisa_entrar' using errcode = '28000', hint = 'Entre com Google';
+  end if;
+  if not exists (select 1 from auth.identities i where i.user_id = v_uid and i.provider = 'google') then
+    raise exception 'precisa_google' using errcode = '28000', hint = 'Só contas Google entram no ranking';
+  end if;
+  select j.id, j.visto into v_id, v_visto from privado.jogadores j where j.usuario = v_uid;
+  if v_id is null then
+    insert into privado.jogadores (usuario) values (v_uid)
+      on conflict (usuario) do nothing
+      returning id into v_id;
+    if v_id is null then
+      select j.id into v_id from privado.jogadores j where j.usuario = v_uid;
+    end if;
+  elsif v_visto < now() - interval '1 day' then
+    update privado.jogadores set visto = now() where id = v_id;   -- no máximo uma escrita por dia
+  end if;
+  return v_id;
+end $$;
+
+-- Sequência que ainda vale (quem não jogou ontem nem hoje perdeu a sequência).
+create or replace function privado.sequencia_viva(p_seq smallint, p_ultimo smallint) returns int
+language sql stable set search_path = '' as $$
+  select case when p_ultimo >= privado.hoje() - 1 then p_seq else 0 end
+$$;
+
+/* ---------------------------------------------------------------------
+   FUNÇÕES QUE O JOGO CHAMA
+   Chamada pelo jogo: supabase.rpc('nome_da_funcao', { parâmetros })
+   --------------------------------------------------------------------- */
+
+-- Sem conta: o jogo manda todos os palpites do dia até agora (1 a 6) e
+-- recebe as cores. Nada é gravado. A palavra só vem quando a partida acaba.
+create or replace function public.conferir_dia(palpites text[]) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_dia int := privado.hoje();
+  v_palavra record;
+  v_cores text[] := '{}';
+  v_palpite text;
+  v_fim boolean := false;
+  v_ganhou boolean := false;
+begin
+  if palpites is null or cardinality(palpites) not between 1 and 6 then
+    return jsonb_build_object('erro', 'palpites_invalidos');
+  end if;
+  select * into v_palavra from privado.palavra(v_dia);
+  foreach v_palpite in array palpites loop
+    if v_fim then return jsonb_build_object('erro', 'partida_acabou'); end if;
+    if not privado.valida(v_palpite) then
+      return jsonb_build_object('erro', 'palavra_invalida', 'palavra', v_palpite);
+    end if;
+    v_cores := v_cores || privado.avaliar(v_palpite, v_palavra.n);
+    if v_palpite = v_palavra.n then v_fim := true; v_ganhou := true; end if;
+  end loop;
+  if cardinality(palpites) = 6 then v_fim := true; end if;
+  return jsonb_build_object('dia', v_dia, 'cores', to_jsonb(v_cores), 'fim', v_fim, 'ganhou', v_ganhou)
+      || case when v_fim then jsonb_build_object('palavra', v_palavra.w, 'emoji', v_palavra.emoji) else '{}'::jsonb end;
+end $$;
+
+-- Com conta Google: um palpite por vez, gravado com a hora.
+create or replace function public.jogar_dia(palpite text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int := privado.jogador_atual();
+  v_dia int := privado.hoje();
+  v_palpite text := upper(coalesce(palpite, ''));
+  v_partida privado.partidas_dia;
+  v_palavra record;
+  v_cores text;
+  v_n int;
+  v_ganhou boolean;
+  v_seg int;
+  v_seq int;
+  v_ultimo int;
+  j privado.jogadores;
+begin
+  if not privado.valida(v_palpite) then
+    return jsonb_build_object('erro', 'palavra_invalida');
+  end if;
+
+  insert into privado.partidas_dia (jogador, dia) values (v_jogador, v_dia) on conflict do nothing;
+  select * into v_partida from privado.partidas_dia
+   where jogador = v_jogador and dia = v_dia
+   for update;                                        -- dois aparelhos ao mesmo tempo: um espera o outro
+  if v_partida.ganhou is not null then
+    return jsonb_build_object('erro', 'partida_acabou');
+  end if;
+
+  select * into v_palavra from privado.palavra(v_dia);
+  v_cores := privado.avaliar(v_palpite, v_palavra.n);
+  v_n := v_partida.tentativas + 1;
+  v_ganhou := case when v_palpite = v_palavra.n then true when v_n >= 6 then false end;
+  if v_ganhou is not null then
+    v_seg := greatest(0, extract(epoch from now() - v_partida.inicio))::int;
+  end if;
+
+  update privado.partidas_dia
+     set palpites = palpites || v_palpite, tentativas = v_n, ganhou = v_ganhou, segundos = v_seg
+   where jogador = v_jogador and dia = v_dia;
+
+  if v_ganhou is not null then
+    select * into j from privado.jogadores where id = v_jogador for update;
+    v_ultimo := j.ultimo_dia;
+    v_seq := case when not v_ganhou then 0 when v_ultimo = v_dia - 1 then j.sequencia + 1 else 1 end;
+    update privado.jogadores
+       set jogos = jogos + 1,
+           vitorias = vitorias + v_ganhou::int,
+           sequencia = v_seq,
+           melhor = greatest(melhor, v_seq),
+           ultimo_dia = v_dia,
+           dist = case when v_ganhou then dist[1:v_n - 1] || (dist[v_n] + 1)::smallint || dist[v_n + 1:6] else dist end
+     where id = v_jogador;
+  end if;
+
+  return jsonb_build_object('dia', v_dia, 'cores', v_cores, 'tentativa', v_n,
+                            'fim', v_ganhou is not null, 'ganhou', coalesce(v_ganhou, false))
+      || case when v_ganhou is not null
+              then jsonb_build_object('palavra', v_palavra.w, 'emoji', v_palavra.emoji,
+                                      'segundos', v_seg, 'sequencia', v_seq)
+              else '{}'::jsonb end;
+end $$;
+
+-- Partida de hoje da conta (para continuar em outro aparelho).
+create or replace function public.partida_de_hoje() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int := privado.jogador_atual();
+  v_dia int := privado.hoje();
+  v_partida privado.partidas_dia;
+  v_palavra record;
+  v_palpites text[] := '{}';
+  v_cores text[] := '{}';
+  i int;
+begin
+  select * into v_partida from privado.partidas_dia where jogador = v_jogador and dia = v_dia;
+  if not found then
+    return jsonb_build_object('dia', v_dia, 'palpites', '[]'::jsonb, 'cores', '[]'::jsonb, 'fim', false, 'ganhou', false);
+  end if;
+  select * into v_palavra from privado.palavra(v_dia);
+  for i in 1 .. v_partida.tentativas loop
+    v_palpites := v_palpites || substr(v_partida.palpites, (i - 1) * 5 + 1, 5);
+    v_cores := v_cores || privado.avaliar(v_palpites[i], v_palavra.n);
+  end loop;
+  return jsonb_build_object('dia', v_dia, 'palpites', to_jsonb(v_palpites), 'cores', to_jsonb(v_cores),
+                            'fim', v_partida.ganhou is not null, 'ganhou', coalesce(v_partida.ganhou, false))
+      || case when v_partida.ganhou is not null
+              then jsonb_build_object('palavra', v_palavra.w, 'emoji', v_palavra.emoji, 'segundos', v_partida.segundos)
+              else '{}'::jsonb end;
+end $$;
+
+-- Perfil da conta: nome, estatísticas da Palavra do dia e progresso salvo.
+create or replace function public.meu_perfil() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  j privado.jogadores;
+begin
+  select * into j from privado.jogadores where id = privado.jogador_atual();
+  return jsonb_build_object(
+    'nome', coalesce(j.nome, 'Jogador ' || j.id), 'nome_escolhido', j.nome is not null,
+    'jogos', j.jogos, 'vitorias', j.vitorias,
+    'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
+    'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
+    'progresso', j.progresso, 'progresso_em', j.progresso_em);
+end $$;
+
+-- Apelido que aparece no ranking (o nome do Google nunca aparece).
+create or replace function public.definir_nome(nome text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int := privado.jogador_atual();
+  v_nome text := btrim(regexp_replace(coalesce(nome, ''), '\s+', ' ', 'g'));
+begin
+  if char_length(v_nome) not between 3 and 20 or v_nome !~ '^[[:alnum:]][[:alnum:] ._-]*$' then
+    return jsonb_build_object('erro', 'nome_invalido');
+  end if;
+  update privado.jogadores set nome = v_nome where id = v_jogador;
+  return jsonb_build_object('ok', true, 'nome', v_nome);
+exception when unique_violation then
+  return jsonb_build_object('erro', 'nome_em_uso');
+end $$;
+
+-- Guarda o progresso do aparelho. "base" é o progresso_em que o aparelho
+-- conhecia: se outro aparelho salvou depois, devolve o que está na nuvem para
+-- o jogo juntar os dois e tentar de novo (nada é perdido).
+create or replace function public.salvar_progresso(dados jsonb, base timestamptz default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int := privado.jogador_atual();
+  j privado.jogadores;
+begin
+  if dados is null or jsonb_typeof(dados) <> 'object' then
+    return jsonb_build_object('erro', 'dados_invalidos');
+  end if;
+  if octet_length(dados::text) > 16384 then
+    return jsonb_build_object('erro', 'grande_demais');
+  end if;
+  select * into j from privado.jogadores where id = v_jogador for update;
+  if j.progresso_em is not null and (base is null or base < j.progresso_em) then
+    return jsonb_build_object('conflito', true, 'dados', j.progresso, 'progresso_em', j.progresso_em);
+  end if;
+  update privado.jogadores set progresso = dados, progresso_em = now()
+   where id = v_jogador
+   returning progresso_em into j.progresso_em;
+  return jsonb_build_object('ok', true, 'progresso_em', j.progresso_em);
+end $$;
+
+-- Ranking do dia: quem acertou, por tentativas e depois por tempo. "eu" marca a própria linha.
+create or replace function public.ranking_do_dia(dia int default null)
+returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean)
+language sql stable security definer set search_path = '' as $$
+  select (row_number() over (order by p.tentativas, p.segundos, p.jogador))::int,
+         coalesce(j.nome, 'Jogador ' || j.id), p.tentativas::int, p.segundos,
+         privado.sequencia_viva(j.sequencia, j.ultimo_dia), j.usuario is not distinct from auth.uid()
+    from privado.partidas_dia p
+    join privado.jogadores j on j.id = p.jogador
+   where p.dia = coalesce(ranking_do_dia.dia, privado.hoje()) and p.ganhou
+   order by 1
+   limit 50
+$$;
+
+-- Ranking da semana (últimos 7 dias): acertar em 1 tentativa vale 6 pontos,
+-- em 6 vale 1; errar ou não jogar vale 0. Premia quem joga todo dia, então
+-- uma conta nova não passa na frente só por acertar um dia de primeira.
+create or replace function public.ranking_da_semana()
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean)
+language sql stable security definer set search_path = '' as $$
+  with soma as (
+    select p.jogador, sum(7 - p.tentativas)::int as pontos, count(*)::int as dias, sum(p.segundos)::int as segundos
+      from privado.partidas_dia p
+     where p.ganhou and p.dia between privado.hoje() - 6 and privado.hoje()
+     group by p.jogador
+  )
+  select (row_number() over (order by s.pontos desc, s.segundos, s.jogador))::int,
+         coalesce(j.nome, 'Jogador ' || j.id), s.pontos, s.dias, s.segundos,
+         j.usuario is not distinct from auth.uid()
+    from soma s join privado.jogadores j on j.id = s.jogador
+   order by 1
+   limit 50
+$$;
+
+-- Maiores sequências que ainda estão valendo.
+create or replace function public.ranking_de_sequencias()
+returns table (posicao int, nome text, sequencia int, melhor int, eu boolean)
+language sql stable security definer set search_path = '' as $$
+  select (row_number() over (order by j.sequencia desc, j.melhor desc, j.id))::int,
+         coalesce(j.nome, 'Jogador ' || j.id), j.sequencia::int, j.melhor::int,
+         j.usuario is not distinct from auth.uid()
+    from privado.jogadores j
+   where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
+   order by 1
+   limit 50
+$$;
+
+-- Apaga a conta e tudo dela (botão "Apagar minha conta" no jogo).
+create or replace function public.apagar_minha_conta() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then return jsonb_build_object('erro', 'precisa_entrar'); end if;
+  delete from privado.jogadores where usuario = v_uid;
+  delete from auth.users where id = v_uid;
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* ---------------------------------------------------------------------
+   LIMPEZA AUTOMÁTICA (todo dia às 04:15 de Brasília)
+   --------------------------------------------------------------------- */
+
+create or replace function privado.limpeza() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- partidas com mais de 30 dias (as estatísticas de cada jogador continuam)
+  delete from privado.partidas_dia where dia < privado.hoje() - 30;
+  -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
+  delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
+end $$;
+
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('letrada-limpeza', '15 7 * * *', 'select privado.limpeza()');
+exception when others then
+  raise notice 'Limpeza automática não agendada (%). No Supabase: Integrations → Cron → Enable, e rode este arquivo de novo.', sqlerrm;
+end $$;
+
+/* ---------------------------------------------------------------------
+   PERMISSÕES
+   Por padrão o Supabase deixa qualquer um chamar funções novas; aqui
+   fica só o necessário.
+   --------------------------------------------------------------------- */
+
+revoke execute on all functions in schema privado from public;
+do $$ begin
+  execute 'revoke execute on all functions in schema privado from anon, authenticated';
+
+  execute 'revoke execute on function public.conferir_dia(text[]), public.jogar_dia(text), public.partida_de_hoje(),
+    public.meu_perfil(), public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz),
+    public.ranking_do_dia(int), public.ranking_da_semana(), public.ranking_de_sequencias(),
+    public.apagar_minha_conta() from public, anon, authenticated';
+
+  -- sem conta
+  execute 'grant execute on function public.conferir_dia(text[]), public.ranking_do_dia(int),
+    public.ranking_da_semana(), public.ranking_de_sequencias() to anon, authenticated';
+  -- com conta Google
+  execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
+    public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta() to authenticated';
+end $$;

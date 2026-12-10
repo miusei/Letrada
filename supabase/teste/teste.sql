@@ -1,0 +1,81 @@
+-- Testes do servidor num PostgreSQL local (veja supabase/teste/rodar.sh).
+\set ON_ERROR_STOP 1
+\o /dev/null
+create or replace function pg_temp.ok(c boolean, msg text) returns void language plpgsql as $$
+begin if c is not true then raise exception 'FALHOU: %', msg; end if; end $$;
+
+-- contas de teste: G1 e G2 com Google, E1 só com e-mail
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a2'), ('00000000-0000-0000-0000-0000000000e1');
+insert into auth.identities values ('00000000-0000-0000-0000-0000000000a1', 'google'), ('00000000-0000-0000-0000-0000000000a2', 'google'), ('00000000-0000-0000-0000-0000000000e1', 'email');
+
+select set_config('t.resp', (select n from privado.palavra(privado.hoje())), false);
+select set_config('t.erra', (select n from privado.palavras_validas where n <> current_setting('t.resp') order by n limit 1), false);
+
+-- cores iguais ao jogo
+select pg_temp.ok(privado.avaliar('CASAS', 'SACOS') = 'pcpac', 'avaliar CASAS/SACOS');
+select pg_temp.ok(privado.avaliar('ARARA', 'BARCO') = 'ppaaa', 'avaliar ARARA/BARCO');
+select pg_temp.ok(privado.avaliar('LETRA', 'LETRA') = 'ccccc', 'avaliar igual');
+
+-- ===== visitante (sem conta) =====
+set role anon;
+do $$ begin
+  perform count(*) from privado.jogadores; raise exception 'anon leu tabela privada';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  perform public.jogar_dia('CASAS'); raise exception 'anon chamou jogar_dia';
+exception when insufficient_privilege then null; end $$;
+select pg_temp.ok(public.conferir_dia(array['XXXXX']) ->> 'erro' = 'palavra_invalida', 'palavra inventada recusada');
+select pg_temp.ok(not (public.conferir_dia(array[current_setting('t.erra')]) ? 'palavra'), 'palavra não vaza no meio');
+select pg_temp.ok((public.conferir_dia(array_fill(current_setting('t.erra'), array[6])) ->> 'fim')::boolean, '6 palpites acabam a partida');
+select pg_temp.ok(public.conferir_dia(array[current_setting('t.resp')]) ->> 'ganhou' = 'true', 'acerto sem conta');
+select pg_temp.ok(public.conferir_dia(array[current_setting('t.resp'), current_setting('t.erra')]) ->> 'erro' = 'partida_acabou', 'nada depois do acerto');
+select pg_temp.ok(public.conferir_dia(array_fill(current_setting('t.erra'), array[7])) ->> 'erro' = 'palpites_invalidos', '7 palpites recusados');
+reset role;
+
+-- ===== conta só com e-mail: fora =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
+do $$ begin
+  perform public.jogar_dia('CASAS'); raise exception 'conta sem Google jogou';
+exception when invalid_authorization_specification then null; end $$;
+
+-- ===== G1 ganha na 2ª =====
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.jogar_dia('xxxxx') ->> 'erro' = 'palavra_invalida', 'inventada não conta');
+select pg_temp.ok((public.jogar_dia(lower(current_setting('t.erra'))) ->> 'tentativa')::int = 1, '1º palpite');
+select pg_temp.ok(not (public.partida_de_hoje() ? 'palavra'), 'partida_de_hoje não vaza');
+select pg_temp.ok(public.jogar_dia(current_setting('t.resp')) ->> 'ganhou' = 'true', 'acertou');
+select pg_temp.ok(public.jogar_dia(current_setting('t.resp')) ->> 'erro' = 'partida_acabou', 'não joga de novo');
+select pg_temp.ok(jsonb_array_length(public.partida_de_hoje() -> 'palpites') = 2, 'partida de hoje tem 2 palpites');
+select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 1 and public.meu_perfil() -> 'dist' = '[0,1,0,0,0,0]', 'estatísticas do servidor');
+select pg_temp.ok(public.definir_nome('  Myusei  ') ->> 'nome' = 'Myusei', 'apelido');
+select pg_temp.ok(public.definir_nome('<b>') ->> 'erro' = 'nome_invalido', 'apelido inválido');
+-- progresso: salvar, conflito, juntar
+select set_config('t.em', public.salvar_progresso('{"stats":{"classic":{"played":3}}}') ->> 'progresso_em', false);
+select pg_temp.ok(public.salvar_progresso('{"velho":1}') ? 'conflito', 'aparelho desatualizado recebe conflito');
+select pg_temp.ok(public.salvar_progresso('{"stats":{"classic":{"played":4}}}', current_setting('t.em')::timestamptz) ->> 'ok' = 'true', 'salva com base certa');
+select pg_temp.ok(public.salvar_progresso(jsonb_build_object('x', repeat('a', 20000))) ->> 'erro' = 'grande_demais', 'limite de tamanho');
+
+-- ===== G2 perde =====
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select public.jogar_dia(current_setting('t.erra')) from generate_series(1, 5);
+select pg_temp.ok(public.jogar_dia(current_setting('t.erra')) ? 'palavra', 'derrota revela a palavra');
+select pg_temp.ok(public.definir_nome('myusei') ->> 'erro' = 'nome_em_uso', 'apelido repetido');
+
+-- ===== rankings (visitante pode ver) =====
+reset role; set role anon;
+select pg_temp.ok((select count(*) from public.ranking_do_dia()) = 1 and (select nome from public.ranking_do_dia()) = 'Myusei', 'ranking do dia só com quem acertou');
+select pg_temp.ok((select pontos from public.ranking_da_semana()) = 5, 'pontos da semana');
+select pg_temp.ok((select count(*) from public.ranking_de_sequencias()) = 1, 'ranking de sequências');
+reset role;
+
+-- ===== apagar conta =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.apagar_minha_conta() ->> 'ok' = 'true', 'apagar conta');
+reset role;
+select pg_temp.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1')
+              and (select count(*) from privado.partidas_dia) = 1, 'conta e partidas apagadas');
+select privado.limpeza();
+\o
+\echo 'Todos os testes do servidor passaram.'

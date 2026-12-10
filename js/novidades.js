@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-10 7',
+    titulo: 'Versão 1.2.0: verbetes',
+    itens: [
+      'Quando a resposta é uma palavra pouco comum, o fim da partida mostra o verbete: divisão silábica, significado, origem e sinônimos.',
+      'São mais de 2 mil palavras, com textos do Wikcionário e link para a página completa.',
+    ],
+  },
+  {
     data: '2026-12-10 6',
     titulo: 'Versão 1.1.0: guarde seu progresso',
     itens: [

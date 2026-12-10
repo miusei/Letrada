@@ -53,9 +53,18 @@ RECUSAR = re.compile(r"^\(?\s*(chulo|vulgar|obsceno|obscenidade|pejorativo|depre
 # Significados que só remetem a outra forma da palavra.
 SO_FLEXAO = re.compile(r"^(plural|feminino|masculino|diminutivo|aumentativo|superlativo|forma|flexão|conjugação|"
                        r"primeira|segunda|terceira|grafia|variante|particípio|gerúndio)\b", re.I)
+# Sentidos antigos (ex.: "pera" = "para") e remissões ("ver lóbi", "o mesmo que isto").
+ANTIGO = re.compile(r"^\((arcaico|antigo|obsoleto|desusado|antiquado)\)", re.I)
+REMISSAO = re.compile(r"^(\([^)]*\)\s*)?(ver|o mesmo que)\s", re.I)
 CLASSES = {"substantivo", "adjetivo", "verbo", "advérbio", "pronome", "interjeição", "preposição",
            "conjunção", "numeral", "artigo", "locução substantiva", "locução adjetiva", "contração"}
 
+
+
+def aceitavel(definicao):
+    """Recusa sentidos ofensivos, antigos, remissões e simples flexões."""
+    d = definicao.strip()
+    return not (RECUSAR.search(d) or SO_FLEXAO.search(d) or ANTIGO.search(d) or REMISSAO.search(d))
 
 def normalizar(palavra):
     sem_acento = unicodedata.normalize("NFD", palavra)
@@ -211,7 +220,7 @@ def montar_verbete(palavra, html_pagina):
     leitor.feed(html_pagina)
     r = leitor.resultado
     for entrada in r["classes"]:
-        boas = [d for d in entrada["defs"] if not RECUSAR.search(d) and not SO_FLEXAO.search(d)]
+        boas = [d.rstrip(" :;") for d in entrada["defs"] if aceitavel(d)]
         if not boas:
             continue
         defs = []
