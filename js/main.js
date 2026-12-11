@@ -182,12 +182,13 @@ function registerServiceWorker() {
   } catch (e) { /* navegador sem suporte */ }
 }
 
-/** Espera os arquivos de palavras por até 2,5 s e começa; sem eles, usa as listas embutidas. */
+/** Abre o jogo na hora. A lista completa de palavras chega em seguida; até lá
+    vale a lista embutida, e um Enter na Palavra do dia ou no Clássico espera por ela. */
 function boot(hotData) {
-  const begin = () => startApp(hotData);
   initServer();
   setTimeout(loadMeanings, 4000);          // verbetes (~150 KB) depois que o jogo já abriu
-  Promise.race([loadExternalData(), new Promise(resolve => setTimeout(resolve, 2500))]).then(begin, begin);
+  wordsLoading = loadExternalData().catch(() => {}).then(onWordsLoaded);
+  startApp(hotData);
 }
 
 applySkin(store.get('skin', 'papel'));

@@ -77,7 +77,7 @@ function secondsToNextDay(now = new Date()) {
 }
 
 /** A Palavra do dia precisa do servidor e da lista completa (para aceitar os mesmos palpites que ele). */
-const dailyAvailable = () => !!(fullDictionary && serverEnabled());
+const dailyAvailable = () => !!((fullDictionary || wordsLoading) && serverEnabled());
 
 /** Palavra e enfeite de uma data especial (DAILY.special), se hoje for uma. */
 function specialDay(now = new Date()) {
@@ -246,6 +246,7 @@ function createGame(options) {
     g: [], e: [], who: [], cur: '', pos: 0, blocked: 0, hints: 0, maxH: extra.length ? 0 : options.maxH,
     rev: {}, elim: [], ctx: false, over: false, won: false, reason: '', log: [], anim: -1, used: -1,
     coop: options.coop || null, vs: options.vs || null, tm: options.timer ? options.timer(L) : null, custom: !!options.custom,
+    fb: options.src === 'classic' && !fullDictionary,   // sorteada da lista embutida (a completa ainda não chegou)
   };
 }
 
@@ -394,6 +395,36 @@ const solveBonus = b => VERSUS_POINTS.solve + VERSUS_POINTS.perUnknown * (game.L
 
 /** Banco completo do Clássico (palavras.json). Enquanto não carrega, vale FALLBACK_ACCEPTED. */
 let fullDictionary = null;
+/** Enquanto palavras.json está chegando: promessa do carregamento (o jogo já abre antes). */
+let wordsLoading = null;
+let pendingSubmit = false;
+
+/** Enter apertado antes da lista chegar: espera por ela e então confere. */
+function waitForWords() {
+  if (pendingSubmit) return;
+  pendingSubmit = true;
+  $('#board').classList.add('wait');
+}
+
+/** A lista completa chegou (ou falhou): troca a palavra sorteada da lista curta e confere o Enter pendente. */
+function onWordsLoaded() {
+  wordsLoading = null;
+  $('#board').classList.remove('wait');
+  if (!game) return;
+  if (!fullDictionary) {
+    pendingSubmit = false;
+    if (game.mode === 'daily') { setMode('classic'); toast('A Palavra do dia precisa de internet. Verifique a conexão e tente de novo', 3000); }
+    else render();
+    return;
+  }
+  if (game.fb && !game.over && !game.g.length && !game.coop && !game.vs && game.mode !== 'daily') {
+    const { cur, pos } = game;
+    newGame(game.mode);
+    if (cur.length === game.L) { game.cur = cur; game.pos = pos; }
+  }
+  render();
+  if (pendingSubmit) { pendingSubmit = false; submitGuess(); }
+}
 /** Tamanhos cuja lista completa já chegou (7 e 8 letras vêm em arquivos à parte). */
 const loadedLengths = new Set();
 
@@ -605,6 +636,7 @@ function submitGuess(fromRemote) {
   if (animating || game.over) return;
   if (!isMyTurn(fromRemote)) return fromRemote ? null : warnNotYourTurn();
   if (!rowIsFull()) return rejectGuess(fromRemote ? 'Faltam letras' : `Preencha as ${game.L} letras`, fromRemote);
+  if (!fullDictionary && wordsLoading && game.src === 'classic' && !fromRemote) return waitForWords();
   if (!isAcceptedGuess(game.src, game.cur)) {
     return rejectGuess(game.src === 'classic' ? 'Palavra fora da lista' : WORD_SOURCES[game.src].only, fromRemote);
   }
