@@ -173,13 +173,56 @@ select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'ignorar') ->>
 reset role;
 select pg_temp.ok((select count(*) from privado.moderacao where motivo like 'admin:%' or motivo = 'termo novo') >= 2, 'ações registradas');
 
+-- ===== amigos =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select set_config('t.c3', public.meu_perfil() ->> 'codigo', false);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
+select set_config('t.c4', public.meu_perfil() ->> 'codigo', false);
+select pg_temp.ok(public.adicionar_amigo('#' || current_setting('t.c3')) ->> 'pedido' = 'true', 'pedido enviado');
+select pg_temp.ok(public.adicionar_amigo(current_setting('t.c4')) ->> 'erro' = 'proprio', 'não adiciona a si mesmo');
+select pg_temp.ok(public.adicionar_amigo('ZZZZZZ') ->> 'erro' = 'nao_encontrado', 'ID inexistente');
+select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'enviados') = 1, 'aparece em enviados');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'recebidos') = 1, 'aparece em recebidos');
+select pg_temp.ok(public.responder_pedido(current_setting('t.c4'), true) ->> 'ok' = 'true', 'aceitar');
+select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'amigos') = 1, 'viraram amigos');
+select pg_temp.ok(public.adicionar_amigo(current_setting('t.c4')) ->> 'erro' = 'ja_amigos', 'já são amigos');
+select pg_temp.ok((select count(*) from public.ranking_de_sequencias(true)) <= 2, 'ranking de amigos só com o círculo');
+select pg_temp.ok(public.remover_amigo(current_setting('t.c4')) ->> 'ok' = 'true', 'remover amigo');
+select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'amigos') = 0, 'amizade desfeita');
+-- pedido cruzado vira amizade na hora
+select public.adicionar_amigo(current_setting('t.c4'));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.ok(public.adicionar_amigo(current_setting('t.c3')) ->> 'amigos' = 'true', 'pedido dos dois lados vira amizade');
+reset role;
+
+-- ===== posição fora do top 50 e ranking do mês =====
+insert into auth.users (id) select ('00000000-0000-0000-0000-1' || lpad(i::text, 11, '0'))::uuid from generate_series(1, 60) i;
+insert into privado.jogadores (usuario, nome, codigo)
+  select ('00000000-0000-0000-0000-1' || lpad(i::text, 11, '0'))::uuid, 'Bot ' || i, 'BOT' || lpad(i::text, 3, '0') from generate_series(1, 60) i;
+insert into privado.partidas_dia (jogador, dia, palpites, tentativas, ganhou, segundos)
+  select j.id, privado.hoje(), 'XXXXX', 1, true, 5 from privado.jogadores j where j.nome like 'Bot %';
+update privado.partidas_dia set tentativas = 6, segundos = 999
+ where jogador = (select id from privado.jogadores where usuario = '00000000-0000-0000-0000-0000000000a3') and dia = privado.hoje();
+insert into privado.partidas_dia (jogador, dia, palpites, tentativas, ganhou, segundos, inicio)
+  select id, privado.hoje(), 'XXXXX', 6, true, 999, now() from privado.jogadores where usuario = '00000000-0000-0000-0000-0000000000a3'
+  on conflict do nothing;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok((select count(*) from public.ranking_do_dia()) = 51, 'top 50 mais a própria linha');
+select pg_temp.ok((select posicao from public.ranking_do_dia() where eu) > 50, 'posição de verdade fora do top 50');
+select pg_temp.ok((select count(*) from public.ranking_do_dia(null, true)) = 1, 'amigos: só eu (o amigo não jogou hoje), nenhum dos 60 bots');
+select pg_temp.ok((select count(*) from public.ranking_do_mes()) = 51, 'ranking do mês');
+reset role;
+
 -- ===== apagar conta =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select pg_temp.ok(public.apagar_minha_conta() ->> 'ok' = 'true', 'apagar conta');
 reset role;
 select pg_temp.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1')
-              and (select count(*) from privado.partidas_dia) = 1, 'conta e partidas apagadas');
+              and not exists (select 1 from privado.partidas_dia p left join privado.jogadores j on j.id = p.jogador where j.id is null), 'conta e partidas apagadas');
 select privado.limpeza();
 \o
 \echo 'Todos os testes do servidor passaram.'

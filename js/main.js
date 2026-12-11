@@ -100,6 +100,7 @@ const MODAL_ACTIONS = {
   login: () => signInWithGoogle(),
   logout: () => signOut(),
   nick: () => showNickname(false),
+  friends: () => showFriends(),
   delacct: () => confirmDeleteAccount(),
   restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
   reset: () => { store.set('stats', {}); toast('Estatísticas apagadas'); },

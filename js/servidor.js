@@ -157,6 +157,12 @@ async function onAuthChange(event, session) {
     if (/precisa_google/.test(e.message)) { toast('Use uma conta Google para entrar.', 3000); return signOut(); }
     profile = null;
   }
+  try {
+    await loadFriends();
+    if (friendRequests && event === 'SIGNED_IN' || friendRequests && event === 'INITIAL_SESSION') {
+      toast(friendRequests === 1 ? 'Você tem 1 pedido de amizade' : `Você tem ${friendRequests} pedidos de amizade`, 2600);
+    }
+  } catch (e) { /* sem internet */ }
   renderAccountViews();
   await syncProgress(true);
   if (game && game.mode === 'daily') syncDailyWithServer();
@@ -338,9 +344,47 @@ async function syncDailyWithServer() {
 const RANKINGS = {
   dia: { label: 'Hoje', fn: 'ranking_do_dia' },
   semana: { label: 'Semana', fn: 'ranking_da_semana' },
+  mes: { label: 'Mês', fn: 'ranking_do_mes' },
   seq: { label: 'Sequências', fn: 'ranking_de_sequencias' },
 };
 
-async function loadRanking(kind) {
-  return rpc(RANKINGS[kind].fn);
+/** Ranking: os 50 primeiros e, se a pessoa estiver fora, a linha dela. Com amigos, só ela e os amigos. */
+async function loadRanking(kind, friendsOnly) {
+  return rpc(RANKINGS[kind].fn, friendsOnly ? { amigos: true } : {});
+}
+
+/* =====================================================================
+   AMIGOS (pelo ID público, com pedido e aceite)
+   ===================================================================== */
+
+let friendRequests = 0;   // pedidos recebidos esperando resposta
+
+async function loadFriends() {
+  const r = await rpc('meus_amigos');
+  friendRequests = r.recebidos.length;
+  return r;
+}
+
+const FRIEND_ERRORS = {
+  nao_encontrado: 'Nenhum jogador com esse ID.',
+  proprio: 'Esse é o seu ID 🙂',
+  ja_amigos: 'Vocês já são amigos.',
+  limite_amigos: 'Você chegou ao limite de 200 amigos.',
+  limite_pedidos: 'Muitos pedidos hoje. Tente amanhã.',
+};
+
+async function addFriend(code) {
+  try {
+    const r = await rpc('adicionar_amigo', { codigo: code });
+    if (r.erro) return { erro: FRIEND_ERRORS[r.erro] || 'Não deu para adicionar.' };
+    return { ok: true, amigos: !!r.amigos };
+  } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
+}
+
+async function answerFriend(code, accept) {
+  try { await rpc('responder_pedido', { codigo: code, aceitar: accept }); } catch (e) { toast('Sem conexão. Tente de novo.'); }
+}
+
+async function removeFriend(code) {
+  try { await rpc('remover_amigo', { codigo: code }); } catch (e) { toast('Sem conexão. Tente de novo.'); }
 }

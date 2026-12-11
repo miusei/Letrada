@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-11 4',
+    titulo: 'Amigos e ranking do mês',
+    itens: [
+      'Adicione amigos pelo ID (Configurações → Amigos) e veja só vocês na aba Amigos do ranking.',
+      'Novo ranking do mês: os mesmos pontos da semana, do dia 1 até hoje.',
+      'Mesmo fora do top 50, o ranking mostra a sua posição.',
+    ],
+  },
+  {
     data: '2026-12-11 3',
     titulo: 'Seu ID e apelidos mais seguros',
     itens: [

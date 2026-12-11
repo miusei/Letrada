@@ -140,7 +140,8 @@ O `diarias-continuacao.sql` também é segredo e não vai pro GitHub.
 - Sem conta: `conferir_dia` devolve as cores e não grava nada.
 - Com Google: `jogar_dia`, `partida_de_hoje`, `meu_perfil`, `definir_nome`, `salvar_progresso`, `denunciar`, `apagar_minha_conta`.
 - Painel (só admin): `painel`, `copia_de_seguranca`. Contagem anônima: `registrar_visita` e o código do aparelho em `conferir_dia`.
-- Rankings (qualquer um vê): `ranking_do_dia`, `ranking_da_semana` (soma dos últimos 7 dias, premia quem joga todo dia), `ranking_de_sequencias`. Aparece o apelido escolhido, nunca o nome do Google.
+- Rankings (qualquer um vê): `ranking_do_dia`, `ranking_da_semana` (soma dos últimos 7 dias, premia quem joga todo dia), `ranking_do_mes` (do dia 1 até hoje), `ranking_de_sequencias`. Todos mostram os 50 primeiros e, se a pessoa estiver fora deles, a linha dela; com `amigos: true`, só ela e os amigos.
+- Amigos (com Google): `adicionar_amigo`, `responder_pedido`, `remover_amigo`, `meus_amigos`, pelo ID público. Ninguém vira amigo sem aceitar. Aparece o apelido escolhido, nunca o nome do Google.
 - Espaço: partidas ficam 30 dias (a limpeza apaga às 04:15 de Brasília); estatísticas e progresso ficam num bloco por jogador (máx. 16 KB).
 
 ## Testar no computador

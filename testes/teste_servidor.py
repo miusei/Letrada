@@ -223,3 +223,72 @@ def teste_id_publico_no_perfil_e_busca_no_painel(t):
     painel.keyboard.press("Enter")
     painel.wait_for_timeout(500)
     t.confere("Raphael" in painel.inner_text("#achado"), "o painel acha o jogador pelo ID")
+
+
+def _outro_jogador(pg, pid=60, codigo="AMG234", nome="Amiga", venceu=True):
+    pg.evaluate(f"""(() => {{ const s = __mockSrv.state, d = __mockSrv.today();
+      s.players['p{pid}'] = {{id: {pid}, codigo: '{codigo}', nome: '{nome}', jogos: 1, vitorias: 1, sequencia: 2, melhor: 2, ultimo_dia: d, dist: [0,0,0,0,0,0]}};
+      if ({str(venceu).lower()}) s.games['{pid}:' + d] = {{jogador: {pid}, dia: d, palpites: ['A','B'], ganhou: true, inicio: Date.now(), segundos: 40}};
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); }})()""")
+
+
+def teste_amigos_pedido_aceite_e_ranking(t):
+    pg = t.pagina(data=DIA)
+    _outro_jogador(pg)
+    _outro_jogador(pg, 61, "EST345", "Estranho")
+    entrar(t, pg)
+    pg.click("#bSet")
+    pg.click("[data-friends]")
+    pg.wait_for_timeout(400)
+    pg.fill("#fid", "#amg234")
+    pg.click("[data-fadd]")
+    pg.wait_for_timeout(500)
+    t.confere("Pedidos enviados" in t.texto_modal(pg), "pedido aparece como enviado")
+    # a amiga aceita (simulado no servidor de mentira)
+    pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = []; s.friends = [[1, 60]]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.click("[data-settings-back]")
+    pg.click("[data-ranking]")
+    pg.wait_for_timeout(500)
+    pg.click("[data-scope=amigos]")
+    pg.wait_for_timeout(500)
+    texto = t.texto_modal(pg)
+    t.confere("Amiga" in texto and "Estranho" not in texto, f"aba Amigos só com amigos: {texto[:200]!r}")
+    pg.click("[data-scope=todos]")
+    pg.wait_for_timeout(400)
+    t.confere("Estranho" in t.texto_modal(pg), "aba Todos com todo mundo")
+
+
+def teste_pedido_recebido_aceitar(t):
+    pg = t.pagina(data=DIA)
+    _outro_jogador(pg)
+    pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = [{de: 60, para: 1}]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    entrar(t, pg)
+    pg.click("#bSet")
+    t.confere("Amigos 1" in t.texto_modal(pg).replace("\n", " "), "contador de pedidos no botão Amigos")
+    pg.click("[data-friends]")
+    pg.wait_for_timeout(400)
+    pg.click("[data-faccept='AMG234']")
+    pg.wait_for_timeout(500)
+    t.confere("Seus amigos (1)" in t.texto_modal(pg), "pedido aceito")
+
+
+def teste_ranking_mostra_minha_posicao_fora_do_top(t):
+    pg = t.pagina(data=DIA)
+    pg.evaluate("""(() => { const s = __mockSrv.state, d = __mockSrv.today();
+      for (let i = 0; i < 55; i++) { s.players['b' + i] = {id: 100 + i, codigo: 'B' + i, nome: 'Bot ' + i, sequencia: 0, ultimo_dia: 0};
+        s.games[(100 + i) + ':' + d] = {jogador: 100 + i, dia: d, palpites: ['A'], ganhou: true, inicio: Date.now(), segundos: 5}; }
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    entrar(t, pg)
+    pg.click("#bSet")
+    pg.click("#bSet") if not pg.evaluate("isModalOpen()") else None
+    pg.evaluate("closeModal(); setMode('daily')")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.outra_palavra(pg))
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    pg.evaluate("showRanking('dia', false)")
+    pg.wait_for_timeout(500)
+    texto = t.texto_modal(pg)
+    t.confere("Você está em 56º" in texto and "⋯" in texto, f"posição fora do top 50: {texto[:160]!r}")
+    pg.click("[data-rank=mes]")
+    pg.wait_for_timeout(400)
+    t.confere("pts" in t.texto_modal(pg), "aba do mês com pontos")

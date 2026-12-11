@@ -112,6 +112,23 @@ create table if not exists privado.admins (
   usuario uuid primary key references auth.users (id) on delete cascade
 );
 
+-- AMIGOS: amizades confirmadas (a < b, uma linha por par) e pedidos pendentes.
+create table if not exists privado.amizades (
+  a int not null references privado.jogadores (id) on delete cascade,
+  b int not null references privado.jogadores (id) on delete cascade,
+  criado timestamptz not null default now(),
+  primary key (a, b),
+  check (a < b)
+);
+create index if not exists amizades_b on privado.amizades (b);
+create table if not exists privado.pedidos_amizade (
+  de int not null references privado.jogadores (id) on delete cascade,
+  para int not null references privado.jogadores (id) on delete cascade,
+  criado timestamptz not null default now(),
+  primary key (de, para)
+);
+create index if not exists pedidos_para on privado.pedidos_amizade (para);
+
 -- MODERAÇÃO DE APELIDOS
 -- Termos proibidos (sem acento, minúsculas). "inteira": só conta como palavra
 -- inteira (para termos curtos não pegarem palavras normais, como "cu" em "Curitiba").
@@ -152,6 +169,8 @@ alter table privado.denuncias enable row level security;
 alter table privado.moderacao enable row level security;
 alter table privado.visitas enable row level security;
 alter table privado.admins enable row level security;
+alter table privado.amizades enable row level security;
+alter table privado.pedidos_amizade enable row level security;
 
 /* ---------------------------------------------------------------------
    FUNÇÕES INTERNAS
@@ -561,53 +580,177 @@ end $$;
 drop function if exists public.ranking_do_dia(int);
 drop function if exists public.ranking_da_semana();
 drop function if exists public.ranking_de_sequencias();
+drop function if exists public.ranking_do_dia(int, boolean);
+drop function if exists public.ranking_da_semana(boolean);
+drop function if exists public.ranking_do_mes(boolean);
+drop function if exists public.ranking_de_sequencias(boolean);
 
--- Ranking do dia: quem acertou, por tentativas e depois por tempo. "eu" marca a própria linha.
-create or replace function public.ranking_do_dia(dia int default null)
-returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean, id int)
+-- Quem entra no ranking "Amigos": a própria conta e os amigos dela.
+create or replace function privado.circulo() returns setof int
 language sql stable security definer set search_path = '' as $$
-  select (row_number() over (order by p.tentativas, p.segundos, p.jogador))::int,
-         coalesce(j.nome, 'Jogador ' || j.id), p.tentativas::int, p.segundos,
-         privado.sequencia_viva(j.sequencia, j.ultimo_dia), j.usuario is not distinct from auth.uid(), j.id
-    from privado.partidas_dia p
-    join privado.jogadores j on j.id = p.jogador
-   where p.dia = coalesce(ranking_do_dia.dia, privado.hoje()) and p.ganhou
-   order by 1
-   limit 50
+  with eu as (select j.id from privado.jogadores j where j.usuario = auth.uid())
+  select id from eu
+  union select case when a.a = eu.id then a.b else a.a end from privado.amizades a, eu where eu.id in (a.a, a.b)
 $$;
 
--- Ranking da semana (últimos 7 dias): acertar em 1 tentativa vale 6 pontos,
--- em 6 vale 1; errar ou não jogar vale 0. Premia quem joga todo dia, então
--- uma conta nova não passa na frente só por acertar um dia de primeira.
-create or replace function public.ranking_da_semana()
+-- Todos os rankings: os 50 primeiros e, se a pessoa estiver fora deles, a linha
+-- dela também (com a posição de verdade, como "132º"). Com amigos = true, só
+-- a pessoa e os amigos dela.
+
+-- Hoje: quem acertou, por tentativas e depois por tempo.
+create or replace function public.ranking_do_dia(dia int default null, amigos boolean default false)
+returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean, id int)
+language sql stable security definer set search_path = '' as $$
+  with r as (
+    select (row_number() over (order by p.tentativas, p.segundos, p.jogador))::int as posicao,
+           coalesce(j.nome, 'Jogador ' || j.id) as nome, p.tentativas::int as tentativas, p.segundos,
+           privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia, j.usuario is not distinct from auth.uid() as eu, j.id
+      from privado.partidas_dia p
+      join privado.jogadores j on j.id = p.jogador
+     where p.dia = coalesce(ranking_do_dia.dia, privado.hoje()) and p.ganhou
+       and (not amigos or j.id in (select privado.circulo()))
+  )
+  select * from r where r.posicao <= 50 or r.eu order by r.posicao
+$$;
+
+-- Pontos num intervalo de dias: acertar em 1 tentativa vale 6 pontos, em 6
+-- vale 1; errar ou não jogar vale 0. Premia quem joga sempre, então uma conta
+-- nova não passa na frente só por acertar um dia de primeira.
+create or replace function privado.ranking_pontos(de int, ate int, amigos boolean)
 returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
 language sql stable security definer set search_path = '' as $$
   with soma as (
     select p.jogador, sum(7 - p.tentativas)::int as pontos, count(*)::int as dias, sum(p.segundos)::int as segundos
       from privado.partidas_dia p
-     where p.ganhou and p.dia between privado.hoje() - 6 and privado.hoje()
+     where p.ganhou and p.dia between de and ate
+       and (not amigos or p.jogador in (select privado.circulo()))
      group by p.jogador
+  ), r as (
+    select (row_number() over (order by s.pontos desc, s.segundos, s.jogador))::int as posicao,
+           coalesce(j.nome, 'Jogador ' || j.id) as nome, s.pontos, s.dias, s.segundos,
+           j.usuario is not distinct from auth.uid() as eu, j.id
+      from soma s join privado.jogadores j on j.id = s.jogador
   )
-  select (row_number() over (order by s.pontos desc, s.segundos, s.jogador))::int,
-         coalesce(j.nome, 'Jogador ' || j.id), s.pontos, s.dias, s.segundos,
-         j.usuario is not distinct from auth.uid(), j.id
-    from soma s join privado.jogadores j on j.id = s.jogador
-   order by 1
-   limit 50
+  select * from r where r.posicao <= 50 or r.eu order by r.posicao
+$$;
+
+-- Semana: os últimos 7 dias.
+create or replace function public.ranking_da_semana(amigos boolean default false)
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
+language sql stable security definer set search_path = '' as $$
+  select * from privado.ranking_pontos(privado.hoje() - 6, privado.hoje(), amigos)
+$$;
+
+-- Mês: do dia 1 do mês (horário de Brasília) até hoje.
+create or replace function public.ranking_do_mes(amigos boolean default false)
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
+language sql stable security definer set search_path = '' as $$
+  select * from privado.ranking_pontos(
+    (date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date - date '2026-12-08')::int,
+    privado.hoje(), amigos)
 $$;
 
 -- Maiores sequências que ainda estão valendo.
-create or replace function public.ranking_de_sequencias()
+create or replace function public.ranking_de_sequencias(amigos boolean default false)
 returns table (posicao int, nome text, sequencia int, melhor int, eu boolean, id int)
 language sql stable security definer set search_path = '' as $$
-  select (row_number() over (order by j.sequencia desc, j.melhor desc, j.id))::int,
-         coalesce(j.nome, 'Jogador ' || j.id), j.sequencia::int, j.melhor::int,
-         j.usuario is not distinct from auth.uid(), j.id
-    from privado.jogadores j
-   where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
-   order by 1
-   limit 50
+  with r as (
+    select (row_number() over (order by j.sequencia desc, j.melhor desc, j.id))::int as posicao,
+           coalesce(j.nome, 'Jogador ' || j.id) as nome, j.sequencia::int as sequencia, j.melhor::int as melhor,
+           j.usuario is not distinct from auth.uid() as eu, j.id
+      from privado.jogadores j
+     where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
+       and (not amigos or j.id in (select privado.circulo()))
+  )
+  select * from r where r.posicao <= 50 or r.eu order by r.posicao
 $$;
+
+/* ---------------------------------------------------------------------
+   AMIGOS (pelo ID público: #7K3Q9P)
+   Pedido e aceite, como no Discord: ninguém vira seu amigo sem você aceitar.
+   --------------------------------------------------------------------- */
+
+create or replace function privado.por_codigo(codigo text) returns int
+language sql stable set search_path = '' as $$
+  -- "por_codigo.codigo" é o parâmetro (sem o prefixo, o SQL entenderia a coluna j.codigo)
+  select j.id from privado.jogadores j where j.codigo = upper(regexp_replace(coalesce(por_codigo.codigo, ''), '[^A-Za-z0-9]', '', 'g'))
+$$;
+
+-- Manda pedido de amizade. Se a outra pessoa já tinha pedido, vira amizade na hora.
+create or replace function public.adicionar_amigo(codigo text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+  v_outro int := privado.por_codigo(codigo);
+begin
+  if v_outro is null then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  if v_outro = v_eu then return jsonb_build_object('erro', 'proprio'); end if;
+  if exists (select 1 from privado.amizades a where a.a = least(v_eu, v_outro) and a.b = greatest(v_eu, v_outro)) then
+    return jsonb_build_object('erro', 'ja_amigos');
+  end if;
+  if exists (select 1 from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu) then
+    delete from privado.pedidos_amizade p where (p.de, p.para) in ((v_outro, v_eu), (v_eu, v_outro));
+    insert into privado.amizades (a, b) values (least(v_eu, v_outro), greatest(v_eu, v_outro));
+    return jsonb_build_object('ok', true, 'amigos', true);
+  end if;
+  if (select count(*) from privado.amizades a where v_eu in (a.a, a.b)) >= 200 then
+    return jsonb_build_object('erro', 'limite_amigos');
+  end if;
+  if (select count(*) from privado.pedidos_amizade p where p.de = v_eu and p.criado > now() - interval '1 day') >= 30 then
+    return jsonb_build_object('erro', 'limite_pedidos');
+  end if;
+  insert into privado.pedidos_amizade (de, para) values (v_eu, v_outro) on conflict do nothing;
+  return jsonb_build_object('ok', true, 'pedido', true);
+end $$;
+
+-- Aceita ou recusa um pedido recebido.
+create or replace function public.responder_pedido(codigo text, aceitar boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+  v_outro int := privado.por_codigo(codigo);
+begin
+  delete from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu;
+  if not found then return jsonb_build_object('erro', 'sem_pedido'); end if;
+  if aceitar then
+    insert into privado.amizades (a, b) values (least(v_eu, v_outro), greatest(v_eu, v_outro)) on conflict do nothing;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Desfaz a amizade ou cancela um pedido enviado.
+create or replace function public.remover_amigo(codigo text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+  v_outro int := privado.por_codigo(codigo);
+begin
+  delete from privado.amizades a where a.a = least(v_eu, v_outro) and a.b = greatest(v_eu, v_outro);
+  delete from privado.pedidos_amizade p where p.de = v_eu and p.para = v_outro;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Amigos, pedidos recebidos e pedidos enviados.
+create or replace function public.meus_amigos() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+begin
+  return jsonb_build_object(
+    'amigos', (select coalesce(jsonb_agg(x order by x.nome), '[]') from (
+        select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome,
+               privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia,
+               (j.ultimo_dia = privado.hoje()) as jogou_hoje
+          from privado.amizades a join privado.jogadores j on j.id = case when a.a = v_eu then a.b else a.a end
+         where v_eu in (a.a, a.b)) x),
+    'recebidos', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
+        select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome, p.criado
+          from privado.pedidos_amizade p join privado.jogadores j on j.id = p.de where p.para = v_eu) x),
+    'enviados', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
+        select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome, p.criado
+          from privado.pedidos_amizade p join privado.jogadores j on j.id = p.para where p.de = v_eu) x)
+  );
+end $$;
 
 -- Apaga a conta e tudo dela (botão "Apagar minha conta" no jogo).
 create or replace function public.apagar_minha_conta() returns jsonb
@@ -881,17 +1024,20 @@ do $$ begin
 
   execute 'revoke execute on function public.conferir_dia(text[], uuid), public.jogar_dia(text), public.partida_de_hoje(),
     public.meu_perfil(), public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz),
-    public.ranking_do_dia(int), public.ranking_da_semana(), public.ranking_de_sequencias(),
-    public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
+    public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
+    public.ranking_de_sequencias(boolean), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
+    public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean),
     public.admin_termo(text, boolean, boolean), public.admin_buscar(text) from public, anon, authenticated';
 
   -- sem conta
-  execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid), public.ranking_do_dia(int),
-    public.ranking_da_semana(), public.ranking_de_sequencias() to anon, authenticated';
+  execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid),
+    public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
+    public.ranking_de_sequencias(boolean) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
-    public.denunciar(int), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
+    public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
+    public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
     public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean), public.admin_buscar(text) to authenticated';
 end $$;

@@ -30,6 +30,7 @@
     return st.players[id];
   };
   const liveSeq = p => (p.ultimo_dia >= today() - 1 ? p.sequencia : 0);
+  const circleOf = me => new Set(me ? [me.id, ...(st.friends || []).filter(f => f.includes(me.id)).map(f => (f[0] === me.id ? f[1] : f[0]))] : []);
 
   const fns = {
     registrar_visita({ visitante }) {
@@ -150,18 +151,63 @@
       p.progresso = dados; p.progresso_em = new Date(Date.now() + (st.tick = (st.tick || 0) + 1)).toISOString(); save();
       return { ok: true, progresso_em: p.progresso_em };
     },
-    ranking_do_dia() {
-      const day = today(), me = st.players[uid()];
-      return Object.values(st.games).filter(g => g.dia === day && g.ganhou)
+    ranking_do_dia({ amigos } = {}) {
+      const day = today(), me = st.players[uid()], circle = circleOf(me);
+      const rows = Object.values(st.games).filter(g => g.dia === day && g.ganhou && (!amigos || circle.has(g.jogador)))
         .sort((a, b) => a.palpites.length - b.palpites.length || a.segundos - b.segundos)
         .map((g, i) => { const p = Object.values(st.players).find(o => o.id === g.jogador);
           return { posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, tentativas: g.palpites.length, segundos: g.segundos, sequencia: liveSeq(p), eu: p === me, id: p.id }; });
+      return rows.filter(r => r.posicao <= 50 || r.eu);
     },
     ranking_da_semana() { return []; },
-    ranking_de_sequencias() {
-      const me = st.players[uid()];
-      return Object.values(st.players).filter(p => liveSeq(p) > 0).sort((a, b) => b.sequencia - a.sequencia)
+    ranking_do_mes({ amigos } = {}) {
+      const me = st.players[uid()], circle = circleOf(me), pts = {};
+      Object.values(st.games).filter(g => g.ganhou && (!amigos || circle.has(g.jogador)))
+        .forEach(g => { pts[g.jogador] = pts[g.jogador] || { pontos: 0, dias: 0, segundos: 0 }; pts[g.jogador].pontos += 7 - g.palpites.length; pts[g.jogador].dias++; pts[g.jogador].segundos += g.segundos; });
+      return Object.entries(pts).sort((a, b) => b[1].pontos - a[1].pontos).map(([id, v], i) => {
+        const p = Object.values(st.players).find(o => o.id === +id);
+        return { posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, ...v, eu: p === me, id: p.id };
+      }).filter(r => r.posicao <= 50 || r.eu);
+    },
+    ranking_de_sequencias({ amigos } = {}) {
+      const me = st.players[uid()], circle = circleOf(me);
+      return Object.values(st.players).filter(p => liveSeq(p) > 0 && (!amigos || circle.has(p.id))).sort((a, b) => b.sequencia - a.sequencia)
         .map((p, i) => ({ posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, sequencia: p.sequencia, melhor: p.melhor, eu: p === me, id: p.id }));
+    },
+    adicionar_amigo({ codigo }) {
+      const me = player(), c = String(codigo || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+      const o = Object.values(st.players).find(p => p.codigo === c);
+      if (!o) return { erro: 'nao_encontrado' };
+      if (o === me) return { erro: 'proprio' };
+      st.friends = st.friends || []; st.requests = st.requests || [];
+      if (st.friends.some(f => f.includes(me.id) && f.includes(o.id))) return { erro: 'ja_amigos' };
+      if (st.requests.some(r => r.de === o.id && r.para === me.id)) {
+        st.requests = st.requests.filter(r => !(r.de === o.id && r.para === me.id));
+        st.friends.push([me.id, o.id]); save(); return { ok: true, amigos: true };
+      }
+      if (!st.requests.some(r => r.de === me.id && r.para === o.id)) st.requests.push({ de: me.id, para: o.id });
+      save(); return { ok: true, pedido: true };
+    },
+    responder_pedido({ codigo, aceitar }) {
+      const me = player(), o = Object.values(st.players).find(p => p.codigo === codigo);
+      st.requests = (st.requests || []).filter(r => !(r.de === o.id && r.para === me.id));
+      if (aceitar) { st.friends = st.friends || []; st.friends.push([me.id, o.id]); }
+      save(); return { ok: true };
+    },
+    remover_amigo({ codigo }) {
+      const me = player(), o = Object.values(st.players).find(p => p.codigo === codigo);
+      st.friends = (st.friends || []).filter(f => !(f.includes(me.id) && f.includes(o.id)));
+      st.requests = (st.requests || []).filter(r => !(r.de === me.id && r.para === o.id));
+      save(); return { ok: true };
+    },
+    meus_amigos() {
+      const me = player(), byId = id => Object.values(st.players).find(p => p.id === id);
+      const view = p => ({ codigo: p.codigo, nome: p.nome || 'Jogador ' + p.id, sequencia: liveSeq(p), jogou_hoje: p.ultimo_dia === today() });
+      return {
+        amigos: (st.friends || []).filter(f => f.includes(me.id)).map(f => view(byId(f[0] === me.id ? f[1] : f[0]))),
+        recebidos: (st.requests || []).filter(r => r.para === me.id).map(r => view(byId(r.de))),
+        enviados: (st.requests || []).filter(r => r.de === me.id).map(r => view(byId(r.para))),
+      };
     },
     denunciar({ alvo }) {
       const p = player(), target = Object.values(st.players).find(o => o.id === alvo);

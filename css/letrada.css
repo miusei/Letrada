@@ -564,3 +564,22 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .rk-flag:hover,.rk-flag:focus-visible{opacity:1;background:var(--surf)}
 .acct-id{margin-left:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:1px 8px;font:600 13px "JetBrains Mono",ui-monospace,monospace;color:var(--mute);cursor:pointer;vertical-align:1px}
 .acct-id:hover{color:var(--ink)}
+.rk-scope{margin-top:8px}
+.rk-you{margin:12px 0 0;font-size:14px;color:var(--mute)}
+.rk-you b{color:var(--ink)}
+.rank li.gap{justify-content:center;color:var(--mute);border-bottom:0;padding:2px}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;font-size:11px;line-height:18px;margin-left:4px}
+.acct-id.big{display:block;margin:6px 0 4px;font-size:15px;padding:6px 12px}
+.row-add{display:flex;gap:8px;align-items:center}
+.row-add .inp{margin-top:0;flex:1;min-width:0}
+.row-add .btn{flex:none;padding:0 16px}
+#fErr{color:#c0392b;min-height:1em}
+.friends{list-style:none;margin:6px 0 0;padding:0}
+.friends li{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.friends .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.friends .nm em{font-weight:400;font-style:normal;color:var(--mute);font-size:13px}
+.friends .dt{color:var(--mute);font-size:13px;flex:none}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;flex:none}
+/* abas do ranking: as quatro cabem numa linha no celular */
+.md .seg:has([data-rank]){flex-wrap:nowrap}
+.md .seg:has([data-rank]) button{padding:0 4px;min-width:0;font-size:13.5px;white-space:nowrap}

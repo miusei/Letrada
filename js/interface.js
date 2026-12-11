@@ -1126,7 +1126,7 @@ function accountHtml() {
   const id = profile && profile.codigo ? `<button class="acct-id" data-copy-id title="Copiar seu ID">#${escapeHtml(profile.codigo)} <span aria-hidden="true">⧉</span></button>` : '';
   return `<div class="acct" data-account>
     <div><b>${escapeHtml(name)}</b>${id}<div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
-    <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
+    <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-friends>Amigos${friendRequests ? ` <span class="badge">${friendRequests}</span>` : ''}</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
     <button class="linkish" data-delacct>Apagar minha conta</button>
   </div>`;
 }
@@ -1184,16 +1184,24 @@ function confirmDeleteAccount() {
 
 const formatDuration = s => (s == null ? '' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`);
 
-function rankingRows(kind, rows) {
+function rankingRows(kind, rows, friendsOnly) {
   if (!rows.length) {
-    return `<p class="note" style="text-align:center;margin:28px 0">${kind === 'dia' ? 'Ninguém acertou a palavra de hoje ainda. Seja o primeiro!' : 'Ainda não tem ninguém aqui.'}</p>`;
+    const text = friendsOnly
+      ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Configurações → Amigos.'
+      : kind === 'dia' ? 'Ninguém acertou a palavra de hoje ainda. Seja o primeiro!' : 'Ainda não tem ninguém aqui.';
+    return `<p class="note" style="text-align:center;margin:28px 0">${text}</p>`;
   }
   const detail = r => (kind === 'dia' ? `${r.tentativas}/6 · ${formatDuration(r.segundos)}`
-    : kind === 'semana' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
+    : kind === 'semana' || kind === 'mes' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
     : `${r.sequencia} ${r.sequencia === 1 ? 'dia' : 'dias'}`);
+  const mine = rows.find(r => r.eu);
+  const top = rows.filter(r => r.posicao <= 50);
+  const outside = mine && mine.posicao > 50 ? mine : null;
   const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
   const flag = r => (signedIn() && !r.eu && r.id ? `<button class="rk-flag" data-report="${r.id}" data-name="${escapeHtml(r.nome)}" aria-label="Denunciar o apelido ${escapeHtml(r.nome)}" title="Denunciar apelido">⚑</button>` : '');
-  return `<ol class="rank">${rows.map(r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${escapeHtml(r.nome)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`).join('')}</ol>`;
+  const row = r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${escapeHtml(r.nome)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
+  const you = mine ? `<p class="rk-you">Você está em <b>${mine.posicao}º</b></p>` : '';
+  return `${you}<ol class="rank">${top.map(row).join('')}${outside ? `<li class="gap" aria-hidden="true">⋯</li>${row(outside)}` : ''}</ol>`;
 }
 
 function confirmReport(id, name, kind) {
@@ -1209,32 +1217,87 @@ function confirmReport(id, name, kind) {
   };
 }
 
+/** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */
+async function showFriends() {
+  const id = profile && profile.codigo ? profile.codigo : '';
+  const draw = (body, error = '') => openModal(`<h2>Amigos</h2>
+    <p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>
+    ${id ? `<button class="acct-id big" data-copy-id>Seu ID: #${escapeHtml(id)} <span aria-hidden="true">⧉</span></button>` : ''}
+    <div class="row-add"><input id="fid" class="inp" placeholder="ID do amigo" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn pri" data-fadd>Adicionar</button></div>
+    <p class="note" id="fErr" role="alert">${escapeHtml(error)}</p>
+    <div id="fBody">${body}</div>
+    <button class="btn" style="width:100%;margin-top:16px" data-settings-back>Voltar</button>`, true);
+  const refresh = async (error = '') => {
+    let r;
+    try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
+    const person = (p, buttons) => `<li><span class="nm">${escapeHtml(p.nome)} <em>#${escapeHtml(p.codigo)}</em></span>${buttons}</li>`;
+    const received = r.recebidos.length ? `<h3>Pedidos para você</h3><ul class="friends">${r.recebidos.map(p => person(p,
+      `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
+    const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length
+      ? `<ul class="friends">${r.amigos.map(p => person(p,
+        `<span class="dt">${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span><button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`)).join('')}</ul>`
+      : '<p class="note">Nenhum ainda.</p>');
+    const sent = r.enviados.length ? `<h3>Pedidos enviados</h3><ul class="friends">${r.enviados.map(p => person(p,
+      `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}">Cancelar</button>`)).join('')}</ul>` : '';
+    draw(received + friends + sent, error);
+    const input = $('#fid');
+    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') add(); });
+  };
+  const add = async () => {
+    const code = $('#fid').value.trim();
+    if (!code) return;
+    const r = await addFriend(code);
+    if (r.erro) return refresh(r.erro);
+    toast(r.amigos ? 'Agora vocês são amigos!' : 'Pedido enviado', 2200);
+    refresh();
+  };
+  draw('<p class="note">Carregando…</p>');
+  $('#md').onclick = async event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('fadd' in data) add();
+    else if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos!'); refresh(); }
+    else if (data.fdecline) { await answerFriend(data.fdecline, false); refresh(); }
+    else if (data.fremove) { await removeFriend(data.fremove); refresh(); }
+    else if ('settingsBack' in data) showSettings();
+  };
+  refresh();
+}
+
 const RANKING_NOTES = {
   dia: 'Quem acertou a Palavra do dia, por tentativas e depois pelo tempo entre o primeiro e o último palpite.',
   semana: 'Últimos 7 dias. Acertar em 1 tentativa vale 6 pontos; em 6, vale 1. Jogar todo dia conta mais.',
+  mes: 'Do dia 1 até hoje, com os mesmos pontos da semana. Dá tempo de alcançar quem começou antes.',
   seq: 'Quem está há mais dias seguidos acertando a Palavra do dia.',
 };
 
-async function showRanking(kind = 'dia') {
+let rankingFriends = false;
+
+async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedIn()) {
+  rankingFriends = friendsOnly;
   const tabs = Object.entries(RANKINGS).map(([id, r]) => `<button data-rank="${id}" aria-pressed="${id === kind}">${r.label}</button>`).join('');
+  const scope = signedIn()
+    ? `<div class="seg rk-scope"><button data-scope="todos" aria-pressed="${!friendsOnly}">Todos</button><button data-scope="amigos" aria-pressed="${friendsOnly}">Amigos</button></div>` : '';
   const footer = serverEnabled() && !signedIn()
     ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn" style="flex:none" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
   const draw = body => openModal(`<h2>Ranking da Palavra do dia</h2>
-    <div class="seg">${tabs}</div>
+    <div class="seg">${tabs}</div>${scope}
     <div id="rkBody">${body}</div>
     <p class="note">${RANKING_NOTES[kind]}</p>${footer}`, true);
   draw('<p class="note" style="text-align:center;margin:28px 0">Carregando…</p>');
   $('#md').onclick = event => {
     const button = event.target.closest('button[data-rank]');
-    if (button) return showRanking(button.dataset.rank);
+    if (button) return showRanking(button.dataset.rank, friendsOnly);
+    const scopeButton = event.target.closest('button[data-scope]');
+    if (scopeButton) return showRanking(kind, scopeButton.dataset.scope === 'amigos');
     const report = event.target.closest('button[data-report]');
     if (report) confirmReport(+report.dataset.report, report.dataset.name, kind);
   };
   let rows;
-  try { rows = await loadRanking(kind); } catch (e) { rows = null; }
+  try { rows = await loadRanking(kind, friendsOnly); } catch (e) { rows = null; }
   const body = $('#rkBody');
-  if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`)) return;   // trocou de aba ou fechou
-  body.innerHTML = rows ? rankingRows(kind, rows) : '<p class="note" style="text-align:center;margin:28px 0">Sem conexão com o ranking agora.</p>';
+  if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`) || rankingFriends !== friendsOnly) return;   // trocou de aba ou fechou
+  body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="note" style="text-align:center;margin:28px 0">Sem conexão com o ranking agora.</p>';
 }
 
 /* =====================================================================
