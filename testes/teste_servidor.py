@@ -6,7 +6,7 @@ from apoio import JA_JOGOU
 DIA = "2026-12-12T10:00:00-03:00"
 
 
-def entrar(t, pg, apelido="Myusei"):
+def entrar(t, pg, apelido="Raphael"):
     pg.click("#bSet")
     pg.click("[data-login]")
     pg.wait_for_timeout(800)
@@ -19,7 +19,7 @@ def entrar(t, pg, apelido="Myusei"):
 def teste_entrar_escolher_apelido_e_ranking(t):
     pg = t.pagina(data=DIA)
     entrar(t, pg)
-    t.confere(pg.evaluate("signedIn() && profile.nome === 'Myusei'"), "conta e apelido")
+    t.confere(pg.evaluate("signedIn() && profile.nome === 'Raphael'"), "conta e apelido")
     pg.click("[data-m=daily]")
     pg.wait_for_timeout(400)
     t.palpitar(pg, t.outra_palavra(pg))
@@ -30,7 +30,7 @@ def teste_entrar_escolher_apelido_e_ranking(t):
     pg.click("[data-ranking]")
     pg.wait_for_timeout(600)
     texto = t.texto_modal(pg)
-    t.confere("Myusei" in texto and "(você)" in texto and "2/6" in texto, f"deveria aparecer no ranking de hoje: {texto[:200]!r}")
+    t.confere("Raphael" in texto and "(você)" in texto and "2/6" in texto, f"deveria aparecer no ranking de hoje: {texto[:200]!r}")
 
 
 def teste_sem_conta_nada_fica_gravado(t):
@@ -98,3 +98,29 @@ def teste_ranking_sem_conta(t):
     pg.wait_for_timeout(500)
     texto = t.texto_modal(pg)
     t.confere("Ninguém acertou" in texto and "Entre com Google" in texto, f"ranking vazio, convidando a entrar: {texto[:200]!r}")
+
+
+def teste_apelido_ofensivo_vira_fofo(t):
+    pg = t.pagina(data=DIA)
+    entrar(t, pg, apelido="B0st4 Total")
+    texto = t.texto_modal(pg)
+    t.confere("não pode" in texto and "Sr(a)" in texto, f"deveria avisar e mostrar o apelido fofo: {texto[:200]!r}")
+    t.confere(pg.evaluate("profile.nome.startsWith('Sr(a)')"), "o apelido virou fofo")
+
+
+def teste_denunciar_apelido_no_ranking(t):
+    pg = t.pagina(data=DIA)
+    pg.evaluate("""(() => { const s = __mockSrv.state;
+      s.players['outro'] = {id: 50, nome: 'Fulano', jogos: 1, vitorias: 1, sequencia: 1, melhor: 1, ultimo_dia: __mockSrv.today(), dist: [0,0,0,0,0,0]};
+      s.games['50:' + __mockSrv.today()] = {jogador: 50, dia: __mockSrv.today(), palpites: ['TERMO'], ganhou: true, inicio: Date.now(), segundos: 30}; })()""")
+    entrar(t, pg)
+    pg.click("#bSet")
+    pg.click("[data-ranking]")
+    pg.wait_for_timeout(500)
+    pg.click("[data-report='50']")
+    t.confere("Denunciar apelido?" in t.texto_modal(pg), "pede confirmação")
+    pg.click("[data-rk-yes]")
+    pg.wait_for_timeout(600)
+    t.igual(pg.evaluate("__mockSrv.state.players['outro'].den"), [1], "denúncia registrada")
+    t.confere("Ranking" in t.texto_modal(pg), "volta para o ranking")
+    t.confere(not pg.query_selector(".rank li.me .rk-flag"), "não dá para denunciar a si mesmo")

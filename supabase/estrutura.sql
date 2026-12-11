@@ -77,6 +77,9 @@ create table if not exists privado.jogadores (
   progresso_em timestamptz
 );
 create unique index if not exists jogadores_nome_unico on privado.jogadores (lower(nome)) where nome is not null;
+alter table privado.jogadores
+  add column if not exists nome_em timestamptz,                 -- quando o apelido mudou (denúncias contam a partir daí)
+  add column if not exists bloqueado boolean not null default false;  -- não pode escolher apelido (moderação)
 
 -- Partidas da Palavra do dia (só de quem entrou com Google). Ficam 30 dias,
 -- para os rankings do dia e da semana; depois a limpeza apaga.
@@ -92,12 +95,44 @@ create table if not exists privado.partidas_dia (
 );
 create index if not exists partidas_ranking on privado.partidas_dia (dia, tentativas, segundos) where ganhou;
 
+-- MODERAÇÃO DE APELIDOS
+-- Termos proibidos (sem acento, minúsculas). "inteira": só conta como palavra
+-- inteira (para termos curtos não pegarem palavras normais, como "cu" em "Curitiba").
+-- Os nomes reservados (Letrada, admin…) também ficam aqui. Lista inicial em
+-- supabase/bloqueadas.sql; para acrescentar: insert into privado.termos_bloqueados values ('termo', false);
+create table if not exists privado.termos_bloqueados (
+  termo text primary key,
+  inteira boolean not null default false
+);
+
+-- Denúncias de apelido: cada pessoa denuncia cada jogador uma vez por apelido.
+create table if not exists privado.denuncias (
+  denunciante int not null references privado.jogadores (id) on delete cascade,
+  alvo int not null references privado.jogadores (id) on delete cascade,
+  nome text not null,                     -- o apelido denunciado (para você revisar)
+  criado timestamptz not null default now(),
+  primary key (denunciante, alvo, nome)
+);
+create index if not exists denuncias_alvo on privado.denuncias (alvo, criado);
+
+-- Histórico do que a moderação automática fez (para você revisar).
+create table if not exists privado.moderacao (
+  jogador int references privado.jogadores (id) on delete cascade,
+  tentou text not null,
+  ficou text not null,
+  motivo text not null,                   -- 'filtro' ou 'denuncias'
+  criado timestamptz not null default now()
+);
+
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
 alter table privado.palavras_do_dia enable row level security;
 alter table privado.datas_especiais enable row level security;
 alter table privado.jogadores enable row level security;
 alter table privado.partidas_dia enable row level security;
+alter table privado.termos_bloqueados enable row level security;
+alter table privado.denuncias enable row level security;
+alter table privado.moderacao enable row level security;
 
 /* ---------------------------------------------------------------------
    FUNÇÕES INTERNAS
@@ -331,20 +366,119 @@ begin
     'progresso', j.progresso, 'progresso_em', j.progresso_em);
 end $$;
 
--- Apelido que aparece no ranking (o nome do Google nunca aparece).
+/* ---------------------------------------------------------------------
+   APELIDOS: filtro, apelidos fofos e denúncias
+   --------------------------------------------------------------------- */
+
+-- Deixa o apelido no "formato de comparação": minúsculas, sem acento, números
+-- e símbolos trocados pelas letras que imitam (b0st4 → bosta, @ → a) e letras
+-- repetidas juntadas (merdaaa → merda).
+create or replace function privado.comparavel(p text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(
+           translate(lower(coalesce(p, '')),
+                     'áàâãäéèêëíìîïóòôõöúùûüçñ4@31!05$7+8',
+                     'aaaaaeeeeiiiiooooouuuucnaaeiioosstb'),
+           '([a-z])\1+', '\1', 'g')
+$$;
+
+-- O apelido tem termo proibido? Confere o apelido inteiro sem separadores
+-- (pega "m.e.r.d.a") e cada palavra dele (para os termos curtos).
+create or replace function privado.apelido_proibido(p text) returns boolean
+language sql stable set search_path = '' as $$
+  with base as (select privado.comparavel(p) as c),
+       junto as (select regexp_replace(c, '[^a-z]', '', 'g') as j from base),
+       palavras as (select w from base, regexp_split_to_table(c, '[^a-z]+') as w where w <> '')
+  select exists (
+    select 1 from privado.termos_bloqueados t, junto
+     where (not t.inteira and strpos(junto.j, t.termo) > 0)
+        or (t.inteira and (junto.j = t.termo or exists (select 1 from palavras where palavras.w = t.termo)))
+  )
+$$;
+
+-- Atalho para você acrescentar um termo proibido (já no formato de comparação).
+create or replace function privado.bloquear_termo(termo text, inteira boolean default false) returns text
+language sql set search_path = '' as $$
+  insert into privado.termos_bloqueados (termo, inteira) values (privado.comparavel(termo), inteira)
+  on conflict (termo) do update set inteira = excluded.inteira
+  returning termo
+$$;
+
+-- Apelido fofo e único, como "Sr(a) Coelho(a) 4821".
+create or replace function privado.apelido_fofo() returns text
+language plpgsql volatile set search_path = '' as $$
+declare
+  bichos text[] := array['Coelho(a)', 'Gato(a)', 'Pato(a)', 'Urso(a)', 'Lobo(a)', 'Macaco(a)', 'Porquinho(a)',
+                         'Pinguim', 'Panda', 'Coala', 'Capivara', 'Lontra', 'Raposinha', 'Corujinha',
+                         'Tartaruguinha', 'Ouriço', 'Esquilo', 'Golfinho'];
+  v text;
+  tentativas int := 0;
+  limite int := 9999;
+begin
+  -- número sorteado; se já existir alguém com o mesmo, sorteia de novo
+  -- (e, se estiver ficando difícil achar um livre, passa a usar mais dígitos)
+  loop
+    tentativas := tentativas + 1;
+    if tentativas % 20 = 0 then limite := limite * 10 + 9; end if;
+    v := 'Sr(a) ' || bichos[1 + floor(random() * array_length(bichos, 1))::int] || ' ' || (1000 + floor(random() * (limite - 999)))::int;
+    exit when not exists (select 1 from privado.jogadores j where lower(j.nome) = lower(v));
+  end loop;
+  return v;
+end $$;
+
+-- Apelido que aparece no ranking (o nome do Google nunca aparece). Apelido
+-- ofensivo ou reservado não dá erro: vira um apelido fofo, e o jogo avisa.
 create or replace function public.definir_nome(nome text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_jogador int := privado.jogador_atual();
   v_nome text := btrim(regexp_replace(coalesce(nome, ''), '\s+', ' ', 'g'));
+  v_fofo text;
 begin
+  if (select bloqueado from privado.jogadores where id = v_jogador) then
+    return jsonb_build_object('erro', 'bloqueado');
+  end if;
   if char_length(v_nome) not between 3 and 20 or v_nome !~ '^[[:alnum:]][[:alnum:] ._-]*$' then
     return jsonb_build_object('erro', 'nome_invalido');
   end if;
-  update privado.jogadores set nome = v_nome where id = v_jogador;
+  if privado.apelido_proibido(v_nome) then
+    v_fofo := privado.apelido_fofo();
+    update privado.jogadores set nome = v_fofo, nome_em = now() where id = v_jogador;
+    insert into privado.moderacao (jogador, tentou, ficou, motivo) values (v_jogador, v_nome, v_fofo, 'filtro');
+    return jsonb_build_object('ok', true, 'nome', v_fofo, 'trocado', true);
+  end if;
+  update privado.jogadores set nome = v_nome, nome_em = now() where id = v_jogador;
   return jsonb_build_object('ok', true, 'nome', v_nome);
 exception when unique_violation then
   return jsonb_build_object('erro', 'nome_em_uso');
+end $$;
+
+-- Denuncia o apelido de alguém do ranking. Com 3 denúncias de pessoas
+-- diferentes contra o apelido atual, ele vira um apelido fofo na hora.
+create or replace function public.denunciar(alvo int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+  v_nome text;
+  v_desde timestamptz;
+  v_total int;
+  v_fofo text;
+begin
+  if alvo = v_eu then return jsonb_build_object('erro', 'proprio'); end if;
+  select j.nome, coalesce(j.nome_em, j.criado) into v_nome, v_desde from privado.jogadores j where j.id = alvo for update;
+  if not found or v_nome is null then return jsonb_build_object('erro', 'sem_apelido'); end if;
+  if (select count(*) from privado.denuncias d where d.denunciante = v_eu and d.criado > now() - interval '1 day') >= 20 then
+    return jsonb_build_object('erro', 'limite');
+  end if;
+  insert into privado.denuncias (denunciante, alvo, nome) values (v_eu, alvo, v_nome) on conflict do nothing;
+  select count(distinct d.denunciante) into v_total from privado.denuncias d
+   where d.alvo = denunciar.alvo and d.nome = v_nome and d.criado >= v_desde;
+  if v_total >= 3 then
+    v_fofo := privado.apelido_fofo();
+    update privado.jogadores set nome = v_fofo, nome_em = now() where id = alvo;
+    insert into privado.moderacao (jogador, tentou, ficou, motivo) values (alvo, v_nome, v_fofo, 'denuncias');
+  end if;
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- Guarda o progresso do aparelho. "base" é o progresso_em que o aparelho
@@ -372,13 +506,18 @@ begin
   return jsonb_build_object('ok', true, 'progresso_em', j.progresso_em);
 end $$;
 
+-- Os rankings devolvem o número do jogador (para o botão de denunciar).
+drop function if exists public.ranking_do_dia(int);
+drop function if exists public.ranking_da_semana();
+drop function if exists public.ranking_de_sequencias();
+
 -- Ranking do dia: quem acertou, por tentativas e depois por tempo. "eu" marca a própria linha.
 create or replace function public.ranking_do_dia(dia int default null)
-returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean)
+returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean, id int)
 language sql stable security definer set search_path = '' as $$
   select (row_number() over (order by p.tentativas, p.segundos, p.jogador))::int,
          coalesce(j.nome, 'Jogador ' || j.id), p.tentativas::int, p.segundos,
-         privado.sequencia_viva(j.sequencia, j.ultimo_dia), j.usuario is not distinct from auth.uid()
+         privado.sequencia_viva(j.sequencia, j.ultimo_dia), j.usuario is not distinct from auth.uid(), j.id
     from privado.partidas_dia p
     join privado.jogadores j on j.id = p.jogador
    where p.dia = coalesce(ranking_do_dia.dia, privado.hoje()) and p.ganhou
@@ -390,7 +529,7 @@ $$;
 -- em 6 vale 1; errar ou não jogar vale 0. Premia quem joga todo dia, então
 -- uma conta nova não passa na frente só por acertar um dia de primeira.
 create or replace function public.ranking_da_semana()
-returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean)
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
 language sql stable security definer set search_path = '' as $$
   with soma as (
     select p.jogador, sum(7 - p.tentativas)::int as pontos, count(*)::int as dias, sum(p.segundos)::int as segundos
@@ -400,7 +539,7 @@ language sql stable security definer set search_path = '' as $$
   )
   select (row_number() over (order by s.pontos desc, s.segundos, s.jogador))::int,
          coalesce(j.nome, 'Jogador ' || j.id), s.pontos, s.dias, s.segundos,
-         j.usuario is not distinct from auth.uid()
+         j.usuario is not distinct from auth.uid(), j.id
     from soma s join privado.jogadores j on j.id = s.jogador
    order by 1
    limit 50
@@ -408,11 +547,11 @@ $$;
 
 -- Maiores sequências que ainda estão valendo.
 create or replace function public.ranking_de_sequencias()
-returns table (posicao int, nome text, sequencia int, melhor int, eu boolean)
+returns table (posicao int, nome text, sequencia int, melhor int, eu boolean, id int)
 language sql stable security definer set search_path = '' as $$
   select (row_number() over (order by j.sequencia desc, j.melhor desc, j.id))::int,
          coalesce(j.nome, 'Jogador ' || j.id), j.sequencia::int, j.melhor::int,
-         j.usuario is not distinct from auth.uid()
+         j.usuario is not distinct from auth.uid(), j.id
     from privado.jogadores j
    where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
    order by 1
@@ -430,6 +569,40 @@ begin
   delete from auth.users where id = v_uid;
   return jsonb_build_object('ok', true);
 end $$;
+
+/* ---------------------------------------------------------------------
+   MODERAÇÃO (para você, no SQL Editor; veja supabase/LEIAME.md)
+   --------------------------------------------------------------------- */
+
+-- Denúncias recebidas, das mais recentes para as mais antigas.
+create or replace view privado.denuncias_resumo as
+  select j.id as jogador, j.nome as apelido_atual, d.nome as apelido_denunciado,
+         count(distinct d.denunciante) as denuncias, max(d.criado) as ultima
+    from privado.denuncias d join privado.jogadores j on j.id = d.alvo
+   group by j.id, j.nome, d.nome
+   order by ultima desc;
+
+-- Troca o apelido de alguém por um fofo.
+create or replace function privado.renomear(jogador int) returns text
+language plpgsql set search_path = '' as $$
+declare v text := privado.apelido_fofo();
+begin
+  update privado.jogadores set nome = v, nome_em = now() where id = renomear.jogador;
+  return v;
+end $$;
+
+-- Impede alguém de escolher apelido (e já troca o atual por um fofo). Para desfazer: privado.desbloquear(id).
+create or replace function privado.bloquear(jogador int) returns text
+language plpgsql set search_path = '' as $$
+begin
+  update privado.jogadores set bloqueado = true where id = bloquear.jogador;
+  return privado.renomear(jogador);
+end $$;
+
+create or replace function privado.desbloquear(jogador int) returns void
+language sql set search_path = '' as $$
+  update privado.jogadores set bloqueado = false where id = desbloquear.jogador
+$$;
 
 /* ---------------------------------------------------------------------
    LIMPEZA AUTOMÁTICA (todo dia às 04:15 de Brasília)
@@ -464,12 +637,13 @@ do $$ begin
   execute 'revoke execute on function public.conferir_dia(text[]), public.jogar_dia(text), public.partida_de_hoje(),
     public.meu_perfil(), public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz),
     public.ranking_do_dia(int), public.ranking_da_semana(), public.ranking_de_sequencias(),
-    public.apagar_minha_conta() from public, anon, authenticated';
+    public.apagar_minha_conta(), public.denunciar(int) from public, anon, authenticated';
 
   -- sem conta
   execute 'grant execute on function public.conferir_dia(text[]), public.ranking_do_dia(int),
     public.ranking_da_semana(), public.ranking_de_sequencias() to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
-    public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta() to authenticated';
+    public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
+    public.denunciar(int) to authenticated';
 end $$;

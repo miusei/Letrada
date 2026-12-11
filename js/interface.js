@@ -1141,8 +1141,15 @@ function showNickname(first) {
   const input = $('#nick');
   setTimeout(() => input.focus(), 50);
   const save = async () => {
-    const error = await setNickname(input.value);
-    if (error) { $('#nickErr').textContent = error; return; }
+    const r = await setNickname(input.value);
+    if (r.erro) { $('#nickErr').textContent = r.erro; return; }
+    if (r.trocado) {
+      openModal(`<h2>Esse apelido não pode 🙈</h2>
+        <p>Apelidos com palavrões, ofensas ou nomes reservados não entram no ranking. Por enquanto, você ficou como <b>${escapeHtml(r.nome)}</b>.</p>
+        <p class="note">Dá para escolher outro quando quiser, em Configurações → Mudar apelido.</p>
+        <div class="btns"><button class="btn pri" data-keep>Entendi</button></div>`);
+      return;
+    }
     toast('Apelido salvo');
     if (first) closeModal(); else showSettings();
   };
@@ -1178,7 +1185,21 @@ function rankingRows(kind, rows) {
     : kind === 'semana' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
     : `${r.sequencia} ${r.sequencia === 1 ? 'dia' : 'dias'}`);
   const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
-  return `<ol class="rank">${rows.map(r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${escapeHtml(r.nome)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span></li>`).join('')}</ol>`;
+  const flag = r => (signedIn() && !r.eu && r.id ? `<button class="rk-flag" data-report="${r.id}" data-name="${escapeHtml(r.nome)}" aria-label="Denunciar o apelido ${escapeHtml(r.nome)}" title="Denunciar apelido">⚑</button>` : '');
+  return `<ol class="rank">${rows.map(r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${escapeHtml(r.nome)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`).join('')}</ol>`;
+}
+
+function confirmReport(id, name, kind) {
+  openModal(`<h2>Denunciar apelido?</h2>
+    <p>O apelido <b>${escapeHtml(name)}</b> é ofensivo ou impróprio?</p>
+    <p class="note">Quando várias pessoas denunciam o mesmo apelido, ele é trocado na hora por um apelido neutro. Denúncias falsas não adiantam: uma pessoa sozinha não troca nada.</p>
+    <div class="btns"><button class="btn" data-rk-back>Cancelar</button><button class="btn danger" data-rk-yes>Denunciar</button></div>`, true);
+  $('#md').onclick = async event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('rkYes' in data) { await reportNickname(id); showRanking(kind); }
+    else if ('rkBack' in data) showRanking(kind);
+  };
 }
 
 const RANKING_NOTES = {
@@ -1198,7 +1219,9 @@ async function showRanking(kind = 'dia') {
   draw('<p class="note" style="text-align:center;margin:28px 0">Carregando…</p>');
   $('#md').onclick = event => {
     const button = event.target.closest('button[data-rank]');
-    if (button) showRanking(button.dataset.rank);
+    if (button) return showRanking(button.dataset.rank);
+    const report = event.target.closest('button[data-report]');
+    if (report) confirmReport(+report.dataset.report, report.dataset.name, kind);
   };
   let rows;
   try { rows = await loadRanking(kind); } catch (e) { rows = null; }

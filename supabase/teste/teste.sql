@@ -48,7 +48,7 @@ select pg_temp.ok(public.jogar_dia(current_setting('t.resp')) ->> 'ganhou' = 'tr
 select pg_temp.ok(public.jogar_dia(current_setting('t.resp')) ->> 'erro' = 'partida_acabou', 'não joga de novo');
 select pg_temp.ok(jsonb_array_length(public.partida_de_hoje() -> 'palpites') = 2, 'partida de hoje tem 2 palpites');
 select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 1 and public.meu_perfil() -> 'dist' = '[0,1,0,0,0,0]', 'estatísticas do servidor');
-select pg_temp.ok(public.definir_nome('  Myusei  ') ->> 'nome' = 'Myusei', 'apelido');
+select pg_temp.ok(public.definir_nome('  Raphael  ') ->> 'nome' = 'Raphael', 'apelido');
 select pg_temp.ok(public.definir_nome('<b>') ->> 'erro' = 'nome_invalido', 'apelido inválido');
 -- progresso: salvar, conflito, juntar
 select set_config('t.em', public.salvar_progresso('{"stats":{"classic":{"played":3}}}') ->> 'progresso_em', false);
@@ -56,18 +56,55 @@ select pg_temp.ok(public.salvar_progresso('{"velho":1}') ? 'conflito', 'aparelho
 select pg_temp.ok(public.salvar_progresso('{"stats":{"classic":{"played":4}}}', current_setting('t.em')::timestamptz) ->> 'ok' = 'true', 'salva com base certa');
 select pg_temp.ok(public.salvar_progresso(jsonb_build_object('x', repeat('a', 20000))) ->> 'erro' = 'grande_demais', 'limite de tamanho');
 
+-- ===== apelidos: filtro e apelido fofo =====
+select pg_temp.ok(public.definir_nome('Ana Lu') ->> 'nome' = 'Ana Lu', 'apelido normal');
+select pg_temp.ok(public.definir_nome('Curitibano') ->> 'nome' = 'Curitibano', 'cu dentro de palavra normal passa');
+select pg_temp.ok(public.definir_nome('Computador') ->> 'nome' = 'Computador', 'puta dentro de palavra normal passa');
+select pg_temp.ok((public.definir_nome('B0st4 Total') ->> 'trocado')::boolean, 'palavrão disfarçado vira apelido fofo');
+select pg_temp.ok(public.definir_nome('m.e.r.d.a') ->> 'nome' like 'Sr(a) %', 'palavrão com pontos vira apelido fofo');
+select pg_temp.ok((public.definir_nome('vai tnc') ->> 'trocado')::boolean, 'sigla ofensiva como palavra');
+select pg_temp.ok((public.definir_nome('Letrada Oficial') ->> 'trocado')::boolean, 'nome reservado');
+select pg_temp.ok((public.definir_nome('Myusei') ->> 'trocado')::boolean, 'ninguém se passa pelo desenvolvedor');
+reset role;
+select pg_temp.ok((select count(*) from privado.moderacao) = 5, 'tentativas ficam registradas');
+set role authenticated;
+select pg_temp.ok(public.definir_nome('Raphael') ->> 'nome' = 'Raphael', 'volta a um apelido normal');
+
 -- ===== G2 perde =====
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select public.jogar_dia(current_setting('t.erra')) from generate_series(1, 5);
 select pg_temp.ok(public.jogar_dia(current_setting('t.erra')) ? 'palavra', 'derrota revela a palavra');
-select pg_temp.ok(public.definir_nome('myusei') ->> 'erro' = 'nome_em_uso', 'apelido repetido');
+select pg_temp.ok(public.definir_nome('raphael') ->> 'erro' = 'nome_em_uso', 'apelido repetido');
 
 -- ===== rankings (visitante pode ver) =====
 reset role; set role anon;
-select pg_temp.ok((select count(*) from public.ranking_do_dia()) = 1 and (select nome from public.ranking_do_dia()) = 'Myusei', 'ranking do dia só com quem acertou');
+select pg_temp.ok((select count(*) from public.ranking_do_dia()) = 1 and (select nome from public.ranking_do_dia()) not like 'Sr(a)%', 'ranking do dia só com quem acertou');
 select pg_temp.ok((select pontos from public.ranking_da_semana()) = 5, 'pontos da semana');
 select pg_temp.ok((select count(*) from public.ranking_de_sequencias()) = 1, 'ranking de sequências');
 reset role;
+
+-- ===== denúncias: 3 pessoas diferentes trocam o apelido =====
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000a3'), ('00000000-0000-0000-0000-0000000000a4');
+insert into auth.identities values ('00000000-0000-0000-0000-0000000000a3', 'google'), ('00000000-0000-0000-0000-0000000000a4', 'google');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select set_config('t.alvo', (select id::text from public.ranking_do_dia() limit 1), false);
+select pg_temp.ok(public.denunciar(current_setting('t.alvo')::int) ->> 'ok' = 'true', '1ª denúncia');
+select pg_temp.ok(public.denunciar(current_setting('t.alvo')::int) ->> 'ok' = 'true', 'repetir não conta de novo');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select public.denunciar(current_setting('t.alvo')::int);
+select pg_temp.ok((select nome from public.ranking_do_dia() limit 1) not like 'Sr(a)%', 'com 2 denúncias ainda não troca');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
+select public.denunciar(current_setting('t.alvo')::int);
+select pg_temp.ok((select nome from public.ranking_do_dia() limit 1) like 'Sr(a)%', 'com 3 denúncias vira apelido fofo');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.denunciar(current_setting('t.alvo')::int) ->> 'erro' = 'proprio', 'não denuncia a si mesmo');
+reset role;
+select privado.bloquear(current_setting('t.alvo')::int);
+set role authenticated;
+select pg_temp.ok(public.definir_nome('Outro Nome') ->> 'erro' = 'bloqueado', 'bloqueado não escolhe apelido');
+reset role;
+select pg_temp.ok((select count(*) from privado.denuncias_resumo) >= 1, 'resumo de denúncias');
 
 -- ===== apagar conta =====
 set role authenticated;

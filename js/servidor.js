@@ -143,13 +143,28 @@ async function onAuthChange(event, session) {
   if (profile && !profile.nome_escolhido && event === 'SIGNED_IN') showNickname(true);
 }
 
+/** Salva o apelido. Devolve { erro } ou { nome, trocado }: apelido ofensivo ou
+    reservado vira um apelido fofo no servidor ("Sr(a) Coelho(a) 4821"). */
 async function setNickname(name) {
   let r;
-  try { r = await rpc('definir_nome', { nome: name }); } catch (e) { return 'Sem conexão. Tente de novo.'; }
-  if (r.erro === 'nome_em_uso') return 'Esse apelido já está em uso.';
-  if (r.erro) return 'Use de 3 a 20 letras, números, espaço, ponto, - ou _.';
+  try { r = await rpc('definir_nome', { nome: name }); } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
+  if (r.erro === 'nome_em_uso') return { erro: 'Esse apelido já está em uso.' };
+  if (r.erro === 'bloqueado') return { erro: 'Sua conta não pode mudar de apelido.' };
+  if (r.erro) return { erro: 'Use de 3 a 20 letras, números, espaço, ponto, - ou _.' };
   if (profile) { profile.nome = r.nome; profile.nome_escolhido = true; }
-  return null;
+  return { nome: r.nome, trocado: !!r.trocado };
+}
+
+/** Denuncia o apelido de alguém do ranking. */
+async function reportNickname(id) {
+  try {
+    const r = await rpc('denunciar', { alvo: id });
+    if (r.erro === 'limite') return toast('Você já fez muitas denúncias hoje.', 2600);
+    if (r.erro) return toast('Não deu para denunciar esse apelido.', 2600);
+    toast('Obrigado. O apelido vai ser revisado.', 2600);
+  } catch (e) {
+    toast('Sem conexão. Tente de novo.', 2400);
+  }
 }
 
 /* =====================================================================

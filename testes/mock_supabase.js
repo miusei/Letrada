@@ -77,7 +77,13 @@
     },
     definir_nome({ nome }) {
       const p = player(), n = String(nome || '').trim().replace(/\s+/g, ' ');
+      if (p.bloqueado) return { erro: 'bloqueado' };
       if (n.length < 3 || n.length > 20 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(n)) return { erro: 'nome_invalido' };
+      const junto = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/0/g, 'o').replace(/4/g, 'a').replace(/3/g, 'e').replace(/[^a-z]/g, '');
+      if (['merda', 'bosta', 'letrada', 'myusei', 'admin'].some(t => junto.includes(t))) {
+        p.nome = 'Sr(a) Coelho(a) ' + (1000 + st.nextId * 7); save();
+        return { ok: true, nome: p.nome, trocado: true };
+      }
       if (Object.values(st.players).some(o => o !== p && o.nome && o.nome.toLowerCase() === n.toLowerCase())) return { erro: 'nome_em_uso' };
       p.nome = n; save();
       return { ok: true, nome: n };
@@ -95,13 +101,20 @@
       return Object.values(st.games).filter(g => g.dia === day && g.ganhou)
         .sort((a, b) => a.palpites.length - b.palpites.length || a.segundos - b.segundos)
         .map((g, i) => { const p = Object.values(st.players).find(o => o.id === g.jogador);
-          return { posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, tentativas: g.palpites.length, segundos: g.segundos, sequencia: liveSeq(p), eu: p === me }; });
+          return { posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, tentativas: g.palpites.length, segundos: g.segundos, sequencia: liveSeq(p), eu: p === me, id: p.id }; });
     },
     ranking_da_semana() { return []; },
     ranking_de_sequencias() {
       const me = st.players[uid()];
       return Object.values(st.players).filter(p => liveSeq(p) > 0).sort((a, b) => b.sequencia - a.sequencia)
-        .map((p, i) => ({ posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, sequencia: p.sequencia, melhor: p.melhor, eu: p === me }));
+        .map((p, i) => ({ posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, sequencia: p.sequencia, melhor: p.melhor, eu: p === me, id: p.id }));
+    },
+    denunciar({ alvo }) {
+      const p = player(), target = Object.values(st.players).find(o => o.id === alvo);
+      if (!target || target === p) return { erro: 'proprio' };
+      target.den = [...new Set([...(target.den || []), p.id])];
+      if (target.den.length >= 3) { target.nome = 'Sr(a) Panda ' + (2000 + target.id); target.den = []; }
+      save(); return { ok: true };
     },
     apagar_minha_conta() {
       const id = uid(); if (!id) return { erro: 'precisa_entrar' };
