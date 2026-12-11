@@ -138,6 +138,30 @@ select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'jogadores')
 select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'palavras_do_dia') = 1103, 'cópia inclui a ordem secreta');
 reset role;
 
+-- ===== moderação pelo painel =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.admin_moderacao() ->> 'erro' = 'sem_permissao', 'moderação só para admin');
+select pg_temp.ok(public.definir_nome('Chulé Fedido') ->> 'nome' = 'Chulé Fedido', 'apelido ainda permitido');
+select set_config('t.g2', (select id::text from public.ranking_do_dia() where nome = 'Chulé Fedido' union all select null limit 1), false);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(jsonb_array_length(public.admin_moderacao() -> 'termos') > 100, 'lista de termos no painel');
+reset role;
+select set_config('t.g2', (select id::text from privado.jogadores where nome = 'Chulé Fedido'), false);
+set role authenticated;
+select set_config('t.r', public.admin_acao(current_setting('t.g2')::int, 'proibir', 'fedido')::text, false);
+select pg_temp.ok((current_setting('t.r')::jsonb ->> 'nome') like 'Sr(a) %' and current_setting('t.r')::jsonb ->> 'termo' = 'fedido', 'proibir troca o apelido e guarda o termo');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok((public.definir_nome('Pé Fedido') ->> 'trocado')::boolean, 'ninguém mais usa o termo proibido');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.ok(public.definir_nome('Rei do Chulé') ->> 'nome' = 'Rei do Chulé', 'apelido livre');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok((public.admin_termo('chule') ->> 'outros_trocados')::int = 1, 'proibir termo direto troca quem já usa');
+select pg_temp.ok(public.admin_termo('chule', false, true) ->> 'ok' = 'true', 'tirar termo da lista');
+select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'ignorar') ->> 'ok' = 'true', 'ignorar denúncias');
+reset role;
+select pg_temp.ok((select count(*) from privado.moderacao where motivo like 'admin:%' or motivo = 'termo novo') >= 2, 'ações registradas');
+
 -- ===== apagar conta =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);

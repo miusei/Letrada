@@ -48,6 +48,32 @@
       }
       return { hoje: day, dias, contas: Object.keys(st.players).length, contas_ativas_7d: 0, pessoas_7d: visits.length, denuncias_pendentes: 0 };
     },
+    admin_moderacao() {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      st.termos = st.termos || ['merda', 'bosta'];
+      const den = Object.values(st.players).filter(p => (p.den || []).length)
+        .map(p => ({ jogador: p.id, apelido_atual: p.nome, apelido_denunciado: p.nome, denuncias: p.den.length, ultima: new Date().toISOString(), bloqueado: !!p.bloqueado }));
+      return { denuncias: den, recentes: st.log || [], termos: st.termos.map(t => ({ termo: t, inteira: false })),
+        bloqueados: Object.values(st.players).filter(p => p.bloqueado).map(p => ({ jogador: p.id, nome: p.nome })) };
+    },
+    admin_acao({ jogador, acao, termo }) {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      const p = Object.values(st.players).find(o => o.id === jogador);
+      const antes = p.nome;
+      if (['renomear', 'proibir', 'bloquear'].includes(acao)) p.nome = 'Sr(a) Lontra ' + (3000 + p.id);
+      if (acao === 'bloquear') p.bloqueado = true;
+      if (acao === 'desbloquear') p.bloqueado = false;
+      if (acao === 'proibir') { st.termos = st.termos || []; st.termos.push(String(termo).toLowerCase()); }
+      if (acao !== 'desbloquear') p.den = [];
+      st.log = [{ jogador, tentou: antes, ficou: p.nome, motivo: 'admin: ' + acao, criado: new Date().toISOString() }, ...(st.log || [])];
+      save(); return { ok: true, nome: p.nome, outros_trocados: 0 };
+    },
+    admin_termo({ termo, remover }) {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      st.termos = (st.termos || []).filter(t => t !== termo);
+      if (!remover) st.termos.push(termo);
+      save(); return { ok: true, termo, outros_trocados: remover ? 0 : 2 };
+    },
     copia_de_seguranca() {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
       return { letrada_backup: 1, jogadores: Object.values(st.players), partidas_dia: Object.values(st.games) };

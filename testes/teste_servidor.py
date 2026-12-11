@@ -171,3 +171,33 @@ def teste_painel(t):
     with painel.expect_download() as baixado:
         painel.click("#backup")
     t.confere(baixado.value.suggested_filename.startswith("letrada-backup-"), "cópia de segurança baixada")
+
+
+def teste_moderacao_pelo_painel(t):
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    pg.evaluate("""(() => { const s = __mockSrv.state;
+      s.players['outro'] = {id: 77, nome: 'Nome Feio', jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0,0,0,0,0,0], den: [1, 2]};
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    painel = ctx.new_page()
+    painel.on("dialog", lambda d: d.accept())
+    painel.goto(t.url.replace("index.html", "") + "painel.html")
+    painel.wait_for_timeout(600)
+    painel.click("#entrar")
+    painel.wait_for_timeout(400)
+    painel.evaluate("__mockSrv.admin = true; atualizar()")
+    painel.wait_for_timeout(400)
+    painel.click("[data-aba=moderacao]")
+    painel.wait_for_timeout(500)
+    texto = painel.inner_text("#conteudo")
+    t.confere("Nome Feio" in texto and "2 denúncias" in texto, f"denúncia aparece: {texto[:200]!r}")
+    painel.fill("[data-j='77'] [data-termo]", "feio")
+    painel.click("[data-j='77'] [data-acao=proibir]")
+    painel.wait_for_timeout(600)
+    t.igual(painel.evaluate("__mockSrv.state.players['outro'].nome"), "Sr(a) Lontra 3077", "apelido trocado")
+    t.confere("feio" in painel.evaluate("__mockSrv.state.termos"), "termo proibido guardado")
+    t.confere("Nenhuma denúncia pendente" in painel.inner_text("#conteudo"), "denúncia resolvida")
+    painel.fill("#novoTermo input[type=text]", "xpto")
+    painel.click("[data-proibir-termo]")
+    painel.wait_for_timeout(500)
+    t.confere("xpto" in painel.evaluate("__mockSrv.state.termos"), "proibir termo direto")

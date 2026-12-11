@@ -39,6 +39,20 @@
   .note { color: var(--mute); font-size: 13px; }
   .msg { background: var(--surf); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
   code { background: var(--surf); padding: 2px 6px; border-radius: 6px; font-size: 13px; word-break: break-all; }
+  .tabs { display: flex; gap: 4px; background: var(--surf); border: 1px solid var(--line); border-radius: 12px; padding: 4px; width: max-content; margin-bottom: 6px; }
+  .tabs button { border: 0; background: none; padding: 8px 16px; border-radius: 9px; font: 600 14px Inter, system-ui, sans-serif; color: var(--mute); cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .den { background: var(--surf); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+  .den h3 { margin: 0 0 2px; font-size: 17px; }
+  .den .row { margin-top: 10px; }
+  .btn.sm { min-height: 34px; padding: 0 12px; font-size: 13px; }
+  .btn.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
+  input[type=text] { min-height: 36px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 10px; font: 14px Inter, system-ui, sans-serif; min-width: 0; flex: 1 1 160px; }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mute); }
+  .termos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .termos span { display: inline-flex; align-items: center; gap: 4px; background: var(--surf); border: 1px solid var(--line); border-radius: 8px; padding: 2px 4px 2px 8px; font-size: 13px; }
+  .termos button { border: 0; background: none; color: var(--mute); cursor: pointer; font-size: 14px; padding: 2px 4px; }
+  .log td:nth-child(2), .log td:nth-child(3) { text-align: left; white-space: normal; }
   select { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surf); color: var(--ink); padding: 0 10px; font: 600 14px Inter, system-ui, sans-serif; }
 </style>
 </head>
@@ -56,6 +70,7 @@
       <button class="btn" id="sair">Sair</button>
     </div>
   </header>
+  <div class="tabs" id="abas" hidden><button data-aba="numeros" aria-pressed="true">Números</button><button data-aba="moderacao" aria-pressed="false">Moderação</button></div>
   <div id="conteudo"><p class="note">Carregando…</p></div>
 </main>
 
@@ -90,23 +105,29 @@ async function iniciar() {
 
 function pedirLogin() {
   $('#acoes').hidden = true;
+  $('#abas').hidden = true;
   mostrar(`<div class="msg"><p>Entre com a conta Google de administrador do Letrada.</p>
     <button class="btn pri" id="entrar">Entrar com Google</button></div>`);
   $('#entrar').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
 }
 
+let aba = 'numeros';
+
 async function atualizar() {
   if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
+  if (aba === 'moderacao') return carregarModeracao();
   const { data, error } = await sb.rpc('painel', { dias: +$('#dias').value });
   if (error) return mostrar(`<div class="msg">Erro ao carregar: ${esc(error.message)}</div>`);
   if (data.erro) {
     $('#acoes').hidden = true;
+    $('#abas').hidden = true;
     return mostrar(`<div class="msg"><p><b>Esta conta não é administradora.</b></p>
       <p class="note">Para liberar, rode no SQL Editor do Supabase (trocando pelo seu e-mail):</p>
       <p><code>insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gmail.com';</code></p>
       <button class="btn" id="sair2">Sair</button></div>`), ($('#sair2').onclick = () => sb.auth.signOut());
   }
   $('#acoes').hidden = false;
+  $('#abas').hidden = false;
   desenhar(data);
 }
 
@@ -142,6 +163,70 @@ function desenhar(p) {
     <p class="note">Contagem sem rastreador: cada aparelho tem um código aleatório, guardado por 90 dias, sem nome nem e-mail. Quem limpa o navegador conta como pessoa nova. "Palavra do dia" soma quem jogou com e sem conta.</p>`);
 }
 
+/* ---------- moderação ---------- */
+
+const MOTIVOS = { filtro: 'filtro automático', denuncias: '3 denúncias', 'termo novo': 'termo proibido depois' };
+const quando = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+async function carregarModeracao() {
+  const { data, error } = await sb.rpc('admin_moderacao');
+  if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar a moderação${error ? ': ' + esc(error.message) : ''}.</div>`);
+  const den = data.denuncias.map(d => `
+    <div class="den" data-j="${d.jogador}">
+      <h3>${esc(d.apelido_denunciado)}</h3>
+      <div class="note">${d.denuncias} ${d.denuncias === 1 ? 'denúncia' : 'denúncias'} · última em ${quando(d.ultima)} · jogador nº ${d.jogador}
+        ${d.apelido_atual !== d.apelido_denunciado ? ` · hoje se chama <b>${esc(d.apelido_atual)}</b>` : ''}${d.bloqueado ? ' · <b>bloqueado</b>' : ''}</div>
+      <div class="row">
+        <button class="btn sm" data-acao="ignorar">Está ok (ignorar)</button>
+        <button class="btn sm" data-acao="renomear">Trocar apelido</button>
+        <button class="btn sm danger" data-acao="bloquear">Trocar e bloquear jogador</button>
+      </div>
+      <div class="row">
+        <input type="text" value="${esc(d.apelido_denunciado)}" aria-label="Termo a proibir" data-termo>
+        <label class="chk"><input type="checkbox" data-inteira> só palavra inteira</label>
+        <button class="btn sm danger" data-acao="proibir">Trocar e proibir este termo</button>
+      </div>
+    </div>`).join('') || '<p class="note">Nenhuma denúncia pendente. 🎉</p>';
+  const log = data.recentes.map(m => `<tr><td>${quando(m.criado)}</td><td>${esc(m.tentou)}</td><td>${esc(m.ficou)}</td><td>${esc(MOTIVOS[m.motivo] || m.motivo)}</td></tr>`).join('');
+  const bloq = data.bloqueados.map(b => `<span>nº ${b.jogador} · ${esc(b.nome || '')} <button data-desbloquear="${b.jogador}" title="Desbloquear">desbloquear</button></span>`).join('');
+  const termos = data.termos.map(t => `<span>${esc(t.termo)}${t.inteira ? ' <small>(inteira)</small>' : ''} <button data-remover="${esc(t.termo)}" title="Tirar da lista">×</button></span>`).join('');
+  mostrar(`
+    <h2>Denúncias</h2>
+    <p class="note">"Proibir" coloca o termo na lista: ninguém mais consegue usar, e quem já usa vira apelido fofo. Dá para encurtar o termo (por exemplo, só a parte ofensiva do apelido).</p>
+    ${den}
+    <h2>Proibir um termo</h2>
+    <div class="row" id="novoTermo"><input type="text" placeholder="termo" aria-label="Termo"><label class="chk"><input type="checkbox"> só palavra inteira</label><button class="btn sm danger" data-proibir-termo>Proibir</button></div>
+    ${bloq ? `<h2>Jogadores bloqueados</h2><div class="termos">${bloq}</div>` : ''}
+    <h2>O que mudou recentemente</h2>
+    ${log ? `<div class="scroll"><table class="log"><thead><tr><th>Quando</th><th>Era</th><th>Ficou</th><th>Por quê</th></tr></thead><tbody>${log}</tbody></table></div>` : '<p class="note">Nada ainda.</p>'}
+    <h2>Termos proibidos (${data.termos.length})</h2>
+    <details><summary class="note">Ver a lista</summary><div class="termos">${termos}</div></details>`);
+}
+
+async function moderar(evento) {
+  const alvo = evento.target.closest('button');
+  if (!alvo) return;
+  let r;
+  if (alvo.dataset.acao) {
+    const card = alvo.closest('[data-j]'), jogador = +card.dataset.j, acao = alvo.dataset.acao;
+    const termo = card.querySelector('[data-termo]').value, inteira = card.querySelector('[data-inteira]').checked;
+    if (acao === 'bloquear' && !confirm('Trocar o apelido e impedir este jogador de escolher outro?')) return;
+    alvo.disabled = true;
+    ({ data: r } = await sb.rpc('admin_acao', { jogador, acao, termo, inteira }));
+  } else if ('proibirTermo' in alvo.dataset) {
+    const box = $('#novoTermo');
+    ({ data: r } = await sb.rpc('admin_termo', { termo: box.querySelector('input[type=text]').value, inteira: box.querySelector('input[type=checkbox]').checked }));
+  } else if (alvo.dataset.remover) {
+    if (!confirm(`Tirar "${alvo.dataset.remover}" da lista de termos proibidos?`)) return;
+    ({ data: r } = await sb.rpc('admin_termo', { termo: alvo.dataset.remover, remover: true }));
+  } else if (alvo.dataset.desbloquear) {
+    ({ data: r } = await sb.rpc('admin_acao', { jogador: +alvo.dataset.desbloquear, acao: 'desbloquear' }));
+  } else return;
+  if (!r || r.erro) return alert(r && r.erro === 'termo_curto' ? 'O termo precisa ter pelo menos 2 letras.' : 'Não deu certo. Tente de novo.');
+  if (r.outros_trocados) alert(`Pronto. Mais ${r.outros_trocados} ${r.outros_trocados === 1 ? 'apelido usava' : 'apelidos usavam'} esse termo e ${r.outros_trocados === 1 ? 'foi trocado' : 'foram trocados'}.`);
+  carregarModeracao();
+}
+
 async function baixarBackup() {
   const botao = $('#backup');
   botao.disabled = true; botao.textContent = 'Preparando…';
@@ -157,6 +242,15 @@ async function baixarBackup() {
 }
 
 $('#dias').onchange = atualizar;
+$('#abas').onclick = e => {
+  const b = e.target.closest('[data-aba]');
+  if (!b) return;
+  aba = b.dataset.aba;
+  document.querySelectorAll('#abas button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#dias').hidden = aba !== 'numeros';
+  atualizar();
+};
+$('#conteudo').addEventListener('click', e => { if (aba === 'moderacao') moderar(e); });
 $('#backup').onclick = baixarBackup;
 $('#sair').onclick = () => sb.auth.signOut();
 iniciar();
