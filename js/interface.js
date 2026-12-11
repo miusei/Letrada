@@ -1123,8 +1123,9 @@ function accountHtml() {
     </div>`;
   }
   const name = profile ? profile.nome : 'Carregando…';
+  const id = profile && profile.codigo ? `<button class="acct-id" data-copy-id title="Copiar seu ID">#${escapeHtml(profile.codigo)} <span aria-hidden="true">⧉</span></button>` : '';
   return `<div class="acct" data-account>
-    <div><b>${escapeHtml(name)}</b><div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
+    <div><b>${escapeHtml(name)}</b>${id}<div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
     <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
     <button class="linkish" data-delacct>Apagar minha conta</button>
   </div>`;

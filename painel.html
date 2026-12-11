@@ -174,7 +174,7 @@ async function carregarModeracao() {
   const den = data.denuncias.map(d => `
     <div class="den" data-j="${d.jogador}">
       <h3>${esc(d.apelido_denunciado)}</h3>
-      <div class="note">${d.denuncias} ${d.denuncias === 1 ? 'denúncia' : 'denúncias'} · última em ${quando(d.ultima)} · jogador nº ${d.jogador}
+      <div class="note">${d.denuncias} ${d.denuncias === 1 ? 'denúncia' : 'denúncias'} · última em ${quando(d.ultima)} · ID #${esc(d.codigo || '?')}
         ${d.apelido_atual !== d.apelido_denunciado ? ` · hoje se chama <b>${esc(d.apelido_atual)}</b>` : ''}${d.bloqueado ? ' · <b>bloqueado</b>' : ''}</div>
       <div class="row">
         <button class="btn sm" data-acao="ignorar">Está ok (ignorar)</button>
@@ -191,6 +191,9 @@ async function carregarModeracao() {
   const bloq = data.bloqueados.map(b => `<span>nº ${b.jogador} · ${esc(b.nome || '')} <button data-desbloquear="${b.jogador}" title="Desbloquear">desbloquear</button></span>`).join('');
   const termos = data.termos.map(t => `<span>${esc(t.termo)}${t.inteira ? ' <small>(inteira)</small>' : ''} <button data-remover="${esc(t.termo)}" title="Tirar da lista">×</button></span>`).join('');
   mostrar(`
+    <h2>Buscar jogador pelo ID</h2>
+    <div class="row" id="busca"><input type="text" placeholder="#7K3Q9P" aria-label="ID do jogador" autocomplete="off"><button class="btn sm" data-buscar>Buscar</button></div>
+    <div id="achado"></div>
     <h2>Denúncias</h2>
     <p class="note">"Proibir" coloca o termo na lista: ninguém mais consegue usar, e quem já usa vira apelido fofo. Dá para encurtar o termo (por exemplo, só a parte ofensiva do apelido).</p>
     ${den}
@@ -203,9 +206,29 @@ async function carregarModeracao() {
     <details><summary class="note">Ver a lista</summary><div class="termos">${termos}</div></details>`);
 }
 
+async function buscarJogador() {
+  const { data: r } = await sb.rpc('admin_buscar', { codigo: $('#busca input').value });
+  const box = $('#achado');
+  if (!r || r.erro) { box.innerHTML = `<p class="note">${r && r.erro === 'nao_encontrado' ? 'Nenhum jogador com esse ID.' : 'Não deu para buscar.'}</p>`; return; }
+  box.innerHTML = `<div class="den" data-j="${r.jogador}">
+      <h3>${esc(r.nome || '(sem apelido)')} <small class="note">#${esc(r.codigo)}</small></h3>
+      <div class="note">conta desde ${quando(r.criado)} · ${r.jogos} partidas do dia · ${r.vitorias} vitórias · sequência ${r.sequencia}
+        · ${r.denuncias} ${r.denuncias === 1 ? 'denúncia' : 'denúncias'}${r.bloqueado ? ' · <b>bloqueado</b>' : ''}</div>
+      <div class="row">
+        <button class="btn sm" data-acao="renomear">Trocar apelido</button>
+        ${r.bloqueado ? '<button class="btn sm" data-acao="desbloquear">Desbloquear</button>' : '<button class="btn sm danger" data-acao="bloquear">Trocar e bloquear jogador</button>'}
+      </div>
+      <div class="row">
+        <input type="text" value="${esc(r.nome || '')}" aria-label="Termo a proibir" data-termo>
+        <label class="chk"><input type="checkbox" data-inteira> só palavra inteira</label>
+        <button class="btn sm danger" data-acao="proibir">Trocar e proibir este termo</button>
+      </div></div>`;
+}
+
 async function moderar(evento) {
   const alvo = evento.target.closest('button');
   if (!alvo) return;
+  if ('buscar' in alvo.dataset) return buscarJogador();
   let r;
   if (alvo.dataset.acao) {
     const card = alvo.closest('[data-j]'), jogador = +card.dataset.j, acao = alvo.dataset.acao;
@@ -251,6 +274,7 @@ $('#abas').onclick = e => {
   atualizar();
 };
 $('#conteudo').addEventListener('click', e => { if (aba === 'moderacao') moderar(e); });
+$('#conteudo').addEventListener('keydown', e => { if (aba === 'moderacao' && e.key === 'Enter' && e.target.closest('#busca')) buscarJogador(); });
 $('#backup').onclick = baixarBackup;
 $('#sair').onclick = () => sb.auth.signOut();
 iniciar();

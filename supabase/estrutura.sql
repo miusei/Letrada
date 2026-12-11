@@ -79,7 +79,9 @@ create table if not exists privado.jogadores (
 create unique index if not exists jogadores_nome_unico on privado.jogadores (lower(nome)) where nome is not null;
 alter table privado.jogadores
   add column if not exists nome_em timestamptz,                 -- quando o apelido mudou (denúncias contam a partir daí)
-  add column if not exists bloqueado boolean not null default false;  -- não pode escolher apelido (moderação)
+  add column if not exists bloqueado boolean not null default false,  -- não pode escolher apelido (moderação)
+  add column if not exists codigo text;                          -- ID público, como no Discord: 7K3Q9P (mostrado como #7K3Q9P)
+create unique index if not exists jogadores_codigo_unico on privado.jogadores (codigo);
 
 -- Partidas da Palavra do dia (só de quem entrou com Google). Ficam 30 dias,
 -- para os rankings do dia e da semana; depois a limpeza apaga.
@@ -208,6 +210,31 @@ language sql stable set search_path = '' as $$
   select p ~ '^[A-Z]{5}$' and exists (select 1 from privado.palavras_validas v where v.n = p)
 $$;
 
+-- ID público de 6 caracteres, sem letras e números que se confundem (0/O, 1/I/L).
+-- Aleatório (não revela quantas contas existem) e nunca repete.
+create or replace function privado.novo_codigo() returns text
+language plpgsql volatile set search_path = '' as $$
+declare
+  letras constant text := '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+  v text;
+begin
+  loop
+    v := '';
+    for i in 1..6 loop
+      v := v || substr(letras, 1 + floor(random() * length(letras))::int, 1);
+    end loop;
+    exit when not exists (select 1 from privado.jogadores j where j.codigo = v);
+  end loop;
+  return v;
+end $$;
+
+-- Contas criadas antes do ID ganham um agora.
+do $$ declare j record; begin
+  for j in select id from privado.jogadores where codigo is null loop
+    update privado.jogadores set codigo = privado.novo_codigo() where id = j.id;
+  end loop;
+end $$;
+
 -- Jogador da conta que está chamando. Exige login com Google; cria o
 -- jogador na primeira vez.
 create or replace function privado.jogador_atual() returns int
@@ -225,7 +252,7 @@ begin
   end if;
   select j.id, j.visto into v_id, v_visto from privado.jogadores j where j.usuario = v_uid;
   if v_id is null then
-    insert into privado.jogadores (usuario) values (v_uid)
+    insert into privado.jogadores (usuario, codigo) values (v_uid, privado.novo_codigo())
       on conflict (usuario) do nothing
       returning id into v_id;
     if v_id is null then
@@ -383,7 +410,7 @@ declare
 begin
   select * into j from privado.jogadores where id = privado.jogador_atual();
   return jsonb_build_object(
-    'nome', coalesce(j.nome, 'Jogador ' || j.id), 'nome_escolhido', j.nome is not null,
+    'nome', coalesce(j.nome, 'Jogador ' || j.id), 'nome_escolhido', j.nome is not null, 'codigo', j.codigo,
     'jogos', j.jogos, 'vitorias', j.vitorias,
     'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
     'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
@@ -735,7 +762,7 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return jsonb_build_object(
     'denuncias', (select coalesce(jsonb_agg(d), '[]') from (
-        select r.jogador, r.apelido_atual, r.apelido_denunciado, r.denuncias, r.ultima, j.bloqueado
+        select r.jogador, r.apelido_atual, r.apelido_denunciado, r.denuncias, r.ultima, j.bloqueado, j.codigo
           from privado.denuncias_resumo r join privado.jogadores j on j.id = r.jogador
          order by r.denuncias desc, r.ultima desc limit 100) d),
     'recentes', (select coalesce(jsonb_agg(m), '[]') from (
@@ -786,6 +813,21 @@ begin
 
   if acao <> 'desbloquear' then delete from privado.denuncias d where d.alvo = admin_acao.jogador; end if;
   return jsonb_build_object('ok', true, 'nome', coalesce(v_novo, v_antes), 'termo', v_termo, 'outros_trocados', v_outros);
+end $$;
+
+-- Procura um jogador pelo ID público (com ou sem #), para o painel.
+create or replace function public.admin_buscar(codigo text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v text := upper(regexp_replace(coalesce(codigo, ''), '[^A-Za-z0-9]', '', 'g'));
+  r jsonb;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select jsonb_build_object('jogador', j.id, 'codigo', j.codigo, 'nome', j.nome, 'bloqueado', j.bloqueado,
+                            'criado', j.criado, 'jogos', j.jogos, 'vitorias', j.vitorias, 'sequencia', j.sequencia,
+                            'denuncias', (select count(distinct d.denunciante) from privado.denuncias d where d.alvo = j.id))
+    into r from privado.jogadores j where j.codigo = v;
+  return coalesce(r, jsonb_build_object('erro', 'nao_encontrado'));
 end $$;
 
 -- Proíbe um termo direto (sem denúncia) e troca quem já usa. Ou tira um termo da lista.
@@ -842,7 +884,7 @@ do $$ begin
     public.ranking_do_dia(int), public.ranking_da_semana(), public.ranking_de_sequencias(),
     public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean),
-    public.admin_termo(text, boolean, boolean) from public, anon, authenticated';
+    public.admin_termo(text, boolean, boolean), public.admin_buscar(text) from public, anon, authenticated';
 
   -- sem conta
   execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid), public.ranking_do_dia(int),
@@ -851,5 +893,5 @@ do $$ begin
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
     public.denunciar(int), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
-    public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean) to authenticated';
+    public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean), public.admin_buscar(text) to authenticated';
 end $$;

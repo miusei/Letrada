@@ -562,3 +562,5 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .more-link:hover,.more-link:focus-visible{color:var(--ink);text-decoration:underline}
 .rk-flag{flex:none;background:none;border:0;padding:4px 6px;margin-left:2px;color:var(--mute);font-size:15px;cursor:pointer;opacity:.55;border-radius:8px}
 .rk-flag:hover,.rk-flag:focus-visible{opacity:1;background:var(--surf)}
+.acct-id{margin-left:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:1px 8px;font:600 13px "JetBrains Mono",ui-monospace,monospace;color:var(--mute);cursor:pointer;vertical-align:1px}
+.acct-id:hover{color:var(--ink)}

@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-11 3',
+    titulo: 'Seu ID e apelidos mais seguros',
+    itens: [
+      'Quem entra com Google ganha um ID único, como #7K3Q9P, em Configurações. Use para pedir ajuda.',
+      'Apelidos ofensivos viram um apelido fofo, e dá para denunciar apelidos no ranking (⚑).',
+      'No fim da Palavra do dia, o significado da palavra.',
+    ],
+  },
+  {
     data: '2026-12-11 2',
     titulo: 'Começa pela Palavra do dia',
     itens: [

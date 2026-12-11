@@ -80,7 +80,11 @@ Proteções automáticas:
 - **Filtro:** apelido com palavrão, ofensa ou nome reservado (em português, inglês e espanhol) (Letrada, Myusei, admin, moderador, suporte, oficial…) vira na hora um apelido fofo, como "Sr(a) Coelho(a) 4821", e o jogo explica por quê. O filtro entende disfarces como `b0st4` e `m.e.r.d.a`. O número do apelido fofo é sorteado e nunca repete.
 - **Denúncias:** cada linha do ranking tem um ⚑. Quando 3 pessoas diferentes denunciam o mesmo apelido, ele vira um apelido fofo. Uma pessoa sozinha não troca nada, e cada uma pode fazer até 20 denúncias por dia.
 
+**ID de cada conta:** quem entra com Google ganha um ID curto e único, como `#7K3Q9P` (aleatório, nunca muda, sem 0/O nem 1/I). Ele aparece em Configurações, com botão de copiar. Se alguém pedir ajuda, peça o ID e procure no painel.
+
 **Pelo painel** (aba **Moderação** em `painel.html`), sem precisar de SQL:
+
+- **buscar jogador pelo ID** e agir direto sobre ele;
 
 - cada apelido denunciado aparece com o número de denúncias e quatro opções: **está ok** (apaga as denúncias), **trocar apelido**, **trocar e bloquear o jogador** e **trocar e proibir o termo**. Este último põe o apelido (ou só a parte que você deixar na caixa) na lista de proibidos: ninguém mais consegue usar, e quem já usava vira apelido fofo na hora;
 - **proibir um termo** direto, sem esperar denúncia;

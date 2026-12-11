@@ -69,6 +69,10 @@ select pg_temp.ok(public.salvar_progresso('{"velho":1}') ? 'conflito', 'aparelho
 select pg_temp.ok(public.salvar_progresso('{"stats":{"classic":{"played":4}}}', current_setting('t.em')::timestamptz) ->> 'ok' = 'true', 'salva com base certa');
 select pg_temp.ok(public.salvar_progresso(jsonb_build_object('x', repeat('a', 20000))) ->> 'erro' = 'grande_demais', 'limite de tamanho');
 
+-- ===== ID público =====
+select pg_temp.ok(public.meu_perfil() ->> 'codigo' ~ '^[2-9A-HJ-NP-Z]{6}$', 'ID público de 6 caracteres sem confusão');
+select set_config('t.cod', public.meu_perfil() ->> 'codigo', false);
+
 -- ===== apelidos: filtro e apelido fofo =====
 select pg_temp.ok(public.definir_nome('Ana Lu') ->> 'nome' = 'Ana Lu', 'apelido normal');
 select pg_temp.ok(public.definir_nome('Curitibano') ->> 'nome' = 'Curitibano', 'cu dentro de palavra normal passa');
@@ -139,6 +143,13 @@ select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'palavras_do
 reset role;
 
 -- ===== moderação pelo painel =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok((public.admin_buscar('#' || lower(current_setting('t.cod'))) ->> 'codigo') = current_setting('t.cod'), 'busca por ID com # e minúsculas');
+select pg_temp.ok(public.admin_buscar('ZZZZZZ') ->> 'erro' = 'nao_encontrado', 'ID que não existe');
+reset role;
+select pg_temp.ok((select count(*) from privado.jogadores where codigo is null) = 0, 'todos têm ID');
+
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select pg_temp.ok(public.admin_moderacao() ->> 'erro' = 'sem_permissao', 'moderação só para admin');

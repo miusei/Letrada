@@ -26,7 +26,7 @@
   const player = () => {
     const id = uid();
     if (!id) throw new Error('precisa_entrar');
-    if (!st.players[id]) { st.players[id] = { id: st.nextId++, nome: null, jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0, 0, 0, 0, 0, 0], progresso: null, progresso_em: null }; save(); }
+    if (!st.players[id]) { st.players[id] = { id: st.nextId++, codigo: 'K7Q' + (100 + st.nextId), nome: null, jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0, 0, 0, 0, 0, 0], progresso: null, progresso_em: null }; save(); }
     return st.players[id];
   };
   const liveSeq = p => (p.ultimo_dia >= today() - 1 ? p.sequencia : 0);
@@ -52,7 +52,7 @@
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
       st.termos = st.termos || ['merda', 'bosta'];
       const den = Object.values(st.players).filter(p => (p.den || []).length)
-        .map(p => ({ jogador: p.id, apelido_atual: p.nome, apelido_denunciado: p.nome, denuncias: p.den.length, ultima: new Date().toISOString(), bloqueado: !!p.bloqueado }));
+        .map(p => ({ jogador: p.id, codigo: p.codigo, apelido_atual: p.nome, apelido_denunciado: p.nome, denuncias: p.den.length, ultima: new Date().toISOString(), bloqueado: !!p.bloqueado }));
       return { denuncias: den, recentes: st.log || [], termos: st.termos.map(t => ({ termo: t, inteira: false })),
         bloqueados: Object.values(st.players).filter(p => p.bloqueado).map(p => ({ jogador: p.id, nome: p.nome })) };
     },
@@ -67,6 +67,12 @@
       if (acao !== 'desbloquear') p.den = [];
       st.log = [{ jogador, tentou: antes, ficou: p.nome, motivo: 'admin: ' + acao, criado: new Date().toISOString() }, ...(st.log || [])];
       save(); return { ok: true, nome: p.nome, outros_trocados: 0 };
+    },
+    admin_buscar({ codigo }) {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      const c = String(codigo || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+      const p = Object.values(st.players).find(o => o.codigo === c);
+      return p ? { jogador: p.id, codigo: p.codigo, nome: p.nome, bloqueado: !!p.bloqueado, criado: new Date().toISOString(), jogos: p.jogos || 0, vitorias: p.vitorias || 0, sequencia: p.sequencia || 0, denuncias: (p.den || []).length } : { erro: 'nao_encontrado' };
     },
     admin_termo({ termo, remover }) {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
@@ -120,7 +126,7 @@
     },
     meu_perfil() {
       const p = player();
-      return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, jogos: p.jogos, vitorias: p.vitorias,
+      return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo, jogos: p.jogos, vitorias: p.vitorias,
         sequencia: liveSeq(p), melhor: p.melhor, ultimo_dia: p.ultimo_dia, dist: p.dist, progresso: p.progresso, progresso_em: p.progresso_em };
     },
     definir_nome({ nome }) {

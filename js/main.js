@@ -96,6 +96,7 @@ const MODAL_ACTIONS = {
   appearance: () => showAppearance(),
   backup: () => showBackup(),
   ranking: () => showRanking('dia'),
+  copyId: () => profile && profile.codigo && copyText('#' + profile.codigo, 'ID copiado: #' + profile.codigo),
   login: () => signInWithGoogle(),
   logout: () => signOut(),
   nick: () => showNickname(false),
