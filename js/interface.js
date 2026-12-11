@@ -227,7 +227,7 @@ function playedRowHtml(r, letters, evals = game.e[r]) {
   if (game.coop && game.who) cls += ' by p' + game.who[r];
   let cells = '';
   for (let i = 0; i < game.L; i++) {
-    const state = evals[i], ch = state === 'c' ? letters[i] : game.g[r][i];
+    const state = evals[i], ch = state === 'c' && letters[i] ? letters[i] : game.g[r][i];   // na Palavra do dia, a resposta só chega no fim
     cells += `<div class="tile ${state}" style="--i:${i}" data-r="${r}">${escapeHtml(ch)}</div>`;
   }
   return `<div class="${cls}" role="row">${cells}</div>`;

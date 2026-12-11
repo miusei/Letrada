@@ -17,6 +17,8 @@ def teste_palavra_nao_fica_no_aparelho(t):
     t.palpitar(pg, t.outra_palavra(pg))
     t.igual(pg.evaluate("game.ans.n"), "", "nem depois de um palpite errado")
     t.igual(len(pg.evaluate("game.e[0]")), 5, "as cores vieram do servidor")
+    pg.evaluate("game.e[0][0] = 'c'; renderBoard()")       # letra certa antes de saber a resposta
+    t.confere("undefined" not in pg.inner_text("#board"), "letra certa sem a resposta deveria mostrar a letra digitada")
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     t.confere(pg.evaluate("game.over && game.won && game.ans.n === __mockSrv.answerFor(7).n"), "no fim, a palavra chega do servidor")
 
