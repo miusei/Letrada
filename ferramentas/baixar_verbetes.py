@@ -6,6 +6,8 @@ sinônimos e antônimos).
 Como usar (precisa de Python 3 e internet, não precisa instalar nada):
     python baixar_verbetes.py                 # as 2500 respostas mais raras
     python baixar_verbetes.py --quantas 4000  # mais palavras
+    python baixar_verbetes.py --diarias       # as candidatas a Palavra do dia,
+                                              # juntando ao significados.json que já existe
 
 O script procura o palavras.json ao lado dele ou na pasta acima (a raiz do
 repositório). Se não achar, baixa a lista do site do jogo. As respostas
@@ -298,21 +300,47 @@ def achar_palavras(caminho):
         return json.load(resposta)["respostas"].split()
 
 
+def achar_diarias():
+    """Candidatas a Palavra do dia: ferramentas/diarias.txt do projeto, ao lado do script ou do GitHub."""
+    for arquivo in (os.path.join(AQUI, "diarias.txt"), os.path.join(RAIZ, "ferramentas", "diarias.txt")):
+        if os.path.exists(arquivo):
+            with open(arquivo, encoding="utf-8") as f:
+                return f.read().split()
+    print("diarias.txt não está nesta pasta; baixando do GitHub...")
+    url = "https://raw.githubusercontent.com/miusei/Letrada/main/ferramentas/diarias.txt"
+    pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE})
+    with urllib.request.urlopen(pedido, timeout=60) as resposta:
+        return resposta.read().decode("utf-8").split()
+
+
 def main():
     args = argparse.ArgumentParser(description="Gera significados.json a partir do Wikcionário.")
     args.add_argument("--quantas", type=int, default=2500, help="quantas respostas mais raras (padrão: 2500)")
     args.add_argument("--palavras", default=None, help="caminho do palavras.json (opcional)")
     args.add_argument("--saida", default=None, help="arquivo a gerar (opcional)")
+    args.add_argument("--diarias", action="store_true",
+                      help="busca as candidatas a Palavra do dia e junta ao significados.json existente")
     opcoes = args.parse_args()
 
-    respostas = achar_palavras(opcoes.palavras)
     if not opcoes.saida:                # dentro do projeto: na raiz; sozinho: ao lado do script
         no_projeto = os.path.exists(os.path.join(RAIZ, "index.html"))
         opcoes.saida = os.path.join(RAIZ if no_projeto else AQUI, "significados.json")
-    raras = [w for w in respostas if not w.endswith("*")][-opcoes.quantas:]
-    print(f"{len(raras)} palavras para buscar (cache em {PASTA_CACHE})")
 
     verbetes, sem = {}, []
+    if opcoes.diarias:
+        # junta ao arquivo que já existe (as raras continuam lá)
+        if os.path.exists(opcoes.saida):
+            with open(opcoes.saida, encoding="utf-8") as f:
+                verbetes = json.load(f).get("verbetes", {})
+            print(f"{len(verbetes)} verbetes já existentes em {opcoes.saida}")
+        else:
+            print(f"Aviso: {opcoes.saida} não existe; vou criar só com as palavras do dia.")
+        raras = [w for w in achar_diarias() if normalizar(w) not in verbetes]
+    else:
+        respostas = achar_palavras(opcoes.palavras)
+        raras = [w for w in respostas if not w.endswith("*")][-opcoes.quantas:]
+    print(f"{len(raras)} palavras para buscar (cache em {PASTA_CACHE})")
+
     for i, palavra in enumerate(raras, 1):
         verbete = montar_verbete(palavra, buscar_pagina(palavra))
         if verbete:

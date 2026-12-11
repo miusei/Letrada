@@ -32,6 +32,19 @@ select pg_temp.ok(public.conferir_dia(array[current_setting('t.resp'), current_s
 select pg_temp.ok(public.conferir_dia(array_fill(current_setting('t.erra'), array[7])) ->> 'erro' = 'palpites_invalidos', '7 palpites recusados');
 reset role;
 
+-- ===== painel: visitas anônimas =====
+set role anon;
+select public.registrar_visita('11111111-1111-1111-1111-111111111111');
+select public.registrar_visita('11111111-1111-1111-1111-111111111111');
+select public.conferir_dia(array[current_setting('t.resp')], '22222222-2222-2222-2222-222222222222');
+select pg_temp.ok(public.conferir_dia(array[current_setting('t.erra')], '33333333-3333-3333-3333-333333333333') ->> 'fim' = 'false', 'partida sem fim não conta');
+do $$ begin
+  perform public.painel(30); raise exception 'anon viu o painel';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.ok((select count(*) from privado.visitas) = 2, 'visita repetida no mesmo dia conta uma vez; partida terminada vira visita');
+select pg_temp.ok((select diaria from privado.visitas where visitante = '22222222-2222-2222-2222-222222222222') = 1, 'acerto em 1 registrado');
+
 -- ===== conta só com e-mail: fora =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', false);
@@ -105,6 +118,25 @@ set role authenticated;
 select pg_temp.ok(public.definir_nome('Outro Nome') ->> 'erro' = 'bloqueado', 'bloqueado não escolhe apelido');
 reset role;
 select pg_temp.ok((select count(*) from privado.denuncias_resumo) >= 1, 'resumo de denúncias');
+
+-- ===== painel: só admin =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.painel(30) ->> 'erro' = 'sem_permissao', 'quem não é admin não vê o painel');
+select pg_temp.ok(public.copia_de_seguranca() ->> 'erro' = 'sem_permissao', 'nem baixa a cópia');
+reset role;
+insert into privado.admins values ('00000000-0000-0000-0000-0000000000a1');
+insert into privado.visitas (dia, visitante) values (privado.hoje() - 1, '11111111-1111-1111-1111-111111111111');
+set role authenticated;
+select set_config('t.p', public.painel(7)::text, false);
+select pg_temp.ok(jsonb_array_length(current_setting('t.p')::jsonb -> 'dias') = 7, 'sete dias no painel');
+select pg_temp.ok((current_setting('t.p')::jsonb -> 'dias' -> 6 ->> 'pessoas')::int = 2, 'pessoas hoje');
+select pg_temp.ok((current_setting('t.p')::jsonb -> 'dias' -> 6 ->> 'novas')::int = 1, 'novas hoje (a outra já tinha vindo ontem)');
+select pg_temp.ok((current_setting('t.p')::jsonb -> 'dias' -> 5 ->> 'voltaram')::int = 1, 'quem veio ontem e voltou hoje');
+select pg_temp.ok((current_setting('t.p')::jsonb -> 'dias' -> 6 ->> 'diaria')::int >= 3, 'partidas do dia (sem conta + com conta)');
+select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'jogadores') >= 1, 'cópia de segurança');
+select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'palavras_do_dia') = 1103, 'cópia inclui a ordem secreta');
+reset role;
 
 -- ===== apagar conta =====
 set role authenticated;

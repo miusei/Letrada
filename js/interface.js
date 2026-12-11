@@ -452,7 +452,13 @@ const answersHtml = (typed = false) => {
 /** Cartão com o verbete da palavra (classe, sílabas, significado, origem). Vazio se não houver. */
 function verbeteHtml(answer) {
   const v = meaningOf(answer);
-  if (!v || !v.defs || !v.defs.length) return '';
+  if (!v || !v.defs || !v.defs.length) {
+    // Palavra do dia sem verbete no arquivo: pelo menos o link para o dicionário
+    if (game.mode !== 'daily' || !answer || !answer.w) return '';
+    const url = 'https://pt.wiktionary.org/wiki/' + encodeURIComponent(answer.w);
+    return `<div class="verbete"><div class="vh"><span class="vs">${escapeHtml(wordDisplay(answer))}</span></div>
+      <a class="vf" href="${url}" target="_blank" rel="noopener">O que significa? Ver no Wikcionário ↗</a></div>`;
+  }
   let tonicUsed = false;
   const syllables = (v.silabas || '').split('·').filter(Boolean).map(s => {
     if (!tonicUsed && v.tonica && s === v.tonica) { tonicUsed = true; return `<u>${escapeHtml(s)}</u>`; }

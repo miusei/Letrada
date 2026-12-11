@@ -1,0 +1,63 @@
+# Cópia de segurança semanal do servidor (Supabase).
+# Copia os dados do jogo (esquema "privado") e as contas (auth.users e
+# auth.identities), compacta num .7z protegido por senha e guarda nesta
+# página do GitHub (aba Actions) por 90 dias. Sem a senha ninguém abre,
+# mesmo o repositório sendo público.
+# Configuração (uma vez): veja "Cópia de segurança" em supabase/LEIAME.md.
+name: Cópia de segurança
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'        # toda segunda, 06:17 de Brasília
+  workflow_dispatch:             # e quando você mandar rodar (Actions → Cópia de segurança → Run workflow)
+
+permissions:
+  contents: read
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB: ${{ secrets.SUPABASE_DB_URL }}
+      SENHA: ${{ secrets.BACKUP_SENHA }}
+    steps:
+      - name: Conferir configuração
+        run: |
+          if [ -z "$DB" ] || [ -z "$SENHA" ]; then
+            echo "::warning::Cópia de segurança não configurada: faltam os segredos SUPABASE_DB_URL e BACKUP_SENHA (veja supabase/LEIAME.md)."
+            echo "PULAR=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Instalar pg_dump (versão mais nova)
+        if: env.PULAR != '1'
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          pg_dump --version
+
+      - name: Copiar e proteger com senha
+        if: env.PULAR != '1'
+        run: |
+          set -euo pipefail
+          DATA=$(TZ=America/Sao_Paulo date +%Y-%m-%d)
+          mkdir copia
+          pg_dump "$DB" --data-only --no-owner --no-privileges --schema=privado -f copia/1-jogo.sql
+          pg_dump "$DB" --data-only --no-owner --no-privileges --table=auth.users --table=auth.identities -f copia/0-contas.sql
+          ls -la copia
+          7z a -t7z -mhe=on -p"$SENHA" "letrada-backup-$DATA.7z" ./copia/* > /dev/null
+          rm -rf copia
+          echo "ARQUIVO=letrada-backup-$DATA.7z" >> "$GITHUB_ENV"
+
+      - name: Guardar (90 dias)
+        if: env.PULAR != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARQUIVO }}
+          path: ${{ env.ARQUIVO }}
+          retention-days: 90
+          compression-level: 0

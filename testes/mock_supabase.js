@@ -10,7 +10,8 @@
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
 
   const dayDate = day => new Date(Date.UTC(2026, 11, 8) + day * 86400000);
-  const today = () => todayNumber();
+  const today = () => (typeof todayNumber === 'function' ? todayNumber()
+    : Math.floor((Date.now() - 3 * 3600e3 - Date.UTC(2026, 11, 8)) / 86400e3));   // no painel.html não há todayNumber
   const answerFor = day => {
     const d = dayDate(day), mmdd = String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
     if (day > 1 && SPECIAL[mmdd]) return { n: SPECIAL[mmdd][0], emoji: SPECIAL[mmdd][1] };
@@ -31,7 +32,27 @@
   const liveSeq = p => (p.ultimo_dia >= today() - 1 ? p.sequencia : 0);
 
   const fns = {
-    conferir_dia({ palpites }) {
+    registrar_visita({ visitante }) {
+      const day = today(); st.visits = st.visits || {};
+      st.visits[day + ':' + visitante] = st.visits[day + ':' + visitante] || { dia: day, visitante, diaria: null };
+      save(); return null;
+    },
+    painel() {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      const day = today(), visits = Object.values(st.visits || {});
+      const dias = [];
+      for (let d = day - 6; d <= day; d++) {
+        const v = visits.filter(x => x.dia === d);
+        dias.push({ dia: d, data: 'd' + d, pessoas: v.length, novas: v.length, voltaram: d < day ? 0 : null,
+          diaria: v.filter(x => x.diaria !== null).length, acertos: v.filter(x => x.diaria > 0).length, contas_novas: 0 });
+      }
+      return { hoje: day, dias, contas: Object.keys(st.players).length, contas_ativas_7d: 0, pessoas_7d: visits.length, denuncias_pendentes: 0 };
+    },
+    copia_de_seguranca() {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      return { letrada_backup: 1, jogadores: Object.values(st.players), partidas_dia: Object.values(st.games) };
+    },
+    conferir_dia({ palpites, visitante }) {
       const day = today(), a = answerFor(day), cores = [];
       if (!Array.isArray(palpites) || palpites.length < 1 || palpites.length > 6) return { erro: 'palpites_invalidos' };
       let fim = false, ganhou = false;
@@ -42,6 +63,7 @@
         if (g === a.n) fim = ganhou = true;
       }
       if (palpites.length === 6) fim = true;
+      if (fim && visitante) { st.visits = st.visits || {}; st.visits[day + ':' + visitante] = { dia: day, visitante, diaria: ganhou ? palpites.length : 0 }; save(); }
       return { dia: day, cores, fim, ganhou, ...(fim ? { palavra: a.n, emoji: a.emoji } : {}) };
     },
     jogar_dia({ palpite }) {
@@ -147,10 +169,11 @@
 
   // biblioteca supabase-js
   const listeners = [];
-  const emit = (event) => listeners.forEach(cb => cb(event, session));
+  const emit = (event, s = session) => listeners.forEach(cb => cb(event, s));
   window.supabase = {
     createClient() {
-      if (session) setTimeout(() => emit('INITIAL_SESSION'), 0);
+      const inicial = session;
+      setTimeout(() => emit('INITIAL_SESSION', inicial), 0);   // como a biblioteca de verdade: com ou sem sessão
       return {
         auth: {
           onAuthStateChange(cb) { listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },

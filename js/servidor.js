@@ -78,9 +78,29 @@ async function rpc(name, args = {}) {
    CONTA
    ===================================================================== */
 
+/** Código aleatório deste aparelho, só para a contagem anônima do painel
+    (quantas pessoas jogam e quantas voltam). Não tem nada da pessoa. */
+function visitorId() {
+  let id = store.get('vid', '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) {
+    id = window.crypto && crypto.randomUUID ? crypto.randomUUID()
+      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => ((Math.random() * 16) | (c === 'x' ? 0 : 8) & (c === 'x' ? 15 : 11)).toString(16));
+    store.set('vid', id);
+  }
+  return id;
+}
+
+/** Conta esta visita (uma vez por dia por aparelho). */
+function registerVisit() {
+  const day = todayNumber();
+  if (store.get('visitDay', 0) === day) return;
+  rpc('registrar_visita', { visitante: visitorId() }).then(() => store.set('visitDay', day), () => {});
+}
+
 /** Ao abrir o jogo: retoma a sessão salva ou termina o login que voltou do Google. */
 function initServer() {
   if (!serverEnabled()) return;
+  setTimeout(registerVisit, 3000);
   if (hasSavedSession() || returningFromLogin()) {
     loadServer().catch(() => { if (returningFromLogin()) toast('Não deu para terminar o login. Confira a internet.', 3000); });
   }
@@ -239,7 +259,7 @@ async function checkDailyGuess(guess, allGuesses) {
     const r = await rpc('jogar_dia', { palpite: guess });
     return r.erro ? r : { ...r, cores: r.cores };
   }
-  const r = await rpc('conferir_dia', { palpites: allGuesses });
+  const r = await rpc('conferir_dia', { palpites: allGuesses, visitante: visitorId() });
   return r.erro ? r : { ...r, cores: r.cores[r.cores.length - 1] };
 }
 

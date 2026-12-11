@@ -95,6 +95,21 @@ create table if not exists privado.partidas_dia (
 );
 create index if not exists partidas_ranking on privado.partidas_dia (dia, tentativas, segundos) where ganhou;
 
+-- PAINEL: contagem anônima de quem abre o jogo. "visitante" é um código
+-- aleatório criado no aparelho (não tem nome, e-mail nem nada da pessoa); serve
+-- só para contar quantas pessoas jogam e quantas voltam. Fica 90 dias.
+create table if not exists privado.visitas (
+  dia smallint not null,
+  visitante uuid not null,
+  diaria smallint,                        -- Palavra do dia sem conta: vazio = não terminou; 0 = errou; 1–6 = acertou em N
+  primary key (dia, visitante)
+);
+
+-- Quem pode ver o painel e baixar a cópia de segurança (você).
+create table if not exists privado.admins (
+  usuario uuid primary key references auth.users (id) on delete cascade
+);
+
 -- MODERAÇÃO DE APELIDOS
 -- Termos proibidos (sem acento, minúsculas). "inteira": só conta como palavra
 -- inteira (para termos curtos não pegarem palavras normais, como "cu" em "Curitiba").
@@ -133,6 +148,8 @@ alter table privado.partidas_dia enable row level security;
 alter table privado.termos_bloqueados enable row level security;
 alter table privado.denuncias enable row level security;
 alter table privado.moderacao enable row level security;
+alter table privado.visitas enable row level security;
+alter table privado.admins enable row level security;
 
 /* ---------------------------------------------------------------------
    FUNÇÕES INTERNAS
@@ -232,9 +249,11 @@ $$;
    --------------------------------------------------------------------- */
 
 -- Sem conta: o jogo manda todos os palpites do dia até agora (1 a 6) e
--- recebe as cores. Nada é gravado. A palavra só vem quando a partida acaba.
-create or replace function public.conferir_dia(palpites text[]) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+-- recebe as cores. A palavra só vem quando a partida acaba. Só o resultado
+-- final entra na contagem anônima do painel (com o código do aparelho).
+drop function if exists public.conferir_dia(text[]);
+create or replace function public.conferir_dia(palpites text[], visitante uuid default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
 declare
   v_dia int := privado.hoje();
   v_palavra record;
@@ -256,6 +275,11 @@ begin
     if v_palpite = v_palavra.n then v_fim := true; v_ganhou := true; end if;
   end loop;
   if cardinality(palpites) = 6 then v_fim := true; end if;
+  if v_fim and visitante is not null then
+    insert into privado.visitas (dia, visitante, diaria)
+    values (v_dia, visitante, case when v_ganhou then cardinality(palpites) else 0 end)
+    on conflict on constraint visitas_pkey do update set diaria = excluded.diaria;
+  end if;
   return jsonb_build_object('dia', v_dia, 'cores', to_jsonb(v_cores), 'fim', v_fim, 'ganhou', v_ganhou)
       || case when v_fim then jsonb_build_object('palavra', v_palavra.w, 'emoji', v_palavra.emoji) else '{}'::jsonb end;
 end $$;
@@ -605,6 +629,78 @@ language sql set search_path = '' as $$
 $$;
 
 /* ---------------------------------------------------------------------
+   PAINEL E CÓPIA DE SEGURANÇA (só para quem está em privado.admins)
+   --------------------------------------------------------------------- */
+
+-- O jogo chama uma vez por dia em cada aparelho.
+create or replace function public.registrar_visita(visitante uuid) returns void
+language sql security definer set search_path = '' as $$
+  insert into privado.visitas (dia, visitante) values (privado.hoje(), visitante) on conflict do nothing
+$$;
+
+create or replace function privado.sou_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from privado.admins a where a.usuario = auth.uid())
+$$;
+
+-- Números dos últimos dias, para painel.html.
+create or replace function public.painel(dias int default 30) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_hoje int := privado.hoje();
+  v_de int := privado.hoje() - least(greatest(coalesce(dias, 30), 1), 90) + 1;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'hoje', v_hoje,
+    'dias', (
+      select coalesce(jsonb_agg(l order by l.dia), '[]'::jsonb) from (
+        select d.dia,
+               to_char(date '2026-12-08' + d.dia, 'DD/MM') as data,
+               (select count(*) from privado.visitas v where v.dia = d.dia) as pessoas,
+               (select count(*) from privado.visitas v where v.dia = d.dia
+                  and not exists (select 1 from privado.visitas o where o.visitante = v.visitante and o.dia < d.dia)) as novas,
+               case when d.dia < v_hoje then
+                 (select count(*) from privado.visitas v where v.dia = d.dia
+                    and exists (select 1 from privado.visitas o where o.visitante = v.visitante and o.dia = d.dia + 1))
+               end as voltaram,
+               (select count(*) from privado.visitas v where v.dia = d.dia and v.diaria is not null)
+                 + (select count(*) from privado.partidas_dia p where p.dia = d.dia and p.ganhou is not null) as diaria,
+               (select count(*) from privado.visitas v where v.dia = d.dia and v.diaria > 0)
+                 + (select count(*) from privado.partidas_dia p where p.dia = d.dia and p.ganhou) as acertos,
+               (select count(*) from privado.jogadores j
+                 where (j.criado at time zone 'America/Sao_Paulo')::date = date '2026-12-08' + d.dia) as contas_novas
+          from generate_series(v_de, v_hoje) as d(dia)
+      ) l),
+    'contas', (select count(*) from privado.jogadores),
+    'contas_ativas_7d', (select count(*) from privado.jogadores j where j.ultimo_dia >= v_hoje - 6 or j.visto > now() - interval '7 days'),
+    'pessoas_7d', (select count(distinct v.visitante) from privado.visitas v where v.dia > v_hoje - 7),
+    'denuncias_pendentes', (select count(*) from privado.denuncias_resumo)
+  );
+end $$;
+
+-- Cópia de segurança de tudo o que é do jogo, num arquivo só (botão do painel).
+create or replace function public.copia_de_seguranca() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'letrada_backup', 1,
+    'criado', now(),
+    'contas', (select coalesce(jsonb_agg(x), '[]') from (
+                 select u.id, u.email, u.created_at from auth.users u
+                  where exists (select 1 from privado.jogadores j where j.usuario = u.id)) x),
+    'jogadores', (select coalesce(jsonb_agg(j), '[]') from privado.jogadores j),
+    'partidas_dia', (select coalesce(jsonb_agg(p), '[]') from privado.partidas_dia p),
+    'denuncias', (select coalesce(jsonb_agg(d), '[]') from privado.denuncias d),
+    'moderacao', (select coalesce(jsonb_agg(m), '[]') from privado.moderacao m),
+    'termos_bloqueados', (select coalesce(jsonb_agg(t), '[]') from privado.termos_bloqueados t),
+    'palavras_do_dia', (select coalesce(jsonb_agg(w order by w.ordem), '[]') from privado.palavras_do_dia w),
+    'admins', (select coalesce(jsonb_agg(a), '[]') from privado.admins a)
+  );
+end $$;
+
+/* ---------------------------------------------------------------------
    LIMPEZA AUTOMÁTICA (todo dia às 04:15 de Brasília)
    --------------------------------------------------------------------- */
 
@@ -613,6 +709,8 @@ language plpgsql security definer set search_path = '' as $$
 begin
   -- partidas com mais de 30 dias (as estatísticas de cada jogador continuam)
   delete from privado.partidas_dia where dia < privado.hoje() - 30;
+  -- visitas anônimas com mais de 90 dias
+  delete from privado.visitas where dia < privado.hoje() - 90;
   -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
   delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
 end $$;
@@ -634,16 +732,17 @@ revoke execute on all functions in schema privado from public;
 do $$ begin
   execute 'revoke execute on all functions in schema privado from anon, authenticated';
 
-  execute 'revoke execute on function public.conferir_dia(text[]), public.jogar_dia(text), public.partida_de_hoje(),
+  execute 'revoke execute on function public.conferir_dia(text[], uuid), public.jogar_dia(text), public.partida_de_hoje(),
     public.meu_perfil(), public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz),
     public.ranking_do_dia(int), public.ranking_da_semana(), public.ranking_de_sequencias(),
-    public.apagar_minha_conta(), public.denunciar(int) from public, anon, authenticated';
+    public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
+    public.copia_de_seguranca() from public, anon, authenticated';
 
   -- sem conta
-  execute 'grant execute on function public.conferir_dia(text[]), public.ranking_do_dia(int),
+  execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid), public.ranking_do_dia(int),
     public.ranking_da_semana(), public.ranking_de_sequencias() to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
-    public.denunciar(int) to authenticated';
+    public.denunciar(int), public.painel(int), public.copia_de_seguranca() to authenticated';
 end $$;

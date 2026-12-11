@@ -124,3 +124,50 @@ def teste_denunciar_apelido_no_ranking(t):
     t.igual(pg.evaluate("__mockSrv.state.players['outro'].den"), [1], "denúncia registrada")
     t.confere("Ranking" in t.texto_modal(pg), "volta para o ranking")
     t.confere(not pg.query_selector(".rank li.me .rk-flag"), "não dá para denunciar a si mesmo")
+
+
+def teste_visita_contada_uma_vez_por_dia(t):
+    pg = t.pagina(data=DIA)
+    pg.wait_for_timeout(1000)
+    pg.reload()
+    pg.wait_for_timeout(4000)
+    visitas = pg.evaluate("Object.values(__mockSrv.state.visits || {})")
+    t.igual(len(visitas), 1, "uma visita por dia por aparelho")
+    t.confere(pg.evaluate("/^[0-9a-f-]{36}$/.test(store.get('vid', ''))"), "código aleatório do aparelho")
+
+
+def teste_resultado_do_dia_sem_conta_entra_na_contagem(t):
+    pg = t.pagina(data=DIA)
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    t.confere(pg.evaluate("Object.values(__mockSrv.state.visits).some(v => v.diaria === 1)"), "acerto em 1 contado")
+
+
+def teste_palavra_do_dia_sem_verbete_mostra_link(t):
+    pg = t.pagina(data=DIA, esperar=4500)
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(300)
+    pg.evaluate("delete meanings[__mockSrv.answerFor(game.day).n]")
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    t.confere("Ver no Wikcionário" in t.texto_modal(pg), "sem verbete, a Palavra do dia mostra o link do dicionário")
+
+
+def teste_painel(t):
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    pg.wait_for_timeout(1500)                 # registra a visita
+    painel = ctx.new_page()
+    painel.goto(t.url.replace("index.html", "") + "painel.html")
+    painel.wait_for_timeout(800)
+    t.confere("Entrar com Google" in painel.inner_text("body"), "sem login, pede para entrar")
+    painel.click("#entrar")
+    painel.wait_for_timeout(800)
+    t.confere("não é administradora" in painel.inner_text("body"), "conta comum não vê o painel")
+    painel.evaluate("__mockSrv.admin = true; atualizar()")
+    painel.wait_for_timeout(600)
+    texto = painel.inner_text("body")
+    t.confere("pessoas abriram o jogo" in texto and "dia a dia" in texto.lower(), f"painel com os números: {texto[:200]!r}")
+    with painel.expect_download() as baixado:
+        painel.click("#backup")
+    t.confere(baixado.value.suggested_filename.startswith("letrada-backup-"), "cópia de segurança baixada")

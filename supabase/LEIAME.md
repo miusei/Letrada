@@ -11,6 +11,8 @@ Ranking da Palavra do dia e progresso salvo com login Google. O jogo continua fu
 | `bloqueadas.sql` | Lista inicial de palavras proibidas em apelidos e nomes reservados | Sim |
 | `diarias.sql` | **Ordem secreta** das palavras do dia (gerado) | **Não** (está no `.gitignore`) |
 | `teste/` | Testes num PostgreSQL local | Sim |
+| `../painel.html` | Painel de uso e cópia de segurança (só para administradores) | Sim |
+| `../.github/workflows/backup.yml` | Cópia de segurança semanal automática | Sim |
 
 ## Montar o servidor (uma vez)
 
@@ -34,6 +36,42 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 
 - Mudou `estrutura.sql`: rode de novo no SQL Editor (não apaga nada).
 - Mudou a lista de palavras do jogo: `python ferramentas/gera_supabase.py` e rode o `palavras.sql` novo. **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco).
+
+## Painel
+
+Em **https://miusei.github.io/Letrada/painel.html** (não tem link no jogo) você vê quantas pessoas abriram o jogo por dia, quantas eram novas, quantas voltaram no dia seguinte, quantas terminaram a Palavra do dia e quantas acertaram, e as contas criadas. Também tem o botão de **cópia de segurança** manual.
+
+A contagem não usa rastreador: cada aparelho cria um código aleatório (sem nome, e-mail ou nada da pessoa) e o jogo avisa o servidor uma vez por dia. Os códigos ficam 90 dias.
+
+Para liberar o painel para a sua conta (uma vez, depois de entrar com Google no jogo ou no painel):
+
+```sql
+insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gmail.com';
+```
+
+## Cópia de segurança
+
+O plano grátis do Supabase não guarda cópias. Há dois jeitos de ter uma:
+
+**Manual, quando quiser:** no painel, **Baixar cópia de segurança** baixa um arquivo `.json` com tudo do jogo (jogadores, partidas, moderação, a ordem secreta das palavras). Guarde num lugar seu: ele tem os e-mails das contas.
+
+**Automática, toda segunda:** o GitHub faz a cópia sozinho e guarda por 90 dias, protegida por senha. Para ligar (uma vez):
+
+1. No Supabase: botão **Connect** → **Connection String** → escolha **Session pooler**. Copie o endereço (começa com `postgresql://postgres.zmusrjsmulrnkufqemjb:`) e troque `[YOUR-PASSWORD]` pela senha do banco, a que você criou com o projeto. Esqueceu? Em **Project Settings → Database → Reset database password** você cria outra.
+2. No GitHub: repositório Letrada → **Settings → Secrets and variables → Actions → New repository secret**, e crie dois segredos:
+   - `SUPABASE_DB_URL`: o endereço do passo 1, já com a senha.
+   - `BACKUP_SENHA`: uma senha nova, só para abrir as cópias. Guarde no seu gerenciador de senhas; sem ela, as cópias não abrem.
+3. Para testar: **Actions → Cópia de segurança → Run workflow**. Em um minuto aparece um arquivo `letrada-backup-AAAA-MM-DD.7z` no fim da página da execução.
+
+Os segredos ficam só no GitHub (nem aparecem nos registros). Nunca cole a senha do banco aqui no chat nem em arquivos do repositório.
+
+**Para restaurar** (se o projeto do Supabase se perder):
+
+1. Baixe o `.7z` da aba Actions e abra com o [7-Zip](https://www.7-zip.org) usando a `BACKUP_SENHA`. Saem dois arquivos: `0-contas.sql` e `1-jogo.sql`.
+2. Crie um projeto novo no Supabase, configure o login como na primeira vez e rode só o `estrutura.sql`.
+3. Com o PostgreSQL instalado no computador, rode os dois arquivos, nessa ordem, no banco novo (endereço do Session pooler do projeto novo):
+   `psql "ENDEREÇO" -f 0-contas.sql -f 1-jogo.sql`
+4. Troque a URL e a chave em `SERVER`, no `js/config.js`, e publique.
 
 ## Apelidos e moderação
 
@@ -91,6 +129,7 @@ O `diarias-continuacao.sql` também é segredo e não vai pro GitHub.
 - A palavra do dia só sai do servidor quando a partida acaba.
 - Sem conta: `conferir_dia` devolve as cores e não grava nada.
 - Com Google: `jogar_dia`, `partida_de_hoje`, `meu_perfil`, `definir_nome`, `salvar_progresso`, `denunciar`, `apagar_minha_conta`.
+- Painel (só admin): `painel`, `copia_de_seguranca`. Contagem anônima: `registrar_visita` e o código do aparelho em `conferir_dia`.
 - Rankings (qualquer um vê): `ranking_do_dia`, `ranking_da_semana` (soma dos últimos 7 dias, premia quem joga todo dia), `ranking_de_sequencias`. Aparece o apelido escolhido, nunca o nome do Google.
 - Espaço: partidas ficam 30 dias (a limpeza apaga às 04:15 de Brasília); estatísticas e progresso ficam num bloco por jogador (máx. 16 KB).
 
