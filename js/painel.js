@@ -138,6 +138,7 @@ async function buscarJogador() {
         · ${r.denuncias} ${r.denuncias === 1 ? 'denúncia' : 'denúncias'}${r.bloqueado ? ' · <b>bloqueado</b>' : ''}</div>
       <div class="row">
         <button class="btn sm" data-acao="renomear">Trocar apelido</button>
+        ${r.troca_em ? `<button class="btn sm" data-acao="liberar_troca" title="Pode trocar em ${quando(r.troca_em)}">Liberar troca de apelido agora</button>` : ''}
         ${r.bloqueado ? '<button class="btn sm" data-acao="desbloquear">Desbloquear</button>' : '<button class="btn sm danger" data-acao="bloquear">Trocar e bloquear jogador</button>'}
       </div>
       <div class="row">
@@ -168,6 +169,7 @@ async function moderar(evento) {
     ({ data: r } = await sb.rpc('admin_acao', { jogador: +alvo.dataset.desbloquear, acao: 'desbloquear' }));
   } else return;
   if (!r || r.erro) return alert(r && r.erro === 'termo_curto' ? 'O termo precisa ter pelo menos 2 letras.' : 'Não deu certo. Tente de novo.');
+  if (alvo.dataset.acao === 'liberar_troca') alert('Pronto: essa pessoa já pode trocar o apelido.');
   if (r.outros_trocados) alert(`Pronto. Mais ${r.outros_trocados} ${r.outros_trocados === 1 ? 'apelido usava' : 'apelidos usavam'} esse termo e ${r.outros_trocados === 1 ? 'foi trocado' : 'foram trocados'}.`);
   carregarModeracao();
 }

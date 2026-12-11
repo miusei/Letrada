@@ -1,5 +1,6 @@
 -- Testes do servidor num PostgreSQL local (veja supabase/teste/rodar.sh).
 \set ON_ERROR_STOP 1
+\set liberar 'reset role; update privado.jogadores set troca_em = null, correcao_ate = null; set role authenticated;'
 \o /dev/null
 create or replace function pg_temp.ok(c boolean, msg text) returns void language plpgsql as $$
 begin if c is not true then raise exception 'FALHOU: %', msg; end if; end $$;
@@ -75,17 +76,38 @@ select set_config('t.cod', public.meu_perfil() ->> 'codigo', false);
 
 -- ===== apelidos: filtro e apelido fofo =====
 select pg_temp.ok(public.definir_nome('Ana Lu') ->> 'nome' = 'Ana Lu', 'apelido normal');
+:liberar
 select pg_temp.ok(public.definir_nome('Curitibano') ->> 'nome' = 'Curitibano', 'cu dentro de palavra normal passa');
+:liberar
 select pg_temp.ok(public.definir_nome('Computador') ->> 'nome' = 'Computador', 'puta dentro de palavra normal passa');
+:liberar
 select pg_temp.ok((public.definir_nome('B0st4 Total') ->> 'trocado')::boolean, 'palavrão disfarçado vira apelido fofo');
+:liberar
 select pg_temp.ok(public.definir_nome('m.e.r.d.a') ->> 'nome' like 'Sr(a) %', 'palavrão com pontos vira apelido fofo');
+:liberar
 select pg_temp.ok((public.definir_nome('vai tnc') ->> 'trocado')::boolean, 'sigla ofensiva como palavra');
+:liberar
 select pg_temp.ok((public.definir_nome('Letrada Oficial') ->> 'trocado')::boolean, 'nome reservado');
+:liberar
 select pg_temp.ok((public.definir_nome('Myusei') ->> 'trocado')::boolean, 'ninguém se passa pelo desenvolvedor');
 reset role;
 select pg_temp.ok((select count(*) from privado.moderacao) = 5, 'tentativas ficam registradas');
 set role authenticated;
 select pg_temp.ok(public.definir_nome('Raphael') ->> 'nome' = 'Raphael', 'volta a um apelido normal');
+
+-- prazo entre trocas
+:liberar
+reset role; update privado.jogadores set nome = null where usuario = '00000000-0000-0000-0000-0000000000a1'; set role authenticated;
+select pg_temp.ok(public.definir_nome('Primeiro') ->> 'nome' = 'Primeiro', 'primeira escolha livre');
+select pg_temp.ok(public.meu_perfil() ->> 'correcao_ate' is not null, 'abre as 24 horas de correção');
+select pg_temp.ok(public.definir_nome('Corrigido') ->> 'nome' = 'Corrigido', 'uma correção grátis');
+select pg_temp.ok(public.definir_nome('Terceiro') ->> 'erro' = 'espera', 'depois disso, espera 30 dias');
+select pg_temp.ok((public.meu_perfil() ->> 'troca_em')::timestamptz > now() + interval '29 days', 'o perfil mostra quando pode trocar');
+reset role; update privado.jogadores set nome = 'Sr(a) Panda 1234' where usuario = '00000000-0000-0000-0000-0000000000a1'; set role authenticated;
+select pg_temp.ok(public.definir_nome('Depois do Fofo') ->> 'nome' = 'Depois do Fofo', 'apelido fofo pode ser trocado na hora');
+select pg_temp.ok(public.definir_nome('De Novo') ->> 'erro' = 'espera', 'e aí volta a esperar');
+:liberar
+select pg_temp.ok(public.definir_nome('Raphael') ->> 'nome' = 'Raphael', 'volta ao apelido do teste');
 
 -- ===== G2 perde =====
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
@@ -169,6 +191,7 @@ select pg_temp.ok(public.definir_nome('Rei do Chulé') ->> 'nome' = 'Rei do Chul
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select pg_temp.ok((public.admin_termo('chule') ->> 'outros_trocados')::int = 1, 'proibir termo direto troca quem já usa');
 select pg_temp.ok(public.admin_termo('chule', false, true) ->> 'ok' = 'true', 'tirar termo da lista');
+select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'liberar_troca') ->> 'ok' = 'true', 'liberar troca antes do prazo');
 select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'ignorar') ->> 'ok' = 'true', 'ignorar denúncias');
 reset role;
 select pg_temp.ok((select count(*) from privado.moderacao where motivo like 'admin:%' or motivo = 'termo novo') >= 2, 'ações registradas');

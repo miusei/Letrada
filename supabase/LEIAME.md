@@ -80,6 +80,8 @@ Proteções automáticas:
 - **Filtro:** apelido com palavrão, ofensa ou nome reservado (em português, inglês e espanhol) (Letrada, Myusei, admin, moderador, suporte, oficial…) vira na hora um apelido fofo, como "Sr(a) Coelho(a) 4821", e o jogo explica por quê. O filtro entende disfarces como `b0st4` e `m.e.r.d.a`. O número do apelido fofo é sorteado e nunca repete.
 - **Denúncias:** cada linha do ranking tem um ⚑. Quando 3 pessoas diferentes denunciam o mesmo apelido, ele vira um apelido fofo. Uma pessoa sozinha não troca nada, e cada uma pode fazer até 20 denúncias por dia.
 
+**Troca de apelido:** a primeira escolha é livre e, nas 24 horas seguintes, dá para corrigir uma vez. Depois disso, cada um troca no máximo uma vez a cada 30 dias. Quem ficou com apelido fofo (filtro ou moderação) pode escolher outro na hora. Para liberar alguém antes do prazo: painel → Moderação → buscar pelo ID → **Liberar troca de apelido agora**.
+
 **ID de cada conta:** quem entra com Google ganha um ID curto e único, como `#7K3Q9P` (aleatório, nunca muda, sem 0/O nem 1/I). Ele aparece em Configurações, com botão de copiar. Se alguém pedir ajuda, peça o ID e procure no painel.
 
 **Pelo painel** (aba **Moderação** em `painel.html`), sem precisar de SQL:

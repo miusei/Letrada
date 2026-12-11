@@ -1140,9 +1140,24 @@ function renderAccountViews() {
 
 function showNickname(first) {
   const current = profile && profile.nome_escolhido ? profile.nome : '';
+  // ainda no prazo entre trocas: explica em vez de abrir o campo
+  if (!first && profile && profile.troca_em && new Date(profile.troca_em) > Date.now()) {
+    openModal(`<h2>Mudar apelido</h2>
+      <p>${escapeHtml(nicknameWaitText(profile.troca_em))}</p>
+      <p class="note">Para o ranking ficar fácil de acompanhar, cada um troca o apelido no máximo uma vez a cada 30 dias.</p>
+      <div class="btns"><button class="btn pri" data-settings-back>Voltar</button></div>`, true);
+    $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+    return;
+  }
+  const rule = first
+    ? 'Escolha com calma: nas primeiras 24 horas dá para corrigir uma vez; depois, o apelido só muda a cada 30 dias.'
+    : profile && profile.correcao_ate && new Date(profile.correcao_ate) > Date.now()
+      ? 'Esta é a sua correção grátis. Depois dela, o apelido só muda a cada 30 dias.'
+      : 'Depois de trocar, a próxima troca só daqui a 30 dias.';
   openModal(`<h2>${first ? 'Bem-vindo ao ranking!' : 'Mudar apelido'}</h2>
     <p class="note">${first ? 'Escolha como você vai aparecer no ranking. ' : ''}Seu nome e seu e-mail do Google nunca aparecem: só o apelido.</p>
     <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Seu apelido" value="${escapeHtml(current)}">
+    <p class="note">${rule}</p>
     <p class="note" id="nickErr" role="alert"></p>
     <div class="btns">${first ? '<button class="btn" data-keep>Depois</button>' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-nick-save>Salvar</button></div>`, true);
   const input = $('#nick');

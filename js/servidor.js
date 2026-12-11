@@ -176,9 +176,19 @@ async function setNickname(name) {
   try { r = await rpc('definir_nome', { nome: name }); } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
   if (r.erro === 'nome_em_uso') return { erro: 'Esse apelido já está em uso.' };
   if (r.erro === 'bloqueado') return { erro: 'Sua conta não pode mudar de apelido.' };
+  if (r.erro === 'espera') { if (profile) profile.troca_em = r.troca_em; return { erro: nicknameWaitText(r.troca_em) }; }
   if (r.erro) return { erro: 'Use de 3 a 20 letras, números, espaço, ponto, - ou _.' };
+  if (!r.trocado) { try { profile = await rpc('meu_perfil'); } catch (e) { /* o prazo aparece na próxima vez */ } }
   if (profile) { profile.nome = r.nome; profile.nome_escolhido = true; }
   return { nome: r.nome, trocado: !!r.trocado };
+}
+
+/** "Você poderá mudar o apelido em 12 dias (23/12)." */
+function nicknameWaitText(when) {
+  const date = new Date(when);
+  const days = Math.max(1, Math.ceil((date - Date.now()) / 864e5));
+  const day = date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+  return `Você poderá mudar o apelido de novo em ${days} ${days === 1 ? 'dia' : 'dias'} (${day}).`;
 }
 
 /** Denuncia o apelido de alguém do ranking. */

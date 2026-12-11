@@ -292,3 +292,19 @@ def teste_ranking_mostra_minha_posicao_fora_do_top(t):
     pg.click("[data-rank=mes]")
     pg.wait_for_timeout(400)
     t.confere("pts" in t.texto_modal(pg), "aba do mês com pontos")
+
+
+def teste_prazo_para_trocar_apelido(t):
+    pg = t.pagina(data=DIA)
+    entrar(t, pg, apelido="Primeiro")
+    pg.click("#bSet")
+    pg.click("[data-nick]")
+    t.confere("correção grátis" in t.texto_modal(pg), "explica a correção grátis")
+    pg.fill("#nick", "Corrigido")
+    pg.click("[data-nick-save]")
+    pg.wait_for_timeout(500)
+    pg.click("[data-nick]")
+    pg.wait_for_timeout(300)
+    texto = t.texto_modal(pg)
+    t.confere("poderá mudar o apelido de novo em 30 dias" in texto and not pg.query_selector("#nick"),
+              f"depois da correção, mostra o prazo: {texto[:160]!r}")

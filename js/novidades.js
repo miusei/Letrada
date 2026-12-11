@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-11 5',
+    titulo: 'Troca de apelido',
+    itens: [
+      'Na primeira escolha do apelido, dá para corrigir uma vez nas 24 horas seguintes.',
+      'Depois disso, o apelido pode mudar uma vez a cada 30 dias, para o ranking ficar fácil de acompanhar.',
+    ],
+  },
+  {
     data: '2026-12-11 4',
     titulo: 'Amigos e ranking do mês',
     itens: [

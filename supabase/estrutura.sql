@@ -80,7 +80,9 @@ create unique index if not exists jogadores_nome_unico on privado.jogadores (low
 alter table privado.jogadores
   add column if not exists nome_em timestamptz,                 -- quando o apelido mudou (denúncias contam a partir daí)
   add column if not exists bloqueado boolean not null default false,  -- não pode escolher apelido (moderação)
-  add column if not exists codigo text;                          -- ID público, como no Discord: 7K3Q9P (mostrado como #7K3Q9P)
+  add column if not exists codigo text,                           -- ID público, como no Discord: 7K3Q9P (mostrado como #7K3Q9P)
+  add column if not exists troca_em timestamptz,                 -- a partir de quando pode trocar o apelido de novo (vazio = pode agora)
+  add column if not exists correcao_ate timestamptz;             -- até quando vale a correção grátis depois da primeira escolha
 create unique index if not exists jogadores_codigo_unico on privado.jogadores (codigo);
 
 -- Partidas da Palavra do dia (só de quem entrou com Google). Ficam 30 dias,
@@ -431,6 +433,9 @@ begin
   select * into j from privado.jogadores where id = privado.jogador_atual();
   return jsonb_build_object(
     'nome', coalesce(j.nome, 'Jogador ' || j.id), 'nome_escolhido', j.nome is not null, 'codigo', j.codigo,
+    'troca_em', case when j.nome is not null and not privado.e_fofo(j.nome)
+                      and coalesce(j.correcao_ate, '-infinity') <= now() and j.troca_em > now() then j.troca_em end,
+    'correcao_ate', case when j.correcao_ate > now() then j.correcao_ate end,
     'jogos', j.jogos, 'vitorias', j.vitorias,
     'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
     'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
@@ -505,9 +510,19 @@ declare
   v_jogador int := privado.jogador_atual();
   v_nome text := btrim(regexp_replace(coalesce(nome, ''), '\s+', ' ', 'g'));
   v_fofo text;
+  j privado.jogadores;
 begin
-  if (select bloqueado from privado.jogadores where id = v_jogador) then
+  select * into j from privado.jogadores where id = v_jogador for update;
+  if j.bloqueado then
     return jsonb_build_object('erro', 'bloqueado');
+  end if;
+  -- Prazo entre trocas: a primeira escolha é livre; depois dela, 24 horas para
+  -- corrigir; depois, uma troca a cada 30 dias. Quem ficou com apelido fofo
+  -- (filtro ou moderação) pode escolher outro na hora.
+  if j.nome is not null and not privado.e_fofo(j.nome)
+     and coalesce(j.correcao_ate, '-infinity') <= now()
+     and coalesce(j.troca_em, '-infinity') > now() then
+    return jsonb_build_object('erro', 'espera', 'troca_em', j.troca_em);
   end if;
   if char_length(v_nome) not between 3 and 20 or v_nome !~ '^[[:alnum:]][[:alnum:] ._-]*$' then
     return jsonb_build_object('erro', 'nome_invalido');
@@ -518,7 +533,19 @@ begin
     insert into privado.moderacao (jogador, tentou, ficou, motivo) values (v_jogador, v_nome, v_fofo, 'filtro');
     return jsonb_build_object('ok', true, 'nome', v_fofo, 'trocado', true);
   end if;
-  update privado.jogadores set nome = v_nome, nome_em = now() where id = v_jogador;
+  if j.nome is null or privado.e_fofo(j.nome) and j.troca_em is null then
+    -- primeira escolha: abre as 24 horas de correção
+    update privado.jogadores set nome = v_nome, nome_em = now(),
+           correcao_ate = now() + interval '24 hours', troca_em = now() + interval '30 days'
+     where id = v_jogador;
+  elsif j.correcao_ate > now() then
+    -- a correção grátis (uma só): o prazo de 30 dias continua contando da primeira escolha
+    update privado.jogadores set nome = v_nome, nome_em = now(), correcao_ate = null where id = v_jogador;
+  else
+    update privado.jogadores set nome = v_nome, nome_em = now(), correcao_ate = null,
+           troca_em = now() + interval '30 days'
+     where id = v_jogador;
+  end if;
   return jsonb_build_object('ok', true, 'nome', v_nome);
 exception when unique_violation then
   return jsonb_build_object('erro', 'nome_em_uso');
@@ -955,12 +982,13 @@ begin
   end if;
   if acao = 'bloquear' then update privado.jogadores set bloqueado = true where id = admin_acao.jogador; end if;
   if acao = 'desbloquear' then update privado.jogadores set bloqueado = false where id = admin_acao.jogador; end if;
+  if acao = 'liberar_troca' then update privado.jogadores set troca_em = null, correcao_ate = null where id = admin_acao.jogador; end if;
   if acao = 'proibir' then v_outros := privado.aplicar_filtro(); end if;
-  if acao not in ('renomear', 'proibir', 'bloquear', 'desbloquear', 'ignorar') then
+  if acao not in ('renomear', 'proibir', 'bloquear', 'desbloquear', 'ignorar', 'liberar_troca') then
     return jsonb_build_object('erro', 'acao_invalida');
   end if;
 
-  if acao <> 'desbloquear' then delete from privado.denuncias d where d.alvo = admin_acao.jogador; end if;
+  if acao not in ('desbloquear', 'liberar_troca') then delete from privado.denuncias d where d.alvo = admin_acao.jogador; end if;
   return jsonb_build_object('ok', true, 'nome', coalesce(v_novo, v_antes), 'termo', v_termo, 'outros_trocados', v_outros);
 end $$;
 
@@ -974,6 +1002,7 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   select jsonb_build_object('jogador', j.id, 'codigo', j.codigo, 'nome', j.nome, 'bloqueado', j.bloqueado,
                             'criado', j.criado, 'jogos', j.jogos, 'vitorias', j.vitorias, 'sequencia', j.sequencia,
+                            'troca_em', case when j.troca_em > now() then j.troca_em end,
                             'denuncias', (select count(distinct d.denunciante) from privado.denuncias d where d.alvo = j.id))
     into r from privado.jogadores j where j.codigo = v;
   return coalesce(r, jsonb_build_object('erro', 'nao_encontrado'));

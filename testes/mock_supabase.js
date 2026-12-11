@@ -127,12 +127,16 @@
     },
     meu_perfil() {
       const p = player();
-      return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo, jogos: p.jogos, vitorias: p.vitorias,
+      const espera = p.nome && !p.nome.startsWith('Sr(a) ') && !(p.correcao_ate > Date.now()) && p.troca_em > Date.now();
+      return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo,
+        troca_em: espera ? new Date(p.troca_em).toISOString() : null, correcao_ate: p.correcao_ate > Date.now() ? new Date(p.correcao_ate).toISOString() : null, jogos: p.jogos, vitorias: p.vitorias,
         sequencia: liveSeq(p), melhor: p.melhor, ultimo_dia: p.ultimo_dia, dist: p.dist, progresso: p.progresso, progresso_em: p.progresso_em };
     },
     definir_nome({ nome }) {
       const p = player(), n = String(nome || '').trim().replace(/\s+/g, ' ');
       if (p.bloqueado) return { erro: 'bloqueado' };
+      const fofo = (p.nome || '').startsWith('Sr(a) ');
+      if (p.nome && !fofo && !(p.correcao_ate > Date.now()) && p.troca_em > Date.now()) return { erro: 'espera', troca_em: new Date(p.troca_em).toISOString() };
       if (n.length < 3 || n.length > 20 || !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(n)) return { erro: 'nome_invalido' };
       const junto = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/0/g, 'o').replace(/4/g, 'a').replace(/3/g, 'e').replace(/[^a-z]/g, '');
       if (['merda', 'bosta', 'letrada', 'myusei', 'admin'].some(t => junto.includes(t))) {
@@ -140,6 +144,9 @@
         return { ok: true, nome: p.nome, trocado: true };
       }
       if (Object.values(st.players).some(o => o !== p && o.nome && o.nome.toLowerCase() === n.toLowerCase())) return { erro: 'nome_em_uso' };
+      if (!p.nome || fofo && !p.troca_em) { p.correcao_ate = Date.now() + 864e5; p.troca_em = Date.now() + 30 * 864e5; }
+      else if (p.correcao_ate > Date.now()) p.correcao_ate = 0;
+      else { p.correcao_ate = 0; p.troca_em = Date.now() + 30 * 864e5; }
       p.nome = n; save();
       return { ok: true, nome: n };
     },
