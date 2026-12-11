@@ -1076,7 +1076,7 @@ function showSettings() {
       ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
       : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
     <h2 class="sec">Sobre</h2>
-    <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei)</div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
+    <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
     <p class="note">${credits()}</p>
     <h2 class="sec">Segredos</h2>
     <p class="note" style="margin-top:4px">${secrets.found.length

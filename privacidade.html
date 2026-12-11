@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidade — Letrada</title>
+<meta name="theme-color" content="#faf6ee">
+<link rel="icon" href="icones/letrada-192.png">
+<style>
+  :root { color-scheme: light dark; --bg: #faf6ee; --fg: #2a2520; --muted: #6b6259; --line: #e4dccd; --accent: #2f7d4f; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1916; --fg: #ece6db; --muted: #a59c90; --line: #35312b; --accent: #5cb57f; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 Georgia, "Times New Roman", serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.2rem; margin: 2em 0 .4em; }
+  .sub { color: var(--muted); margin: 0 0 2em; font-size: .95rem; }
+  a { color: var(--accent); }
+  ul { padding-left: 1.2em; }
+  li { margin: .3em 0; }
+  .voltar { display: inline-block; margin-bottom: 24px; text-decoration: none; font-family: system-ui, sans-serif; font-size: .95rem; }
+  footer { margin-top: 3em; padding-top: 1em; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <a class="voltar" href="./">← Voltar ao jogo</a>
+  <h1>Política de privacidade</h1>
+  <p class="sub">Letrada · atualizada em 11 de dezembro de 2026</p>
+
+  <p>O Letrada é um jogo de adivinhar palavras feito por Raphael V. (Myusei). Esta página explica, em linguagem simples, quais dados o jogo usa e por quê. A ideia é guardar o mínimo possível.</p>
+
+  <h2>Jogando sem conta</h2>
+  <p>Você pode jogar todos os modos sem criar conta. Nesse caso:</p>
+  <ul>
+    <li>Estatísticas, sequências, segredos e preferências ficam <b>só no seu aparelho</b> (no armazenamento do navegador). Não são enviados a ninguém.</li>
+    <li>Na Palavra do dia, o jogo envia ao servidor apenas os palpites daquela partida, para saber as cores. Nada disso é gravado.</li>
+    <li>Ao usar “Guardar progresso”, o arquivo ou código gerado fica com você.</li>
+  </ul>
+
+  <h2>Entrando com Google</h2>
+  <p>Entrar com Google é opcional e serve para aparecer no ranking e guardar o progresso na nuvem. Quando você entra:</p>
+  <ul>
+    <li>Recebemos do Google seu <b>identificador de conta, e-mail, nome e foto</b>. Eles ficam no sistema de login e servem só para reconhecer sua conta. Seu nome e seu e-mail <b>nunca aparecem</b> no ranking: lá aparece só o apelido que você escolher.</li>
+    <li>Guardamos seus <b>palpites e resultados da Palavra do dia</b> (com a hora de cada palpite), por até <b>30 dias</b>, para montar os rankings do dia e da semana.</li>
+    <li>Guardamos suas <b>estatísticas</b> (jogos, vitórias, sequência, distribuição de tentativas), seu <b>apelido</b> e, se você usar a sincronização, uma cópia do <b>progresso do aparelho</b> (estatísticas dos outros modos, segredos e preferências).</li>
+  </ul>
+  <p>Esses dados são usados apenas para o funcionamento do jogo. <b>Não vendemos, não compartilhamos para publicidade e não usamos para rastrear você.</b></p>
+
+  <h2>Onde os dados ficam</h2>
+  <ul>
+    <li><b>Supabase</b> (servidor do ranking e das contas), em data center em São Paulo.</li>
+    <li><b>GitHub Pages</b> hospeda o site; como qualquer site, o GitHub pode registrar dados técnicos de acesso (como endereço IP).</li>
+    <li><b>Google Fonts</b> fornece as fontes do jogo.</li>
+    <li>No modo <b>online com amigos</b>, os aparelhos se conectam diretamente; um servidor público do PeerJS só ajuda a fazer a conexão. As partidas online não são gravadas.</li>
+  </ul>
+
+  <h2>Seus direitos</h2>
+  <p>Conforme a Lei Geral de Proteção de Dados (LGPD), você pode ver, corrigir ou apagar seus dados a qualquer momento:</p>
+  <ul>
+    <li>No jogo, em <b>Configurações → Conta</b>, você muda o apelido ou toca em <b>Apagar minha conta</b>. Isso apaga na hora a conta e todos os dados dela no servidor.</li>
+    <li>Para sair sem apagar, use <b>Sair da conta</b>; o progresso continua no aparelho.</li>
+    <li>Você também pode remover o acesso do Letrada à sua conta Google em <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+  </ul>
+
+  <h2>Crianças</h2>
+  <p>O jogo pode ser jogado por qualquer idade sem conta. Recomendamos que menores de 13 anos só entrem com Google com autorização de um responsável.</p>
+
+  <h2>Contato</h2>
+  <p>Dúvidas ou pedidos sobre seus dados: abra uma mensagem em <a href="https://github.com/miusei/Letrada/issues">github.com/miusei/Letrada/issues</a>.</p>
+
+  <p>Se esta política mudar, a data no topo é atualizada e a novidade aparece no aviso de novidades do jogo.</p>
+
+  <footer>Letrada · <a href="./">miusei.github.io/Letrada</a></footer>
+</main>
+</body>
+</html>
