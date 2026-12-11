@@ -530,3 +530,24 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .upd .ub{height:34px;padding:0 14px;border-radius:10px;background:var(--ok);color:#fff;font-weight:700}
 .upd .ux{width:30px;height:30px;border-radius:8px;color:var(--bg);opacity:.7}
 .ver{font:600 12px Inter,sans-serif;color:var(--mute);margin-left:4px}
+
+/* ---------- conta e ranking ---------- */
+.acct{border:1px solid var(--line);border-radius:14px;padding:14px;margin:4px 0 6px;background:var(--surf)}
+.acct b{font-weight:600}
+.acct-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acct-btns .btn{flex:1 1 auto;padding:0 14px;min-width:0}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.gbtn svg{flex:none}
+.linkish{background:none;border:0;padding:8px 0 0;color:var(--mute);font:13px Inter,sans-serif;text-decoration:underline;cursor:pointer}
+.btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.inp{width:100%;min-height:46px;font:600 16px Inter,sans-serif;border-radius:12px;border:1px solid var(--line);background:var(--surf);color:var(--ink);padding:0 14px;margin-top:14px}
+.inp:focus-visible{outline:2px solid var(--ok);outline-offset:1px}
+#nickErr{color:#c0392b;min-height:1em}
+.rank{list-style:none;margin:14px 0 0;padding:0;max-height:52vh;overflow:auto}
+.rank li{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line);font-size:15px}
+.rank li.me{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:10px}
+.rank .pos{width:28px;text-align:center;font-weight:700;color:var(--mute);flex:none}
+.rank .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rank .nm em{font-weight:400;color:var(--mute);font-style:normal}
+.rank .dt{color:var(--mute);font-size:13px;flex:none}
+#board.wait{opacity:.75;transition:opacity .2s}

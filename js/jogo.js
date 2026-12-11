@@ -72,11 +72,11 @@ const modeWords = id => (MODES.find(m => m.id === id) || {}).words || 1;
 
 /* =====================================================================
    PALAVRA DO DIA
-   A palavra sai de uma lista fixa e já embaralhada (campo "diarias" do
-   palavras.json, revisada à mão), andando uma posição por dia. Como depende
-   só da data, todos os aparelhos chegam à mesma palavra, sem servidor.
-   O progresso do dia fica salvo à parte ('daily'), para não se perder
-   quando a pessoa troca de modo e volta. O dia segue o horário de Brasília.
+   A palavra fica no servidor, numa ordem secreta (servidor.js e
+   supabase/). O jogo manda cada palpite e recebe as cores; a palavra só
+   chega quando a partida acaba. O progresso do dia fica salvo à parte
+   ('daily'), para não se perder quando a pessoa troca de modo e volta.
+   O dia segue o horário de Brasília.
    ===================================================================== */
 
 const DAY_MS = 86400000;
@@ -93,14 +93,8 @@ function secondsToNextDay(now = new Date()) {
   return Math.max(0, 86400 - (h * 3600 + mi * 60 + s));
 }
 
-/** Palavras do dia, na ordem em que saem (campo "diarias" do palavras.json). */
-let dailyWords = null;
-
-/** A palavra do dia `day` (o ciclo recomeça depois que a lista acaba). */
-const dailyAnswer = day => dailyWords[((day - 1) % dailyWords.length + dailyWords.length) % dailyWords.length];
-
-/** A Palavra do dia só funciona com a lista completa, para ser igual em todos os aparelhos. */
-const dailyAvailable = () => !!(fullDictionary && dailyWords && dailyWords.length);
+/** A Palavra do dia precisa do servidor e da lista completa (para aceitar os mesmos palpites que ele). */
+const dailyAvailable = () => !!(fullDictionary && serverEnabled());
 
 /** Palavra e enfeite de uma data especial (DAILY.special), se hoje for uma. */
 function specialDay(now = new Date()) {
@@ -135,20 +129,23 @@ function dailyDoneToday() {
   return !!(saved && saved.day === todayNumber() && saved.over);
 }
 
-/** Abre a Palavra do dia: retoma a de hoje, se já começou, ou cria a nova. */
+/** Abre a Palavra do dia: retoma a de hoje, se já começou, ou cria a nova.
+    A palavra fica no servidor: até a partida acabar, game.ans fica vazio. */
 function newDailyGame() {
   const day = todayNumber(), saved = store.get('daily', null);
-  if (saved && saved.day === day && saved.ans && 'tm' in saved) {
+  // partidas de antes do servidor (game.srv ausente) só são mantidas se já acabaram
+  if (saved && saved.day === day && 'tm' in saved && saved.ans && (saved.srv || saved.over)) {
     game = { ...saved, anim: -1, used: -1 };
   } else {
     const special = day > 1 && specialDay();
-    const answer = special ? { w: special[0], n: normalizeWord(special[0]) } : dailyAnswer(day);
     game = createGame({ mode: 'daily', src: 'classic', len: DAILY.letters, rows: DAILY.attempts, maxH: 0 });
-    game.ans = answer;
+    game.ans = { w: '', n: '' };
+    game.srv = true;
     game.day = day;
     game.deco = special ? special[1] : '';
   }
   afterStateChange();
+  if (typeof syncDailyWithServer === 'function') syncDailyWithServer();
 }
 
 /** Passou da meia-noite com o jogo aberto: troca para a palavra nova se a de ontem acabou ou nem começou. */
@@ -465,9 +462,6 @@ async function loadExternalData() {
       WORD_SOURCES.classic.items = answers;
       // 7 e 8 letras: baixa em segundo plano, um pouco depois de o jogo abrir
       (data.extras || []).forEach(L => setTimeout(() => loadExtraLength(L), 2500));
-      if (data.diarias) {
-        dailyWords = data.diarias.split(' ').map(w => ({ w, n: normalizeWord(w) })).filter(x => x.n.length === DAILY.letters);
-      }
     }
   } catch (e) { /* sem o arquivo: usa as listas embutidas */ }
 
@@ -654,6 +648,7 @@ function submitGuess(fromRemote) {
   if (!isAcceptedGuess(game.src, game.cur)) {
     return rejectGuess(game.src === 'classic' ? 'Palavra fora da lista' : WORD_SOURCES[game.src].only, fromRemote);
   }
+  if (game.mode === 'daily' && game.srv) return submitDailyGuess();   // conferido no servidor (servidor.js)
   if (isGuest()) {
     animating = true;
     sendMessage({ t: 'submit', cur: game.cur });
@@ -799,6 +794,7 @@ function finishGame() {
   const delay = stamped ? 1500 : game.won ? 900 : 500;
   if (game.vs) return setTimeout(showRoundEnd, delay);
   recordStats();
+  queueProgressSync();                              // com conta Google: guarda na nuvem
   if (game.mode === 'daily') { saveGame(); renderModes(); renderSide(); }   // tira o aviso de "ainda não jogou hoje"
   setTimeout(showGameEnd, delay);
 }
@@ -973,7 +969,7 @@ function setMode(modeId) {
   const target = MODES.find(m => m.id === modeId);
   if (!target || target.off) return;
   if (target.lock) return toast(modeId === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
-  if (modeId === 'daily' && !dailyAvailable()) return toast('A Palavra do dia precisa da lista de palavras. Verifique a conexão e tente de novo');
+  if (modeId === 'daily' && !dailyAvailable()) return toast('A Palavra do dia precisa de internet. Verifique a conexão e tente de novo');
   if (isOnline()) leaveOnline();
   mode = modeId;
   store.set('mode', modeId);

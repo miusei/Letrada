@@ -53,13 +53,26 @@ const POKEMON_EASTER_EGG = true;
 const DEV_MESSAGE = 'Oi! Aqui é o Raphael (Myusei), quem fez o Letrada. Obrigado por jogar e por encontrar este segredo. Boas palavras!';
 
 /* =====================================================================
+   SERVIDOR (Supabase)
+   Palavra do dia conferida no servidor, login com Google, ranking e
+   progresso na nuvem. Estrutura e passo a passo em supabase/LEIAME.md.
+   A URL e a chave "publishable" são públicas (vão em qualquer site que
+   use Supabase); o que protege os dados são as regras do servidor.
+   NUNCA coloque aqui a chave secret/service_role.
+   ===================================================================== */
+const SERVER = {
+  url: 'https://zmusrjsmulrnkufqemjb.supabase.co',
+  key: 'sb_publishable_ABLuJY1pnhE8V07XSD8M6A_sAaSXBZW',
+};
+
+/* =====================================================================
    PALAVRA DO DIA
    Todo mundo recebe a mesma palavra no mesmo dia (horário de Brasília,
-   em qualquer fuso), sem servidor: o jogo
-   pega a palavra da lista "diarias" do palavras.json na posição do dia
-   (nº 1 = data de início). A lista tem 1.103 palavras (uns 3 anos).
-   ATENÇÃO: depois de divulgar, não mude a data de início nem a ordem da
-   lista, senão as palavras dos dias mudam. Para aumentar, acrescente no fim.
+   em qualquer fuso). A palavra fica só no servidor, numa ordem secreta;
+   o jogo manda os palpites e recebe as cores. A palavra só aparece quando
+   a partida acaba. Por isso este modo precisa de internet.
+   ATENÇÃO: depois de divulgar, não mude a data de início (o servidor
+   conta os dias a partir dela, em supabase/estrutura.sql).
    ===================================================================== */
 const DAILY = {
   start: [2026, 12, 9],   // dia da Palavra do dia nº 1 (ano, mês, dia)

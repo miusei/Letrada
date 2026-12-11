@@ -1,4 +1,5 @@
-"""Gera os arquivos de palavras do servidor (Supabase) a partir do palavras.json.
+"""Gera os arquivos de palavras do servidor (Supabase) a partir do palavras.json
+e do ferramentas/diarias.txt (candidatas a Palavra do dia).
 
     python ferramentas/gera_supabase.py
 
@@ -9,7 +10,8 @@ Cria, na pasta supabase/:
   diarias.sql   — a ORDEM SECRETA das palavras do dia, embaralhada de um jeito
                   impossível de repetir. NÃO vai pro GitHub (está no .gitignore).
                   Rode no Supabase uma vez só: rodar de novo não muda nada que
-                  já está lá (só acrescenta palavras novas no fim).
+                  já está lá (só acrescenta palavras novas no fim). Se o arquivo
+                  já existir, ele é mantido; use --nova-ordem para sortear outro.
 
 Depois, cole cada arquivo no SQL Editor do Supabase e clique em Run.
 """
@@ -47,7 +49,7 @@ def main():
 
     diarias = []
     vistas = set()
-    for palavra in dados["diarias"].split():
+    for palavra in open(os.path.join(RAIZ, "ferramentas", "diarias.txt"), encoding="utf-8").read().split():
         n = normaliza(palavra)
         if len(n) == 5 and n not in vistas:
             vistas.add(n)
@@ -71,7 +73,12 @@ def main():
 
     ordem = diarias[:]
     secrets.SystemRandom().shuffle(ordem)
-    with open(os.path.join(SAIDA, "diarias.sql"), "w", encoding="utf-8") as f:
+    destino = os.path.join(SAIDA, "diarias.sql")
+    if os.path.exists(destino) and "--nova-ordem" not in sys.argv:
+        print(f"palavras.sql: {len(validas)} palavras aceitas, {len(especiais)} datas especiais")
+        print("diarias.sql:  já existe, mantido (para sortear outra ordem: --nova-ordem)")
+        return
+    with open(destino, "w", encoding="utf-8") as f:
         f.write("-- SEGREDO: ordem das palavras do dia. NÃO publique este arquivo.\n")
         f.write("-- Gerado por ferramentas/gera_supabase.py. Rodar de novo não muda os dias que já existem.\n\n")
         f.write("insert into privado.palavras_do_dia (ordem, n, w) values\n")

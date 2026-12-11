@@ -1,0 +1,100 @@
+"""Conta Google, ranking e progresso na nuvem (com o servidor de mentira de mock_supabase.js)."""
+import json
+
+from apoio import JA_JOGOU
+
+DIA = "2026-12-12T10:00:00-03:00"
+
+
+def entrar(t, pg, apelido="Myusei"):
+    pg.click("#bSet")
+    pg.click("[data-login]")
+    pg.wait_for_timeout(800)
+    t.confere("Bem-vindo ao ranking" in t.texto_modal(pg), "depois de entrar, deveria pedir um apelido")
+    pg.fill("#nick", apelido)
+    pg.click("[data-nick-save]")
+    pg.wait_for_timeout(500)
+
+
+def teste_entrar_escolher_apelido_e_ranking(t):
+    pg = t.pagina(data=DIA)
+    entrar(t, pg)
+    t.confere(pg.evaluate("signedIn() && profile.nome === 'Myusei'"), "conta e apelido")
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(400)
+    t.palpitar(pg, t.outra_palavra(pg))
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    jogos = pg.evaluate("Object.values(__mockSrv.state.games)")
+    t.igual(len(jogos), 1, "a partida com conta fica gravada no servidor")
+    t.igual(len(jogos[0]["palpites"]), 2, "com os dois palpites")
+    pg.click("[data-ranking]")
+    pg.wait_for_timeout(600)
+    texto = t.texto_modal(pg)
+    t.confere("Myusei" in texto and "(você)" in texto and "2/6" in texto, f"deveria aparecer no ranking de hoje: {texto[:200]!r}")
+
+
+def teste_sem_conta_nada_fica_gravado(t):
+    pg = t.pagina(data=DIA)
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(400)
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    t.igual(pg.evaluate("Object.keys(__mockSrv.state.games).length"), 0, "sem conta, o servidor só confere")
+    t.confere(pg.evaluate("game.won"), "ganhou sem conta")
+
+
+def teste_apelido_repetido_e_invalido(t):
+    pg = t.pagina(data=DIA)
+    pg.evaluate("__mockSrv.state.players['outro'] = {id: 99, nome: 'Ana', jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0,0,0,0,0,0]}")
+    entrar(t, pg, apelido="ana")
+    t.confere("já está em uso" in t.texto_modal(pg), "apelido repetido")
+    pg.fill("#nick", "<b>")
+    pg.click("[data-nick-save]")
+    pg.wait_for_timeout(300)
+    t.confere("Use de 3 a 20" in t.texto_modal(pg), "apelido inválido")
+
+
+def teste_progresso_vai_para_a_nuvem_e_volta(t):
+    # aparelho 1: joga, entra e guarda
+    pg = t.pagina(data=DIA)
+    t.palpitar(pg, t.resposta(pg), esperar=3200)
+    pg.evaluate("closeModal()")
+    entrar(t, pg)
+    pg.wait_for_timeout(500)
+    estado = pg.evaluate("localStorage.getItem('__mockSrv')")
+    nuvem = json.loads(estado)["players"]["user-u1"]["progresso"]
+    t.igual(nuvem["stats"]["classic"]["played"], 1, "estatísticas foram para a nuvem")
+
+    # aparelho 2 (mesmo servidor, mesma conta): entra e recebe o progresso
+    semente = (f"if (!sessionStorage.getItem('semeado')) {{ sessionStorage.setItem('semeado', 1);"
+               f" localStorage.setItem('__mockSrv', {json.dumps(estado)}); }}")
+    ctx = t.contexto(data=DIA, armazenamento=JA_JOGOU + semente)
+    outro = t.pagina(ctx)
+    outro.click("#bSet")
+    outro.click("[data-login]")
+    outro.wait_for_timeout(3500)      # junta, guarda e recarrega
+    t.igual(outro.evaluate("store.get('stats', {}).classic && store.get('stats', {}).classic.played"), 1,
+            "o outro aparelho recebeu as estatísticas")
+    t.confere(outro.evaluate("signedIn()"), "continua conectado depois de recarregar")
+
+
+def teste_sair_e_apagar_conta(t):
+    pg = t.pagina(data=DIA)
+    entrar(t, pg)
+    pg.click("#bSet")
+    pg.click("[data-delacct]")
+    pg.click("[data-delacct-yes]")
+    pg.wait_for_timeout(600)
+    t.confere(not pg.evaluate("signedIn()"), "saiu depois de apagar")
+    t.igual(pg.evaluate("Object.keys(__mockSrv.state.players).length"), 0, "conta apagada no servidor")
+    pg.click("#bSet")
+    t.confere("Entrar com Google" in t.texto_modal(pg), "Configurações volta a oferecer o login")
+
+
+def teste_ranking_sem_conta(t):
+    pg = t.pagina(data=DIA)
+    pg.click("#bStats") if pg.query_selector("#bStats") else pg.evaluate("showStats()")
+    pg.wait_for_timeout(300)
+    pg.click("[data-ranking]")
+    pg.wait_for_timeout(500)
+    texto = t.texto_modal(pg)
+    t.confere("Ninguém acertou" in texto and "Entre com Google" in texto, f"ranking vazio, convidando a entrar: {texto[:200]!r}")

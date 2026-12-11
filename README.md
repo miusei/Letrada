@@ -24,7 +24,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
 | `js/main.js` | Liga os eventos e inicia o jogo |
 | `js/vendor/qrcode.js` | Gerador de QR Code do Pix (Kazuhiko Arase, MIT) |
-| `palavras.json`, `palavras-7.json`, `palavras-8.json` | Banco de palavras: respostas, Palavra do dia e palpites aceitos (7 e 8 letras em arquivos à parte, baixados depois) |
+| `palavras.json`, `palavras-7.json`, `palavras-8.json` | Banco de palavras: respostas e palpites aceitos (7 e 8 letras em arquivos à parte, baixados depois) |
 | `LICENSE`, `LICENCAS/` | Direitos do código próprio e licenças de terceiros |
 | `ferramentas/gera_palavras.py` | Gera o `palavras.json` a partir das listas de origem |
 | `pokemon.json` | Lista completa de Pokémon (opcional; gere com `ferramentas/baixar_pokemon.py`) |
@@ -57,7 +57,7 @@ Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (
 
 ## Servidor (ranking e login Google)
 
-Fica na pasta `supabase/`. Passo a passo em `supabase/LEIAME.md`. O jogo ainda não usa o servidor: a ligação entra quando o projeto do Supabase estiver criado.
+Fica na pasta `supabase/` (passo a passo em `supabase/LEIAME.md`); a ligação com o jogo está em `js/servidor.js` e o endereço em `SERVER`, no `js/config.js`. A Palavra do dia é conferida no servidor, com ou sem conta. Entrar com Google é opcional e dá ranking e progresso na nuvem. As candidatas a Palavra do dia ficam em `ferramentas/diarias.txt`, fora do jogo; a ordem secreta só existe no servidor. Nos testes, `testes/mock_supabase.js` faz o papel do servidor.
 
 ## Publicar uma atualização
 
@@ -77,9 +77,9 @@ Tudo que depende do dia (Palavra do dia, virada da meia-noite, datas especiais e
 
 ## Palavra do dia
 
-Uma palavra de 5 letras por dia, a mesma para todo mundo, com 6 tentativas e sem dicas. Não precisa de servidor: o jogo pega a palavra da lista `diarias` do `palavras.json` na posição do dia, contando a partir da data de início em `js/config.js` (`DAILY.start`). A lista foi revisada à mão (sem nomes próprios, estrangeirismos, verbos conjugados e palavras sensíveis) e tem 1.103 palavras, uns 3 anos.
+Uma palavra de 5 letras por dia, a mesma para todo mundo, com 6 tentativas e sem dicas. A palavra fica só no servidor, numa ordem secreta sorteada a partir de `ferramentas/diarias.txt` (1.103 palavras revisadas à mão, sem nomes próprios, estrangeirismos, verbos conjugados e palavras sensíveis; uns 3 anos). O jogo manda cada palpite e recebe as cores; a palavra só chega quando a partida acaba. Por isso este modo precisa de internet. Os dias contam a partir de `DAILY.start` (`js/config.js`), igual no servidor.
 
-Depois de divulgar o jogo, não mude a data de início nem a ordem da lista, senão as palavras dos dias mudam. Para aumentar a lista, acrescente palavras no fim. O progresso e as estatísticas (com sequência de dias) ficam salvos no aparelho de cada jogador.
+Depois de divulgar o jogo, não mude a data de início. O progresso e as estatísticas (com sequência de dias) ficam no aparelho; com conta Google, também no servidor.
 
 ## Verbetes
 

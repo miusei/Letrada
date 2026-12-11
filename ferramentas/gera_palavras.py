@@ -121,8 +121,10 @@ SEPARADOS=(7,8)
 out={'versao':1,'fontes':FONTES,'licencas':LICENCAS,'alteracoes':ALTERACOES,
      'aceitas':{str(L):''.join(v) for L,v in sorted(por.items()) if L not in SEPARADOS},
      'extras':list(SEPARADOS),
-     'respostas':' '.join(w+('*' if s else '') for w,r,c,s in resp),
-     'diarias':' '.join(diarias)}
+     'respostas':' '.join(w+('*' if s else '') for w,r,c,s in resp)}
+# Candidatas a Palavra do dia: ficam fora do jogo (o servidor sorteia a ordem
+# secreta a partir delas com gera_supabase.py), para não facilitar trapaça.
+with open('ferramentas/diarias.txt','w',encoding='utf-8') as f: f.write(' '.join(diarias)+'\n')
 json.dump(out,open('palavras.json','w'),ensure_ascii=False,separators=(',',':'))
 for L in SEPARADOS:
     json.dump({'fontes':FONTES,'licencas':LICENCAS,'aceitas':''.join(por[L])},

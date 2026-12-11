@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-11',
+    titulo: 'Versão 1.3.0: ranking e login com Google',
+    itens: [
+      'A Palavra do dia agora é conferida no servidor: a palavra só aparece no fim, para ninguém espiar. Por isso esse modo precisa de internet.',
+      'Entrando com Google (em Configurações), você aparece no ranking do dia, da semana e de sequências, com um apelido à sua escolha.',
+      'Com a conta, seu progresso fica guardado na nuvem e vai com você para qualquer aparelho. Entrar é opcional: sem conta, tudo continua como antes.',
+    ],
+  },
+  {
     data: '2026-12-10 7',
     titulo: 'Versão 1.2.0: verbetes',
     itens: [

@@ -29,7 +29,8 @@ def teste_lista_de_palavras(t):
 
 
 def teste_palavras_do_dia(t):
-    diarias = json.loads(ler("palavras.json"))["diarias"].split()
+    diarias = ler("ferramentas/diarias.txt").split()
+    t.confere("diarias" not in json.loads(ler("palavras.json")), "candidatas do dia não podem ir no jogo")
     t.confere(len(diarias) >= 1000, "lista da Palavra do dia curta demais")
     t.confere(all(len(normalizar(w)) == 5 for w in diarias), "Palavra do dia fora de 5 letras")
     t.igual(len(diarias), len(set(diarias)), "Palavra do dia repetida")

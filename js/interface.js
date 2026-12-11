@@ -496,6 +496,7 @@ function showGameEnd() {
   const daily = game.mode === 'daily';
   if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p>';
   const mainButton = daily ? '<button class="btn pri" data-exit>Jogar o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
+  if (daily && serverEnabled()) details += `<button class="btn" style="width:100%;margin-top:14px" data-ranking>🏆 Ver o ranking de hoje</button>`;
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
     ${answersHtml(!game.won)}
@@ -621,6 +622,7 @@ function showStats() {
   openModal(`<h2>Estatísticas</h2>
     <label class="pick"><span>Modo</span><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></label>
     <div id="stBody" style="margin-top:16px">${statsHtml(selected)}</div>
+    ${serverEnabled() ? '<button class="btn" style="width:100%;margin-top:16px" data-ranking>🏆 Ranking da Palavra do dia</button>' : ''}
     <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
   $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
 }
@@ -1059,6 +1061,7 @@ function showSettings() {
   const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: store.get('skin', 'papel') };
   const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
   const draw = () => openModal(`<h2>Configurações</h2>
+    ${accountHtml()}
     <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
     <h3>Aparência</h3>
     <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>
@@ -1101,6 +1104,112 @@ function showSettings() {
     if (game) renderKeys();
     draw();
   };
+}
+
+/* =====================================================================
+   CONTA, APELIDO E RANKING (o servidor fica em servidor.js)
+   ===================================================================== */
+
+const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+
+/** Bloco "Conta" do topo das Configurações. */
+function accountHtml() {
+  if (!serverEnabled()) return '';
+  if (!signedIn()) {
+    return `<div class="acct" data-account>
+      <div><b>Ranking e progresso na nuvem</b><div class="sub">Entre com Google para aparecer no ranking da Palavra do dia e levar seu progresso para qualquer aparelho. É opcional.</div></div>
+      <div class="acct-btns"><button class="btn gbtn" data-login>${GOOGLE_G}<span>Entrar com Google</span></button><button class="btn" data-ranking>Ver ranking</button></div>
+    </div>`;
+  }
+  const name = profile ? profile.nome : 'Carregando…';
+  return `<div class="acct" data-account>
+    <div><b>${escapeHtml(name)}</b><div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
+    <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
+    <button class="linkish" data-delacct>Apagar minha conta</button>
+  </div>`;
+}
+
+/** Atualiza as telas que mostram a conta, se estiverem abertas. */
+function renderAccountViews() {
+  if (!isModalOpen()) return;
+  if ($('#md [data-account]')) showSettings();
+  else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
+}
+
+function showNickname(first) {
+  const current = profile && profile.nome_escolhido ? profile.nome : '';
+  openModal(`<h2>${first ? 'Bem-vindo ao ranking!' : 'Mudar apelido'}</h2>
+    <p class="note">${first ? 'Escolha como você vai aparecer no ranking. ' : ''}Seu nome e seu e-mail do Google nunca aparecem: só o apelido.</p>
+    <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Seu apelido" value="${escapeHtml(current)}">
+    <p class="note" id="nickErr" role="alert"></p>
+    <div class="btns">${first ? '<button class="btn" data-keep>Depois</button>' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-nick-save>Salvar</button></div>`, true);
+  const input = $('#nick');
+  setTimeout(() => input.focus(), 50);
+  const save = async () => {
+    const error = await setNickname(input.value);
+    if (error) { $('#nickErr').textContent = error; return; }
+    toast('Apelido salvo');
+    if (first) closeModal(); else showSettings();
+  };
+  input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') save(); });
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('nickSave' in data) save();
+    else if ('settingsBack' in data) showSettings();
+  };
+}
+
+function confirmDeleteAccount() {
+  openModal(`<h2>Apagar sua conta?</h2>
+    <p class="note">Isso apaga do servidor sua conta, seu apelido, suas partidas da Palavra do dia e o progresso salvo na nuvem. Não dá para desfazer.</p>
+    <p class="note">O progresso deste aparelho continua aqui.</p>
+    <div class="btns"><button class="btn" data-settings-back>Cancelar</button><button class="btn danger" data-delacct-yes>Apagar</button></div>`, true);
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('delacctYes' in data) deleteAccount();
+    else if ('settingsBack' in data) showSettings();
+  };
+}
+
+const formatDuration = s => (s == null ? '' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`);
+
+function rankingRows(kind, rows) {
+  if (!rows.length) {
+    return `<p class="note" style="text-align:center;margin:28px 0">${kind === 'dia' ? 'Ninguém acertou a palavra de hoje ainda. Seja o primeiro!' : 'Ainda não tem ninguém aqui.'}</p>`;
+  }
+  const detail = r => (kind === 'dia' ? `${r.tentativas}/6 · ${formatDuration(r.segundos)}`
+    : kind === 'semana' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
+    : `${r.sequencia} ${r.sequencia === 1 ? 'dia' : 'dias'}`);
+  const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
+  return `<ol class="rank">${rows.map(r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${escapeHtml(r.nome)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span></li>`).join('')}</ol>`;
+}
+
+const RANKING_NOTES = {
+  dia: 'Quem acertou a Palavra do dia, por tentativas e depois pelo tempo entre o primeiro e o último palpite.',
+  semana: 'Últimos 7 dias. Acertar em 1 tentativa vale 6 pontos; em 6, vale 1. Jogar todo dia conta mais.',
+  seq: 'Quem está há mais dias seguidos acertando a Palavra do dia.',
+};
+
+async function showRanking(kind = 'dia') {
+  const tabs = Object.entries(RANKINGS).map(([id, r]) => `<button data-rank="${id}" aria-pressed="${id === kind}">${r.label}</button>`).join('');
+  const footer = serverEnabled() && !signedIn()
+    ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn" style="flex:none" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
+  const draw = body => openModal(`<h2>Ranking da Palavra do dia</h2>
+    <div class="seg">${tabs}</div>
+    <div id="rkBody">${body}</div>
+    <p class="note">${RANKING_NOTES[kind]}</p>${footer}`, true);
+  draw('<p class="note" style="text-align:center;margin:28px 0">Carregando…</p>');
+  $('#md').onclick = event => {
+    const button = event.target.closest('button[data-rank]');
+    if (button) showRanking(button.dataset.rank);
+  };
+  let rows;
+  try { rows = await loadRanking(kind); } catch (e) { rows = null; }
+  const body = $('#rkBody');
+  if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`)) return;   // trocou de aba ou fechou
+  body.innerHTML = rows ? rankingRows(kind, rows) : '<p class="note" style="text-align:center;margin:28px 0">Sem conexão com o ranking agora.</p>';
 }
 
 /* =====================================================================

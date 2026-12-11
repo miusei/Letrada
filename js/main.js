@@ -95,6 +95,11 @@ const MODAL_ACTIONS = {
   news: () => showNews(),
   appearance: () => showAppearance(),
   backup: () => showBackup(),
+  ranking: () => showRanking('dia'),
+  login: () => signInWithGoogle(),
+  logout: () => signOut(),
+  nick: () => showNickname(false),
+  delacct: () => confirmDeleteAccount(),
   hidepk: () => {
     secrets.unlocked = secrets.unlocked.filter(x => x !== 'pokemon');
     store.set('secrets', secrets);
@@ -181,6 +186,7 @@ function registerServiceWorker() {
 /** Espera os arquivos de palavras por até 2,5 s e começa; sem eles, usa as listas embutidas. */
 function boot(hotData) {
   const begin = () => startApp(hotData);
+  initServer();
   setTimeout(loadMeanings, 4000);          // verbetes (~150 KB) depois que o jogo já abriu
   Promise.race([loadExternalData(), new Promise(resolve => setTimeout(resolve, 2500))]).then(begin, begin);
 }

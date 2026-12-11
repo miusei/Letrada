@@ -1,0 +1,311 @@
+/* =====================================================================
+   SERVIDOR (Supabase)
+   • Palavra do dia: o jogo manda os palpites e recebe as cores. Sem conta,
+     usa conferir_dia (nada é gravado); com Google, jogar_dia (gravado,
+     vale ranking). A palavra só chega quando a partida acaba.
+   • Conta Google: entrar, apelido, sair, apagar.
+   • Progresso na nuvem: o mesmo pacote do "Guardar progresso", juntado
+     com o que já estiver salvo e enviado no fim de cada partida.
+   • Ranking do dia, da semana e de sequências.
+
+   A biblioteca do Supabase (~200 KB) só é baixada quando precisa: quem
+   já entrou, quem volta do login do Google ou quem toca em "Entrar".
+   Sem conta, as chamadas são um fetch simples.
+
+   Depende de: util.js, config.js, jogo.js; as telas chamam interface.js.
+   ===================================================================== */
+
+const SUPABASE_JS_URLS = [
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
+  'https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
+];
+const AUTH_STORAGE_KEY = 'letrada-auth';
+
+let sb = null;            // cliente Supabase (depois de carregado)
+let sbLoading = null;
+let account = null;       // { id, email } de quem entrou com Google
+let profile = null;       // resposta de meu_perfil
+let syncTimer = null;
+
+const serverEnabled = () => !!(SERVER && SERVER.url && SERVER.key);
+const signedIn = () => !!account;
+const hasSavedSession = () => { try { return !!localStorage.getItem(AUTH_STORAGE_KEY); } catch (e) { return false; } };
+const returningFromLogin = () => /[?&#](code|error_description)=/.test(location.search + location.hash);
+
+function loadScriptFrom(urls) {
+  return urls.reduce((attempt, url) => attempt.catch(() => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = url;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  })), Promise.reject());
+}
+
+/** Carrega a biblioteca e cria o cliente (uma vez só). */
+function loadServer() {
+  if (sb) return Promise.resolve(sb);
+  if (sbLoading) return sbLoading;
+  sbLoading = (window.supabase ? Promise.resolve() : loadScriptFrom(SUPABASE_JS_URLS)).then(() => {
+    sb = window.supabase.createClient(SERVER.url, SERVER.key, {
+      auth: { storageKey: AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+    });
+    sb.auth.onAuthStateChange((event, session) => setTimeout(() => onAuthChange(event, session), 0));
+    return sb;
+  });
+  sbLoading.catch(() => { sbLoading = null; });
+  return sbLoading;
+}
+
+/** Chamada a uma função do servidor. Com conta usa o cliente (manda o login junto); sem conta, fetch direto. */
+async function rpc(name, args = {}) {
+  if (signedIn() && sb) {
+    const { data, error } = await sb.rpc(name, args);
+    if (error) throw Object.assign(new Error(error.message), { server: error });
+    return data;
+  }
+  const response = await fetch(`${SERVER.url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: SERVER.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw Object.assign(new Error((data && data.message) || 'Erro no servidor'), { server: data });
+  return data;
+}
+
+/* =====================================================================
+   CONTA
+   ===================================================================== */
+
+/** Ao abrir o jogo: retoma a sessão salva ou termina o login que voltou do Google. */
+function initServer() {
+  if (!serverEnabled()) return;
+  if (hasSavedSession() || returningFromLogin()) {
+    loadServer().catch(() => { if (returningFromLogin()) toast('Não deu para terminar o login. Confira a internet.', 3000); });
+  }
+}
+
+async function signInWithGoogle() {
+  try {
+    await loadServer();
+    saveGame();
+    const redirectTo = location.origin + location.pathname;
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
+    if (error) throw error;
+  } catch (e) {
+    toast('Não deu para abrir o login do Google. Confira a internet.', 3000);
+  }
+}
+
+async function signOut() {
+  try { if (sb) await sb.auth.signOut(); } catch (e) { /* sai mesmo assim */ }
+  account = null; profile = null;
+  store.set('cloudAt', null);
+  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) { /* ignora */ }
+  renderAccountViews();
+  toast('Você saiu da conta. O progresso continua neste aparelho.', 2800);
+}
+
+async function deleteAccount() {
+  try {
+    await rpc('apagar_minha_conta');
+  } catch (e) {
+    return toast('Não deu para apagar agora. Tente de novo.', 2600);
+  }
+  try { if (sb) await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* a conta já não existe */ }
+  account = null; profile = null;
+  store.set('cloudAt', null);
+  try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) { /* ignora */ }
+  closeModal();
+  renderAccountViews();
+  toast('Conta apagada. Nada seu ficou no servidor.', 3000);
+}
+
+async function onAuthChange(event, session) {
+  if (event === 'SIGNED_OUT' || !session) {
+    if (account) { account = null; profile = null; renderAccountViews(); }
+    return;
+  }
+  const first = !account;
+  account = { id: session.user.id, email: session.user.email || '' };
+  if (returningFromLogin()) history.replaceState(null, '', location.origin + location.pathname);
+  if (!first) return;
+  try {
+    profile = await rpc('meu_perfil');
+  } catch (e) {
+    if (/precisa_google/.test(e.message)) { toast('Use uma conta Google para entrar.', 3000); return signOut(); }
+    profile = null;
+  }
+  renderAccountViews();
+  await syncProgress(true);
+  if (game && game.mode === 'daily') syncDailyWithServer();
+  if (profile && !profile.nome_escolhido && event === 'SIGNED_IN') showNickname(true);
+}
+
+async function setNickname(name) {
+  let r;
+  try { r = await rpc('definir_nome', { nome: name }); } catch (e) { return 'Sem conexão. Tente de novo.'; }
+  if (r.erro === 'nome_em_uso') return 'Esse apelido já está em uso.';
+  if (r.erro) return 'Use de 3 a 20 letras, números, espaço, ponto, - ou _.';
+  if (profile) { profile.nome = r.nome; profile.nome_escolhido = true; }
+  return null;
+}
+
+/* =====================================================================
+   PROGRESSO NA NUVEM
+   Usa o mesmo pacote do "Guardar progresso" (BACKUP_KEYS). Se outro
+   aparelho salvou antes, junta os dois: em cada modo fica o lado com mais
+   partidas; segredos somam; a Palavra do dia mais recente vence; o resto
+   (aparência, ajustes) fica como está neste aparelho.
+   ===================================================================== */
+
+function mergeProgress(local, cloud) {
+  const merged = { ...cloud, ...local };
+  const statsL = local.stats || {}, statsC = cloud.stats || {};
+  merged.stats = { ...statsC };
+  for (const [key, value] of Object.entries(statsL)) {
+    if (!statsC[key] || (value && value.played || 0) >= (statsC[key].played || 0)) merged.stats[key] = value;
+  }
+  const union = (a = [], b = []) => [...new Set([...(a || []), ...(b || [])])];
+  if (local.secrets || cloud.secrets) {
+    const a = local.secrets || {}, b = cloud.secrets || {};
+    merged.secrets = { ...b, ...a, found: union(a.found, b.found), unlocked: union(a.unlocked, b.unlocked) };
+  }
+  if (local.daily || cloud.daily) {
+    const a = local.daily, b = cloud.daily;
+    const score = d => (d ? d.day * 100 + (d.over ? 50 : 0) + (d.g ? d.g.length : 0) : -1);
+    merged.daily = score(a) >= score(b) ? a : b;
+  }
+  return merged;
+}
+
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function syncProgress(afterLogin) {
+  if (!signedIn()) return;
+  clearTimeout(syncTimer);
+  try {
+    const local = backupData().dados;
+    let r = await rpc('salvar_progresso', { dados: local, base: store.get('cloudAt', null) });
+    if (r && r.conflito) {
+      const merged = mergeProgress(local, r.dados || {});
+      r = await rpc('salvar_progresso', { dados: merged, base: r.progresso_em });
+      if (r && r.ok && !sameJson(merged, local)) {
+        store.set('cloudAt', r.progresso_em);
+        for (const key of BACKUP_KEYS) {
+          if (key in merged) store.set(key, merged[key]);
+        }
+        if (afterLogin) {
+          toast('Progresso da nuvem recuperado', 2000);
+          setTimeout(() => location.reload(), 1600);   // recarrega para valer tudo (aparência, segredos…)
+        }
+        return;
+      }
+    }
+    if (r && r.ok) store.set('cloudAt', r.progresso_em);
+  } catch (e) { /* sem internet: tenta de novo no fim da próxima partida */ }
+}
+
+/** Chamado no fim de cada partida: guarda na nuvem uns segundos depois. */
+function queueProgressSync() {
+  if (!signedIn()) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncProgress(false), 2500);
+}
+
+/* =====================================================================
+   PALAVRA DO DIA PELO SERVIDOR
+   ===================================================================== */
+
+/** Confere um palpite no servidor. Devolve { cores, fim, ganhou, palavra?, emoji?, dia } ou { erro }. */
+async function checkDailyGuess(guess, allGuesses) {
+  if (signedIn()) {
+    const r = await rpc('jogar_dia', { palpite: guess });
+    return r.erro ? r : { ...r, cores: r.cores };
+  }
+  const r = await rpc('conferir_dia', { palpites: allGuesses });
+  return r.erro ? r : { ...r, cores: r.cores[r.cores.length - 1] };
+}
+
+/** Partida do dia já respondida pelo servidor: aplica a palavra e o fim. */
+function applyDailyEnd(r) {
+  game.ans = { w: String(r.palavra || '').toLocaleLowerCase('pt-BR'), n: normalizeWord(r.palavra || '') };
+  if (r.emoji) game.deco = r.emoji;
+  game.over = true;
+  game.won = !!r.ganhou;
+}
+
+let dailyPending = false;
+
+/** Enter na Palavra do dia: manda ao servidor e só então revela as cores. */
+async function submitDailyGuess() {
+  if (dailyPending) return;
+  const guess = game.cur, day = game.day;
+  dailyPending = true; animating = true;
+  $('#board').classList.add('wait');
+  let r;
+  try {
+    r = await checkDailyGuess(guess, game.g.concat(guess));
+  } catch (e) {
+    r = { erro: /precisa_/.test(e.message) ? 'conta' : 'rede' };
+  }
+  dailyPending = false; animating = false;
+  $('#board').classList.remove('wait');
+  if (!game || game.mode !== 'daily' || game.day !== day) return;
+  if (r.erro === 'rede') return toast('Sem conexão: a Palavra do dia precisa de internet', 2800);
+  if (r.erro === 'conta') return toast('Sua sessão expirou. Entre de novo em Configurações.', 3000);
+  if (r.erro === 'palavra_invalida') return rejectGuess('Palavra fora da lista');
+  if (r.erro === 'partida_acabou') { toast('Essa partida já terminou'); return syncDailyWithServer(); }
+  if (r.erro) return toast('Não deu para conferir agora. Tente de novo.', 2600);
+  if (r.dia !== game.day) { toast('Virou o dia: nova Palavra do dia', 2600); return newDailyGame(); }
+
+  game.g.push(guess); game.who.push(0);
+  game.e.push([...r.cores]);
+  game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
+  if (r.fim) applyDailyEnd(r);
+  playSound('enter');
+  animating = true;
+  renderBoard();
+  setTimeout(() => afterGuessRevealed(0, !!r.ganhou), flipDuration());
+}
+
+/** Com conta: a partida de hoje vem do servidor (para continuar em outro aparelho). */
+async function syncDailyWithServer() {
+  if (!signedIn() || !game || game.mode !== 'daily') return;
+  let p;
+  try { p = await rpc('partida_de_hoje'); } catch (e) { return; }
+  if (!game || game.mode !== 'daily' || p.dia !== game.day) return;
+  const local = game.g.length;
+  if (p.palpites.length < local) {
+    if (game.over || p.palpites.length) return;   // jogou sem conta hoje: essa partida não entra no ranking
+    // começou sem conta e entrou no meio: manda os palpites que já fez
+    for (const guess of game.g.slice()) {
+      try { const r = await rpc('jogar_dia', { palpite: guess }); if (r.erro) return; } catch (e) { return; }
+    }
+    return;
+  }
+  if (p.palpites.length === local && !!p.fim === !!game.over) return;
+  game.g = p.palpites.slice();
+  game.who = game.g.map(() => 0);
+  game.e = p.cores.map(c => [...c]);
+  game.cur = ''; game.pos = 0; game.anim = -1;
+  if (p.fim) applyDailyEnd(p);
+  saveGame();
+  renderBoard(); renderKeys(); renderBar();
+  if (p.fim && !local) { recordStats(); renderModes(); renderSide(); }
+}
+
+/* =====================================================================
+   RANKING
+   ===================================================================== */
+
+const RANKINGS = {
+  dia: { label: 'Hoje', fn: 'ranking_do_dia' },
+  semana: { label: 'Semana', fn: 'ranking_da_semana' },
+  seq: { label: 'Sequências', fn: 'ranking_de_sequencias' },
+};
+
+async function loadRanking(kind) {
+  return rpc(RANKINGS[kind].fn);
+}

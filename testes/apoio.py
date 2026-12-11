@@ -9,6 +9,7 @@ import os
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 MOCK_PEERJS = open(os.path.join(PASTA, "mock_peerjs.js"), encoding="utf-8").read()
+MOCK_SUPABASE = open(os.path.join(os.path.dirname(__file__), "mock_supabase.js"), encoding="utf-8").read()
 
 # Jogador que já conhece o jogo: sem "Como jogar" e sem aviso de novidades.
 JA_JOGOU = ("localStorage.setItem('palpite:seen','true');"
@@ -44,6 +45,7 @@ class Teste:
             ctx.add_init_script(MOCK_PEERJS)
         if armazenamento:
             ctx.add_init_script(armazenamento)
+        ctx.add_init_script(MOCK_SUPABASE)        # nenhum teste fala com o servidor de verdade
         self.contextos.append(ctx)
         return ctx
 
@@ -65,12 +67,14 @@ class Teste:
 
     @staticmethod
     def resposta(pg, tabuleiro=0):
+        if pg.evaluate("game.mode === 'daily' && game.srv"):      # Palavra do dia: está no servidor (de mentira)
+            return pg.evaluate("__mockSrv.answerFor(game.day).n")
         return pg.evaluate(f"boardAnswer({tabuleiro}).n")
 
     @staticmethod
     def outra_palavra(pg, tamanho=None, exceto=()):
         """Uma palavra válida que não é nenhuma das respostas da partida."""
-        exc = list(exceto) or pg.evaluate("allAnswers().map(x => x.n)")
+        exc = list(exceto) or pg.evaluate("allAnswers().map(x => x.n)") + [Teste.resposta(pg)]
         tam = tamanho or pg.evaluate("game.L")
         return pg.evaluate(
             f"WORD_SOURCES.classic.items.find(x => x.n.length === {tam} && !{exc!r}.includes(x.n)).n")
