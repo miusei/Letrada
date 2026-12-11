@@ -2,3 +2,4 @@ ferramentas/cache_wikcionario/
 ferramentas/sem_verbete.txt
 __pycache__/
 supabase/diarias.sql
+supabase/diarias-continuacao.sql

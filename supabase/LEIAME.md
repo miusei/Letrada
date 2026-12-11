@@ -34,6 +34,26 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 - Mudou `estrutura.sql`: rode de novo no SQL Editor (não apaga nada).
 - Mudou a lista de palavras do jogo: `python ferramentas/gera_supabase.py` e rode o `palavras.sql` novo. **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco).
 
+## Quando a lista de palavras do dia acabar
+
+São 1.103 palavras, uma por dia a partir de 09/12/2026. **A última sai em 14/12/2029.** Se nada for feito, no dia seguinte a lista recomeça do começo, na mesma ordem (o jogo não quebra, só repete).
+
+Para conferir quantos dias faltam, rode no SQL Editor:
+
+```sql
+select (select count(*) from privado.palavras_do_dia) - privado.hoje() as dias_restantes;
+```
+
+**Lembrete: em outubro de 2029** (uns dois meses antes), faça a continuação:
+
+1. Se quiser palavras novas, acrescente em `ferramentas/diarias.txt` (separadas por espaço, com acento). Pode pular este passo e reaproveitar as mesmas.
+2. No computador, na pasta do projeto: `python ferramentas/gera_supabase.py --continuar`
+3. Ele cria `supabase/diarias-continuacao.sql`: uma nova rodada com todas as palavras, numa ordem secreta nova, colocada depois da última. Os dias que já passaram não mudam.
+4. Cole no SQL Editor do Supabase e clique em Run **uma vez só** (cada vez que roda, acrescenta mais uma rodada).
+5. Rode a conferência acima: os dias restantes devem ter aumentado em uns 3 anos.
+
+O `diarias-continuacao.sql` também é segredo e não vai pro GitHub.
+
 ## Como funciona
 
 - O jogo manda **palpites**, nunca pontos. O servidor confere (palavra válida, no máximo 6, uma partida por dia, dia de Brasília), grava e calcula tempo, tentativas e sequência.

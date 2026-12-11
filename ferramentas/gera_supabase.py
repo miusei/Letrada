@@ -14,6 +14,14 @@ Cria, na pasta supabase/:
                   já existir, ele é mantido; use --nova-ordem para sortear outro.
 
 Depois, cole cada arquivo no SQL Editor do Supabase e clique em Run.
+
+    python ferramentas/gera_supabase.py --continuar
+
+Quando a lista estiver perto do fim (veja supabase/LEIAME.md), cria
+supabase/diarias-continuacao.sql: uma nova rodada, com TODAS as palavras de
+ferramentas/diarias.txt (as antigas e as que você acrescentou) numa ordem
+secreta nova, colocada depois da última que já está no servidor. Os dias
+que já passaram não mudam. Rode no Supabase UMA vez só.
 """
 import json
 import os
@@ -73,6 +81,21 @@ def main():
 
     ordem = diarias[:]
     secrets.SystemRandom().shuffle(ordem)
+
+    if "--continuar" in sys.argv:
+        destino = os.path.join(SAIDA, "diarias-continuacao.sql")
+        with open(destino, "w", encoding="utf-8") as f:
+            f.write("-- SEGREDO: nova rodada de palavras do dia. NÃO publique este arquivo.\n")
+            f.write("-- Gerado por ferramentas/gera_supabase.py --continuar. Rode UMA vez só:\n")
+            f.write("-- cada vez que roda, acrescenta mais uma rodada depois da última.\n\n")
+            f.write("insert into privado.palavras_do_dia (ordem, n, w)\n")
+            f.write("select (select coalesce(max(ordem), 0) from privado.palavras_do_dia) + v.i, v.n, v.w from (values\n")
+            f.write(",\n".join(f"  ({i}, {sql_texto(n)}, {sql_texto(w)})" for i, (n, w) in enumerate(ordem, 1)))
+            f.write("\n) as v(i, n, w);\n")
+        print(f"palavras.sql: {len(validas)} palavras aceitas, {len(especiais)} datas especiais")
+        print(f"diarias-continuacao.sql: nova rodada com {len(ordem)} palavras (uns {len(ordem) // 365} anos), ordem secreta")
+        return
+
     destino = os.path.join(SAIDA, "diarias.sql")
     if os.path.exists(destino) and "--nova-ordem" not in sys.argv:
         print(f"palavras.sql: {len(validas)} palavras aceitas, {len(especiais)} datas especiais")
