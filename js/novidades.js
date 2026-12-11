@@ -116,7 +116,6 @@ const NOVIDADES = [
       'Palavra do dia: a mesma palavra para todo mundo, que muda à meia-noite (horário de Brasília).',
       'Botão "Nova partida" no fim de cada jogo.',
       'Lista de palavras revisada: menos nomes próprios e palavras estrangeiras pouco usadas.',
-      'Dizem que algumas palavras escondem surpresas… 👀',
     ],
   },
 ];
