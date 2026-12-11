@@ -246,7 +246,7 @@ function editingRowHtml(letters, b = 0) {
     const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${ch ? ', ' + ch : ', vazia'}"`;
     const fresh = i === justTyped ? ' nw' : '';
     if (ch) cells += `<div class="tile f${sel}${fresh}" ${attrs}>${escapeHtml(ch)}</div>`;
-    else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i])}</div>`;
+    else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i] || game.rev[i])}</div>`;
     else cells += `<div class="tile${sel}" ${attrs}></div>`;
   }
   return `<div class="${cls}" role="row">${cells}</div>`;

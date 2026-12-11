@@ -38,7 +38,8 @@ class Teste:
     # ---------- abrir o jogo ----------
     def contexto(self, largura=390, altura=844, data=None, armazenamento=JA_JOGOU, online=False, **opcoes):
         """Um "aparelho" novo (sem nada salvo). Use .pagina(ctx) para abrir o jogo nele."""
-        ctx = self.navegador.new_context(viewport={"width": largura, "height": altura}, **opcoes)
+        # bypass_csp: a política de segurança do site proíbe "eval", que o Playwright usa em wait_for_function
+        ctx = self.navegador.new_context(viewport={"width": largura, "height": altura}, bypass_csp=True, **opcoes)
         if data:
             ctx.add_init_script(data_fixa(data))
         if online:

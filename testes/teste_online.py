@@ -25,11 +25,15 @@ def montar_sala(t, tipo, palavras=1):
 
 def teste_coop_online_sincroniza(t):
     a, b = montar_sala(t, "coop")
-    t.igual(a.evaluate("game.ans.n"), b.evaluate("game.ans.n"), "as duas abas deveriam ter a mesma palavra")
+    resposta = a.evaluate("game.ans.n")
+    t.igual(b.evaluate("game.ans.n"), "", "o convidado não recebe a resposta antes do fim (não dá para espiar)")
     t.palpitar(a, t.outra_palavra(a))
     t.igual(b.evaluate("game.g.length"), 1, "o palpite do anfitrião deveria aparecer para o convidado")
-    t.palpitar(b, t.outra_palavra(b, exceto=[b.evaluate("game.ans.n"), b.evaluate("game.g[0]")]))
+    t.palpitar(b, t.outra_palavra(b, exceto=[resposta, b.evaluate("game.g[0]")]))
     t.igual(a.evaluate("game.g.length"), 2, "o palpite do convidado deveria aparecer para o anfitrião")
+    t.igual(a.evaluate("game.e"), b.evaluate("game.e"), "as cores são as mesmas nas duas abas")
+    t.palpitar(a, resposta, esperar=3500)
+    t.igual(b.evaluate("game.ans.n"), resposta, "no fim, o convidado recebe a resposta")
 
 
 def teste_versus_online_com_duas_palavras(t):

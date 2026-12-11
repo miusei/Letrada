@@ -321,7 +321,8 @@ begin
     if v_palpite = v_palavra.n then v_fim := true; v_ganhou := true; end if;
   end loop;
   if cardinality(palpites) = 6 then v_fim := true; end if;
-  if v_fim and visitante is not null then
+  if v_fim and visitante is not null
+     and (select count(*) from privado.visitas v where v.dia = v_dia) < 50000 then
     insert into privado.visitas (dia, visitante, diaria)
     values (v_dia, visitante, case when v_ganhou then cardinality(palpites) else 0 end)
     on conflict on constraint visitas_pkey do update set diaria = excluded.diaria;
@@ -803,9 +804,14 @@ $$;
    --------------------------------------------------------------------- */
 
 -- O jogo chama uma vez por dia em cada aparelho.
+-- Limite de 50 mil visitas por dia: alguém inventando códigos em massa não
+-- consegue encher o banco (o painel só conta, nada depende disso).
 create or replace function public.registrar_visita(visitante uuid) returns void
 language sql security definer set search_path = '' as $$
-  insert into privado.visitas (dia, visitante) values (privado.hoje(), visitante) on conflict do nothing
+  insert into privado.visitas (dia, visitante)
+  select privado.hoje(), visitante
+   where (select count(*) from privado.visitas v where v.dia = privado.hoje()) < 50000
+  on conflict do nothing
 $$;
 
 create or replace function privado.sou_admin() returns boolean

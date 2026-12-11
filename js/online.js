@@ -57,7 +57,15 @@ function sendMessage(message) {
 
 /** Anfitrião envia a partida inteira ao convidado. */
 function syncState() {
-  if (isHost()) sendMessage({ t: 'state', G: game });
+  if (isHost()) sendMessage({ t: 'state', G: stateForGuest() });
+}
+
+/** O estado que vai para o convidado. A resposta só vai quando a partida acaba:
+    antes disso, quem mexesse no navegador do convidado poderia ler a palavra. */
+function stateForGuest() {
+  if (game.over) return game;
+  const hide = a => a && { w: '', n: '', ...(a.ctx ? { ctx: a.ctx } : {}) };
+  return { ...game, ans: hide(game.ans), ...(game.xa ? { xa: game.xa.map(hide) } : {}) };
 }
 
 /** Mostra um aviso nos dois aparelhos. */

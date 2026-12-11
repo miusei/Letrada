@@ -58,6 +58,13 @@ Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (
 
 Fica na pasta `supabase/` (passo a passo em `supabase/LEIAME.md`); a ligação com o jogo está em `js/servidor.js` e o endereço em `SERVER`, no `js/config.js`. A Palavra do dia é conferida no servidor, com ou sem conta. Entrar com Google é opcional e dá ranking e progresso na nuvem. As candidatas a Palavra do dia ficam em `ferramentas/diarias.txt`, fora do jogo; a ordem secreta só existe no servidor. Nos testes, `testes/mock_supabase.js` faz o papel do servidor.
 
+## Segurança
+
+- **Servidor:** as tabelas ficam num esquema que a API não expõe; o jogo só chama funções, cada uma liberada só para quem pode (visitante, conta Google ou administrador). O servidor confere cada palpite; a palavra do dia nunca sai antes do fim. Revisão das permissões nos testes de `supabase/teste/`.
+- **Site:** política de segurança (Content-Security-Policy) em `index.html`, `painel.html` e `privacidade.html`: só roda script do próprio site e das CDNs das bibliotecas (versões fixas), e só conversa com o servidor do jogo e o do online. Tudo o que vem de fora (apelidos, verbetes, nomes no online) é escapado antes de aparecer na tela.
+- **Online:** o anfitrião confere todas as jogadas; o convidado só recebe a resposta quando a partida acaba.
+- **Segredos:** a chave do Supabase no `js/config.js` é a pública (publishable). Senha do banco, chave secret e senha das cópias ficam só no Supabase e nos segredos do GitHub.
+
 ## Publicar uma atualização
 
 1. Aumente a versão em `versao.json` (por exemplo, de `1.0.0` para `1.1.0`) e coloque a mesma em `sw.js` (`VERSAO = 'letrada-1.1.0'`). Os testes conferem se as duas estão iguais.

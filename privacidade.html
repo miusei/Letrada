@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- Política de segurança: só carrega scripts do próprio site e das duas CDNs das bibliotecas, e só conversa com o servidor do jogo e o do modo online. Se trocar o servidor (SERVER em js/config.js), troque o endereço aqui também. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Política de privacidade — Letrada</title>
 <meta name="theme-color" content="#faf6ee">
