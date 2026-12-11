@@ -140,7 +140,13 @@ document.addEventListener('keydown', event => {
 /** Retoma a partida salva quando possível; senão começa uma nova. */
 function startApp(hotData) {
   const saved = (hotData && hotData.G) || store.get('game', null);
-  if (mode === 'daily' && !dailyAvailable()) mode = 'classic';   // sem a lista completa, a palavra seria diferente
+  // O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
+  // Quem estava no meio de uma partida (ou recarregou para atualizar) continua de onde parou.
+  const midGame = saved && !saved.over && saved.mode === mode && saved.g && saved.g.length > 0;
+  if (!(hotData && hotData.G) && !midGame && dailyAvailable() && isSoloMode(mode)) {
+    mode = dailyDoneToday() ? (mode === 'daily' ? 'classic' : mode) : 'daily';
+  }
+  if (mode === 'daily' && !dailyAvailable()) mode = 'classic';   // sem internet ou sem a lista completa
   const canResume = saved && saved.ans && saved.mode === mode && saved.mode !== 'daily' && !saved.over && WORD_SOURCES[saved.src]
     && !(saved.coop && saved.coop.type === 'online') && 'tm' in saved;
 
@@ -195,6 +201,7 @@ checkForUpdate();
 setInterval(checkForUpdate, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
+$('#lens').addEventListener('click', e => { if (e.target.closest('[data-go-classic]')) setMode('classic'); });
 applyAccessibility();
 renderSupportButton();
 new ResizeObserver(fitBoard).observe($('#wrap'));

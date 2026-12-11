@@ -135,7 +135,8 @@ function renderLengthOrTurn() {
   const el = $('#lens');
   if (game.mode === 'daily') {
     el.innerHTML = `<div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>nº ${game.day}</b>`
-      + (game.over ? ` · nova em <b data-countdown></b>` : '') + '</span></div>';
+      + (game.over ? ` · nova em <b data-countdown></b>` : '') + '</span></div>'
+      + (game.over ? '' : '<button class="more-link" data-go-classic>Quer mais? <b>Clássico</b>, sem limite →</button>');
     updateCountdowns();
     return;
   }
@@ -276,7 +277,7 @@ function announceNewRows() {
  */
 function nextStepAction() {
   if (!game.over || game.anim >= 0) return null;
-  if (game.mode === 'daily') return { label: 'Jogar o Clássico', sub: 'Nova palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
+  if (game.mode === 'daily') return { label: 'Jogar mais no Clássico', sub: 'Sem limite de partidas · nova palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
   if (game.vs && !game.vs.matchOver) return { label: 'Próxima rodada', run: () => nextRound() };
   return { label: game.vs ? 'Revanche' : 'Nova partida', run: () => newGame(game.mode) };
 }
@@ -494,8 +495,8 @@ function showGameEnd() {
     details = `<h3>${escapeHtml(modeName(game.mode))}</h3>${statsHtml(game.mode, game.won ? game.g.length : 0)}`;
   }
   const daily = game.mode === 'daily';
-  if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p>';
-  const mainButton = daily ? '<button class="btn pri" data-exit>Jogar o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
+  if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note" style="text-align:center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
+  const mainButton = daily ? '<button class="btn pri" data-exit>Jogar mais no Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
   if (daily && serverEnabled()) details += `<button class="btn" style="width:100%;margin-top:14px" data-ranking>🏆 Ver o ranking de hoje</button>`;
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
@@ -576,7 +577,7 @@ function showHelp() {
   ${example('TIGRE', 0, 'c')}<p><b>T</b> está na palavra e na posição certa.</p>
   ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
   ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
-  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p>
+  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>Quer mais? No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>
   <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Outros modos), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
   <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>

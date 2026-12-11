@@ -49,13 +49,18 @@ class Teste:
         self.contextos.append(ctx)
         return ctx
 
-    def pagina(self, ctx=None, esperar=2600, **opcoes):
-        """Abre o jogo e espera a lista de palavras carregar."""
+    def pagina(self, ctx=None, esperar=2600, inicio=False, **opcoes):
+        """Abre o jogo e espera a lista de palavras carregar.
+        O jogo abre na Palavra do dia; os testes começam no Clássico, a não ser
+        que peçam inicio=True (para testar a tela de início como ela é)."""
         ctx = ctx or self.contexto(**opcoes)
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         pg.goto(self.url)
         pg.wait_for_timeout(esperar)
+        if not inicio and pg.evaluate("typeof game !== 'undefined' && game && game.mode === 'daily' && !game.g.length"):
+            pg.evaluate("setMode('classic')")
+            pg.wait_for_timeout(200)
         return pg
 
     # ---------- jogar ----------

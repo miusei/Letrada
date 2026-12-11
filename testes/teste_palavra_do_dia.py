@@ -52,6 +52,8 @@ def teste_progresso_salvo_e_sem_reinicio(t):
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     pg.reload()
     pg.wait_for_timeout(2800)
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(300)
     t.confere(pg.evaluate("mode === 'daily' && game.over && game.won"), "depois de recarregar, a de hoje continua terminada")
 
 
@@ -96,3 +98,32 @@ def teste_sem_lista_completa_nao_abre(t):
     pg.click("[data-m=daily]")
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("mode"), "classic", "sem a lista, a Palavra do dia não deveria abrir")
+
+
+def teste_abre_na_palavra_do_dia_e_convida_para_o_classico(t):
+    ctx = t.contexto(data=DIA1)
+    pg = t.pagina(ctx, inicio=True)
+    t.igual(pg.evaluate("game.mode"), "daily", "o jogo abre na Palavra do dia")
+    t.confere("sem limite" in pg.inner_text("#lens"), "deveria convidar para o Clássico, sem limite")
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    t.confere("quantas partidas quiser" in t.texto_modal(pg), "o fim da Palavra do dia lembra do Clássico")
+    pg.evaluate("closeModal()")
+    pg.reload()
+    pg.wait_for_timeout(2600)
+    t.igual(pg.evaluate("game.mode"), "classic", "já jogou hoje: abre no Clássico")
+
+
+def teste_link_do_classico(t):
+    pg = t.pagina(inicio=True, data=DIA1)
+    pg.click("[data-go-classic]")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.mode"), "classic", "o convite leva ao Clássico")
+
+
+def teste_no_meio_do_classico_continua_no_classico(t):
+    ctx = t.contexto(data=DIA1)
+    pg = t.pagina(ctx)
+    t.palpitar(pg, t.outra_palavra(pg))
+    pg.reload()
+    pg.wait_for_timeout(2600)
+    t.confere(pg.evaluate("game.mode === 'classic' && game.g.length === 1"), "quem estava no meio do Clássico continua nele")

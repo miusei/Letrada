@@ -1,7 +1,7 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.3.2';
+const VERSAO = 'letrada-1.4.0';
 const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'palavras-7.json', 'palavras-8.json', 'manifest.webmanifest', 'css/letrada.css',
   'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/online.js', 'js/servidor.js', 'js/interface.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];

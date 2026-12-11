@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-11 2',
+    titulo: 'Começa pela Palavra do dia',
+    itens: [
+      'O jogo agora abre na Palavra do dia enquanto você não jogou a de hoje.',
+      'Quer mais? No Clássico e nos outros modos não tem limite: jogue quantas partidas quiser.',
+      'Janelas e menus abrem de um jeito mais suave.',
+    ],
+  },
+  {
     data: '2026-12-11',
     titulo: 'Versão 1.3.0: ranking e login com Google',
     itens: [
