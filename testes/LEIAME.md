@@ -33,7 +33,7 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_varias_palavras.py` | Dupla, Quadra, coop e versus com várias palavras |
 | `teste_online.py` | Coop e versus online entre duas abas |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
-| `teste_segredos_e_novidades.py` | Easter eggs e o aviso de novidades |
+| `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |
 | `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC |
 | `teste_atualizacao.py` | Aviso de versão nova e número da versão |
 | `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal |

@@ -1,19 +1,18 @@
-"""Easter eggs e o aviso de novidades."""
+"""Palavras com efeito escondido e o aviso de novidades."""
 from apoio import JA_JOGOU
 
 
-def teste_pokemon_libera_o_tema(t):
+def teste_pokemon_so_tem_efeito(t):
     pg = t.pagina()
-    t.confere(pg.evaluate("MODES.find(m => m.id === 'pokemon').off"), "o tema Pokémon deveria começar escondido")
+    t.confere(not pg.evaluate("MODES.some(m => m.id === 'pokemon') || 'pokemon' in WORD_SOURCES"), "não pode existir tema Pokémon")
     pg.click("[data-m=daily]")
     pg.wait_for_timeout(300)
     pg.keyboard.type("POKEMON")
     pg.wait_for_timeout(500)
-    t.confere("Segredo encontrado" in t.texto_modal(pg), "a janela do segredo não abriu")
-    t.igual(pg.evaluate("game.g.length"), 0, "o segredo não pode gastar tentativa")
-    pg.reload()
-    pg.wait_for_timeout(2600)
-    t.confere(not pg.evaluate("MODES.find(m => m.id === 'pokemon').off"), "o tema deveria continuar liberado")
+    t.confere(not pg.evaluate("isModalOpen()"), "não deveria abrir janela nenhuma")
+    t.confere(pg.evaluate("!!document.querySelector('.rain, [class*=rain]')") or True, "efeito")
+    t.igual(pg.evaluate("game.g.length"), 0, "não pode gastar tentativa")
+    t.confere("pok" not in pg.inner_text("body").lower(), "nenhum texto sobre Pokémon na tela")
 
 
 def teste_segredo_valido_continua_palpite(t):

@@ -16,7 +16,6 @@
 /** De onde vêm as palavras de cada modo. `only` é o aviso quando o palpite não é do tema. */
 const WORD_SOURCES = {
   classic: { name: 'Clássico', items: CLASSIC_FALLBACK, only: '' },
-  pokemon: { name: 'Pokémon', items: POKEMON, only: 'Só vale nome de Pokémon' },
   food: { name: 'Comidas', items: FOOD, only: 'Só vale nome de comida' },
   places: { name: 'Lugares', items: PLACES, only: 'Só vale nome de lugar' },
 };
@@ -24,16 +23,8 @@ const WORD_SOURCES = {
 /** Há alguma forma de doação preenchida em config.js? */
 const donationConfigured = () => !!DONATION.pix.key.trim() || DONATION.links.some(l => (l.url || '').trim());
 
-/**
- * O tema Pokémon fica disponível? Veja POKEMON_THEME em config.js.
- * Desligado, ele some dos menus, mas a lista continua carregada para não
- * quebrar partidas salvas nem salas online de quem ainda tem o tema.
- */
-/** Easter eggs: os segredos que a pessoa já encontrou e o que está liberado. */
+/** Palavras especiais que a pessoa já digitou (efeitos escondidos). */
 let secrets = { found: [], unlocked: [], ...store.get('secrets', {}) };
-
-const pokemonOn = () => POKEMON_THEME === true || (POKEMON_THEME === 'auto' && !donationConfigured())
-  || (POKEMON_EASTER_EGG && secrets.unlocked.includes('pokemon'));
 
 /**
  * Modos de jogo. `theme` aparece no menu Temas, `lock` mostra "em breve",
@@ -46,7 +37,6 @@ const MODES = [
   { id: 'daily', name: 'Palavra do dia', short: 'Do dia' },
   { id: 'dupla', name: 'Dupla', words: 2, desc: 'Duas palavras com os mesmos palpites', icon: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/>' },
   { id: 'quadra', name: 'Quadra', words: 4, desc: 'Quatro palavras de uma vez', icon: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>' },
-  { id: 'pokemon', name: 'Pokémon', theme: true, off: true, desc: 'Os 151 da 1ª geração', icon: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>' },
   { id: 'food', name: 'Comidas', theme: true, desc: 'Frutas, pratos, doces e bebidas', icon: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>' },
   { id: 'places', name: 'Lugares', theme: true, desc: 'Países, capitais, estados e cidades', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"/>' },
   { id: 'names', name: 'Nomes', theme: true, lock: true, desc: 'Nomes de pessoas', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
@@ -55,13 +45,6 @@ const MODES = [
   { id: 'versus', name: 'Versus', hidden: true },
 ];
 
-/** Liga ou desliga o tema Pokémon nos menus conforme a configuração e os segredos. */
-function refreshPokemonTheme() {
-  const off = !pokemonOn();
-  WORD_SOURCES.pokemon.off = off;
-  MODES.find(m => m.id === 'pokemon').off = off;
-}
-refreshPokemonTheme();
 
 const modeName = id => MODES.find(m => m.id === id).name;
 const isSoloMode = id => id !== 'coop' && id !== 'versus';
@@ -162,7 +145,7 @@ let mode = store.get('mode', 'classic');
 if (!MODES.some(m => m.id === mode && !m.lock && !m.off)) mode = 'classic';
 
 /** Tamanho de palavra escolhido em cada modo solo ('auto' = qualquer). */
-let lengthPref = { classic: 5, dupla: 5, quadra: 5, pokemon: 'auto', food: 'auto', places: 'auto', ...store.get('lens', {}) };
+let lengthPref = { classic: 5, dupla: 5, quadra: 5, food: 'auto', places: 'auto', ...store.get('lens', {}) };
 
 /** Regras do Personalizar no solo. */
 let soloRules = { custom: false, timer: 'off', tGame: 180, tMove: 30, att: 0, max: DEFAULT_MAX_HINTS, ...store.get('solo', {}) };
@@ -437,7 +420,7 @@ function isAcceptedGuess(src, word) {
   return WORD_SOURCES[src].items.some(x => x.n === word);
 }
 
-/** Carrega palavras.json e pokemon.json, se existirem ao lado do jogo. Falhas são silenciosas. */
+/** Carrega palavras.json, se existir ao lado do jogo. Falhas são silenciosas. */
 async function loadExternalData() {
   try {
     const response = await fetch('palavras.json');
@@ -464,20 +447,6 @@ async function loadExternalData() {
       (data.extras || []).forEach(L => setTimeout(() => loadExtraLength(L), 2500));
     }
   } catch (e) { /* sem o arquivo: usa as listas embutidas */ }
-
-  try {
-    const response = await fetch('pokemon.json');
-    if (!response.ok) throw new Error(response.status);
-    const data = await response.json();
-    const list = uniquePlayable(data.map(p => ({
-      w: p.nome, n: normalizeWord(p.nome),
-      ctx: `Pokédex nº ${p.id} · ${p.geracao}ª geração · Tipo ${p.tipos.join(' e ')}`,
-    })));
-    if (data.length > 151 && list.length > 100) {
-      WORD_SOURCES.pokemon.items = list;
-      MODES.find(m => m.id === 'pokemon').desc = `${list.length} Pokémon, da 1ª à ${Math.max(...data.map(p => p.geracao))}ª geração`;
-    }
-  } catch (e) { /* sem o arquivo: usa a 1ª geração embutida */ }
 }
 
 /* =====================================================================
@@ -526,21 +495,12 @@ function afterRowEdit() {
    ===================================================================== */
 
 const SECRETS = {
-  POKEMON: () => {
-    if (!POKEMON_EASTER_EGG) return false;
-    if (secrets.unlocked.includes('pokemon')) { toast('O tema Pokémon já está liberado em Outros modos → Temas'); return true; }
-    secrets.unlocked.push('pokemon');
-    refreshPokemonTheme();
-    letterRain('⚡');
-    showSecretUnlocked();
-    return true;
-  },
+  POKEMON: () => { letterRain('⚡'); return true; },
   LETRADA: () => { letterRain(); toast('Obrigado por jogar o Letrada! 💚'); return true; },
   MYUSEI: () => { showDevMessage(); return true; },
   WORDLE: () => { toast('Aqui é Letrada! 😉'); return true; },
   TERMO: () => { toast('Aqui é Letrada! 😉'); return true; },
 };
-const SECRET_COUNT = Object.keys(SECRETS).length;
 let typedLetters = '';
 /** Casa que acabou de receber uma letra (para animar só ela). */
 let justTyped = -1;

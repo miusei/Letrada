@@ -2,7 +2,7 @@
 
 Jogo de adivinhar palavras em português, no estilo Wordle/Termo.
 
-- **Modos:** Palavra do dia, Clássico, Dupla e Quadra (2 ou 4 palavras com os mesmos palpites, também no coop e no versus), Temas (Comidas, Lugares; Pokémon pronto, mas desligado), Jogar junto (coop) e Versus (pontos, melhor de 3/5 e deathmatch)
+- **Modos:** Palavra do dia, Clássico, Dupla e Quadra (2 ou 4 palavras com os mesmos palpites, também no coop e no versus), Temas (Comidas, Lugares), Jogar junto (coop) e Versus (pontos, melhor de 3/5 e deathmatch)
 - **Multiplayer:** no mesmo aparelho ou online, com código de sala
 - **Personalizar:** tempo por partida ou por jogada, tentativas e dicas
 - **Acessibilidade:** alto contraste para daltonismo, símbolos nas letras, texto grande, menos animações, tempo extra e leitor de tela
@@ -27,7 +27,6 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `palavras.json`, `palavras-7.json`, `palavras-8.json` | Banco de palavras: respostas e palpites aceitos (7 e 8 letras em arquivos à parte, baixados depois) |
 | `LICENSE`, `LICENCAS/` | Direitos do código próprio e licenças de terceiros |
 | `ferramentas/gera_palavras.py` | Gera o `palavras.json` a partir das listas de origem |
-| `pokemon.json` | Lista completa de Pokémon (opcional; gere com `ferramentas/baixar_pokemon.py`) |
 | `manifest.webmanifest`, `sw.js`, `icones/` | Instalação como app e modo offline |
 
 Ao publicar uma versão nova, troque o número de `VERSAO` no `sw.js`.
@@ -53,7 +52,7 @@ Em Configurações → Aparência, cada pessoa escolhe:
 
 ## Guardar progresso
 
-Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, segredos, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/interface.js`.
+Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/interface.js`.
 
 ## Servidor (ranking e login Google)
 
@@ -93,14 +92,6 @@ python ferramentas/baixar_verbetes.py
 
 Por padrão ele busca as 2.500 respostas mais raras; use `--quantas 4000` para mais. O arquivo aparece na raiz do projeto. As palavras que ficaram sem verbete vão para `ferramentas/sem_verbete.txt`. Sentidos antigos ("pera" = "para") e remissões ("ver lóbi") ficam de fora. O jogo baixa os verbetes uns segundos depois de abrir, para não atrasar o início.
 
-## Tema Pokémon
-
-Pokémon é marca da Nintendo. Em `js/config.js`, a opção `POKEMON_THEME` controla o tema:
-
-- `false` (atual): o tema fica desligado. O código e as listas continuam no projeto para quando precisar.
-- `'auto'`: o tema aparece só enquanto não houver doação configurada.
-- `true`: sempre aparece.
-
 ## Testes
 
 A pasta `testes/` tem testes automáticos que jogam partidas num navegador de verdade. O GitHub roda todos a cada envio (aba Actions). Para rodar no seu computador:
@@ -123,4 +114,3 @@ O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos r
 - QR Code: "QRCode for JavaScript", de Kazuhiko Arase (MIT), na versão do qrcode-terminal (Apache 2.0).
 - PeerJS (MIT) e as fontes Fraunces, Lexend, Inter, Caveat e JetBrains Mono (OFL) e Special Elite (Apache 2.0) são carregados de fora, não fazem parte do repositório.
 - Verbetes: [Wikcionário](https://pt.wiktionary.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), com cortes (detalhes em `LICENCAS/LEIAME.txt`).
-- Pokémon: dados da [PokéAPI](https://pokeapi.co). Pokémon é marca de Nintendo, Creatures e GAME FREAK; projeto de fã, sem ligação com essas empresas.

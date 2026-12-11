@@ -33,24 +33,8 @@ const DONATION = {
   ],
 };
 
-/* =====================================================================
-   TEMA POKÉMON
-   Pokémon é marca da Nintendo. Num jogo de fã gratuito o risco é baixo,
-   mas pedir dinheiro (doações, anúncios) junto com o tema é o que
-   costuma motivar pedidos de remoção.
-     'auto' → o tema aparece só enquanto não houver doação configurada
-     true   → sempre aparece (por sua conta e risco)
-     false  → nunca aparece
-   Se um dia colocar anúncios, deixe false.
-   ===================================================================== */
-const POKEMON_THEME = false;
-
-/* Easter egg: digitar POKEMON (em qualquer modo) libera o tema escondido no
-   aparelho de quem digitou. Se um dia colocar anúncios, deixe false. */
-const POKEMON_EASTER_EGG = true;
-
 /* Recado que aparece quando alguém digita MYUSEI. */
-const DEV_MESSAGE = 'Oi! Aqui é o Raphael (Myusei), quem fez o Letrada. Obrigado por jogar e por encontrar este segredo. Boas palavras!';
+const DEV_MESSAGE = 'Oi! Aqui é o Raphael (Myusei), quem fez o Letrada. Obrigado por jogar. Boas palavras!';
 
 /* =====================================================================
    SERVIDOR (Supabase)

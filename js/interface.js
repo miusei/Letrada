@@ -436,8 +436,8 @@ function closeModal() {
 
 const isModalOpen = () => $('#ov').classList.contains('on');
 
-/** Resposta como deve aparecer: Pokémon com o nome original, o resto em maiúsculas com acento. */
-const wordDisplay = answer => (game.src === 'pokemon' ? answer.w : displayLetters(answer.w).join(''));
+/** Resposta como deve aparecer: em maiúsculas, com acento. */
+const wordDisplay = answer => displayLetters(answer.w).join('');
 /** A resposta (ou as respostas, separadas por ·) como aparece no fim. */
 const answerDisplay = () => allAnswers().map(wordDisplay).join(' · ');
 /** Respostas com marcação de resolvida (várias palavras). */
@@ -567,7 +567,6 @@ async function shareResult() {
 
 /** Créditos de terceiros (resumo; o texto completo fica em LICENCAS/LEIAME.txt). */
 const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT). Verbetes: Wikcionário (CC BY-SA 4.0), com cortes.'
-  + (pokemonOn() ? ' Pokémon: dados da PokéAPI; Pokémon é marca de Nintendo, Creatures e GAME FREAK. Projeto de fã, sem ligação com essas empresas.' : '')
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 
 function showHelp() {
@@ -1081,13 +1080,8 @@ function showSettings() {
     <h2 class="sec">Sobre</h2>
     <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
     <p class="note">${credits()}</p>
-    <h2 class="sec">Segredos</h2>
-    <p class="note" style="margin-top:4px">${secrets.found.length
-      ? `Você encontrou ${secrets.found.length} de ${SECRET_COUNT} segredos.`
-      : 'Dizem que algumas palavras fazem coisas diferentes por aqui…'}</p>
-    ${secrets.unlocked.includes('pokemon') && POKEMON_EASTER_EGG ? `<div class="tg"><div><b style="font-weight:600">Tema Pokémon</b><div class="sub">Liberado por um segredo</div></div><button class="btn" style="flex:none;padding:0 16px" data-hidepk>Esconder</button></div>` : ''}
     <h2 class="sec">Dados</h2>
-    <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Guardar progresso</b><div class="sub">Leve estatísticas, sequências e segredos para outro aparelho, sem conta</div></div><button class="btn" style="flex:none;padding:0 16px" data-backup>Abrir</button></div>
+    <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Guardar progresso</b><div class="sub">Leve estatísticas, sequências e preferências para outro aparelho, sem conta</div></div><button class="btn" style="flex:none;padding:0 16px" data-backup>Abrir</button></div>
     <div class="tg"><div><b style="font-weight:600">Apagar estatísticas</b><div class="sub">Zera os números de todos os modos</div></div><button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button></div>`, true);
   draw();
   $('#md').onclick = event => {
@@ -1263,10 +1257,8 @@ function backupSummary(data) {
   const stats = data.dados.stats || {};
   const played = Object.values(stats).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
   const daily = stats.daily;
-  const found = (data.dados.secrets && data.dados.secrets.found || []).length;
   const parts = [`${played} ${played === 1 ? 'partida' : 'partidas'}`];
   if (daily && daily.best) parts.push(`melhor sequência do dia: ${daily.best}`);
-  if (found) parts.push(`${found} ${found === 1 ? 'segredo' : 'segredos'}`);
   const [y, m, d] = String(data.data || '').split('-');
   return { when: d ? `${d}/${m}/${y}` : 'data desconhecida', text: parts.join(' · ') };
 }
@@ -1301,12 +1293,12 @@ function showBackup() {
       const sum = backupSummary(pending);
       openModal(`<h2>Importar progresso?</h2>
         <p class="note">Progresso salvo em <b>${escapeHtml(sum.when)}</b>: ${escapeHtml(sum.text)}.</p>
-        <p class="note">Isso <b>substitui</b> as estatísticas, segredos e ajustes deste aparelho. A partida em andamento é encerrada.</p>
+        <p class="note">Isso <b>substitui</b> as estatísticas e os ajustes deste aparelho. A partida em andamento é encerrada.</p>
         <div class="row" style="display:flex;gap:10px;margin-top:16px"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
       return;
     }
     openModal(`<h2>Guardar progresso</h2>
-      <p class="note">Leva suas estatísticas, sequências, segredos e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
+      <p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
       <h3>Exportar deste aparelho</h3>
       <div style="display:flex;gap:10px;margin-top:8px"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
       <h3>Importar em outro aparelho</h3>
@@ -1435,7 +1427,7 @@ function maybeShowNews(firstVisit) {
 }
 
 /* =====================================================================
-   EFEITOS DOS SEGREDOS
+   EFEITOS ESCONDIDOS
    ===================================================================== */
 
 /** Chuva de letras (ou de um símbolo) caindo pela tela. Respeita "Reduzir animações". */
@@ -1457,13 +1449,6 @@ function letterRain(symbol) {
   }
   document.body.appendChild(layer);
   setTimeout(() => layer.remove(), 3600);
-}
-
-function showSecretUnlocked() {
-  openModal(`<h2>Segredo encontrado! ⚡</h2>
-    <p>Você liberou o tema <b>Pokémon</b>. Ele aparece em <b>Outros modos → Temas</b>, só neste aparelho.</p>
-    <p class="note">Nomes de Pokémon usados num projeto de fã, sem ligação com Nintendo, Creatures, GAME FREAK ou The Pokémon Company.</p>
-    <div class="btns"><button class="btn" data-keep>Depois</button><button class="btn pri" data-pick="pokemon">Jogar agora</button></div>`);
 }
 
 function showDevMessage() {

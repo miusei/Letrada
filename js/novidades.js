@@ -35,7 +35,7 @@ const NOVIDADES = [
     data: '2026-12-10 6',
     titulo: 'Versão 1.1.0: guarde seu progresso',
     itens: [
-      'Em Configurações → Dados → Guardar progresso, você baixa um arquivo ou copia um código com suas estatísticas, sequências, segredos e aparência.',
+      'Em Configurações → Dados → Guardar progresso, você baixa um arquivo ou copia um código com suas estatísticas, sequências e aparência.',
       'No outro aparelho, é só importar o arquivo ou colar o código. Não precisa de conta, e nada passa por servidor.',
     ],
   },

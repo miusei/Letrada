@@ -100,13 +100,6 @@ const MODAL_ACTIONS = {
   logout: () => signOut(),
   nick: () => showNickname(false),
   delacct: () => confirmDeleteAccount(),
-  hidepk: () => {
-    secrets.unlocked = secrets.unlocked.filter(x => x !== 'pokemon');
-    store.set('secrets', secrets);
-    refreshPokemonTheme();
-    if (mode === 'pokemon') setMode('classic');
-    closeModal(); toast('Tema Pokémon escondido. Para trazer de volta, você sabe o que digitar 😉');
-  },
   restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
   reset: () => { store.set('stats', {}); toast('Estatísticas apagadas'); },
 };

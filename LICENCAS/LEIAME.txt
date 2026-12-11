@@ -84,16 +84,3 @@ antigos e remissões a outras grafias ("ver ...", "o mesmo que ..."). Cada verbe
 tem um link para a página original. O significados.json é gerado por
 ferramentas/baixar_verbetes.py e é distribuído sob a mesma licença CC BY-SA 4.0.
 
-
-5. POKÉMON
-----------
-Os nomes e dados dos Pokémon (pokemon.json e a lista embutida em js/dados.js)
-vêm da PokéAPI (https://pokeapi.co).
-
-Pokémon e os nomes dos Pokémon são marcas de Nintendo, Creatures Inc. e
-GAME FREAK inc. O Letrada é um projeto de fã, gratuito, sem ligação com essas
-empresas nem com The Pokémon Company. Nenhuma imagem, som ou logotipo de
-Pokémon é usado.
-
-Atualmente o tema Pokémon está DESLIGADO (POKEMON_THEME = false em
-js/config.js); os arquivos continuam no projeto, mas não aparecem no jogo.

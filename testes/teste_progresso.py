@@ -20,7 +20,7 @@ def teste_codigo_leva_o_progresso_para_outro_aparelho(t):
     outro.fill("#bkCode", codigo)
     outro.click("[data-bk-code]")
     texto = t.texto_modal(outro)
-    t.confere("Importar progresso?" in texto and "1 partida" in texto and "1 segredo" in texto,
+    t.confere("Importar progresso?" in texto and "1 partida" in texto and "segredo" not in texto,
               f"deveria mostrar o resumo antes de importar: {texto!r}")
     outro.click("[data-bk-apply]")
     outro.wait_for_timeout(2600)

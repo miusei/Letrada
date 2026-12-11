@@ -1,9 +1,8 @@
 /**
  * Letrada — listas de palavras embutidas.
  *
- * O banco completo do Clássico fica em palavras.json e a lista completa de
- * Pokémon em pokemon.json (ver loadExternalData em jogo.js). As listas abaixo
- * garantem que o jogo funcione mesmo sem esses arquivos.
+ * O banco completo do Clássico fica em palavras.json (ver loadExternalData
+ * em jogo.js). As listas abaixo garantem que o jogo funcione sem ele.
  *
  * Depende de: util.js
  */
@@ -28,9 +27,6 @@ const IRREGULAR_FORMS = `sou somos era eras éramos eram fui foste foi fomos for
 const SHORT_WORDS = 'luz mês mar sol lua pão mão cão rio céu pai mãe avô avó voz paz cor dor pé fé chá rei lei boi bar gás véu nó dia ano ovo uva sal fim som tom gol dom mel nau';
 
 /* ---------- Temas ---------- */
-
-/* Pokémon da 1ª geração no formato "Nome=Tipo/Tipo", em ordem da Pokédex. */
-const POKEMON_RAW = `Bulbasaur=Planta/Veneno;Ivysaur=Planta/Veneno;Venusaur=Planta/Veneno;Charmander=Fogo;Charmeleon=Fogo;Charizard=Fogo/Voador;Squirtle=Água;Wartortle=Água;Blastoise=Água;Caterpie=Inseto;Metapod=Inseto;Butterfree=Inseto/Voador;Weedle=Inseto/Veneno;Kakuna=Inseto/Veneno;Beedrill=Inseto/Veneno;Pidgey=Normal/Voador;Pidgeotto=Normal/Voador;Pidgeot=Normal/Voador;Rattata=Normal;Raticate=Normal;Spearow=Normal/Voador;Fearow=Normal/Voador;Ekans=Veneno;Arbok=Veneno;Pikachu=Elétrico;Raichu=Elétrico;Sandshrew=Terra;Sandslash=Terra;Nidoran♀=Veneno;Nidorina=Veneno;Nidoqueen=Veneno/Terra;Nidoran♂=Veneno;Nidorino=Veneno;Nidoking=Veneno/Terra;Clefairy=Fada;Clefable=Fada;Vulpix=Fogo;Ninetales=Fogo;Jigglypuff=Normal/Fada;Wigglytuff=Normal/Fada;Zubat=Veneno/Voador;Golbat=Veneno/Voador;Oddish=Planta/Veneno;Gloom=Planta/Veneno;Vileplume=Planta/Veneno;Paras=Inseto/Planta;Parasect=Inseto/Planta;Venonat=Inseto/Veneno;Venomoth=Inseto/Veneno;Diglett=Terra;Dugtrio=Terra;Meowth=Normal;Persian=Normal;Psyduck=Água;Golduck=Água;Mankey=Lutador;Primeape=Lutador;Growlithe=Fogo;Arcanine=Fogo;Poliwag=Água;Poliwhirl=Água;Poliwrath=Água/Lutador;Abra=Psíquico;Kadabra=Psíquico;Alakazam=Psíquico;Machop=Lutador;Machoke=Lutador;Machamp=Lutador;Bellsprout=Planta/Veneno;Weepinbell=Planta/Veneno;Victreebel=Planta/Veneno;Tentacool=Água/Veneno;Tentacruel=Água/Veneno;Geodude=Pedra/Terra;Graveler=Pedra/Terra;Golem=Pedra/Terra;Ponyta=Fogo;Rapidash=Fogo;Slowpoke=Água/Psíquico;Slowbro=Água/Psíquico;Magnemite=Elétrico/Aço;Magneton=Elétrico/Aço;Farfetch'd=Normal/Voador;Doduo=Normal/Voador;Dodrio=Normal/Voador;Seel=Água;Dewgong=Água/Gelo;Grimer=Veneno;Muk=Veneno;Shellder=Água;Cloyster=Água/Gelo;Gastly=Fantasma/Veneno;Haunter=Fantasma/Veneno;Gengar=Fantasma/Veneno;Onix=Pedra/Terra;Drowzee=Psíquico;Hypno=Psíquico;Krabby=Água;Kingler=Água;Voltorb=Elétrico;Electrode=Elétrico;Exeggcute=Planta/Psíquico;Exeggutor=Planta/Psíquico;Cubone=Terra;Marowak=Terra;Hitmonlee=Lutador;Hitmonchan=Lutador;Lickitung=Normal;Koffing=Veneno;Weezing=Veneno;Rhyhorn=Terra/Pedra;Rhydon=Terra/Pedra;Chansey=Normal;Tangela=Planta;Kangaskhan=Normal;Horsea=Água;Seadra=Água;Goldeen=Água;Seaking=Água;Staryu=Água;Starmie=Água/Psíquico;Mr. Mime=Psíquico/Fada;Scyther=Inseto/Voador;Jynx=Gelo/Psíquico;Electabuzz=Elétrico;Magmar=Fogo;Pinsir=Inseto;Tauros=Normal;Magikarp=Água;Gyarados=Água/Voador;Lapras=Água/Gelo;Ditto=Normal;Eevee=Normal;Vaporeon=Água;Jolteon=Elétrico;Flareon=Fogo;Porygon=Normal;Omanyte=Pedra/Água;Omastar=Pedra/Água;Kabuto=Pedra/Água;Kabutops=Pedra/Água;Aerodactyl=Pedra/Voador;Snorlax=Normal;Articuno=Gelo/Voador;Zapdos=Elétrico/Voador;Moltres=Fogo/Voador;Dratini=Dragão;Dragonair=Dragão;Dragonite=Dragão/Voador;Mewtwo=Psíquico;Mew=Psíquico`;
 
 /* Comidas agrupadas pela categoria usada como dica. */
 const FOOD_RAW = {
@@ -71,11 +67,6 @@ Região do mundo: Saara, Sibéria, Alasca, Havaí, Caribe, Patagônia, Bálcãs,
 /* ---------- Listas prontas para o jogo ---------- */
 
 const splitWords = text => text.trim().split(/\s+/);
-
-const POKEMON = uniquePlayable(POKEMON_RAW.split(';').map((entry, index) => {
-  const [name, types] = entry.split('=');
-  return { w: name, n: normalizeWord(name), ctx: `Pokédex nº ${index + 1} · 1ª geração · Tipo ${types.replace('/', ' e ')}` };
-}));
 
 const FOOD = uniquePlayable(Object.entries(FOOD_RAW).flatMap(([category, list]) =>
   splitWords(list).map(w => ({ w, n: normalizeWord(w), ctx: `Categoria: ${category}` }))));
