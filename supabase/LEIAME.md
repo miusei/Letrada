@@ -39,7 +39,7 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 
 Proteções automáticas:
 
-- **Filtro:** apelido com palavrão, ofensa ou nome reservado (Letrada, Myusei, admin, moderador, suporte, oficial…) vira na hora um apelido fofo, como "Sr(a) Coelho(a) 4821", e o jogo explica por quê. O filtro entende disfarces como `b0st4` e `m.e.r.d.a`. O número do apelido fofo é sorteado e nunca repete.
+- **Filtro:** apelido com palavrão, ofensa ou nome reservado (em português, inglês e espanhol) (Letrada, Myusei, admin, moderador, suporte, oficial…) vira na hora um apelido fofo, como "Sr(a) Coelho(a) 4821", e o jogo explica por quê. O filtro entende disfarces como `b0st4` e `m.e.r.d.a`. O número do apelido fofo é sorteado e nunca repete.
 - **Denúncias:** cada linha do ranking tem um ⚑. Quando 3 pessoas diferentes denunciam o mesmo apelido, ele vira um apelido fofo. Uma pessoa sozinha não troca nada, e cada uma pode fazer até 20 denúncias por dia.
 
 No SQL Editor, para você:
