@@ -290,6 +290,9 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 
 /* celulares estreitos com o botão de apoio visível: ícones um pouco menores */
 @media (max-width:380px){.ib{width:38px}.brand{font-size:23px;gap:7px}}
+/* celular: o coração sai do topo (continua nas Configurações e no fim das partidas) para o nome não encostar nos ícones */
+@media (max-width:440px){#bSupport{display:none}header .ib{width:40px}}
+@media (max-width:340px){header .ib{width:34px}.brand,:root .brand{font-size:21px!important;gap:6px!important}.brand .logo{width:24px!important;height:24px!important}}
 
 /* Links nos créditos (licenças) */
 .foot a, .note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

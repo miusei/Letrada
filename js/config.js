@@ -18,8 +18,8 @@ const DONATION = {
      name: nome de quem recebe, como está no banco (até 25 letras, sem acento é mais seguro)
      city: cidade de quem recebe (até 15 letras) */
   pix: {
-    key: '',
-    name: '',
+    key: '61a13232-11bb-4ec7-9d54-1a6831335684',
+    name: 'Letrada',
     city: '',
   },
 
