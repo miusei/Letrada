@@ -68,7 +68,12 @@ function toast(message, duration = 1800) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = message;
-  $('#toasts').append(el);
+  const box = $('#toasts'), board = $('#board');
+  // sobre o tabuleiro (e não em cima das abas de modo)
+  const sheetOpen = document.getElementById('ov') && document.getElementById('ov').classList.contains('on');
+  if (sheetOpen) box.style.top = '12px';                       // com janela aberta: no alto, fora dela
+  else if (board && board.offsetParent) box.style.top = Math.max(8, Math.round(board.getBoundingClientRect().top) + 10) + 'px';
+  box.append(el);
   setTimeout(() => el.remove(), duration);
 }
 

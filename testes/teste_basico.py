@@ -65,3 +65,35 @@ def teste_tocar_na_letra_apaga(t):
     pg.wait_for_timeout(150)
     t.igual(pg.evaluate("game.cur.trimEnd()"), "C S", "tocar na 2ª letra apaga só ela")
     t.igual(pg.evaluate("cursorIndex()"), 1, "a casa tocada fica selecionada")
+
+
+def teste_trocar_de_modo_nao_perde_a_partida(t):
+    pg = t.pagina()
+    t.palpitar(pg, t.outra_palavra(pg))
+    resposta = t.resposta(pg)
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("game.mode"), "dupla", "foi para a Dupla")
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("game.g.length"), 1, "o palpite do Clássico voltou")
+    t.igual(t.resposta(pg), resposta, "mesma palavra")
+    t.confere("partida retomada" in pg.inner_text("#toasts"), "avisa que retomou")
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(300)
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.g.length"), 1, "de novo, depois de ir e voltar")
+
+
+def teste_dica_do_tema_so_nos_temas(t):
+    pg = t.pagina()
+    t.confere(pg.is_hidden("#hCtx"), "no Clássico a dica do tema some")
+    pg.evaluate("setMode('food')")
+    pg.wait_for_timeout(400)
+    t.confere(pg.is_visible("#hCtx"), "nos temas aparece")
+
+
+def teste_custo_da_dica_em_tela_baixa(t):
+    pg = t.pagina(t.contexto(largura=360, altura=640))
+    t.confere(pg.is_visible("#hLetter .cs") and pg.inner_text("#hLetter .cs") == "−1", "mostra −1 em tela baixa")

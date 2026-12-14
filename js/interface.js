@@ -14,7 +14,7 @@
    ===================================================================== */
 
 const ICONS = {
-  themes: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  themes: '<path d="M3 4v7.2a1 1 0 0 0 .3.7l9.4 9.4a1 1 0 0 0 1.4 0l6.6-6.6a1 1 0 0 0 0-1.4L11.3 3.9a1 1 0 0 0-.7-.3H3.4A.4.4 0 0 0 3 4z"/><circle cx="7.5" cy="8" r="1.5"/>',
   coop: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.8-3.6 3.2-5.5 6-5.5s5.2 1.9 6 5.5M15 14.6c2.6-.3 4.9 1.3 5.6 4.4"/>',
   versus: '<path d="M4 4l7 7M4 4h4M4 4v4M20 4l-9.5 9.5M20 4h-4M20 4v4M7.5 14.5l2 2M5 17l2-2 2 2-2 2zM16.5 14.5l-2 2M19 17l-2-2-2 2 2 2z"/>',
   device: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
@@ -291,11 +291,17 @@ function renderHints() {
   if (next) { $('#hints').style.display = ''; $('#hints').title = ''; updateCountdowns(); return; }
 
   const blocked = hintBlockReason();
-  const cost = game.vs && game.vs.cfg.fmt === 'points' ? '−2 pontos' : '−1 tentativa';
+  const points = game.vs && game.vs.cfg.fmt === 'points';
+  const cost = points ? '−2 pontos' : '−1 tentativa', shortCost = points ? '−2' : '−1';
   $('#hLetter').disabled = !!blocked;
   $('#hElim').disabled = !!blocked;
-  $('#hCtx').disabled = !!blocked || !game.ans.ctx || game.ctx;
-  document.querySelectorAll('#hints small').forEach(s => { s.textContent = cost; });
+  $('#hCtx').disabled = !!blocked || game.ctx;
+  $('#hCtx').hidden = !game.ans.ctx;                       // só nos temas, que têm dica de tema
+  $('#hints').classList.toggle('two', !game.ans.ctx);
+  document.querySelectorAll('#hints small').forEach(s => {
+    s.querySelector('.cl').textContent = cost;
+    s.querySelector('.cs').textContent = shortCost;
+  });
   $('#hints').style.display = game.vs || game.maxH ? '' : 'none';
   $('#hints').title = blocked;
 }
@@ -304,7 +310,7 @@ function renderHints() {
 const KEYBOARD_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', '>ZXCVBNM<'];
 
 /** Cores da tecla em cada tabuleiro ainda aberto (várias palavras): um gradiente dividido. */
-const STATE_COLOR = { c: 'var(--ok)', p: 'var(--mid)', a: 'var(--no)', '': 'var(--key)' };
+const STATE_COLOR = { c: 'var(--ok)', p: 'var(--mid)', a: 'var(--kno)', '': 'var(--key)' };
 function multiKeyStyle(parts) {
   const n = parts.length;
   if (n === 2) return `background:linear-gradient(90deg,${STATE_COLOR[parts[0]]} 50%,${STATE_COLOR[parts[1]]} 50%)`;

@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14 3',
+    titulo: 'Ajustes',
+    itens: [
+      'Trocar de modo no meio de uma partida não perde mais o jogo: ao voltar, ela continua de onde parou.',
+      'Letras mais fáceis de ler nas peças amarelas, e teclado mais claro no modo escuro.',
+      'Avisos aparecem sobre o tabuleiro, e a casa selecionada continua visível com a linha cheia.',
+    ],
+  },
+  {
     data: '2026-12-14 2',
     titulo: 'Configurações mais organizadas',
     itens: [

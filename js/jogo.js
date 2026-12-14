@@ -963,9 +963,44 @@ function setMode(modeId) {
   if (target.lock) return toast(modeId === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
   if (modeId === 'daily' && !dailyAvailable()) return toast('A Palavra do dia precisa de internet. Verifique a conexão e tente de novo');
   if (isOnline()) leaveOnline();
+  pauseCurrentGame();
   mode = modeId;
   store.set('mode', modeId);
+  const paused = takePausedGame(modeId);
+  if (paused) {
+    game = { ...paused, anim: -1, used: -1 };
+    afterStateChange();
+    toast(`${modeName(modeId)}: partida retomada`);
+    return;
+  }
   game = null;
   newGame(modeId);
   if (modeId !== 'classic') toast(`Modo ${modeName(modeId)}`);
+}
+
+/* Partidas pausadas: ao trocar de modo no meio de uma partida solo, ela fica
+   guardada e volta quando o jogador escolhe aquele modo de novo (a Palavra do
+   dia já tem o seu próprio lugar salvo). */
+const PAUSE_DAYS = 7;
+
+function pauseCurrentGame() {
+  if (!game || game.over || game.mode === 'daily' || !isSoloMode(game.mode) || !game.g || !game.g.length) return;
+  const paused = store.get('paused', {});
+  paused[game.mode] = { ...game, pausedAt: Date.now() };
+  store.set('paused', paused);
+}
+
+/** Devolve (e tira da lista) a partida pausada daquele modo, se ainda servir. */
+function takePausedGame(modeId) {
+  const paused = store.get('paused', {});
+  const saved = paused[modeId];
+  if (!saved) return null;
+  delete paused[modeId];
+  store.set('paused', paused);
+  const fresh = Date.now() - (saved.pausedAt || 0) < PAUSE_DAYS * 864e5;
+  const usable = saved.ans && !saved.over && WORD_SOURCES[saved.src] && 'tm' in saved && !saved.coop;
+  if (!fresh || !usable) return null;
+  if (lengthPref[modeId] !== 'auto' && saved.L !== lengthPref[modeId]) return null;   // o jogador mudou o tamanho da palavra nesse meio-tempo
+  delete saved.pausedAt;
+  return saved;
 }
