@@ -1431,6 +1431,8 @@ begin
   if not exists (select 1 from privado.jogadores j where j.id = admin_dar_insignia.jogador) then
     return jsonb_build_object('erro', 'jogador_nao_existe');
   end if;
+  -- quem é da equipe (inclusive a própria pessoa) só recebe ou perde insígnia pelas mãos do dono
+  if privado.e_equipe(admin_dar_insignia.jogador) and not privado.sou_admin() then return jsonb_build_object('erro', 'equipe'); end if;
   if dar then
     insert into privado.jogador_insignias (jogador, insignia) values (admin_dar_insignia.jogador, admin_dar_insignia.insignia)
       on conflict do nothing;
@@ -1443,7 +1445,6 @@ begin
     end if;
   else
     if not privado.motivo_ok(motivo) then return jsonb_build_object('erro', 'motivo'); end if;
-    if privado.e_equipe(admin_dar_insignia.jogador) and not privado.sou_admin() then return jsonb_build_object('erro', 'equipe'); end if;
     delete from privado.jogador_insignias ji where ji.jogador = admin_dar_insignia.jogador and ji.insignia = admin_dar_insignia.insignia;
     if not found then return jsonb_build_object('erro', 'nao_tinha'); end if;
     perform privado.registrar(admin_dar_insignia.jogador, 'tirar_insignia', v_nome, motivo,

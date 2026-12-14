@@ -228,6 +228,7 @@
       if (!pode('insignias')) return { erro: 'sem_permissao' };
       const i = insig(insignia), p = byIdP(jogador);
       if (!i || st.cargos.some(c => c.insignia === insignia)) return { erro: 'insignia_invalida' };
+      if (isStaff(p) && !isOwner()) return { erro: 'equipe' };
       if (dar) {
         if (!(p.ins || []).includes(insignia)) reward(p, `Você ganhou a insígnia ${i.icone} ${i.nome}!`);
         p.ins = [...new Set([...(p.ins || []), insignia])]; logAction(jogador, 'dar_insignia', i.nome, motivo);

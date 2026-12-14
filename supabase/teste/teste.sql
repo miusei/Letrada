@@ -205,6 +205,7 @@ select set_config('t.c2', (select codigo from privado.jogadores j join auth.user
 select set_config('t.c3', (select codigo from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a3'), false);
 select set_config('t.j1', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a1'), false);
 select set_config('t.j3', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a3'), false);
+select set_config('t.j2', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a2'), false);
 select set_config('t.mod', (select id::text from privado.cargos where nome = 'Moderador'), false);
 select set_config('t.imod', (select id::text from privado.insignias where nome = 'Moderador'), false);
 select set_config('t.dono', (select id::text from privado.cargos where dono), false);
@@ -239,6 +240,7 @@ select pg_temp.ok((public.admin_jogadores() ->> 'total')::int >= 3, 'lista de jo
 select pg_temp.ok(jsonb_array_length(public.admin_jogadores(current_setting('t.c3')) -> 'jogadores') = 1, 'busca na lista pelo ID');
 select pg_temp.ok((public.admin_jogadores(null, true) ->> 'total')::int = (select count(*) from jsonb_array_elements(public.admin_moderacao() -> 'bloqueados')), 'só bloqueados');
 select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.imod')::int, true) ->> 'erro' = 'insignia_invalida', 'insígnia de cargo não se dá');
+select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j2')::int, current_setting('t.ins')::int, true) ->> 'erro' = 'equipe', 'moderador não dá insígnia a si mesmo');
 select pg_temp.ok(public.escolher_selos(array[current_setting('t.ins')::int]) ->> 'erro' = 'nao_e_sua', 'não escolhe insígnia que não tem');
 select pg_temp.ok(public.escolher_selos('{}') ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' = 'null', 'ocultar a insígnia');
 select pg_temp.ok(public.escolher_selos(null) ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' ->> 'n' = 'Moderador', 'volta para a automática');

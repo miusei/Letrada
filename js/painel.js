@@ -4,6 +4,8 @@ const URLS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
   'https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
 ];
+// o painel nunca abre dentro de outro site (evita clique enganado por cima de uma página falsa)
+if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('painel dentro de outra página'); }
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (a, b) => (b ? Math.round(100 * a / b) + '%' : '—');
