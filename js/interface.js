@@ -101,7 +101,7 @@ function renderBar() {
   else renderLengthOrTurn();
   const source = WORD_SOURCES[game.src];
   const showsLength = !game.vs && !game.coop && game.mode !== 'daily';   // o seletor já diz o tamanho
-  $('#info').textContent = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `${game.L} letras · `) + `${game.rows} tentativas`
+  $('#info').textContent = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `${game.L} letras · `) + attemptsText(availableRows())   // diminui quando uma dica gasta uma tentativa
     + (game.custom ? ' · Personalizado' : '')
     + (game.coop ? ' · ' + source.name : '')
     + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
@@ -266,7 +266,7 @@ function announceNewRows() {
   });
   const ending = game.over
     ? '. ' + (game.won ? 'Acertou!' : boards > 1 ? `As respostas eram ${answerDisplay()}` : `A palavra era ${answerDisplay()}`)
-    : `. Restam ${availableRows() - game.g.length} tentativas.`;
+    : `. ${availableRows() - game.g.length === 1 ? 'Resta 1 tentativa' : `Restam ${availableRows() - game.g.length} tentativas`}.`;
   $('#sr').textContent = rows.join('. ') + ending;
   announcedRows = game.g.length;
 }
@@ -298,7 +298,8 @@ function renderHints() {
   $('#hCtx').disabled = !!blocked || game.ctx;
   $('#hCtx').hidden = !game.ans.ctx;                       // só nos temas, que têm dica de tema
   $('#hints').classList.toggle('two', !game.ans.ctx);
-  document.querySelectorAll('#hints small').forEach(s => {
+  // só as três dicas (o botão de próximo passo também tem um <small>)
+  document.querySelectorAll('#hLetter small, #hElim small, #hCtx small').forEach(s => {
     s.querySelector('.cl').textContent = cost;
     s.querySelector('.cs').textContent = shortCost;
   });
@@ -604,7 +605,7 @@ function showHelp() {
 function statsHtml(modeId, highlightRow) {
   const s = store.get('stats', {})[modeId] || emptyStats();
   const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
-  const maxRow = Math.max(...Object.keys(s.dist).map(Number), 6), top = Math.max(1, ...Object.values(s.dist));
+  const maxRow = Math.max(...Object.keys(s.dist).map(Number), modeRows(modeId)), top = Math.max(1, ...Object.values(s.dist));
   let bars = '';
   for (let i = 1; i <= maxRow; i++) {
     const count = s.dist[i] || 0;
@@ -613,6 +614,15 @@ function statsHtml(modeId, highlightRow) {
   return `<div class="stats"><div><b>${s.played}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
     + `<div><b>${s.streak}</b><span>Sequência</span></div><div><b>${s.best}</b><span>Melhor</span></div></div>`
     + `<h3>Acertos por tentativa</h3><div class="dist">${bars}</div>`;
+}
+
+const attemptsText = n => (n === 1 ? '1 tentativa' : `${n} tentativas`);
+
+/** Tentativas normais de um modo (para o gráfico ir até o fim: a Dupla tem 7, a Quadra 9). */
+function modeRows(modeId) {
+  if (modeId === 'daily') return DAILY.attempts;
+  const len = Number(lengthPref[modeId]) || 5;
+  return (ATTEMPTS_BY_LENGTH[len] || 6) + (EXTRA_ROWS[modeWords(modeId)] || 0);
 }
 
 /** Grupos de modos no seletor das estatísticas. */

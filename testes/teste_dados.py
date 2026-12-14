@@ -63,3 +63,12 @@ def teste_versao_igual_no_versao_json_e_no_sw(t):
     t.confere(re.fullmatch(r"\d+\.\d+\.\d+", versao), f"versão fora do formato 1.2.3: {versao!r}")
     sw = re.search(r"VERSAO = 'letrada-([^']+)'", ler("sw.js")).group(1)
     t.igual(sw, versao, "a versão do sw.js precisa ser a mesma do versao.json")
+
+
+def teste_sem_nomes_de_pessoas_nas_respostas(t):
+    import json, os
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    respostas = {w.rstrip("*") for w in json.load(open(os.path.join(raiz, "palavras.json"), encoding="utf-8"))["respostas"].split()}
+    nomes = {"nando", "caio", "paulo", "josé", "tiago", "lúcia", "chico", "maria", "pedro", "lucas"}
+    t.igual(sorted(respostas & nomes), [], "nomes de pessoas não podem ser resposta")
+    t.confere({"clara", "glória", "lima", "pele", "violeta"} <= respostas, "palavras comuns que também são nomes continuam")

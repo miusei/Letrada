@@ -118,3 +118,46 @@ def teste_custo_da_dica_em_tela_baixa(t):
         a, b = sorted([lum(frente), lum(fundo)])
         razao = (b + 0.05) / (a + 0.05)
         t.confere(razao >= 4.5, f"contraste do −1 no tema {tema}: {razao:.1f}")
+
+
+def teste_letras_digitadas_voltam_ao_trocar_de_modo(t):
+    pg = t.pagina()
+    pg.keyboard.type("CAS")
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(300)
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.cur"), "CAS", "as letras ainda não enviadas continuam lá")
+
+
+def teste_dica_diminui_as_tentativas_e_leitor_no_singular(t):
+    pg = t.pagina()
+    t.confere("6 tentativas" in pg.inner_text("#info"), "começa com 6")
+    pg.click("#hLetter")
+    pg.wait_for_timeout(500)
+    t.confere("5 tentativas" in pg.inner_text("#info"), f"depois da dica: {pg.inner_text('#info')!r}")
+    for _ in range(4):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=2200)
+    t.confere("Resta 1 tentativa." in pg.inner_text("#sr"), f"leitor de tela no singular: {pg.inner_text('#sr')[-60:]!r}")
+
+
+def teste_grafico_da_dupla_vai_ate_7(t):
+    pg = t.pagina()
+    html = pg.evaluate("statsHtml('dupla')")
+    t.confere("<span>7</span>" in html and "<span>8</span>" not in html, "Dupla: barras de 1 a 7")
+    t.confere("<span>9</span>" in pg.evaluate("statsHtml('quadra')"), "Quadra: até 9")
+
+
+def teste_teclado_limpo_ao_sair_da_palavra_do_dia(t):
+    pg = t.pagina(data="2026-12-09T10:00:00-03:00")
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.outra_palavra(pg))
+    t.palpitar(pg, t.resposta(pg), esperar=3500)
+    pg.click("#md [data-exit]")                    # "Jogar mais no Clássico"
+    pg.wait_for_timeout(500)
+    t.igual(pg.evaluate("game.mode"), "classic", "foi para o Clássico")
+    t.igual(pg.evaluate("document.querySelectorAll('#kb .k.c, #kb .k.p, #kb .k.a').length"), 0, "teclado sem as cores da Palavra do dia")
+    pg.evaluate("setMode('food')")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("document.querySelectorAll('#kb .k.c, #kb .k.p, #kb .k.a').length"), 0, "nem nos temas")

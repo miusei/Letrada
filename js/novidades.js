@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14 4',
+    titulo: 'Correções',
+    itens: [
+      'Mais nomes de pessoas saíram das respostas do Clássico.',
+      'O número de tentativas diminui quando uma dica gasta uma, e o gráfico da Dupla e da Quadra vai até a última tentativa.',
+      'Letras digitadas e ainda não enviadas continuam lá quando você troca de modo e volta.',
+      'Corrigido o teclado que ficava com as cores da partida anterior.',
+    ],
+  },
+  {
     data: '2026-12-14 3',
     titulo: 'Ajustes',
     itens: [

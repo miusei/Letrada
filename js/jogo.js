@@ -984,7 +984,9 @@ function setMode(modeId) {
 const PAUSE_DAYS = 7;
 
 function pauseCurrentGame() {
-  if (!game || game.over || game.mode === 'daily' || !isSoloMode(game.mode) || !game.g || !game.g.length) return;
+  if (!game || game.over || game.mode === 'daily' || !isSoloMode(game.mode) || !game.g) return;
+  const started = game.g.length || game.hints || (game.cur && game.cur.trim());   // palpite, dica ou letras digitadas
+  if (!started) return;
   const paused = store.get('paused', {});
   paused[game.mode] = { ...game, pausedAt: Date.now() };
   store.set('paused', paused);
