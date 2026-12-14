@@ -1,5 +1,5 @@
-/* Painel do Letrada: só para contas em privado.admins (veja supabase/LEIAME.md).
-   Mostra números da contagem anônima de visitas e das partidas da Palavra do dia. */
+/* Painel do Letrada: para o dono (privado.admins) e a equipe (cargos com permissões).
+   Cada aba aparece só para quem pode usá-la (veja supabase/LEIAME.md). */
 const URLS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
   'https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
@@ -33,24 +33,45 @@ function pedirLogin() {
   $('#entrar').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
 }
 
-let aba = 'numeros';
+let aba = null;
+let acesso = null;           // { dono, permissoes: [...] } de meu_acesso
+const pode = p => !!acesso && (acesso.dono || acesso.permissoes.includes(p));
+/* Abas e quem vê cada uma. */
+const ABAS = {
+  numeros: () => pode('numeros'),
+  moderacao: () => pode('apelidos') || pode('insignias'),
+  mensagens: () => pode('mensagens'),
+  equipe: () => acesso && acesso.dono,
+};
 
 async function atualizar() {
   if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
-  if (aba === 'moderacao') return carregarModeracao();
-  if (aba === 'mensagens') return carregarMensagens();
-  const { data, error } = await sb.rpc('painel', { dias: +$('#dias').value });
-  if (error) return mostrar(`<div class="msg">Erro ao carregar: ${esc(error.message)}</div>`);
-  if (data.erro) {
-    $('#acoes').hidden = true;
-    $('#abas').hidden = true;
-    return mostrar(`<div class="msg"><p><b>Esta conta não é administradora.</b></p>
-      <p class="note">Para liberar, rode no SQL Editor do Supabase (trocando pelo seu e-mail):</p>
-      <p><code>insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gmail.com';</code></p>
-      <button class="btn" id="sair2">Sair</button></div>`), ($('#sair2').onclick = () => sb.auth.signOut());
+  if (!acesso) {
+    const { data, error } = await sb.rpc('meu_acesso');
+    if (error) return mostrar(`<div class="msg">Erro ao carregar: ${esc(error.message)}</div>`);
+    acesso = data;
+    if (!acesso.dono && !acesso.permissoes.length) {
+      acesso = null;
+      $('#acoes').hidden = true;
+      $('#abas').hidden = true;
+      return mostrar(`<div class="msg"><p><b>Esta conta não faz parte da equipe.</b></p>
+        <p class="note">O dono libera pela aba Equipe. Para virar dono, rode no SQL Editor do Supabase (trocando pelo seu e-mail):</p>
+        <p><code>insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gmail.com';</code></p>
+        <button class="btn" id="sair2">Sair</button></div>`), ($('#sair2').onclick = () => sb.auth.signOut());
+    }
+    document.querySelectorAll('#abas [data-aba]').forEach(b => { b.hidden = !ABAS[b.dataset.aba](); });
+    $('#backup').hidden = !acesso.dono;
+    if (!aba || !ABAS[aba]()) aba = Object.keys(ABAS).find(a => ABAS[a]());
+    document.querySelectorAll('#abas button').forEach(x => x.setAttribute('aria-pressed', x.dataset.aba === aba));
   }
   $('#acoes').hidden = false;
   $('#abas').hidden = false;
+  $('#dias').hidden = aba !== 'numeros';
+  if (aba === 'moderacao') return carregarModeracao();
+  if (aba === 'mensagens') return carregarMensagens();
+  if (aba === 'equipe') return carregarEquipe();
+  const { data, error } = await sb.rpc('painel', { dias: +$('#dias').value });
+  if (error || !data || data.erro) return mostrar(`<div class="msg">Erro ao carregar${error ? ': ' + esc(error.message) : ''}.</div>`);
   marcarNovas(data.mensagens_novas);
   desenhar(data);
 }
@@ -93,7 +114,30 @@ function desenhar(p) {
 const MOTIVOS = { filtro: 'filtro automático', denuncias: '3 denúncias', 'termo novo': 'termo proibido depois' };
 const quando = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+const ACOES = {
+  renomear: 'trocou o apelido', proibir: 'trocou e proibiu o termo', bloquear: 'trocou e bloqueou', desbloquear: 'desbloqueou',
+  ignorar: 'ignorou as denúncias', liberar_troca: 'liberou a troca de apelido', proibir_termo: 'proibiu o termo', liberar_termo: 'tirou o termo da lista',
+  dar_insignia: 'deu a insígnia', tirar_insignia: 'tirou a insígnia', dar_cargo: 'deu o cargo', tirar_cargo: 'tirou da equipe',
+  cargo_criar: 'criou o cargo', cargo_editar: 'editou o cargo', cargo_apagar: 'apagou o cargo', criar_insignia: 'criou a insígnia', apagar_insignia: 'apagou a insígnia',
+};
+const PENALIDADES = ['renomear', 'proibir', 'bloquear'];
+const campoMotivo = () => '<input type="text" maxlength="300" data-motivo placeholder="Motivo (obrigatório para trocar, bloquear e proibir; a pessoa vê)" aria-label="Motivo">';
+
+/** Tabela do histórico da equipe. */
+function historicoHtml(lista, comAlvo) {
+  if (!lista || !lista.length) return '<p class="note">Nada ainda.</p>';
+  return `<div class="scroll"><table class="log"><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th>${comAlvo ? '<th>Em quem</th>' : ''}<th>Motivo</th></tr></thead><tbody>
+    ${lista.map(h => `<tr><td>${quando(h.quando)}</td><td>${esc(h.autor || '—')}</td><td>${esc(ACOES[h.acao] || h.acao)}${h.detalhe ? ` <small>${esc(h.detalhe)}</small>` : ''}</td>
+      ${comAlvo ? `<td>${h.alvo ? esc(h.alvo) + (h.codigo ? ` <small>#${esc(h.codigo)}</small>` : '') : '—'}</td>` : ''}<td>${esc(h.motivo || '—')}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+const buscaHtml = `<h2>Buscar jogador pelo ID</h2>
+    <div class="row" id="busca"><input type="text" placeholder="#7K3Q9P" aria-label="ID do jogador" autocomplete="off"><button class="btn sm" data-buscar>Buscar</button></div>
+    <div id="achado"></div>`;
+
 async function carregarModeracao() {
+  if (!pode('apelidos')) return mostrar(buscaHtml);          // só insígnias: a busca basta
   const { data, error } = await sb.rpc('admin_moderacao');
   if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar a moderação${error ? ': ' + esc(error.message) : ''}.</div>`);
   const den = data.denuncias.map(d => `
@@ -111,35 +155,50 @@ async function carregarModeracao() {
         <label class="chk"><input type="checkbox" data-inteira> só palavra inteira</label>
         <button class="btn sm danger" data-acao="proibir">Trocar e proibir este termo</button>
       </div>
+      <div class="row">${campoMotivo()}</div>
     </div>`).join('') || '<p class="note">Nenhuma denúncia pendente. 🎉</p>';
   const log = data.recentes.map(m => `<tr><td>${quando(m.criado)}</td><td>${esc(m.tentou)}</td><td>${esc(m.ficou)}</td><td>${esc(MOTIVOS[m.motivo] || m.motivo)}</td></tr>`).join('');
   const bloq = data.bloqueados.map(b => `<span>nº ${b.jogador} · ${esc(b.nome || '')} <button data-desbloquear="${b.jogador}" title="Desbloquear">desbloquear</button></span>`).join('');
   const termos = data.termos.map(t => `<span>${esc(t.termo)}${t.inteira ? ' <small>(inteira)</small>' : ''} <button data-remover="${esc(t.termo)}" title="Tirar da lista">×</button></span>`).join('');
   mostrar(`
-    <h2>Buscar jogador pelo ID</h2>
-    <div class="row" id="busca"><input type="text" placeholder="#7K3Q9P" aria-label="ID do jogador" autocomplete="off"><button class="btn sm" data-buscar>Buscar</button></div>
-    <div id="achado"></div>
+    ${buscaHtml}
     <h2>Denúncias</h2>
     <p class="note">"Proibir" coloca o termo na lista: ninguém mais consegue usar, e quem já usa vira apelido fofo. Dá para encurtar o termo (por exemplo, só a parte ofensiva do apelido).</p>
     ${den}
     <h2>Proibir um termo</h2>
-    <div class="row" id="novoTermo"><input type="text" placeholder="termo" aria-label="Termo"><label class="chk"><input type="checkbox"> só palavra inteira</label><button class="btn sm danger" data-proibir-termo>Proibir</button></div>
+    <div class="row" id="novoTermo"><input type="text" placeholder="termo" aria-label="Termo"><label class="chk"><input type="checkbox"> só palavra inteira</label>
+      <input type="text" maxlength="300" data-motivo placeholder="Motivo (obrigatório)" aria-label="Motivo"><button class="btn sm danger" data-proibir-termo>Proibir</button></div>
     ${bloq ? `<h2>Jogadores bloqueados</h2><div class="termos">${bloq}</div>` : ''}
-    <h2>O que mudou recentemente</h2>
+    <h2>O que a equipe fez</h2>
+    ${historicoHtml(data.historico, true)}
+    <h2>Apelidos trocados recentemente</h2>
     ${log ? `<div class="scroll"><table class="log"><thead><tr><th>Quando</th><th>Era</th><th>Ficou</th><th>Por quê</th></tr></thead><tbody>${log}</tbody></table></div>` : '<p class="note">Nada ainda.</p>'}
     <h2>Termos proibidos (${data.termos.length})</h2>
     <details><summary class="note">Ver a lista</summary><div class="termos">${termos}</div></details>`);
 }
 
+let todasInsignias = null;   // lista para dar insígnias (carregada uma vez)
+
 async function buscarJogador() {
   const { data: r } = await sb.rpc('admin_buscar', { codigo: $('#busca input').value });
   const box = $('#achado');
   if (!r || r.erro) { box.innerHTML = `<p class="note">${r && r.erro === 'nao_encontrado' ? 'Nenhum jogador com esse ID.' : 'Não deu para buscar.'}</p>`; return; }
+  if (pode('insignias') && !todasInsignias) ({ data: todasInsignias } = await sb.rpc('admin_insignias'));
+  const protegido = r.equipe && !acesso.dono;          // só o dono mexe em quem é da equipe
+  const daveis = (todasInsignias || []).filter(i => !i.de_cargo && !(r.insignias || []).some(x => x.id === i.id));
+  const insignias = pode('insignias') ? `
+      <div class="row">Insígnias: ${(r.insignias || []).map(i => `<span class="tag" style="--sc:${esc(i.c)}">${esc(i.i)} ${esc(i.n)}
+          ${protegido ? '' : `<button data-tirar-ins="${i.id}" title="Tirar (pede motivo)">×</button>`}</span>`).join('') || '<span class="note">nenhuma</span>'}
+        ${daveis.length ? `<select data-ins aria-label="Insígnia">${daveis.map(i => `<option value="${i.id}">${esc(i.i)} ${esc(i.n)}</option>`).join('')}</select>
+          <button class="btn sm" data-dar-ins>Dar insígnia</button>` : ''}</div>` : '';
+  const apelido = pode('apelidos') && !protegido;
   box.innerHTML = `<div class="den" data-j="${r.jogador}">
-      <h3>${esc(r.nome || '(sem apelido)')} <small class="note">#${esc(r.codigo)}</small></h3>
+      <h3>${esc(r.nome || '(sem apelido)')} <small class="note">#${esc(r.codigo)}</small>${r.cargo ? ` <span class="tag">${esc(r.cargo)}</span>` : ''}</h3>
       <div class="note">conta desde ${quando(r.criado)} · ${r.jogos} partidas do dia · ${r.vitorias} vitórias · sequência ${r.sequencia}
         · ${r.denuncias} ${r.denuncias === 1 ? 'denúncia' : 'denúncias'}${r.bloqueado ? ' · <b>bloqueado</b>' : ''}</div>
-      <div class="row">
+      ${protegido ? '<p class="note">É da equipe: só o dono pode penalizar.</p>' : ''}
+      ${insignias}
+      ${apelido ? `<div class="row">
         <button class="btn sm" data-acao="renomear">Trocar apelido</button>
         ${r.troca_em ? `<button class="btn sm" data-acao="liberar_troca" title="Pode trocar em ${quando(r.troca_em)}">Liberar troca de apelido agora</button>` : ''}
         ${r.bloqueado ? '<button class="btn sm" data-acao="desbloquear">Desbloquear</button>' : '<button class="btn sm danger" data-acao="bloquear">Trocar e bloquear jogador</button>'}
@@ -148,33 +207,147 @@ async function buscarJogador() {
         <input type="text" value="${esc(r.nome || '')}" aria-label="Termo a proibir" data-termo>
         <label class="chk"><input type="checkbox" data-inteira> só palavra inteira</label>
         <button class="btn sm danger" data-acao="proibir">Trocar e proibir este termo</button>
-      </div></div>`;
+      </div>` : ''}
+      ${apelido || pode('insignias') ? `<div class="row">${campoMotivo()}</div>` : ''}
+      <h3>Histórico</h3>${historicoHtml(r.historico, false)}</div>`;
+}
+
+const ERROS = {
+  motivo: 'Escreva o motivo (pelo menos 3 letras). Nas penalidades ele é obrigatório e a pessoa vê.',
+  termo_curto: 'O termo precisa ter pelo menos 2 letras.',
+  equipe: 'Essa pessoa é da equipe: só o dono pode fazer isso.',
+  sem_permissao: 'Seu cargo não permite isso.',
+  nome_em_uso: 'Já existe um com esse nome.',
+  cargo_do_dono: 'O cargo do dono não pode ser apagado.',
+  de_cargo: 'Essa insígnia é de um cargo. Troque a insígnia do cargo antes.',
+  dados: 'Confira o nome (2 a 24 letras), o emoji e a cor.',
+  nao_encontrado: 'Nenhum jogador com esse ID.',
+};
+const avisarErro = r => alert(ERROS[r && r.erro] || 'Não deu certo. Tente de novo.');
+/* Pede o motivo numa caixinha (para ações fora do cartão). Vazio = cancelou, se for obrigatório. */
+function pedirMotivo(texto, obrigatorio) {
+  const m = prompt(texto + (obrigatorio ? ' (obrigatório; a pessoa vê)' : ' (opcional)'));
+  if (m === null) return null;
+  if (obrigatorio && m.trim().length < 3) { alert(ERROS.motivo); return null; }
+  return m.trim();
 }
 
 async function moderar(evento) {
   const alvo = evento.target.closest('button');
   if (!alvo) return;
   if ('buscar' in alvo.dataset) return buscarJogador();
-  let r;
+  const card = alvo.closest('[data-j]');
+  const motivoDoCartao = () => ((card && card.querySelector('[data-motivo]')) || {}).value || '';
+  let r, recarregarBusca = false;
   if (alvo.dataset.acao) {
-    const card = alvo.closest('[data-j]'), jogador = +card.dataset.j, acao = alvo.dataset.acao;
-    const termo = card.querySelector('[data-termo]').value, inteira = card.querySelector('[data-inteira]').checked;
+    const jogador = +card.dataset.j, acao = alvo.dataset.acao, motivo = motivoDoCartao().trim();
+    if (PENALIDADES.includes(acao) && motivo.length < 3) return alert(ERROS.motivo);
+    const campoTermo = card.querySelector('[data-termo]');
+    const termo = campoTermo ? campoTermo.value : null, inteira = !!(card.querySelector('[data-inteira]') || {}).checked;
     if (acao === 'bloquear' && !confirm('Trocar o apelido e impedir este jogador de escolher outro?')) return;
     alvo.disabled = true;
-    ({ data: r } = await sb.rpc('admin_acao', { jogador, acao, termo, inteira }));
+    ({ data: r } = await sb.rpc('admin_acao', { jogador, acao, termo, inteira, motivo: motivo || null }));
+    recarregarBusca = !!card.closest('#achado');
+  } else if ('darIns' in alvo.dataset) {
+    ({ data: r } = await sb.rpc('admin_dar_insignia', { jogador: +card.dataset.j, insignia: +card.querySelector('[data-ins]').value, dar: true, motivo: motivoDoCartao().trim() || null }));
+    recarregarBusca = true;
+  } else if (alvo.dataset.tirarIns) {
+    const motivo = motivoDoCartao().trim().length >= 3 ? motivoDoCartao().trim() : pedirMotivo('Por que tirar esta insígnia?', true);
+    if (!motivo) return;
+    ({ data: r } = await sb.rpc('admin_dar_insignia', { jogador: +card.dataset.j, insignia: +alvo.dataset.tirarIns, dar: false, motivo }));
+    recarregarBusca = true;
   } else if ('proibirTermo' in alvo.dataset) {
-    const box = $('#novoTermo');
-    ({ data: r } = await sb.rpc('admin_termo', { termo: box.querySelector('input[type=text]').value, inteira: box.querySelector('input[type=checkbox]').checked }));
+    const box = $('#novoTermo'), motivo = box.querySelector('[data-motivo]').value.trim();
+    if (motivo.length < 3) return alert(ERROS.motivo);
+    ({ data: r } = await sb.rpc('admin_termo', { termo: box.querySelector('input[type=text]').value, inteira: box.querySelector('input[type=checkbox]').checked, motivo }));
   } else if (alvo.dataset.remover) {
-    if (!confirm(`Tirar "${alvo.dataset.remover}" da lista de termos proibidos?`)) return;
-    ({ data: r } = await sb.rpc('admin_termo', { termo: alvo.dataset.remover, remover: true }));
+    const motivo = pedirMotivo(`Tirar "${alvo.dataset.remover}" da lista de termos proibidos? Motivo`, false);
+    if (motivo === null) return;
+    ({ data: r } = await sb.rpc('admin_termo', { termo: alvo.dataset.remover, remover: true, motivo: motivo || null }));
   } else if (alvo.dataset.desbloquear) {
     ({ data: r } = await sb.rpc('admin_acao', { jogador: +alvo.dataset.desbloquear, acao: 'desbloquear' }));
   } else return;
-  if (!r || r.erro) return alert(r && r.erro === 'termo_curto' ? 'O termo precisa ter pelo menos 2 letras.' : 'Não deu certo. Tente de novo.');
+  if (!r || r.erro) { alvo.disabled = false; return avisarErro(r); }
   if (alvo.dataset.acao === 'liberar_troca') alert('Pronto: essa pessoa já pode trocar o apelido.');
   if (r.outros_trocados) alert(`Pronto. Mais ${r.outros_trocados} ${r.outros_trocados === 1 ? 'apelido usava' : 'apelidos usavam'} esse termo e ${r.outros_trocados === 1 ? 'foi trocado' : 'foram trocados'}.`);
+  if (recarregarBusca) return buscarJogador();
   carregarModeracao();
+}
+
+/* ---------- equipe: cargos, membros e insígnias (só o dono) ---------- */
+
+const PERMISSOES = [['apelidos', 'Apelidos e denúncias'], ['insignias', 'Dar e tirar insígnias'], ['mensagens', 'Sugestões e erros'], ['numeros', 'Números de uso']];
+
+async function carregarEquipe() {
+  const { data, error } = await sb.rpc('admin_equipe');
+  if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar a equipe${error ? ': ' + esc(error.message) : ''}.</div>`);
+  const opcoesIns = atual => '<option value="">sem insígnia</option>' + data.insignias.map(i =>
+    `<option value="${i.id}"${i.id === atual ? ' selected' : ''}>${esc(i.icone)} ${esc(i.nome)}</option>`).join('');
+  const cargo = c => `<div class="den" data-cargo="${c.id}">
+      <div class="row"><input type="text" value="${esc(c.nome)}" maxlength="24" data-cnome aria-label="Nome do cargo">
+        <select data-cins aria-label="Insígnia do cargo">${opcoesIns(c.insignia)}</select>
+        <span class="note">${c.dono ? 'você · pode tudo' : `${c.membros} ${c.membros === 1 ? 'pessoa' : 'pessoas'}`}</span></div>
+      <div class="row">${PERMISSOES.map(([p, rotulo]) => `<label class="chk"><input type="checkbox" data-cperm="${p}"${c.permissoes.includes(p) ? ' checked' : ''}${c.dono ? ' disabled' : ''}> ${rotulo}</label>`).join('')}</div>
+      <div class="row"><button class="btn sm" data-salvar-cargo>Salvar</button>${c.dono ? '' : '<button class="btn sm danger" data-apagar-cargo>Apagar cargo</button>'}</div>
+    </div>`;
+  const cargosDaveis = data.cargos.filter(c => !c.dono);
+  mostrar(`
+    <h2>Membros da equipe</h2>
+    <div class="row" id="novoMembro"><input type="text" placeholder="#7K3Q9P" aria-label="ID do jogador" autocomplete="off">
+      <select aria-label="Cargo">${cargosDaveis.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select>
+      <button class="btn sm" data-add-membro>Adicionar</button></div>
+    ${data.membros.length ? `<div class="scroll"><table class="log"><thead><tr><th>Jogador</th><th>Cargo</th><th></th></tr></thead><tbody>
+      ${data.membros.map(m => `<tr><td>${esc(m.nome || '(sem apelido)')} <small>#${esc(m.codigo)}</small></td><td>${esc(m.cargo)}</td>
+        <td><button class="btn sm danger" data-tirar-membro="${esc(m.codigo)}">Tirar da equipe</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="note">Ninguém além de você ainda.</p>'}
+    <h2>Cargos</h2>
+    <p class="note">Cada cargo tem uma insígnia (aparece ao lado do nome de quem tem o cargo, que pode ocultá-la) e o que pode fazer no painel.</p>
+    ${data.cargos.map(cargo).join('')}
+    <div class="row" id="novoCargo"><input type="text" placeholder="Nome do novo cargo" maxlength="24" aria-label="Nome do novo cargo">
+      <select aria-label="Insígnia">${opcoesIns(null)}</select><button class="btn sm" data-criar-cargo>Criar cargo</button></div>
+    <h2>Insígnias</h2>
+    <div class="termos">${data.insignias.map(i => `<span class="tag" style="--sc:${esc(i.cor)}">${esc(i.icone)} ${esc(i.nome)}
+        <small>${i.do_cargo ? 'cargo ' + esc(i.do_cargo) : i.jogadores + ' ' + (i.jogadores === 1 ? 'jogador' : 'jogadores')}</small>
+        ${i.do_cargo ? '' : `<button data-apagar-ins="${i.id}" title="Apagar insígnia">×</button>`}</span>`).join('')}</div>
+    <div class="row" id="novaIns"><input type="text" placeholder="Nome" maxlength="24" aria-label="Nome da insígnia">
+      <input type="text" placeholder="Emoji" maxlength="8" style="max-width:80px" aria-label="Emoji da insígnia">
+      <input type="color" value="#2b6cb0" aria-label="Cor do nome"><button class="btn sm" data-criar-ins>Criar insígnia</button></div>
+    <p class="note">Insígnias que não são de cargo podem ser dadas a qualquer jogador na aba Moderação (busca pelo ID).</p>`);
+}
+
+async function agirEquipe(evento) {
+  const alvo = evento.target.closest('button');
+  if (!alvo) return;
+  const d = alvo.dataset;
+  let r;
+  if ('addMembro' in d) {
+    const box = $('#novoMembro');
+    ({ data: r } = await sb.rpc('admin_membro', { codigo: box.querySelector('input').value, cargo: +box.querySelector('select').value }));
+  } else if (d.tirarMembro) {
+    const motivo = pedirMotivo('Por que tirar da equipe?', true);
+    if (!motivo) return;
+    ({ data: r } = await sb.rpc('admin_membro', { codigo: d.tirarMembro, cargo: null, motivo }));
+  } else if ('salvarCargo' in d || 'apagarCargo' in d) {
+    const box = alvo.closest('[data-cargo]'), id = +box.dataset.cargo;
+    if ('apagarCargo' in d && !confirm('Apagar este cargo? Quem tinha fica sem cargo.')) return;
+    ({ data: r } = await sb.rpc('admin_cargo', 'apagarCargo' in d ? { acao: 'apagar', id } : {
+      acao: 'editar', id, nome: box.querySelector('[data-cnome]').value,
+      insignia: +box.querySelector('[data-cins]').value || null,
+      permissoes: [...box.querySelectorAll('[data-cperm]:checked')].map(x => x.dataset.cperm) }));
+  } else if ('criarCargo' in d) {
+    const box = $('#novoCargo');
+    ({ data: r } = await sb.rpc('admin_cargo', { acao: 'criar', nome: box.querySelector('input').value, insignia: +box.querySelector('select').value || null, permissoes: [] }));
+  } else if ('criarIns' in d) {
+    const [nome, icone, cor] = [...$('#novaIns').querySelectorAll('input')].map(x => x.value.trim());
+    ({ data: r } = await sb.rpc('admin_insignia_nova', { nome, icone, cor }));
+    todasInsignias = null;
+  } else if (d.apagarIns) {
+    if (!confirm('Apagar esta insígnia? Ela some de todos que a têm.')) return;
+    ({ data: r } = await sb.rpc('admin_insignia_apagar', { id: +d.apagarIns }));
+    todasInsignias = null;
+  } else return;
+  if (!r || r.erro) return avisarErro(r);
+  carregarEquipe();
 }
 
 /* ---------- sugestões e erros ---------- */
@@ -259,11 +432,14 @@ $('#abas').onclick = e => {
   if (!b) return;
   aba = b.dataset.aba;
   document.querySelectorAll('#abas button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('#dias').hidden = aba !== 'numeros';
   atualizar();
 };
-$('#conteudo').addEventListener('click', e => { if (aba === 'moderacao') moderar(e); else if (aba === 'mensagens') agirMensagem(e); });
+$('#conteudo').addEventListener('click', e => {
+  if (aba === 'moderacao') moderar(e);
+  else if (aba === 'mensagens') agirMensagem(e);
+  else if (aba === 'equipe') agirEquipe(e);
+});
 $('#conteudo').addEventListener('keydown', e => { if (aba === 'moderacao' && e.key === 'Enter' && e.target.closest('#busca')) buscarJogador(); });
 $('#backup').onclick = baixarBackup;
-$('#sair').onclick = () => sb.auth.signOut();
+$('#sair').onclick = () => { acesso = null; sb.auth.signOut(); };
 iniciar();

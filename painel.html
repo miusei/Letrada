@@ -20,6 +20,10 @@
   h1 { font: 700 26px/1.1 Georgia, serif; margin: 0; }
   h2 { font-size: 15px; margin: 28px 0 10px; color: var(--mute); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
   .btn { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surf); color: var(--ink); font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--sc, inherit); font-weight: 600; }
+  .tag small { color: var(--mute); font-weight: 400; }
+  .tag button { border: 0; background: none; color: var(--mute); cursor: pointer; font-size: 15px; }
+  .den [data-motivo] { flex: 1 1 100%; }
   .btn.pri { background: var(--ok); border-color: var(--ok); color: #fff; }
   .btn:disabled { opacity: .6; cursor: wait; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -79,7 +83,7 @@
       <button class="btn" id="sair">Sair</button>
     </div>
   </header>
-  <div class="tabs" id="abas" hidden><button data-aba="numeros" aria-pressed="true">Números</button><button data-aba="moderacao" aria-pressed="false">Moderação</button><button data-aba="mensagens" aria-pressed="false">Mensagens <span class="badge" id="nMsg" hidden></span></button></div>
+  <div class="tabs" id="abas" hidden><button data-aba="numeros" aria-pressed="true">Números</button><button data-aba="moderacao" aria-pressed="false">Moderação</button><button data-aba="mensagens" aria-pressed="false">Mensagens <span class="badge" id="nMsg" hidden></span></button><button data-aba="equipe" aria-pressed="false">Equipe</button></div>
   <div id="conteudo"><p class="note">Carregando…</p></div>
 </main>
 

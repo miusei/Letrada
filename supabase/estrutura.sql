@@ -182,6 +182,69 @@ alter table privado.mensagens
   add column if not exists respondida_em timestamptz,
   add column if not exists resposta_vista boolean not null default false;
 
+-- EQUIPE: insígnias, cargos (com o que cada um pode fazer), histórico e avisos.
+-- Insígnia = ícone + cor do nome. Cada jogador mostra no máximo uma (a do cargo,
+-- se tiver, ou uma das que ganhou) e pode escolher qual ou ocultar.
+create table if not exists privado.insignias (
+  id int generated always as identity primary key,
+  nome text not null unique check (char_length(nome) between 2 and 24),
+  icone text not null check (char_length(icone) between 1 and 8),     -- um emoji
+  cor text not null check (cor ~ '^#[0-9a-fA-F]{6}$'),                -- cor do nome
+  criado timestamptz not null default now()
+);
+-- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
+-- mensagens (sugestões e erros), numeros (aba Números). O dono pode tudo.
+create table if not exists privado.cargos (
+  id int generated always as identity primary key,
+  nome text not null unique check (char_length(nome) between 2 and 24),
+  insignia int references privado.insignias (id) on delete set null,
+  permissoes text[] not null default '{}',
+  dono boolean not null default false,    -- o cargo do dono: não se apaga nem se dá a ninguém
+  criado timestamptz not null default now()
+);
+alter table privado.jogadores
+  add column if not exists cargo int references privado.cargos (id) on delete set null,
+  add column if not exists selo int;      -- insígnia que aparece: vazio = automática; 0 = nenhuma
+create index if not exists jogadores_cargo on privado.jogadores (cargo) where cargo is not null;
+create table if not exists privado.jogador_insignias (
+  jogador int not null references privado.jogadores (id) on delete cascade,
+  insignia int not null references privado.insignias (id) on delete cascade,
+  dada timestamptz not null default now(),
+  primary key (jogador, insignia)
+);
+-- Tudo o que a equipe fez (quem, o quê, em quem e por quê). A limpeza apaga depois de 1 ano.
+create table if not exists privado.registro_equipe (
+  id bigint generated always as identity primary key,
+  quando timestamptz not null default now(),
+  autor int references privado.jogadores (id) on delete set null,
+  alvo int references privado.jogadores (id) on delete set null,
+  acao text not null,
+  detalhe text,
+  motivo text
+);
+create index if not exists registro_alvo on privado.registro_equipe (alvo, quando desc);
+create index if not exists registro_quando on privado.registro_equipe (quando desc);
+-- Avisos para o jogador (penalidades com o motivo). Aparecem quando ele abre o jogo.
+create table if not exists privado.avisos (
+  id bigint generated always as identity primary key,
+  jogador int not null references privado.jogadores (id) on delete cascade,
+  texto text not null,
+  criado timestamptz not null default now(),
+  visto boolean not null default false
+);
+create index if not exists avisos_pendentes on privado.avisos (jogador) where not visto;
+
+-- Insígnias e cargos de partida (rodar de novo não duplica).
+insert into privado.insignias (nome, icone, cor) values
+  ('Dono', '👑', '#b7791f'), ('Moderador', '🛡️', '#2b6cb0'), ('Testador', '🧪', '#6b46c1'), ('Apoiador', '💛', '#c05621')
+on conflict (nome) do nothing;
+insert into privado.cargos (nome, insignia, permissoes, dono)
+  select 'Dono', (select id from privado.insignias where nome = 'Dono'), '{apelidos,insignias,mensagens,numeros}', true
+   where not exists (select 1 from privado.cargos where dono);
+insert into privado.cargos (nome, insignia, permissoes)
+  select 'Moderador', (select id from privado.insignias where nome = 'Moderador'), '{apelidos,insignias}'
+   where not exists (select 1 from privado.cargos where nome = 'Moderador');
+
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
 alter table privado.palavras_do_dia enable row level security;
@@ -196,6 +259,11 @@ alter table privado.admins enable row level security;
 alter table privado.amizades enable row level security;
 alter table privado.pedidos_amizade enable row level security;
 alter table privado.mensagens enable row level security;
+alter table privado.insignias enable row level security;
+alter table privado.cargos enable row level security;
+alter table privado.jogador_insignias enable row level security;
+alter table privado.registro_equipe enable row level security;
+alter table privado.avisos enable row level security;
 
 /* ---------------------------------------------------------------------
    FUNÇÕES INTERNAS
@@ -462,8 +530,39 @@ begin
     'jogos', j.jogos, 'vitorias', j.vitorias,
     'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
     'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
-    'progresso', j.progresso, 'progresso_em', j.progresso_em);
+    'progresso', j.progresso, 'progresso_em', j.progresso_em,
+    -- insígnias que pode mostrar, a escolhida (vazio = automática, 0 = nenhuma) e a que aparece
+    'insignias', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'n', o.nome, 'i', o.icone, 'c', o.cor, 'cargo', o.do_cargo)), '[]')
+                    from privado.opcoes_de_selo(j.id, j.usuario, j.cargo) o),
+    'selo_escolhido', j.selo, 'selo', privado.selo(j.id, j.usuario, j.cargo, j.selo),
+    'equipe', privado.e_equipe(j.id),
+    -- avisos da moderação ainda não vistos (o jogo mostra e marca como vistos)
+    'avisos', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'texto', a.texto, 'criado', a.criado) order by a.id), '[]')
+                 from privado.avisos a where a.jogador = j.id and not a.visto));
 end $$;
+
+-- Escolhe a insígnia que aparece ao lado do nome: o id de uma das suas,
+-- 0 para nenhuma, ou vazio para a automática (a do cargo, se tiver).
+create or replace function public.escolher_selo(selo int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  j privado.jogadores;
+begin
+  select * into j from privado.jogadores where id = privado.jogador_atual();
+  if selo is not null and selo <> 0
+     and not exists (select 1 from privado.opcoes_de_selo(j.id, j.usuario, j.cargo) o where o.id = selo) then
+    return jsonb_build_object('erro', 'nao_e_sua');
+  end if;
+  update privado.jogadores set selo = escolher_selo.selo where id = j.id;
+  return jsonb_build_object('ok', true, 'selo', privado.selo(j.id, j.usuario, j.cargo, escolher_selo.selo));
+end $$;
+
+-- O jogo mostrou os avisos: marca como vistos.
+create or replace function public.avisos_vistos(ids bigint[]) returns void
+language sql security definer set search_path = '' as $$
+  update privado.avisos a set visto = true
+   where a.id = any (coalesce(ids, '{}')) and a.jogador = (select j.id from privado.jogadores j where j.usuario = auth.uid())
+$$;
 
 /* ---------------------------------------------------------------------
    APELIDOS: filtro, apelidos fofos e denúncias
@@ -644,31 +743,96 @@ language sql stable security definer set search_path = '' as $$
   union select case when a.a = eu.id then a.b else a.a end from privado.amizades a, eu where eu.id in (a.a, a.b)
 $$;
 
+/* ---------------------------------------------------------------------
+   INSÍGNIAS E PERMISSÕES DA EQUIPE
+   --------------------------------------------------------------------- */
+
+-- Cargo que vale para o jogador: o dono (privado.admins) tem sempre o cargo de dono.
+create or replace function privado.cargo_de(p_usuario uuid, p_cargo int) returns int
+language sql stable security definer set search_path = '' as $$
+  select case when exists (select 1 from privado.admins a where a.usuario = p_usuario)
+              then (select c.id from privado.cargos c where c.dono limit 1) else p_cargo end
+$$;
+
+-- Insígnias que o jogador pode mostrar: a do cargo primeiro, depois as que ganhou.
+create or replace function privado.opcoes_de_selo(p_jogador int, p_usuario uuid, p_cargo int)
+returns table (id int, nome text, icone text, cor text, do_cargo boolean)
+language sql stable security definer set search_path = '' as $$
+  select i.id, i.nome, i.icone, i.cor, true from privado.cargos c join privado.insignias i on i.id = c.insignia
+   where c.id = privado.cargo_de(p_usuario, p_cargo)
+  union all
+  select i.id, i.nome, i.icone, i.cor, false from privado.jogador_insignias ji join privado.insignias i on i.id = ji.insignia
+   where ji.jogador = p_jogador
+$$;
+
+-- A insígnia que aparece ao lado do nome ({n: nome, i: ícone, c: cor}) ou vazio.
+-- Só é calculada para as linhas que vão para a tela (no máximo 51 por ranking).
+create or replace function privado.selo(p_jogador int, p_usuario uuid, p_cargo int, p_selo int) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when p_selo = 0 then null else (
+    select jsonb_build_object('n', o.nome, 'i', o.icone, 'c', o.cor)
+      from privado.opcoes_de_selo(p_jogador, p_usuario, p_cargo) o
+     order by (o.id = p_selo) desc, o.do_cargo desc, o.id limit 1) end
+$$;
+
+-- O jogador atual pode fazer isso? (o dono pode tudo)
+create or replace function privado.pode(permissao text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from privado.admins a where a.usuario = auth.uid())
+      or exists (select 1 from privado.jogadores j join privado.cargos c on c.id = j.cargo
+                  where j.usuario = auth.uid() and permissao = any (c.permissoes))
+$$;
+
+-- Quem da equipe está agindo (para o histórico).
+create or replace function privado.autor() returns int
+language sql stable security definer set search_path = '' as $$
+  select j.id from privado.jogadores j where j.usuario = auth.uid()
+$$;
+
+-- Alguém da equipe (cargo ou dono)? Só o dono mexe em quem é da equipe.
+create or replace function privado.e_equipe(p_jogador int) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from privado.jogadores j where j.id = p_jogador
+                  and (j.cargo is not null or exists (select 1 from privado.admins a where a.usuario = j.usuario)))
+$$;
+
+-- Penalidades precisam de motivo (3 a 300 letras).
+create or replace function privado.motivo_ok(m text) returns boolean
+language sql immutable set search_path = '' as $$
+  select char_length(btrim(coalesce(m, ''))) between 3 and 300
+$$;
+
 -- Todos os rankings: os 50 primeiros e, se a pessoa estiver fora deles, a linha
 -- dela também (com a posição de verdade, como "132º"). Com amigos = true, só
 -- a pessoa e os amigos dela.
 
 -- Hoje: quem acertou, por tentativas e depois por tempo.
+drop function if exists public.ranking_do_dia(int, boolean);   -- a resposta ganhou a coluna "selo"
 create or replace function public.ranking_do_dia(dia int default null, amigos boolean default false)
-returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean, id int)
+returns table (posicao int, nome text, tentativas int, segundos int, sequencia int, eu boolean, id int, selo jsonb)
 language sql stable security definer set search_path = '' as $$
   with r as (
     select (row_number() over (order by p.tentativas, p.segundos, p.jogador))::int as posicao,
            coalesce(j.nome, 'Jogador ' || j.id) as nome, p.tentativas::int as tentativas, p.segundos,
-           privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia, j.usuario is not distinct from auth.uid() as eu, j.id
+           privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia, j.usuario is not distinct from auth.uid() as eu, j.id,
+           j.usuario, j.cargo, j.selo
       from privado.partidas_dia p
       join privado.jogadores j on j.id = p.jogador
      where p.dia = coalesce(ranking_do_dia.dia, privado.hoje()) and p.ganhou
        and (not amigos or j.id in (select privado.circulo()))
   )
-  select * from r where r.posicao <= 50 or r.eu order by r.posicao
+  select r.posicao, r.nome, r.tentativas, r.segundos, r.sequencia, r.eu, r.id, privado.selo(r.id, r.usuario, r.cargo, r.selo)
+    from r where r.posicao <= 50 or r.eu order by r.posicao
 $$;
 
 -- Pontos num intervalo de dias: acertar em 1 tentativa vale 6 pontos, em 6
 -- vale 1; errar ou não jogar vale 0. Premia quem joga sempre, então uma conta
 -- nova não passa na frente só por acertar um dia de primeira.
+drop function if exists public.ranking_da_semana(boolean);
+drop function if exists public.ranking_do_mes(boolean);
+drop function if exists privado.ranking_pontos(int, int, boolean);
 create or replace function privado.ranking_pontos(de int, ate int, amigos boolean)
-returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int, selo jsonb)
 language sql stable security definer set search_path = '' as $$
   with soma as (
     select p.jogador, sum(7 - p.tentativas)::int as pontos, count(*)::int as dias, sum(p.segundos)::int as segundos
@@ -679,22 +843,23 @@ language sql stable security definer set search_path = '' as $$
   ), r as (
     select (row_number() over (order by s.pontos desc, s.segundos, s.jogador))::int as posicao,
            coalesce(j.nome, 'Jogador ' || j.id) as nome, s.pontos, s.dias, s.segundos,
-           j.usuario is not distinct from auth.uid() as eu, j.id
+           j.usuario is not distinct from auth.uid() as eu, j.id, j.usuario, j.cargo, j.selo
       from soma s join privado.jogadores j on j.id = s.jogador
   )
-  select * from r where r.posicao <= 50 or r.eu order by r.posicao
+  select r.posicao, r.nome, r.pontos, r.dias, r.segundos, r.eu, r.id, privado.selo(r.id, r.usuario, r.cargo, r.selo)
+    from r where r.posicao <= 50 or r.eu order by r.posicao
 $$;
 
 -- Semana: os últimos 7 dias.
 create or replace function public.ranking_da_semana(amigos boolean default false)
-returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int, selo jsonb)
 language sql stable security definer set search_path = '' as $$
   select * from privado.ranking_pontos(privado.hoje() - 6, privado.hoje(), amigos)
 $$;
 
 -- Mês: do dia 1 do mês (horário de Brasília) até hoje.
 create or replace function public.ranking_do_mes(amigos boolean default false)
-returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int)
+returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int, selo jsonb)
 language sql stable security definer set search_path = '' as $$
   select * from privado.ranking_pontos(
     (date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date - date '2026-12-08')::int,
@@ -702,18 +867,20 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Maiores sequências que ainda estão valendo.
+drop function if exists public.ranking_de_sequencias(boolean);
 create or replace function public.ranking_de_sequencias(amigos boolean default false)
-returns table (posicao int, nome text, sequencia int, melhor int, eu boolean, id int)
+returns table (posicao int, nome text, sequencia int, melhor int, eu boolean, id int, selo jsonb)
 language sql stable security definer set search_path = '' as $$
   with r as (
     select (row_number() over (order by j.sequencia desc, j.melhor desc, j.id))::int as posicao,
            coalesce(j.nome, 'Jogador ' || j.id) as nome, j.sequencia::int as sequencia, j.melhor::int as melhor,
-           j.usuario is not distinct from auth.uid() as eu, j.id
+           j.usuario is not distinct from auth.uid() as eu, j.id, j.usuario, j.cargo, j.selo as s
       from privado.jogadores j
      where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
        and (not amigos or j.id in (select privado.circulo()))
   )
-  select * from r where r.posicao <= 50 or r.eu order by r.posicao
+  select r.posicao, r.nome, r.sequencia, r.melhor, r.eu, r.id, privado.selo(r.id, r.usuario, r.cargo, r.s)
+    from r where r.posicao <= 50 or r.eu order by r.posicao
 $$;
 
 /* ---------------------------------------------------------------------
@@ -791,7 +958,7 @@ begin
     'amigos', (select coalesce(jsonb_agg(x order by x.nome), '[]') from (
         select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome,
                privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia,
-               (j.ultimo_dia = privado.hoje()) as jogou_hoje
+               (j.ultimo_dia = privado.hoje()) as jogou_hoje, privado.selo(j.id, j.usuario, j.cargo, j.selo) as selo
           from privado.amizades a join privado.jogadores j on j.id = case when a.a = v_eu then a.b else a.a end
          where v_eu in (a.a, a.b)) x),
     'recebidos', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
@@ -876,7 +1043,7 @@ declare
   v_hoje int := privado.hoje();
   v_de int := privado.hoje() - least(greatest(coalesce(dias, 30), 1), 90) + 1;
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('numeros') then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return jsonb_build_object(
     'hoje', v_hoje,
     'dias', (
@@ -924,7 +1091,12 @@ begin
     'mensagens', (select coalesce(jsonb_agg(m), '[]') from privado.mensagens m),
     'termos_bloqueados', (select coalesce(jsonb_agg(t), '[]') from privado.termos_bloqueados t),
     'palavras_do_dia', (select coalesce(jsonb_agg(w order by w.ordem), '[]') from privado.palavras_do_dia w),
-    'admins', (select coalesce(jsonb_agg(a), '[]') from privado.admins a)
+    'admins', (select coalesce(jsonb_agg(a), '[]') from privado.admins a),
+    'insignias', (select coalesce(jsonb_agg(i), '[]') from privado.insignias i),
+    'cargos', (select coalesce(jsonb_agg(c), '[]') from privado.cargos c),
+    'jogador_insignias', (select coalesce(jsonb_agg(x), '[]') from privado.jogador_insignias x),
+    'registro_equipe', (select coalesce(jsonb_agg(r), '[]') from privado.registro_equipe r),
+    'avisos', (select coalesce(jsonb_agg(a), '[]') from privado.avisos a)
   );
 end $$;
 
@@ -956,11 +1128,35 @@ begin
   return n;
 end $$;
 
+-- Últimas ações da equipe (de um jogador, ou de todos quando p_alvo é vazio).
+create or replace function privado.historico(p_alvo int) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(x order by x.quando desc), '[]') from (
+    select r.quando, r.acao, r.detalhe, r.motivo,
+           coalesce(a.nome, 'Jogador ' || a.id) as autor, coalesce(t.nome, 'Jogador ' || t.id) as alvo, t.codigo
+      from privado.registro_equipe r
+      left join privado.jogadores a on a.id = r.autor
+      left join privado.jogadores t on t.id = r.alvo
+     where p_alvo is null or r.alvo = p_alvo
+     order by r.quando desc limit case when p_alvo is null then 50 else 20 end) x
+$$;
+
+-- Guarda a ação no histórico e, se for penalidade, avisa o jogador com o motivo.
+create or replace function privado.registrar(p_alvo int, p_acao text, p_detalhe text, p_motivo text, p_aviso text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  insert into privado.registro_equipe (autor, alvo, acao, detalhe, motivo)
+  values (privado.autor(), p_alvo, p_acao, p_detalhe, nullif(btrim(coalesce(p_motivo, '')), ''));
+  if p_aviso is not null and p_alvo is not null then
+    insert into privado.avisos (jogador, texto) values (p_alvo, p_aviso || ' Motivo: ' || btrim(p_motivo));
+  end if;
+end $$;
+
 -- Tudo o que o painel mostra na aba de moderação.
 create or replace function public.admin_moderacao() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('apelidos') then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return jsonb_build_object(
     'denuncias', (select coalesce(jsonb_agg(d), '[]') from (
         select r.jogador, r.apelido_atual, r.apelido_denunciado, r.denuncias, r.ultima, j.bloqueado, j.codigo
@@ -971,27 +1167,35 @@ begin
          order by m.criado desc limit 50) m),
     'termos', (select coalesce(jsonb_agg(t order by t.termo), '[]') from privado.termos_bloqueados t),
     'bloqueados', (select coalesce(jsonb_agg(b), '[]') from (
-        select j.id as jogador, j.nome from privado.jogadores j where j.bloqueado order by j.id) b)
+        select j.id as jogador, j.nome from privado.jogadores j where j.bloqueado order by j.id) b),
+    'historico', privado.historico(null)
   );
 end $$;
 
--- Ação sobre um jogador denunciado. Toda ação resolve as denúncias dele.
---   renomear: troca o apelido por um fofo
---   proibir: troca por um fofo E proíbe o termo dado (ou o apelido inteiro), para ninguém usar de novo
---   bloquear: troca por um fofo e impede de escolher apelido
---   desbloquear: volta a poder escolher apelido
---   ignorar: o apelido está ok; só apaga as denúncias
-create or replace function public.admin_acao(jogador int, acao text, termo text default null, inteira boolean default false)
+-- Ação sobre um jogador (denunciado ou achado pelo ID). As que resolvem denúncias apagam as denúncias dele.
+--   renomear: troca o apelido por um fofo                                    (penalidade)
+--   proibir: troca por um fofo E proíbe o termo dado (ou o apelido inteiro)   (penalidade)
+--   bloquear: troca por um fofo e impede de escolher apelido                  (penalidade)
+--   desbloquear, liberar_troca, ignorar                                        (motivo opcional)
+-- Penalidade exige motivo e avisa o jogador. Quem é da equipe só o dono mexe.
+drop function if exists public.admin_acao(int, text, text, boolean);
+create or replace function public.admin_acao(jogador int, acao text, termo text default null, inteira boolean default false, motivo text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_antes text;
   v_novo text;
   v_termo text;
   v_outros int := 0;
+  v_pena boolean := acao in ('renomear', 'proibir', 'bloquear');
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('apelidos') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if acao not in ('renomear', 'proibir', 'bloquear', 'desbloquear', 'ignorar', 'liberar_troca') then
+    return jsonb_build_object('erro', 'acao_invalida');
+  end if;
+  if v_pena and not privado.motivo_ok(motivo) then return jsonb_build_object('erro', 'motivo'); end if;
   select j.nome into v_antes from privado.jogadores j where j.id = admin_acao.jogador;
   if not found then return jsonb_build_object('erro', 'jogador_nao_existe'); end if;
+  if privado.e_equipe(admin_acao.jogador) and not privado.sou_admin() then return jsonb_build_object('erro', 'equipe'); end if;
 
   if acao = 'proibir' then
     v_termo := privado.comparavel(coalesce(nullif(btrim(termo), ''), v_antes));
@@ -1001,19 +1205,22 @@ begin
       on conflict on constraint termos_bloqueados_pkey do update set inteira = excluded.inteira;
   end if;
 
-  if acao in ('renomear', 'proibir', 'bloquear') then
+  if v_pena then
     v_novo := privado.renomear(admin_acao.jogador);
-    insert into privado.moderacao (jogador, tentou, ficou, motivo) values (admin_acao.jogador, coalesce(v_antes, ''), v_novo, 'admin: ' || acao);
+    insert into privado.moderacao (jogador, tentou, ficou, motivo) values (admin_acao.jogador, coalesce(v_antes, ''), v_novo, 'equipe: ' || acao);
   end if;
   if acao = 'bloquear' then update privado.jogadores set bloqueado = true where id = admin_acao.jogador; end if;
   if acao = 'desbloquear' then update privado.jogadores set bloqueado = false where id = admin_acao.jogador; end if;
   if acao = 'liberar_troca' then update privado.jogadores set troca_em = null, correcao_ate = null where id = admin_acao.jogador; end if;
   if acao = 'proibir' then v_outros := privado.aplicar_filtro(); end if;
-  if acao not in ('renomear', 'proibir', 'bloquear', 'desbloquear', 'ignorar', 'liberar_troca') then
-    return jsonb_build_object('erro', 'acao_invalida');
-  end if;
-
   if acao not in ('desbloquear', 'liberar_troca') then delete from privado.denuncias d where d.alvo = admin_acao.jogador; end if;
+
+  perform privado.registrar(admin_acao.jogador, acao,
+    case when v_pena then coalesce(v_antes, '') || ' → ' || v_novo || coalesce(' (termo: ' || v_termo || ')', '') end,
+    motivo,
+    case acao when 'bloquear' then 'Seu apelido foi trocado pela moderação e você não pode mais escolher um apelido.'
+              when 'renomear' then 'Seu apelido foi trocado pela moderação.'
+              when 'proibir' then 'Seu apelido foi trocado pela moderação.' end);
   return jsonb_build_object('ok', true, 'nome', coalesce(v_novo, v_antes), 'termo', v_termo, 'outros_trocados', v_outros);
 end $$;
 
@@ -1024,31 +1231,205 @@ declare
   v text := upper(regexp_replace(coalesce(codigo, ''), '[^A-Za-z0-9]', '', 'g'));
   r jsonb;
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not (privado.pode('apelidos') or privado.pode('insignias')) then return jsonb_build_object('erro', 'sem_permissao'); end if;
   select jsonb_build_object('jogador', j.id, 'codigo', j.codigo, 'nome', j.nome, 'bloqueado', j.bloqueado,
                             'criado', j.criado, 'jogos', j.jogos, 'vitorias', j.vitorias, 'sequencia', j.sequencia,
                             'troca_em', case when j.troca_em > now() then j.troca_em end,
-                            'denuncias', (select count(distinct d.denunciante) from privado.denuncias d where d.alvo = j.id))
+                            'denuncias', (select count(distinct d.denunciante) from privado.denuncias d where d.alvo = j.id),
+                            'cargo', (select c.nome from privado.cargos c where c.id = privado.cargo_de(j.usuario, j.cargo)),
+                            'equipe', privado.e_equipe(j.id),
+                            'insignias', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'n', i.nome, 'i', i.icone, 'c', i.cor) order by i.id), '[]')
+                                            from privado.jogador_insignias ji join privado.insignias i on i.id = ji.insignia where ji.jogador = j.id),
+                            'historico', privado.historico(j.id))
     into r from privado.jogadores j where j.codigo = v;
   return coalesce(r, jsonb_build_object('erro', 'nao_encontrado'));
 end $$;
 
--- Proíbe um termo direto (sem denúncia) e troca quem já usa. Ou tira um termo da lista.
-create or replace function public.admin_termo(termo text, inteira boolean default false, remover boolean default false)
+-- Proíbe um termo direto (sem denúncia) e troca quem já usa (precisa de motivo).
+-- Ou tira um termo da lista (motivo opcional).
+drop function if exists public.admin_termo(text, boolean, boolean);
+create or replace function public.admin_termo(termo text, inteira boolean default false, remover boolean default false, motivo text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_termo text := regexp_replace(privado.comparavel(btrim(coalesce(termo, ''))), '[^a-z]', '', 'g');
+  v_outros int;
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('apelidos') then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(v_termo) < 2 then return jsonb_build_object('erro', 'termo_curto'); end if;
   if remover then
     delete from privado.termos_bloqueados t where t.termo = v_termo;
+    perform privado.registrar(null, 'liberar_termo', v_termo, motivo);
     return jsonb_build_object('ok', true, 'termo', v_termo);
   end if;
+  if not privado.motivo_ok(motivo) then return jsonb_build_object('erro', 'motivo'); end if;
   insert into privado.termos_bloqueados (termo, inteira) values (v_termo, coalesce(admin_termo.inteira, false))
     on conflict on constraint termos_bloqueados_pkey do update set inteira = excluded.inteira;
-  return jsonb_build_object('ok', true, 'termo', v_termo, 'outros_trocados', privado.aplicar_filtro());
+  v_outros := privado.aplicar_filtro();
+  perform privado.registrar(null, 'proibir_termo', v_termo || case when v_outros > 0 then ' (' || v_outros || ' apelidos trocados)' else '' end, motivo);
+  return jsonb_build_object('ok', true, 'termo', v_termo, 'outros_trocados', v_outros);
 end $$;
+
+/* ---------------------------------------------------------------------
+   EQUIPE PELO PAINEL: cargos, membros e insígnias
+   Cargos, membros e criação de insígnias: só o dono.
+   Dar e tirar insígnias de jogadores: quem tem a permissão "insignias".
+   --------------------------------------------------------------------- */
+
+-- O que o painel deve mostrar para quem entrou.
+create or replace function public.meu_acesso() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'dono', privado.sou_admin(),
+    'permissoes', (select coalesce(jsonb_agg(p), '[]') from unnest(array['apelidos', 'insignias', 'mensagens', 'numeros']) p
+                    where privado.pode(p)))
+$$;
+
+-- Aba Equipe: cargos, quem tem cada um e as insígnias.
+create or replace function public.admin_equipe() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'cargos', (select coalesce(jsonb_agg(x order by x.dono desc, x.id), '[]') from (
+        select c.id, c.nome, c.permissoes, c.dono, c.insignia,
+               (select count(*) from privado.jogadores j where j.cargo = c.id) as membros
+          from privado.cargos c) x),
+    'membros', (select coalesce(jsonb_agg(x order by x.cargo, x.nome), '[]') from (
+        select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome, c.nome as cargo, c.id as cargo_id
+          from privado.jogadores j join privado.cargos c on c.id = j.cargo) x),
+    'insignias', (select coalesce(jsonb_agg(x order by x.id), '[]') from (
+        select i.id, i.nome, i.icone, i.cor,
+               (select count(*) from privado.jogador_insignias ji where ji.insignia = i.id) as jogadores,
+               (select c.nome from privado.cargos c where c.insignia = i.id limit 1) as do_cargo
+          from privado.insignias i) x)
+  );
+end $$;
+
+-- Cria, edita ou apaga um cargo. O cargo do dono não se apaga e mantém todas as permissões.
+create or replace function public.admin_cargo(acao text, id int default null, nome text default null,
+                                              permissoes text[] default null, insignia int default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_perm text[] := array(select distinct p from unnest(coalesce(admin_cargo.permissoes, '{}')) p
+                          where p in ('apelidos', 'insignias', 'mensagens', 'numeros'));
+  v_nome text := btrim(coalesce(admin_cargo.nome, ''));
+  v_id int;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if acao in ('criar', 'editar') and char_length(v_nome) not between 2 and 24 then return jsonb_build_object('erro', 'nome'); end if;
+  if acao = 'criar' then
+    insert into privado.cargos (nome, permissoes, insignia) values (v_nome, v_perm, admin_cargo.insignia)
+      on conflict do nothing returning cargos.id into v_id;
+    if v_id is null then return jsonb_build_object('erro', 'nome_em_uso'); end if;
+  elsif acao = 'editar' then
+    update privado.cargos c set nome = v_nome, insignia = admin_cargo.insignia,
+           permissoes = case when c.dono then c.permissoes else v_perm end
+     where c.id = admin_cargo.id returning c.id into v_id;
+    if v_id is null then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  elsif acao = 'apagar' then
+    if exists (select 1 from privado.cargos c where c.id = admin_cargo.id and c.dono) then return jsonb_build_object('erro', 'cargo_do_dono'); end if;
+    delete from privado.cargos c where c.id = admin_cargo.id returning c.id into v_id;   -- quem tinha fica sem cargo
+    if v_id is null then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  else
+    return jsonb_build_object('erro', 'acao_invalida');
+  end if;
+  perform privado.registrar(null, 'cargo_' || acao, v_nome, null);
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- Dá um cargo a alguém pelo ID público (cargo vazio = tira da equipe). Tirar da equipe pede motivo e avisa.
+create or replace function public.admin_membro(codigo text, cargo int, motivo text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int := privado.por_codigo(codigo);
+  v_antes text;
+  v_novo text;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if v_jogador is null then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  if admin_membro.cargo is not null then
+    select c.nome into v_novo from privado.cargos c where c.id = admin_membro.cargo and not c.dono;
+    if v_novo is null then return jsonb_build_object('erro', 'cargo_invalido'); end if;
+  end if;
+  select c.nome into v_antes from privado.jogadores j join privado.cargos c on c.id = j.cargo where j.id = v_jogador;
+  if v_antes is not null and admin_membro.cargo is null and not privado.motivo_ok(motivo) then
+    return jsonb_build_object('erro', 'motivo');
+  end if;
+  update privado.jogadores set cargo = admin_membro.cargo where id = v_jogador;
+  perform privado.registrar(v_jogador, case when admin_membro.cargo is null then 'tirar_cargo' else 'dar_cargo' end,
+    coalesce(v_novo, v_antes), motivo,
+    case when admin_membro.cargo is null and v_antes is not null then 'Você saiu da equipe (' || v_antes || ').' end);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Cria ou apaga uma insígnia. As que são de algum cargo não se apagam.
+create or replace function public.admin_insignia_nova(nome text, icone text, cor text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_id int;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if char_length(btrim(coalesce(nome, ''))) not between 2 and 24 or char_length(btrim(coalesce(icone, ''))) not between 1 and 8
+     or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  insert into privado.insignias (nome, icone, cor) values (btrim(nome), btrim(icone), lower(cor))
+    on conflict do nothing returning id into v_id;
+  if v_id is null then return jsonb_build_object('erro', 'nome_em_uso'); end if;
+  perform privado.registrar(null, 'criar_insignia', btrim(icone) || ' ' || btrim(nome), null);
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+create or replace function public.admin_insignia_apagar(id int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_nome text;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if exists (select 1 from privado.cargos c where c.insignia = admin_insignia_apagar.id) then return jsonb_build_object('erro', 'de_cargo'); end if;
+  delete from privado.insignias i where i.id = admin_insignia_apagar.id returning i.nome into v_nome;
+  if v_nome is null then return jsonb_build_object('erro', 'nao_encontrada'); end if;
+  perform privado.registrar(null, 'apagar_insignia', v_nome, null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Dá ou tira uma insígnia de um jogador. Tirar é penalidade: pede motivo e avisa.
+-- As insígnias de cargo vêm do cargo, não se dão assim. Só o dono tira de quem é da equipe.
+create or replace function public.admin_dar_insignia(jogador int, insignia int, dar boolean, motivo text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_nome text;
+begin
+  if not privado.pode('insignias') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select i.nome into v_nome from privado.insignias i where i.id = admin_dar_insignia.insignia
+     and not exists (select 1 from privado.cargos c where c.insignia = i.id);
+  if v_nome is null then return jsonb_build_object('erro', 'insignia_invalida'); end if;
+  if not exists (select 1 from privado.jogadores j where j.id = admin_dar_insignia.jogador) then
+    return jsonb_build_object('erro', 'jogador_nao_existe');
+  end if;
+  if dar then
+    insert into privado.jogador_insignias (jogador, insignia) values (admin_dar_insignia.jogador, admin_dar_insignia.insignia)
+      on conflict do nothing;
+    perform privado.registrar(admin_dar_insignia.jogador, 'dar_insignia', v_nome, motivo);
+  else
+    if not privado.motivo_ok(motivo) then return jsonb_build_object('erro', 'motivo'); end if;
+    if privado.e_equipe(admin_dar_insignia.jogador) and not privado.sou_admin() then return jsonb_build_object('erro', 'equipe'); end if;
+    delete from privado.jogador_insignias ji where ji.jogador = admin_dar_insignia.jogador and ji.insignia = admin_dar_insignia.insignia;
+    if not found then return jsonb_build_object('erro', 'nao_tinha'); end if;
+    perform privado.registrar(admin_dar_insignia.jogador, 'tirar_insignia', v_nome, motivo,
+      'A insígnia "' || v_nome || '" foi removida.');
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Lista das insígnias (para o painel escolher qual dar).
+create or replace function public.admin_insignias() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when not privado.pode('insignias') then jsonb_build_object('erro', 'sem_permissao') else
+    (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'n', i.nome, 'i', i.icone, 'c', i.cor,
+             'de_cargo', exists (select 1 from privado.cargos c where c.insignia = i.id)) order by i.id), '[]')
+       from privado.insignias i) end
+$$;
 
 /* ---------------------------------------------------------------------
    SUGESTÕES E ERROS
@@ -1099,7 +1480,7 @@ end $$;
 create or replace function public.admin_mensagens(resolvidas boolean default false) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('mensagens') then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return jsonb_build_object(
     'novas', (select count(*) from privado.mensagens m where not m.lida and not m.resolvida),
     'mensagens', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
@@ -1116,7 +1497,7 @@ end $$;
 create or replace function public.admin_mensagem(id bigint, acao text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('mensagens') then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if acao = 'lida' then update privado.mensagens m set lida = true where m.id = admin_mensagem.id;
   elsif acao = 'resolvida' then update privado.mensagens m set resolvida = true, lida = true where m.id = admin_mensagem.id;
   elsif acao = 'reabrir' then update privado.mensagens m set resolvida = false where m.id = admin_mensagem.id;
@@ -1134,7 +1515,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v text := nullif(btrim(coalesce(resposta, '')), '');
 begin
-  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if not privado.pode('mensagens') then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(v) > 1000 then return jsonb_build_object('erro', 'longo'); end if;
   update privado.mensagens m
      set resposta = v, respondida_em = case when v is null then null else now() end,
@@ -1189,6 +1570,9 @@ begin
   delete from privado.visitas where dia < privado.hoje() - 90;
   -- sugestões e erros: resolvidas somem depois de 6 meses; as outras depois de 1 ano
   delete from privado.mensagens where (resolvida and criado < now() - interval '6 months') or criado < now() - interval '1 year';
+  -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
+  delete from privado.registro_equipe where quando < now() - interval '1 year';
+  delete from privado.avisos where visto and criado < now() - interval '90 days';
   -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
   delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
 end $$;
@@ -1215,8 +1599,12 @@ do $$ begin
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
-    public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean),
-    public.admin_termo(text, boolean, boolean), public.admin_buscar(text),
+    public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
+    public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
+    public.escolher_selo(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
+    public.admin_insignia_nova(text, text, text), public.admin_insignia_apagar(int),
+    public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[])
     from public, anon, authenticated';
@@ -1231,6 +1619,10 @@ do $$ begin
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
-    public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean), public.admin_buscar(text),
+    public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
+    public.escolher_selo(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
+    public.admin_insignia_nova(text, text, text), public.admin_insignia_apagar(int),
+    public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text) to authenticated';
 end $$;

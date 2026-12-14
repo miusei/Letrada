@@ -167,6 +167,7 @@ async function onAuthChange(event, session) {
   } catch (e) { /* sem internet */ }
   renderAccountViews();
   checkReplies();
+  if (profile && profile.avisos && profile.avisos.length) showNoticesWhenFree(profile.avisos);
   await syncProgress(true);
   if (game && game.mode === 'daily') syncDailyWithServer();
   if (profile && !profile.nome_escolhido && event === 'SIGNED_IN') showNickname(true);
@@ -204,6 +205,21 @@ async function reportNickname(id) {
   } catch (e) {
     toast('Sem conexão. Tente de novo.', 2400);
   }
+}
+
+/** Marca os avisos da moderação como vistos (para não aparecerem de novo). */
+function noticesSeen(ids) {
+  if (profile) profile.avisos = [];
+  rpc('avisos_vistos', { ids }).catch(() => {});
+}
+
+/** Escolhe a insígnia que aparece (id) ou nenhuma (0). */
+async function chooseBadge(id) {
+  try {
+    const r = await rpc('escolher_selo', { selo: id });
+    if (r && r.ok && profile) { profile.selo_escolhido = id; profile.selo = r.selo; }
+  } catch (e) { toast('Sem conexão. Tente de novo.', 2200); }
+  renderAccountViews();
 }
 
 /* =====================================================================

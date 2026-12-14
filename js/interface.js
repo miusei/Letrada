@@ -1176,10 +1176,37 @@ function accountHtml() {
   const name = profile ? profile.nome : 'Carregando…';
   const id = profile && profile.codigo ? `<button class="acct-id" data-copy-id title="Copiar seu ID">#${escapeHtml(profile.codigo)} <span aria-hidden="true">⧉</span></button>` : '';
   return `<div class="acct" data-account>
-    <div><b>${escapeHtml(name)}</b>${id}<div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
+    <div><b>${profile ? nameHtml(name, profile.selo) : escapeHtml(name)}</b>${id}<div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
     <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-friends>Amigos${friendRequests ? ` <span class="badge">${friendRequests}</span>` : ''}</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
+    ${profile && profile.equipe ? '<a class="btn staff-link" href="painel.html" target="_blank" rel="noopener">🛡️ Painel da equipe</a>' : ''}
+    ${badgeChooserHtml()}
     <button class="linkish" data-delacct>Apagar minha conta</button>
   </div>`;
+}
+
+/** Escolher qual insígnia aparece ao lado do nome (ou nenhuma). Só para quem tem alguma. */
+function badgeChooserHtml() {
+  const options = (profile && profile.insignias) || [];
+  if (!options.length) return '';
+  const chosen = profile.selo_escolhido;
+  const shown = profile.selo ? profile.selo.n : null;
+  const chip = (value, label, on) => `<button class="chip sm" data-selo="${value}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="selo-pick"><div class="sub">Insígnia ao lado do seu nome</div><div class="chips">
+    ${options.map(o => chip(o.id, `${escapeHtml(o.i)} ${escapeHtml(o.n)}`, chosen !== 0 && shown === o.n)).join('')}
+    ${chip(0, 'Nenhuma', chosen === 0)}</div></div>`;
+}
+
+/** Avisos da moderação (apelido trocado, insígnia tirada…) com o motivo. Uma vez só. */
+function showNoticesWhenFree(list, tries = 0) {
+  if (isModalOpen()) {
+    if (tries < 80) setTimeout(() => showNoticesWhenFree(list, tries + 1), 1500);
+    return;
+  }
+  openModal(`<h2>Aviso da moderação</h2>
+    ${list.map(a => `<p>${escapeHtml(a.texto)}</p>`).join('')}
+    <p class="note">Se achar que foi um engano, mande uma mensagem em Configurações → Sobre → Enviar sugestão ou erro.</p>
+    <div class="btns"><button class="btn pri" data-close>Entendi</button></div>`);
+  noticesSeen(list.map(a => a.id));
 }
 
 /** Atualiza as telas que mostram a conta, se estiverem abertas. */
@@ -1250,6 +1277,12 @@ function confirmDeleteAccount() {
 
 const formatDuration = s => (s == null ? '' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`);
 
+/** Nome com a insígnia (ícone + cor do nome), quando a pessoa tem uma à mostra. */
+function nameHtml(name, selo) {
+  if (!selo || !/^#[0-9a-fA-F]{6}$/.test(selo.c || '')) return escapeHtml(name);
+  return `<span class="selo" style="--sc:${selo.c}" title="${escapeHtml(selo.n)}"><span class="selo-i" role="img" aria-label="${escapeHtml(selo.n)}">${escapeHtml(selo.i)}</span> ${escapeHtml(name)}</span>`;
+}
+
 function rankingRows(kind, rows, friendsOnly) {
   if (!rows.length) {
     const text = friendsOnly
@@ -1265,7 +1298,7 @@ function rankingRows(kind, rows, friendsOnly) {
   const outside = mine && mine.posicao > 50 ? mine : null;
   const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
   const flag = r => (signedIn() && !r.eu && r.id ? `<button class="rk-flag" data-report="${r.id}" data-name="${escapeHtml(r.nome)}" aria-label="Denunciar o apelido ${escapeHtml(r.nome)}" title="Denunciar apelido">⚑</button>` : '');
-  const row = r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${escapeHtml(r.nome)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
+  const row = r => `<li class="${r.eu ? 'me' : ''}"><span class="pos">${medal(r.posicao)}</span><span class="nm">${nameHtml(r.nome, r.selo)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
   const you = mine ? `<p class="rk-you">Você está em <b>${mine.posicao}º</b></p>` : '';
   return `${you}<ol class="rank">${top.map(row).join('')}${outside ? `<li class="gap" aria-hidden="true">⋯</li>${row(outside)}` : ''}</ol>`;
 }
@@ -1296,7 +1329,7 @@ async function showFriends() {
   const refresh = async (error = '') => {
     let r;
     try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
-    const person = (p, buttons) => `<li><span class="nm">${escapeHtml(p.nome)} <em>#${escapeHtml(p.codigo)}</em></span>${buttons}</li>`;
+    const person = (p, buttons) => `<li><span class="nm">${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></span>${buttons}</li>`;
     const received = r.recebidos.length ? `<h3>Pedidos para você</h3><ul class="friends">${r.recebidos.map(p => person(p,
       `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
     const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length

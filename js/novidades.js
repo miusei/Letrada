@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14 6',
+    titulo: 'Insígnias',
+    itens: [
+      'Agora algumas pessoas têm uma insígnia ao lado do nome no ranking, como a da equipe de moderação. Se você ganhar uma, escolha se ela aparece em Configurações → Geral.',
+      'Quando a moderação troca um apelido, a pessoa vê um aviso com o motivo.',
+    ],
+  },
+  {
     data: '2026-12-14 5',
     titulo: 'Dicas mais claras',
     itens: [

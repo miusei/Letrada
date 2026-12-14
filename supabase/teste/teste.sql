@@ -182,19 +182,82 @@ select pg_temp.ok(jsonb_array_length(public.admin_moderacao() -> 'termos') > 100
 reset role;
 select set_config('t.g2', (select id::text from privado.jogadores where nome = 'Chulé Fedido'), false);
 set role authenticated;
-select set_config('t.r', public.admin_acao(current_setting('t.g2')::int, 'proibir', 'fedido')::text, false);
+select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'proibir', 'fedido') ->> 'erro' = 'motivo', 'penalidade sem motivo é recusada');
+select set_config('t.r', public.admin_acao(current_setting('t.g2')::int, 'proibir', 'fedido', false, 'apelido ofensivo')::text, false);
 select pg_temp.ok((current_setting('t.r')::jsonb ->> 'nome') like 'Sr(a) %' and current_setting('t.r')::jsonb ->> 'termo' = 'fedido', 'proibir troca o apelido e guarda o termo');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
 select pg_temp.ok((public.definir_nome('Pé Fedido') ->> 'trocado')::boolean, 'ninguém mais usa o termo proibido');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
 select pg_temp.ok(public.definir_nome('Rei do Chulé') ->> 'nome' = 'Rei do Chulé', 'apelido livre');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
-select pg_temp.ok((public.admin_termo('chule') ->> 'outros_trocados')::int = 1, 'proibir termo direto troca quem já usa');
+select pg_temp.ok(public.admin_termo('chule') ->> 'erro' = 'motivo', 'proibir termo pede motivo');
+select pg_temp.ok((public.admin_termo('chule', false, false, 'termo ofensivo') ->> 'outros_trocados')::int = 1, 'proibir termo direto troca quem já usa');
 select pg_temp.ok(public.admin_termo('chule', false, true) ->> 'ok' = 'true', 'tirar termo da lista');
 select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'liberar_troca') ->> 'ok' = 'true', 'liberar troca antes do prazo');
 select pg_temp.ok(public.admin_acao(current_setting('t.g2')::int, 'ignorar') ->> 'ok' = 'true', 'ignorar denúncias');
 reset role;
-select pg_temp.ok((select count(*) from privado.moderacao where motivo like 'admin:%' or motivo = 'termo novo') >= 2, 'ações registradas');
+select pg_temp.ok((select count(*) from privado.moderacao where motivo like 'equipe:%' or motivo = 'termo novo') >= 2, 'ações registradas');
+select pg_temp.ok((select count(*) from privado.registro_equipe where acao = 'proibir' and motivo = 'apelido ofensivo') = 1, 'histórico com motivo');
+select pg_temp.ok((select count(*) from privado.avisos a join privado.jogadores j on j.id = a.jogador where j.id = current_setting('t.g2')::int) = 1, 'penalizado recebe aviso');
+
+-- ===== equipe: cargos, insígnias, motivos =====
+select set_config('t.c2', (select codigo from privado.jogadores j join auth.users u on u.id = j.usuario where u.id = '00000000-0000-0000-0000-0000000000a2'), false);
+select set_config('t.c3', (select codigo from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a3'), false);
+select set_config('t.j1', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a1'), false);
+select set_config('t.j3', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a3'), false);
+select set_config('t.mod', (select id::text from privado.cargos where nome = 'Moderador'), false);
+select set_config('t.imod', (select id::text from privado.insignias where nome = 'Moderador'), false);
+select set_config('t.dono', (select id::text from privado.cargos where dono), false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok((public.meu_acesso() ->> 'dono')::boolean, 'dono reconhecido');
+select pg_temp.ok(jsonb_array_length(public.admin_equipe() -> 'cargos') = 2, 'cargos iniciais: Dono e Moderador');
+select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Dono', 'dono mostra a insígnia de Dono');
+select pg_temp.ok(public.admin_membro(current_setting('t.c2'), current_setting('t.mod')::int) ->> 'ok' = 'true', 'dono dá cargo de moderador');
+select pg_temp.ok(public.admin_membro(current_setting('t.c3'), current_setting('t.dono')::int) ->> 'erro' = 'cargo_invalido', 'ninguém ganha o cargo de dono');
+select set_config('t.ins', (public.admin_insignia_nova('Campeão', '🏆', '#AA0000') ->> 'id'), false);
+select pg_temp.ok(current_setting('t.ins') <> '', 'dono cria insígnia');
+select pg_temp.ok(public.admin_insignia_nova('X', '🏆', 'vermelho') ->> 'erro' = 'dados', 'insígnia com dados ruins');
+select pg_temp.ok((public.admin_cargo('criar', null, 'Ajudante', '{mensagens,hackear}') ->> 'ok') = 'true', 'cria cargo');
+select pg_temp.ok((select c -> 'permissoes' from jsonb_array_elements(public.admin_equipe() -> 'cargos') c where c ->> 'nome' = 'Ajudante') = '["mensagens"]', 'só permissões conhecidas');
+select pg_temp.ok(public.admin_cargo('apagar', current_setting('t.dono')::int) ->> 'erro' = 'cargo_do_dono', 'cargo do dono não se apaga');
+select pg_temp.ok(public.admin_cargo('apagar', (select (c ->> 'id')::int from jsonb_array_elements(public.admin_equipe() -> 'cargos') c where c ->> 'nome' = 'Ajudante')) ->> 'ok' = 'true', 'apaga cargo');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '["apelidos", "insignias"]', 'moderador: apelidos e insígnias');
+select pg_temp.ok(public.admin_equipe() ->> 'erro' = 'sem_permissao', 'moderador não mexe na equipe');
+select pg_temp.ok(public.admin_mensagens(false) ->> 'erro' = 'sem_permissao', 'moderador sem a permissão de mensagens');
+select pg_temp.ok(public.painel(7) ->> 'erro' = 'sem_permissao', 'moderador sem números');
+select pg_temp.ok(public.copia_de_seguranca() ->> 'erro' = 'sem_permissao', 'backup só do dono');
+select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Moderador', 'moderador mostra a insígnia');
+select pg_temp.ok(public.admin_acao(current_setting('t.j1')::int, 'renomear', null, false, 'teste de abuso') ->> 'erro' = 'equipe', 'moderador não penaliza a equipe');
+select pg_temp.ok(public.admin_acao(current_setting('t.j3')::int, 'renomear') ->> 'erro' = 'motivo', 'moderador também precisa de motivo');
+select pg_temp.ok(public.admin_acao(current_setting('t.j3')::int, 'renomear', null, false, 'nome de marca') ->> 'ok' = 'true', 'moderador penaliza com motivo');
+select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.ins')::int, true) ->> 'ok' = 'true', 'moderador dá insígnia');
+select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.imod')::int, true) ->> 'erro' = 'insignia_invalida', 'insígnia de cargo não se dá');
+select pg_temp.ok(public.escolher_selo(current_setting('t.ins')::int) ->> 'erro' = 'nao_e_sua', 'não escolhe insígnia que não tem');
+select pg_temp.ok(public.escolher_selo(0) ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' = 'null', 'ocultar a insígnia');
+select pg_temp.ok(jsonb_array_length(public.admin_buscar(current_setting('t.c3')) -> 'historico') >= 2, 'histórico do jogador');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Campeão', 'insígnia ganha aparece');
+select pg_temp.ok(public.meu_perfil() -> 'avisos' -> 0 ->> 'texto' like '%Motivo: nome de marca', 'aviso com o motivo');
+select public.avisos_vistos(array(select (a ->> 'id')::bigint from jsonb_array_elements(public.meu_perfil() -> 'avisos') a));
+select pg_temp.ok(jsonb_array_length(public.meu_perfil() -> 'avisos') = 0, 'aviso visto não volta');
+select pg_temp.ok((select count(*) from public.ranking_de_sequencias() limit 1) >= 0, 'ranking com selo funciona');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.ins')::int, false) ->> 'erro' = 'motivo', 'tirar insígnia pede motivo');
+select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.ins')::int, false, 'era de teste') ->> 'ok' = 'true', 'tira insígnia');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_membro(current_setting('t.c2'), null) ->> 'erro' = 'motivo', 'tirar da equipe pede motivo');
+select pg_temp.ok(public.admin_membro(current_setting('t.c2'), null, 'saiu') ->> 'ok' = 'true', 'tira da equipe');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '[]', 'sem cargo, sem permissões');
+select pg_temp.ok(public.admin_moderacao() ->> 'erro' = 'sem_permissao', 'ex-moderador não modera');
+reset role;
+select pg_temp.ok((select count(*) from public.ranking_do_dia() r where r.id = current_setting('t.j1')::int and r.selo ->> 'n' = 'Dono')
+                  = (select count(*) from public.ranking_do_dia() r where r.id = current_setting('t.j1')::int), 'ranking mostra a insígnia do dono');
 
 -- ===== amigos =====
 set role authenticated;

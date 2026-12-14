@@ -623,3 +623,10 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 /* computador com pouca altura: a ajuda do teclado sai para não espremer as etiquetas das dicas */
 @media (min-width:900px) and (min-height:600px) and (max-height:760px){.tips .kbhelp{display:none}}
 @media (min-width:900px) and (min-height:600px) and (max-height:690px){.tips{display:none!important}}
+/* insígnias: ícone + cor do nome (mais clara no escuro, para ler bem) */
+.selo{color:light-dark(var(--sc),color-mix(in srgb,var(--sc) 50%,#fff));font-weight:700}
+.selo-i{font-size:.95em}
+.selo-pick{margin-top:12px}.selo-pick .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip.sm{height:32px;padding:0 12px;font-size:13px}
+.chip.sm[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.staff-link{display:flex;align-items:center;justify-content:center;margin-top:8px;text-decoration:none;color:var(--ink)}
