@@ -155,6 +155,8 @@ def teste_dicas_no_classico(t):
 def teste_dicas_e_graficos_nos_temas(t):
     """Dica do tema aparece e entra na conta; gráficos vão até a última tentativa possível."""
     pg = t.pagina()
+    pg.evaluate("""const v = { played: 1, wins: 1, streak: 1, best: 1, dist: { 3: 1 } };
+      store.set('stats', { dupla: v, quadra: v, places: v })""")
     html = pg.evaluate("statsHtml('dupla')")
     t.confere("<span>7</span>" in html and "<span>8</span>" not in html, "Dupla: barras de 1 a 7")
     t.confere("<span>9</span>" in pg.evaluate("statsHtml('quadra')"), "Quadra: até 9")

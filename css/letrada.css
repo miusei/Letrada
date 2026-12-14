@@ -216,6 +216,8 @@ kbd{font:600 12px Lexend,sans-serif;background:var(--key);color:var(--ink);paddi
 .dist{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;font:600 13px Lexend,sans-serif}
 .dist i{display:block;background:var(--no);color:#fff;font-style:normal;text-align:right;padding:2px 7px;border-radius:5px;min-width:24px}
 .dist i.me{background:var(--ok)}
+.dist i.z{background:var(--key);color:var(--mute)}
+.dist-empty{text-align:center;padding:14px 8px;border:1px dashed var(--line);border-radius:12px}
 .word{font:700 clamp(28px,8vw,40px)/1.1 Lexend,sans-serif;letter-spacing:.04em;margin:4px 0 6px}
 .sub{color:var(--mute);font-size:14px}
 .btns{display:flex;gap:8px;margin-top:20px}
@@ -634,3 +636,35 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 [data-selo-row]{background:color-mix(in srgb,var(--sc) 9%,transparent);box-shadow:inset 3px 0 0 var(--sc);border-radius:8px}
 .selo-i+.selo-i{margin-left:1px}
 .prize{font-size:17px;font-weight:600}
+
+/* aparências exclusivas (liberadas por insígnias): base do papel, outras cores */
+:root[data-skin=dourado]{
+--bg:light-dark(#fbf4e2,#15120a);--ink:light-dark(#2e2310,#f3e7c9);--mute:light-dark(#7d6a45,#b5a27a);
+--line:light-dark(#e8d6a8,#3b3220);--surf:light-dark(#f5e9c8,#201b10);--key:light-dark(#f0deb0,#302814);
+--ok:light-dark(#3f8a4f,#4fa067);--mid:light-dark(#d4a017,#d4a62a);--no:light-dark(#8f8166,#4a4232);
+--face:light-dark(#fffaf0,#262012);--shade:light-dark(rgba(46,35,16,.45),rgba(0,0,0,.6))}
+:root[data-skin=dourado] .brand{color:light-dark(#8a5a0b,#e2b54a)}
+:root[data-skin=dourado] header{border-bottom-color:light-dark(#d9b55a,#6b5420)}
+:root[data-skin=dourado] .tile.c,:root[data-skin=dourado] .tile.p{box-shadow:inset 0 0 0 1px rgba(255,236,170,.45)}
+:root[data-skin=aurora]{
+--bg:light-dark(#f6f4fb,#12111a);--ink:light-dark(#241f35,#ece8f7);--mute:light-dark(#6d6585,#a59fbd);
+--line:light-dark(#ddd7ee,#2f2b42);--surf:light-dark(#eeeaf8,#1b1926);--key:light-dark(#e4def4,#2a2638);
+--ok:light-dark(#2f8f7d,#3fae98);--mid:light-dark(#d39a2c,#cf9f3c);--no:light-dark(#857d99,#48435a);
+--face:light-dark(#fdfcff,#221f2e);--shade:light-dark(rgba(36,31,53,.45),rgba(0,0,0,.6))}
+:root[data-skin=aurora] .brand{color:light-dark(#4b3c8f,#b7a8f0)}
+.look.locked{opacity:.55;cursor:default}
+.excl{font-size:11px;font-weight:600;color:var(--mute);margin-left:4px;white-space:nowrap}
+/* casa selecionada na cor da insígnia (só no jogo solo) */
+:root[data-selo-ui] .row.edit:not(.cur) .tile.sel{border-color:light-dark(var(--selc),color-mix(in srgb,var(--selc) 55%,#fff))!important;
+  box-shadow:inset 0 -4px 0 light-dark(var(--selc),color-mix(in srgb,var(--selc) 55%,#fff))!important}
+/* cartão do jogador */
+.rk-name{padding:0;text-align:left;font-weight:inherit;border-radius:6px}
+.rk-name:hover{text-decoration:underline;text-underline-offset:3px}
+.pcard{text-align:center;padding:6px 0 10px}
+.pcard h2{margin:0;font-size:24px}
+.pc-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.pc-list li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--sc) 10%,var(--surf));box-shadow:inset 3px 0 0 var(--sc)}
+.pc-i{font-size:24px;line-height:1}
+/* fim de partida: Compartilhar e o próximo passo sempre à mão, presos no pé da janela */
+.md .end-btns{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:12px 20px 20px;background:var(--bg);border-top:1px solid var(--line);z-index:2;border-radius:0 0 20px 20px}
+:root[data-skin=terminal] .md .end-btns{background:rgba(4,14,8,.98)}

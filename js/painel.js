@@ -348,13 +348,27 @@ async function carregarEquipe() {
     <div class="row" id="novoCargo"><input type="text" placeholder="Nome do novo cargo" maxlength="24" aria-label="Nome do novo cargo">
       <select aria-label="Insígnia">${opcoesIns(null)}</select><button class="btn sm" data-criar-cargo>Criar cargo</button></div>
     <h2>Insígnias</h2>
-    <div class="termos">${data.insignias.map(i => `<span class="tag" style="--sc:${esc(i.cor)}">${esc(i.icone)} ${esc(i.nome)}
-        <small>${i.do_cargo ? 'cargo ' + esc(i.do_cargo) : i.jogadores + ' ' + (i.jogadores === 1 ? 'jogador' : 'jogadores')}</small>
-        ${i.do_cargo ? '' : `<button data-apagar-ins="${i.id}" title="Apagar insígnia">×</button>`}</span>`).join('')}</div>
-    <div class="row" id="novaIns"><input type="text" placeholder="Nome" maxlength="24" aria-label="Nome da insígnia">
-      <input type="text" placeholder="Emoji" maxlength="8" style="max-width:80px" aria-label="Emoji da insígnia">
-      <input type="color" value="#2b6cb0" aria-label="Cor do nome"><button class="btn sm" data-criar-ins>Criar insígnia</button></div>
+    <p class="note">A descrição aparece no cartão do jogador (tocar no nome no ranking). A aparência é um visual exclusivo que quem tem a insígnia pode usar.</p>
+    ${data.insignias.map(i => insigniaHtml(i)).join('')}
+    <h3>Nova insígnia</h3>
+    ${insigniaHtml(null)}
     <p class="note">Insígnias que não são de cargo podem ser dadas a qualquer jogador na aba Moderação (busca pelo ID).</p>`);
+}
+
+const VISUAIS = [['', 'sem aparência exclusiva'], ['dourado', 'libera a aparência Dourado'], ['aurora', 'libera a aparência Aurora']];
+/** Formulário de uma insígnia (vazio = nova). */
+function insigniaHtml(i) {
+  const v = i || { id: '', nome: '', icone: '', cor: '#2b6cb0', descricao: '', visual: '' };
+  return `<div class="den ins-form" data-ins-id="${v.id}" style="--sc:${esc(v.cor)}">
+    <div class="row"><input type="text" value="${esc(v.icone)}" placeholder="Emoji" maxlength="8" style="max-width:80px" data-i-icone aria-label="Emoji">
+      <input type="text" value="${esc(v.nome)}" placeholder="Nome" maxlength="24" data-i-nome aria-label="Nome">
+      <input type="color" value="${esc(v.cor)}" data-i-cor aria-label="Cor do nome">
+      ${i ? `<span class="note">${i.do_cargo ? 'insígnia do cargo ' + esc(i.do_cargo) : i.jogadores + ' ' + (i.jogadores === 1 ? 'jogador' : 'jogadores')}</span>` : ''}</div>
+    <div class="row"><input type="text" value="${esc(v.descricao || '')}" placeholder="Descrição (ex.: Ajudou a testar o jogo)" maxlength="120" data-i-desc aria-label="Descrição">
+      <select data-i-visual aria-label="Aparência exclusiva">${VISUAIS.map(([id, rotulo]) => `<option value="${id}"${(v.visual || '') === id ? ' selected' : ''}>${rotulo}</option>`).join('')}</select></div>
+    <div class="row"><button class="btn sm" data-salvar-ins>${i ? 'Salvar' : 'Criar insígnia'}</button>
+      ${i && !i.do_cargo ? '<button class="btn sm danger" data-apagar-ins="' + i.id + '">Apagar</button>' : ''}</div>
+  </div>`;
 }
 
 async function agirEquipe(evento) {
@@ -379,9 +393,10 @@ async function agirEquipe(evento) {
   } else if ('criarCargo' in d) {
     const box = $('#novoCargo');
     ({ data: r } = await sb.rpc('admin_cargo', { acao: 'criar', nome: box.querySelector('input').value, insignia: +box.querySelector('select').value || null, permissoes: [] }));
-  } else if ('criarIns' in d) {
-    const [nome, icone, cor] = [...$('#novaIns').querySelectorAll('input')].map(x => x.value.trim());
-    ({ data: r } = await sb.rpc('admin_insignia_nova', { nome, icone, cor }));
+  } else if ('salvarIns' in d) {
+    const box = alvo.closest('[data-ins-id]'), val = sel => box.querySelector(sel).value.trim();
+    ({ data: r } = await sb.rpc('admin_insignia_salvar', { id: +box.dataset.insId || null, nome: val('[data-i-nome]'), icone: val('[data-i-icone]'),
+      cor: val('[data-i-cor]'), descricao: val('[data-i-desc]') || null, visual: val('[data-i-visual]') || null }));
     todasInsignias = null;
   } else if (d.apagarIns) {
     if (!confirm('Apagar esta insígnia? Ela some de todos que a têm.')) return;

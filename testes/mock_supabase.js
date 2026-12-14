@@ -207,11 +207,19 @@
       logAction(p.id, cargo ? 'dar_cargo' : 'tirar_cargo', cargo ? cargoOf(p).nome : antes && antes.nome, motivo, !cargo && antes ? `Você saiu da equipe (${antes.nome}).` : null);
       save(); return { ok: true };
     },
-    admin_insignia_nova({ nome, icone, cor }) {
+    admin_insignia_salvar({ id, nome, icone, cor, descricao, visual }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
-      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '')) return { erro: 'dados' };
-      const i = { id: Math.max(...st.insignias.map(x => x.id)) + 1, nome, icone, cor: cor.toLowerCase() };
-      st.insignias.push(i); save(); return { ok: true, id: i.id };
+      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora'].includes(visual))) return { erro: 'dados' };
+      let i = id ? insig(id) : null;
+      if (!i) { i = { id: Math.max(...st.insignias.map(x => x.id)) + 1 }; st.insignias.push(i); }
+      Object.assign(i, { nome, icone, cor: cor.toLowerCase(), descricao: descricao || null, visual: visual || null });
+      save(); return { ok: true, id: i.id };
+    },
+    cartao({ jogador }) {
+      const p = byIdP(jogador); if (!p) return null;
+      const s = seloOf(p), list = s ? [s, ...s.mais] : [];
+      return { nome: p.nome || 'Jogador ' + p.id, codigo: p.codigo, jogos: p.jogos || 0, vitorias: p.vitorias || 0, sequencia: liveSeq(p), melhor: p.melhor || 0,
+        insignias: list.map(b => { const i = st.insignias.find(x => x.nome === b.n); return { n: i.nome, i: i.icone, c: i.cor, d: i.descricao || null }; }) };
     },
     admin_insignia_apagar({ id }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
@@ -307,7 +315,7 @@
       return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo,
         troca_em: espera ? new Date(p.troca_em).toISOString() : null, correcao_ate: p.correcao_ate > Date.now() ? new Date(p.correcao_ate).toISOString() : null, jogos: p.jogos, vitorias: p.vitorias,
         sequencia: liveSeq(p), melhor: p.melhor, ultimo_dia: p.ultimo_dia, dist: p.dist, progresso: p.progresso, progresso_em: p.progresso_em,
-        insignias: optionsOf(p).map(o => ({ id: o.id, n: o.nome, i: o.icone, c: o.cor, cargo: o.cargo })), selos_escolhidos: p.selos ?? null, selo: seloOf(p),
+        insignias: optionsOf(p).map(o => ({ id: o.id, n: o.nome, i: o.icone, c: o.cor, cargo: o.cargo, d: o.descricao || null, v: o.visual || null })), selos_escolhidos: p.selos ?? null, selo: seloOf(p),
         equipe: isStaff(p) || isOwner(), avisos: p.avisos || [] };
     },
     definir_nome({ nome }) {

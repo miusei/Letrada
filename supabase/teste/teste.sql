@@ -216,9 +216,11 @@ select pg_temp.ok(jsonb_array_length(public.admin_equipe() -> 'cargos') = 2, 'ca
 select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Dono', 'dono mostra a insígnia de Dono');
 select pg_temp.ok(public.admin_membro(current_setting('t.c2'), current_setting('t.mod')::int) ->> 'ok' = 'true', 'dono dá cargo de moderador');
 select pg_temp.ok(public.admin_membro(current_setting('t.c3'), current_setting('t.dono')::int) ->> 'erro' = 'cargo_invalido', 'ninguém ganha o cargo de dono');
-select set_config('t.ins', (public.admin_insignia_nova('Campeão', '🏆', '#AA0000') ->> 'id'), false);
+select set_config('t.ins', (public.admin_insignia_salvar(null, 'Campeão', '🏆', '#AA0000', 'Venceu um torneio') ->> 'id'), false);
 select pg_temp.ok(current_setting('t.ins') <> '', 'dono cria insígnia');
-select pg_temp.ok(public.admin_insignia_nova('X', '🏆', 'vermelho') ->> 'erro' = 'dados', 'insígnia com dados ruins');
+select pg_temp.ok(public.admin_insignia_salvar(null, 'X', '🏆', 'vermelho') ->> 'erro' = 'dados', 'insígnia com dados ruins');
+select pg_temp.ok(public.admin_insignia_salvar(current_setting('t.ins')::int, 'Campeão', '🏆', '#aa0000', 'Venceu um torneio', 'dourado') ->> 'ok' = 'true', 'editar insígnia e dar aparência');
+select pg_temp.ok(public.admin_insignia_salvar(current_setting('t.ins')::int, 'Campeão', '🏆', '#aa0000', null, 'neon') ->> 'erro' = 'dados', 'aparência que não existe');
 select pg_temp.ok((public.admin_cargo('criar', null, 'Ajudante', '{mensagens,hackear}') ->> 'ok') = 'true', 'cria cargo');
 select pg_temp.ok((select c -> 'permissoes' from jsonb_array_elements(public.admin_equipe() -> 'cargos') c where c ->> 'nome' = 'Ajudante') = '["mensagens"]', 'só permissões conhecidas');
 select pg_temp.ok(public.admin_cargo('apagar', current_setting('t.dono')::int) ->> 'erro' = 'cargo_do_dono', 'cargo do dono não se apaga');
@@ -248,11 +250,13 @@ select pg_temp.ok(jsonb_array_length(public.admin_buscar(current_setting('t.c3')
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
 select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' in ('Campeão', 'Testador'), 'insígnia ganha aparece');
+select pg_temp.ok(public.meu_perfil() -> 'insignias' @> '[{"n": "Testador", "v": "aurora"}]', 'Testador libera a aparência aurora');
 select pg_temp.ok(public.meu_perfil() -> 'avisos' @> '[{"tipo": "premio"}]', 'aviso de insígnia ganha');
 select pg_temp.ok(public.meu_perfil() -> 'avisos' @> '[{"tipo": "moderacao"}]' and exists (select 1 from jsonb_array_elements(public.meu_perfil() -> 'avisos') a where a ->> 'texto' like '%Motivo: nome de marca'), 'aviso com o motivo');
 select pg_temp.ok(public.escolher_selos(array[(select (o ->> 'id')::int from jsonb_array_elements(public.meu_perfil() -> 'insignias') o where o ->> 'n' = 'Testador'),
                                               (select (o ->> 'id')::int from jsonb_array_elements(public.meu_perfil() -> 'insignias') o where o ->> 'n' = 'Campeão')]) -> 'selo' ->> 'n' = 'Testador', 'duas insígnias, na ordem escolhida');
 select pg_temp.ok(public.meu_perfil() -> 'selo' -> 'mais' -> 0 ->> 'n' = 'Campeão', 'a segunda aparece junto');
+select pg_temp.ok(public.cartao(current_setting('t.j3')::int) -> 'insignias' -> 1 ->> 'd' = 'Venceu um torneio', 'cartão mostra as insígnias com descrição');
 select pg_temp.ok(public.escolher_selos(array[1,2,3,4]) ->> 'erro' = 'no_maximo_3', 'no máximo 3');
 select public.escolher_selos(array[(select (o ->> 'id')::int from jsonb_array_elements(public.meu_perfil() -> 'insignias') o where o ->> 'n' = 'Campeão')]);
 select public.avisos_vistos(array(select (a ->> 'id')::bigint from jsonb_array_elements(public.meu_perfil() -> 'avisos') a));
@@ -268,6 +272,9 @@ select pg_temp.ok(public.admin_membro(current_setting('t.c2'), null, 'saiu') ->>
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '[]', 'sem cargo, sem permissões');
 select pg_temp.ok(public.admin_moderacao() ->> 'erro' = 'sem_permissao', 'ex-moderador não modera');
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.ok(public.cartao(current_setting('t.j1')::int) -> 'insignias' -> 0 ->> 'n' = 'Dono', 'cartão funciona sem conta');
 reset role;
 select pg_temp.ok((select count(*) from public.ranking_do_dia() r where r.id = current_setting('t.j1')::int and r.selo ->> 'n' = 'Dono')
                   = (select count(*) from public.ranking_do_dia() r where r.id = current_setting('t.j1')::int), 'ranking mostra a insígnia do dono');

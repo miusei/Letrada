@@ -192,6 +192,9 @@ create table if not exists privado.insignias (
   cor text not null check (cor ~ '^#[0-9a-fA-F]{6}$'),                -- cor do nome
   criado timestamptz not null default now()
 );
+alter table privado.insignias
+  add column if not exists descricao text check (char_length(descricao) <= 120),   -- aparece no cartão do jogador
+  add column if not exists visual text check (visual in ('dourado', 'aurora'));  -- aparência exclusiva que ela libera
 -- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
 -- mensagens (sugestões e erros), numeros (aba Números). O dono pode tudo.
 create table if not exists privado.cargos (
@@ -241,6 +244,11 @@ create index if not exists avisos_pendentes on privado.avisos (jogador) where no
 insert into privado.insignias (nome, icone, cor) values
   ('Dono', '👑', '#b7791f'), ('Moderador', '🛡️', '#2b6cb0'), ('Testador', '🧪', '#6b46c1'), ('Apoiador', '💛', '#c05621')
 on conflict (nome) do nothing;
+update privado.insignias set descricao = coalesce(descricao, case nome
+    when 'Dono' then 'Criou o Letrada' when 'Moderador' then 'Cuida da comunidade'
+    when 'Testador' then 'Ajudou a testar o jogo' when 'Apoiador' then 'Apoia o desenvolvimento do Letrada' end),
+  visual = coalesce(visual, case nome when 'Apoiador' then 'dourado' when 'Testador' then 'aurora' end)
+ where nome in ('Dono', 'Moderador', 'Testador', 'Apoiador') and descricao is null;
 insert into privado.cargos (nome, insignia, permissoes, dono)
   select 'Dono', (select id from privado.insignias where nome = 'Dono'), '{apelidos,insignias,mensagens,numeros}', true
    where not exists (select 1 from privado.cargos where dono);
@@ -535,7 +543,8 @@ begin
     'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
     'progresso', j.progresso, 'progresso_em', j.progresso_em,
     -- insígnias que pode mostrar, a escolhida (vazio = automática, 0 = nenhuma) e a que aparece
-    'insignias', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'n', o.nome, 'i', o.icone, 'c', o.cor, 'cargo', o.do_cargo)), '[]')
+    'insignias', (select coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'n', o.nome, 'i', o.icone, 'c', o.cor, 'cargo', o.do_cargo,
+                                                              'd', o.descricao, 'v', o.visual)), '[]')
                     from privado.opcoes_de_selo(j.id, j.usuario, j.cargo) o),
     'selos_escolhidos', j.selos, 'selo', privado.selo(j.id, j.usuario, j.cargo, j.selos),
     'equipe', privado.e_equipe(j.id),
@@ -765,13 +774,14 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Insígnias que o jogador pode mostrar: a do cargo primeiro, depois as que ganhou.
+drop function if exists privado.opcoes_de_selo(int, uuid, int) cascade;
 create or replace function privado.opcoes_de_selo(p_jogador int, p_usuario uuid, p_cargo int)
-returns table (id int, nome text, icone text, cor text, do_cargo boolean)
+returns table (id int, nome text, icone text, cor text, do_cargo boolean, descricao text, visual text)
 language sql stable security definer set search_path = '' as $$
-  select i.id, i.nome, i.icone, i.cor, true from privado.cargos c join privado.insignias i on i.id = c.insignia
+  select i.id, i.nome, i.icone, i.cor, true, i.descricao, i.visual from privado.cargos c join privado.insignias i on i.id = c.insignia
    where c.id = privado.cargo_de(p_usuario, p_cargo)
   union all
-  select i.id, i.nome, i.icone, i.cor, false from privado.jogador_insignias ji join privado.insignias i on i.id = ji.insignia
+  select i.id, i.nome, i.icone, i.cor, false, i.descricao, i.visual from privado.jogador_insignias ji join privado.insignias i on i.id = ji.insignia
    where ji.jogador = p_jogador
 $$;
 
@@ -791,6 +801,22 @@ language sql stable security definer set search_path = '' as $$
   select case when not exists (select 1 from l) then null else
     (select jsonb_build_object('n', l.nome, 'i', l.icone, 'c', l.cor) from l where l.n = 1)
     || jsonb_build_object('mais', (select coalesce(jsonb_agg(jsonb_build_object('n', l.nome, 'i', l.icone) order by l.n), '[]') from l where l.n between 2 and 3)) end
+$$;
+
+-- Cartão do jogador (tocar no nome no ranking): insígnias que ele mostra, com a
+-- descrição, e os números da Palavra do dia. Mesmo nível de informação do ranking.
+create or replace function public.cartao(jogador int) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('nome', coalesce(j.nome, 'Jogador ' || j.id), 'codigo', j.codigo,
+    'jogos', j.jogos, 'vitorias', j.vitorias, 'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
+    'insignias', (
+      with o as (select * from privado.opcoes_de_selo(j.id, j.usuario, j.cargo)),
+      e as (select o.*, coalesce(array_position(j.selos, o.id), 0) as ordem from o where j.selos is not null and o.id = any (j.selos)
+            union all
+            select x.* from (select o.*, 0 as ordem from o where j.selos is null order by o.do_cargo desc, o.id limit 1) x)
+      select coalesce(jsonb_agg(jsonb_build_object('n', e.nome, 'i', e.icone, 'c', e.cor, 'd', e.descricao) order by e.ordem, e.do_cargo desc, e.id), '[]')
+        from (select * from e order by e.ordem, e.do_cargo desc, e.id limit 3) e))
+    from privado.jogadores j where j.id = cartao.jogador
 $$;
 
 -- O jogador atual pode fazer isso? (o dono pode tudo)
@@ -1316,7 +1342,7 @@ begin
         select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome, c.nome as cargo, c.id as cargo_id
           from privado.jogadores j join privado.cargos c on c.id = j.cargo) x),
     'insignias', (select coalesce(jsonb_agg(x order by x.id), '[]') from (
-        select i.id, i.nome, i.icone, i.cor,
+        select i.id, i.nome, i.icone, i.cor, i.descricao, i.visual,
                (select count(*) from privado.jogador_insignias ji where ji.insignia = i.id) as jogadores,
                (select c.nome from privado.cargos c where c.insignia = i.id limit 1) as do_cargo
           from privado.insignias i) x)
@@ -1386,21 +1412,38 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- Cria ou apaga uma insígnia. As que são de algum cargo não se apagam.
-create or replace function public.admin_insignia_nova(nome text, icone text, cor text) returns jsonb
+-- Cria (id vazio) ou edita uma insígnia: nome, emoji, cor, descrição (cartão do
+-- jogador) e a aparência exclusiva que ela libera (dourado, aurora ou nenhuma).
+drop function if exists public.admin_insignia_salvar(int, text, text, text, text, text);
+create or replace function public.admin_insignia_salvar(id int, nome text, icone text, cor text,
+                                                        descricao text default null, visual text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_id int;
+  v_desc text := nullif(btrim(coalesce(descricao, '')), '');
+  v_visual text := nullif(visual, '');
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(btrim(coalesce(nome, ''))) not between 2 and 24 or char_length(btrim(coalesce(icone, ''))) not between 1 and 8
-     or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' then
+     or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' or char_length(coalesce(v_desc, '')) > 120
+     or (v_visual is not null and v_visual not in ('dourado', 'aurora')) then
     return jsonb_build_object('erro', 'dados');
   end if;
-  insert into privado.insignias (nome, icone, cor) values (btrim(nome), btrim(icone), lower(cor))
-    on conflict do nothing returning id into v_id;
-  if v_id is null then return jsonb_build_object('erro', 'nome_em_uso'); end if;
-  perform privado.registrar(null, 'criar_insignia', btrim(icone) || ' ' || btrim(nome), null);
+  if admin_insignia_salvar.id is null then
+    insert into privado.insignias (nome, icone, cor, descricao, visual) values (btrim(nome), btrim(icone), lower(cor), v_desc, v_visual)
+      on conflict do nothing returning insignias.id into v_id;
+    if v_id is null then return jsonb_build_object('erro', 'nome_em_uso'); end if;
+    perform privado.registrar(null, 'criar_insignia', btrim(icone) || ' ' || btrim(nome), null);
+  else
+    begin
+      update privado.insignias i set nome = btrim(admin_insignia_salvar.nome), icone = btrim(admin_insignia_salvar.icone),
+             cor = lower(admin_insignia_salvar.cor), descricao = v_desc, visual = v_visual
+       where i.id = admin_insignia_salvar.id returning i.id into v_id;
+    exception when unique_violation then return jsonb_build_object('erro', 'nome_em_uso');
+    end;
+    if v_id is null then return jsonb_build_object('erro', 'nao_encontrada'); end if;
+    perform privado.registrar(null, 'editar_insignia', btrim(icone) || ' ' || btrim(nome), null);
+  end if;
   return jsonb_build_object('ok', true, 'id', v_id);
 end $$;
 
@@ -1655,9 +1698,9 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
-    public.admin_insignia_nova(text, text, text), public.admin_insignia_apagar(int),
+    public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[])
@@ -1667,7 +1710,7 @@ do $$ begin
   execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid),
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
-    public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]) to anon, authenticated';
+    public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
@@ -1676,7 +1719,7 @@ do $$ begin
     public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
     public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
-    public.admin_insignia_nova(text, text, text), public.admin_insignia_apagar(int),
+    public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text) to authenticated';
 end $$;

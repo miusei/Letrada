@@ -779,6 +779,8 @@ function finishGame() {
     if (!game.vs) {
       stamped = showStamp();                        // carimbo sobre o tabuleiro
       playSound('win');
+      // comemoração na cor da insígnia (quem tem uma à mostra)
+      if (typeof profile !== 'undefined' && profile && profile.selo) setTimeout(() => letterRain(profile.selo.i, profile.selo.c), 300);
       if (!stamped) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
     }
   }

@@ -146,7 +146,7 @@ async function deleteAccount() {
 
 async function onAuthChange(event, session) {
   if (event === 'SIGNED_OUT' || !session) {
-    if (account) { account = null; profile = null; renderAccountViews(); }
+    if (account) { account = null; profile = null; applyBadgePerks(); renderAccountViews(); }
     return;
   }
   const first = !account;
@@ -165,6 +165,7 @@ async function onAuthChange(event, session) {
       toast(friendRequests === 1 ? 'Você tem 1 pedido de amizade' : `Você tem ${friendRequests} pedidos de amizade`, 2600);
     }
   } catch (e) { /* sem internet */ }
+  applyBadgePerks();
   renderAccountViews();
   checkReplies();
   if (profile && profile.avisos && profile.avisos.length) showNoticesWhenFree(profile.avisos);
@@ -217,7 +218,7 @@ function noticesSeen(ids) {
 async function chooseBadges(ids) {
   try {
     const r = await rpc('escolher_selos', { selos: ids });
-    if (r && r.ok && profile) { profile.selos_escolhidos = r.selos; profile.selo = r.selo; }
+    if (r && r.ok && profile) { profile.selos_escolhidos = r.selos; profile.selo = r.selo; applyBadgePerks(); }
   } catch (e) { toast('Sem conexão. Tente de novo.', 2200); }
   renderAccountViews();
 }

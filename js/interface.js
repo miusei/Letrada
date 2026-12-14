@@ -518,7 +518,7 @@ function showGameEnd() {
   }
   const daily = game.mode === 'daily';
   if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note" style="text-align:center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
-  const mainButton = daily ? '<button class="btn pri" data-exit>Jogar mais no Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
+  const mainButton = daily ? '<button class="btn pri" data-exit>Ir para o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
   if (daily && serverEnabled()) details += `<button class="btn" style="width:100%;margin-top:14px" data-ranking>🏆 Ver o ranking de hoje</button>`;
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
@@ -528,8 +528,8 @@ function showGameEnd() {
     ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
     ${multi ? '' : verbeteHtml(game.ans)}
     ${details}
-    <div class="btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>
-    ${supportNudge()}`);
+    ${supportNudge()}
+    <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
   updateCountdowns();
 }
 
@@ -618,11 +618,13 @@ function statsHtml(modeId, highlightRow) {
   let bars = '';
   for (let i = 1; i <= maxRow; i++) {
     const count = s.dist[i] || 0;
-    bars += `<span>${i}</span><i class="${highlightRow === i ? 'me' : ''}" style="width:${Math.max(8, (count / top) * 100)}%">${count}</i>`;
+    bars += `<span>${i}</span><i class="${highlightRow === i ? 'me' : count ? '' : 'z'}" style="width:${Math.max(8, (count / top) * 100)}%">${count}</i>`;
   }
+  const chart = s.wins ? `<div class="dist">${bars}</div>`
+    : '<p class="note dist-empty">Seus acertos aparecem aqui, por tentativa, depois da primeira vitória.</p>';
   return `<div class="stats"><div><b>${s.played}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
     + `<div><b>${s.streak}</b><span>Sequência</span></div><div><b>${s.best}</b><span>Melhor</span></div></div>`
-    + `<h3>Acertos por tentativa</h3><div class="dist">${bars}</div>`;
+    + `<h3>Acertos por tentativa</h3>${chart}`;
 }
 
 const attemptsText = n => (n === 1 ? '1 tentativa' : `${n} tentativas`);
@@ -927,7 +929,13 @@ const SKINS = [
   { id: 'papel', name: 'Papel e tinta', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'] },
   { id: 'classico', name: 'Clássico', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
   { id: 'terminal', name: 'Terminal', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'] },
+  // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
+  { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true },
+  { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true },
 ];
+/** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
+const unlockedLooks = () => store.get('looks', []);
+const lookAvailable = id => { const s = SKINS.find(x => x.id === id); return !!s && (!s.exclusive || unlockedLooks().includes(id)); };
 const ANIMS = [
   { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
   { id: 'maquina', name: 'Máquina de escrever', desc: 'O tipo bate no papel e o carro volta' },
@@ -940,7 +948,8 @@ let rainStop = null;
 /** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */
 function applySkin(choice) {
   const root = document.documentElement;
-  if (choice === 'classico' || choice === 'terminal') root.dataset.skin = choice;
+  if (!lookAvailable(choice)) choice = 'papel';          // exclusiva sem a insígnia: volta ao padrão
+  if (choice !== 'papel') root.dataset.skin = choice;
   else delete root.dataset.skin;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
   if (rainStop) { rainStop(); rainStop = null; }
@@ -1029,9 +1038,12 @@ function playSound(kind) {
 /** Menu de Aparência: escolhe tema, animação e sons, com prévia ao vivo. */
 function showAppearance() {
   const skin = store.get('skin', 'papel'), anim = store.get('anim', 'padrao');
-  const skinCard = s => `<button class="look${s.id === skin ? ' on' : ''}" data-look-skin="${s.id}" aria-pressed="${s.id === skin}">
+  const skinCard = s => {
+    const open = lookAvailable(s.id), on = open && s.id === skin;
+    return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" ${open ? `data-look-skin="${s.id}"` : 'disabled'} aria-pressed="${on}">
       <span class="swatch" style="background:${s.sample[3]}">${s.sample.slice(0, 3).map(c => `<i style="background:${c}"></i>`).join('')}</span>
-      <b>${s.name}</b><small>${s.desc}</small></button>`;
+      <b>${s.name}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : '🔒 com insígnia') + '</span>' : ''}</b><small>${s.desc}</small></button>`;
+  };
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
@@ -1191,6 +1203,28 @@ function shownBadgeIds() {
   return names.map(n => (profile.insignias.find(o => o.n === n) || {}).id).filter(Boolean);
 }
 
+/** Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia. */
+async function showPlayerCard(id, back) {
+  openModal('<h2>Jogador</h2><p class="note" style="text-align:center;margin:28px 0">Carregando…</p>', true);
+  let c = null;
+  try { c = await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
+  if (!c) { toast('Não deu para abrir o cartão.', 2200); return back(); }
+  const first = c.insignias[0];
+  const badges = c.insignias.map(b => `<li style="--sc:${/^#[0-9a-fA-F]{6}$/.test(b.c) ? b.c : '#888888'}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
+      <div><b>${escapeHtml(b.n)}</b>${b.d ? `<div class="sub">${escapeHtml(b.d)}</div>` : ''}</div></li>`).join('');
+  const winRate = c.jogos ? Math.round(100 * c.vitorias / c.jogos) : 0;
+  openModal(`<button class="backb" data-card-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} Ranking</button>
+    <div class="pcard"${first && /^#[0-9a-fA-F]{6}$/.test(first.c) ? ` style="--sc:${first.c}"` : ''}>
+      <h2>${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</h2>
+      <div class="sub">#${escapeHtml(c.codigo || '')}</div>
+    </div>
+    <div class="stats"><div><b>${c.jogos}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>
+      <div><b>${c.sequencia}</b><span>Sequência</span></div><div><b>${c.melhor}</b><span>Melhor</span></div></div>
+    ${badges ? `<h3>Insígnias</h3><ul class="pc-list">${badges}</ul>` : ''}
+    <p class="note">Números da Palavra do dia.</p>`, true);
+  $('#md').onclick = event => { if (event.target.closest('[data-card-back]')) back(); };
+}
+
 /** Escolher quais insígnias aparecem ao lado do nome (até 3) ou nenhuma. Só para quem tem alguma. */
 function badgeChooserHtml() {
   const options = (profile && profile.insignias) || [];
@@ -1209,6 +1243,17 @@ function toggleBadge(id) {
   if (shown.includes(id)) return chooseBadges(shown.filter(x => x !== id));
   if (shown.length >= 3) return toast('No máximo 3 insígnias', 2200);
   chooseBadges([...shown, id]);
+}
+
+/** Efeitos das insígnias no próprio jogo: aparências liberadas e a cor da casa selecionada. */
+function applyBadgePerks() {
+  const root = document.documentElement;
+  const looks = profile && profile.insignias ? [...new Set(profile.insignias.map(o => o.v).filter(Boolean))] : [];
+  store.set('looks', looks);
+  applySkin(store.get('skin', 'papel'));
+  const color = profile && profile.selo && /^#[0-9a-fA-F]{6}$/.test(profile.selo.c) ? profile.selo.c : null;
+  if (color) { root.style.setProperty('--selc', color); root.dataset.seloUi = ''; }
+  else { root.style.removeProperty('--selc'); delete root.dataset.seloUi; }
 }
 
 /** Avisos da moderação (apelido trocado, insígnia tirada…) com o motivo. Uma vez só. */
@@ -1322,7 +1367,7 @@ function rankingRows(kind, rows, friendsOnly) {
   const outside = mine && mine.posicao > 50 ? mine : null;
   const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
   const flag = r => (signedIn() && !r.eu && r.id ? `<button class="rk-flag" data-report="${r.id}" data-name="${escapeHtml(r.nome)}" aria-label="Denunciar o apelido ${escapeHtml(r.nome)}" title="Denunciar apelido">⚑</button>` : '');
-  const row = r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${medal(r.posicao)}</span><span class="nm">${nameHtml(r.nome, r.selo)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
+  const row = r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${medal(r.posicao)}</span><span class="nm">${r.id ? `<button class="rk-name" data-card="${r.id}" aria-label="Ver o cartão de ${escapeHtml(r.nome)}">${nameHtml(r.nome, r.selo)}</button>` : nameHtml(r.nome, r.selo)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
   const you = mine ? `<p class="rk-you">Você está em <b>${mine.posicao}º</b></p>` : '';
   return `${you}<ol class="rank">${top.map(row).join('')}${outside ? `<li class="gap" aria-hidden="true">⋯</li>${row(outside)}` : ''}</ol>`;
 }
@@ -1414,7 +1459,9 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
     const scopeButton = event.target.closest('button[data-scope]');
     if (scopeButton) return showRanking(kind, scopeButton.dataset.scope === 'amigos');
     const report = event.target.closest('button[data-report]');
-    if (report) confirmReport(+report.dataset.report, report.dataset.name, kind);
+    if (report) return confirmReport(+report.dataset.report, report.dataset.name, kind);
+    const card = event.target.closest('button[data-card]');
+    if (card) showPlayerCard(+card.dataset.card, () => showRanking(kind, friendsOnly));
   };
   let rows;
   try { rows = await loadRanking(kind, friendsOnly); } catch (e) { rows = null; }
@@ -1648,7 +1695,7 @@ function maybeShowNews(firstVisit) {
    ===================================================================== */
 
 /** Chuva de letras (ou de um símbolo) caindo pela tela. Respeita "Reduzir animações". */
-function letterRain(symbol) {
+function letterRain(symbol, color) {
   if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');
   layer.className = 'rain';
@@ -1657,6 +1704,7 @@ function letterRain(symbol) {
   for (let i = 0; i < 36; i++) {
     const drop = document.createElement('span');
     drop.textContent = symbol && i % 3 === 0 ? symbol : letters[i % letters.length];
+    if (color && i % 3 !== 0) drop.style.color = color;
     drop.style.left = Math.random() * 100 + '%';
     drop.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
     drop.style.fontSize = (16 + Math.random() * 22).toFixed(0) + 'px';

@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14 7',
+    titulo: 'Insígnias com vantagens',
+    itens: [
+      'Toque no nome de alguém no ranking para ver o cartão do jogador, com as insígnias e o que cada uma significa.',
+      'Algumas insígnias liberam aparências exclusivas: Dourado e Aurora.',
+      'Quem tem insígnia ganha comemoração nas cores dela ao acertar, e a casa selecionada na mesma cor.',
+      'No fim da partida, Compartilhar fica sempre à mão.',
+    ],
+  },
+  {
     data: '2026-12-14 6',
     titulo: 'Insígnias',
     itens: [
