@@ -180,8 +180,9 @@ kbd{font:600 12px Lexend,sans-serif;background:var(--key);color:var(--ink);paddi
  .lens{justify-content:space-between}.len{flex:1}.info{font-size:14px}
  .hints,.hints.two{grid-template-columns:1fr;gap:8px;padding:0 0 12px}
  .hb{flex-direction:row;justify-content:space-between;padding:0 16px;min-height:50px}.hb b{font-size:14px}.hb small{font-size:13px}
- .log{justify-content:flex-start;flex-direction:column;align-items:flex-start}
- .tips{display:block;margin-bottom:6px}
+ .log{justify-content:flex-start;flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;min-height:auto}
+ .tips{display:block;margin-bottom:6px;max-height:100%;overflow:auto;scrollbar-width:thin}
+ .log{padding-bottom:16px}
  .kb{max-width:560px;width:100%;justify-self:center}.k{height:56px}
  .wrap{padding:20px 0 12px}
  .toasts{top:84px}
@@ -619,3 +620,6 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 /* opção escolhida bem marcada também no escuro */
 .seg button[aria-pressed=true]{background:light-dark(var(--bg),color-mix(in srgb,var(--ink) 20%,var(--surf)));color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15),inset 0 0 0 1px light-dark(transparent,color-mix(in srgb,var(--ink) 30%,transparent))}
 .hint-note{grid-column:1/-1;margin:0;text-align:center;font-size:12.5px;color:var(--mute)}
+/* computador com pouca altura: a ajuda do teclado sai para não espremer as etiquetas das dicas */
+@media (min-width:900px) and (min-height:600px) and (max-height:760px){.tips .kbhelp{display:none}}
+@media (min-width:900px) and (min-height:600px) and (max-height:690px){.tips{display:none!important}}

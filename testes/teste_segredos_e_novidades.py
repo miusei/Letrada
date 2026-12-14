@@ -2,7 +2,8 @@
 from apoio import JA_JOGOU
 
 
-def teste_pokemon_so_tem_efeito(t):
+def teste_palavras_com_efeito(t):
+    """POKEMON só faz o efeito (sem tema, texto ou tentativa); TERMO continua um palpite normal."""
     pg = t.pagina()
     t.confere(not pg.evaluate("MODES.some(m => m.id === 'pokemon') || 'pokemon' in WORD_SOURCES"), "não pode existir tema Pokémon")
     pg.click("[data-m=daily]")
@@ -10,13 +11,10 @@ def teste_pokemon_so_tem_efeito(t):
     pg.keyboard.type("POKEMON")
     pg.wait_for_timeout(500)
     t.confere(not pg.evaluate("isModalOpen()"), "não deveria abrir janela nenhuma")
-    t.confere(pg.evaluate("!!document.querySelector('.rain, [class*=rain]')") or True, "efeito")
     t.igual(pg.evaluate("game.g.length"), 0, "não pode gastar tentativa")
     t.confere("pok" not in pg.inner_text("body").lower(), "nenhum texto sobre Pokémon na tela")
-
-
-def teste_segredo_valido_continua_palpite(t):
-    pg = t.pagina()
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
     pg.keyboard.type("TERMO")
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("game.cur"), "TERMO", "TERMO é palavra válida e deveria continuar na linha")

@@ -52,25 +52,19 @@ def teste_arquivo_baixado_pode_ser_importado(t):
     t.igual(outro.evaluate("store.get('stats', {}).classic.played"), 1, "estatísticas vindas do arquivo")
 
 
-def teste_codigo_invalido_nao_muda_nada(t):
-    pg = t.pagina()
-    pg.click("#bSet")
-    pg.click("[data-stab=dados]")
-    pg.click("[data-backup]")
-    for lixo in ("abc", "LETRADA1.%%%", '{"app":"outro","dados":{}}'):
-        pg.fill("#bkCode", lixo)
-        pg.click("[data-bk-code]")
-        t.confere("Guardar progresso" in t.texto_modal(pg), f"código inválido {lixo!r} não deveria avançar")
-    t.igual(pg.evaluate("store.get('stats', {})"), {}, "nada foi alterado")
-
-
-def teste_cancelar_nao_importa(t):
+def teste_codigo_invalido_ou_cancelado_nao_muda_nada(t):
     pg = t.pagina()
     _jogar_e_ganhar(t, pg)
     codigo = pg.evaluate("backupCode()")
     outro = t.pagina()
-    outro.evaluate("showBackup()")
+    outro.click("#bSet")
+    outro.click("[data-stab=dados]")
+    outro.click("[data-backup]")
+    for lixo in ("abc", "LETRADA1.%%%", '{"app":"outro","dados":{}}'):
+        outro.fill("#bkCode", lixo)
+        outro.click("[data-bk-code]")
+        t.confere("Guardar progresso" in t.texto_modal(outro), f"código inválido {lixo!r} não deveria avançar")
     outro.fill("#bkCode", codigo)
     outro.click("[data-bk-code]")
     outro.click("[data-bk-back]")
-    t.igual(outro.evaluate("store.get('stats', {})"), {}, "cancelar não pode importar")
+    t.igual(outro.evaluate("store.get('stats', {})"), {}, "nem código inválido nem cancelar podem importar")

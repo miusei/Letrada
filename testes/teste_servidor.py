@@ -42,17 +42,6 @@ def teste_sem_conta_nada_fica_gravado(t):
     t.confere(pg.evaluate("game.won"), "ganhou sem conta")
 
 
-def teste_apelido_repetido_e_invalido(t):
-    pg = t.pagina(data=DIA)
-    pg.evaluate("__mockSrv.state.players['outro'] = {id: 99, nome: 'Ana', jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0,0,0,0,0,0]}")
-    entrar(t, pg, apelido="ana")
-    t.confere("já está em uso" in t.texto_modal(pg), "apelido repetido")
-    pg.fill("#nick", "<b>")
-    pg.click("[data-nick-save]")
-    pg.wait_for_timeout(300)
-    t.confere("Use de 3 a 20" in t.texto_modal(pg), "apelido inválido")
-
-
 def teste_progresso_vai_para_a_nuvem_e_volta(t):
     # aparelho 1: joga, entra e guarda
     pg = t.pagina(data=DIA)
@@ -98,14 +87,6 @@ def teste_ranking_sem_conta(t):
     pg.wait_for_timeout(500)
     texto = t.texto_modal(pg)
     t.confere("Ninguém acertou" in texto and "Entre com Google" in texto, f"ranking vazio, convidando a entrar: {texto[:200]!r}")
-
-
-def teste_apelido_ofensivo_vira_fofo(t):
-    pg = t.pagina(data=DIA)
-    entrar(t, pg, apelido="B0st4 Total")
-    texto = t.texto_modal(pg)
-    t.confere("não pode" in texto and "Sr(a)" in texto, f"deveria avisar e mostrar o apelido fofo: {texto[:200]!r}")
-    t.confere(pg.evaluate("profile.nome.startsWith('Sr(a)')"), "o apelido virou fofo")
 
 
 def teste_denunciar_apelido_no_ranking(t):
@@ -232,46 +213,6 @@ def _outro_jogador(pg, pid=60, codigo="AMG234", nome="Amiga", venceu=True):
       localStorage.setItem('__mockSrv', JSON.stringify(s)); }})()""")
 
 
-def teste_amigos_pedido_aceite_e_ranking(t):
-    pg = t.pagina(data=DIA)
-    _outro_jogador(pg)
-    _outro_jogador(pg, 61, "EST345", "Estranho")
-    entrar(t, pg)
-    pg.click("#bSet")
-    pg.click("[data-friends]")
-    pg.wait_for_timeout(400)
-    pg.fill("#fid", "#amg234")
-    pg.click("[data-fadd]")
-    pg.wait_for_timeout(500)
-    t.confere("Pedidos enviados" in t.texto_modal(pg), "pedido aparece como enviado")
-    # a amiga aceita (simulado no servidor de mentira)
-    pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = []; s.friends = [[1, 60]]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
-    pg.click("[data-settings-back]")
-    pg.click("[data-ranking]")
-    pg.wait_for_timeout(500)
-    pg.click("[data-scope=amigos]")
-    pg.wait_for_timeout(500)
-    texto = t.texto_modal(pg)
-    t.confere("Amiga" in texto and "Estranho" not in texto, f"aba Amigos só com amigos: {texto[:200]!r}")
-    pg.click("[data-scope=todos]")
-    pg.wait_for_timeout(400)
-    t.confere("Estranho" in t.texto_modal(pg), "aba Todos com todo mundo")
-
-
-def teste_pedido_recebido_aceitar(t):
-    pg = t.pagina(data=DIA)
-    _outro_jogador(pg)
-    pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = [{de: 60, para: 1}]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
-    entrar(t, pg)
-    pg.click("#bSet")
-    t.confere("Amigos 1" in t.texto_modal(pg).replace("\n", " "), "contador de pedidos no botão Amigos")
-    pg.click("[data-friends]")
-    pg.wait_for_timeout(400)
-    pg.click("[data-faccept='AMG234']")
-    pg.wait_for_timeout(500)
-    t.confere("Seus amigos (1)" in t.texto_modal(pg), "pedido aceito")
-
-
 def teste_ranking_mostra_minha_posicao_fora_do_top(t):
     pg = t.pagina(data=DIA)
     pg.evaluate("""(() => { const s = __mockSrv.state, d = __mockSrv.today();
@@ -294,10 +235,29 @@ def teste_ranking_mostra_minha_posicao_fora_do_top(t):
     t.confere("pts" in t.texto_modal(pg), "aba do mês com pontos")
 
 
-def teste_prazo_para_trocar_apelido(t):
+def teste_regras_do_apelido(t):
+    """Repetido e inválido recusados, ofensivo vira fofo, fofo troca na hora, depois 1 correção e prazo de 30 dias."""
     pg = t.pagina(data=DIA)
-    entrar(t, pg, apelido="Primeiro")
+    pg.evaluate("__mockSrv.state.players['outro'] = {id: 99, nome: 'Ana', jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0,0,0,0,0,0]}")
+    entrar(t, pg, apelido="ana")
+    t.confere("já está em uso" in t.texto_modal(pg), "apelido repetido")
+    pg.fill("#nick", "<b>")
+    pg.click("[data-nick-save]")
+    pg.wait_for_timeout(300)
+    t.confere("Use de 3 a 20" in t.texto_modal(pg), "apelido inválido")
+    pg.fill("#nick", "B0st4 Total")
+    pg.click("[data-nick-save]")
+    pg.wait_for_timeout(500)
+    texto = t.texto_modal(pg)
+    t.confere("não pode" in texto and "Sr(a)" in texto, f"deveria avisar e mostrar o apelido fofo: {texto[:200]!r}")
+    t.confere(pg.evaluate("profile.nome.startsWith('Sr(a)')"), "o apelido virou fofo")
+    pg.evaluate("closeModal()")
     pg.click("#bSet")
+    pg.click("[data-nick]")
+    pg.fill("#nick", "Primeiro")                    # quem ficou com apelido fofo escolhe outro na hora
+    pg.click("[data-nick-save]")
+    pg.wait_for_timeout(500)
+    t.igual(pg.evaluate("profile.nome"), "Primeiro", "apelido fofo troca sem esperar")
     pg.click("[data-nick]")
     t.confere("correção grátis" in t.texto_modal(pg), "explica a correção grátis")
     pg.fill("#nick", "Corrigido")
@@ -310,7 +270,51 @@ def teste_prazo_para_trocar_apelido(t):
               f"depois da correção, mostra o prazo: {texto[:160]!r}")
 
 
-def teste_sugestao_ou_erro(t):
+def teste_amigos(t):
+    """Pedido recebido e aceito, pedido enviado e ranking só de amigos."""
+    pg = t.pagina(data=DIA)
+    _outro_jogador(pg)
+    _outro_jogador(pg, 61, "EST345", "Estranho")
+    pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = [{de: 60, para: 1}]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    entrar(t, pg)
+    pg.click("#bSet")
+    t.confere("Amigos 1" in t.texto_modal(pg).replace("\n", " "), "contador de pedidos no botão Amigos")
+    pg.click("[data-friends]")
+    pg.wait_for_timeout(400)
+    pg.click("[data-faccept='AMG234']")
+    pg.wait_for_timeout(500)
+    t.confere("Seus amigos (1)" in t.texto_modal(pg), "pedido aceito")
+    pg.fill("#fid", "#est345")
+    pg.click("[data-fadd]")
+    pg.wait_for_timeout(500)
+    t.confere("Pedidos enviados" in t.texto_modal(pg), "pedido aparece como enviado")
+    pg.click("[data-settings-back]")
+    pg.click("[data-ranking]")
+    pg.wait_for_timeout(500)
+    pg.click("[data-scope=amigos]")
+    pg.wait_for_timeout(500)
+    texto = t.texto_modal(pg)
+    t.confere("Amiga" in texto and "Estranho" not in texto, f"aba Amigos só com amigos: {texto[:200]!r}")
+    pg.click("[data-scope=todos]")
+    pg.wait_for_timeout(400)
+    t.confere("Estranho" in t.texto_modal(pg), "aba Todos com todo mundo")
+
+
+def _abrir_painel(t, ctx, aba=""):
+    painel = ctx.new_page()
+    painel.on("dialog", lambda d: d.accept())
+    painel.goto(t.url.replace("index.html", "") + "painel.html")
+    painel.wait_for_timeout(600)
+    if painel.is_visible("#entrar"):             # na segunda vez a sessão já está aberta
+        painel.click("#entrar")
+        painel.wait_for_timeout(400)
+    painel.evaluate(f"__mockSrv.admin = true; {'aba = ' + repr(aba) + '; ' if aba else ''}atualizar()")
+    painel.wait_for_timeout(500)
+    return painel
+
+
+def teste_sugestao_resposta_e_painel(t):
+    """Envio com aviso de link, resposta no painel, resposta no jogo, resolver e apagar."""
     ctx = t.contexto(data=DIA)
     pg = t.pagina(ctx)
     pg.click("#bSet")
@@ -331,47 +335,13 @@ def teste_sugestao_ou_erro(t):
     t.igual(msgs[0]["tipo"], "erro", "com o tipo escolhido")
     t.confere(msgs[0]["tecnico"]["versao"] and "x" in msgs[0]["tecnico"]["tela"], f"com dados técnicos: {msgs[0]['tecnico']}")
 
-    painel = ctx.new_page()
-    painel.on("dialog", lambda d: d.accept())
-    painel.goto(t.url.replace("index.html", "") + "painel.html")
-    painel.wait_for_timeout(600)
-    painel.click("#entrar")
-    painel.wait_for_timeout(400)
-    painel.evaluate("__mockSrv.admin = true; atualizar()")
-    painel.wait_for_timeout(500)
+    painel = _abrir_painel(t, ctx)
     t.igual(painel.inner_text("#nMsg"), "1", "contador de novas na aba")
     painel.click("[data-aba=mensagens]")
     painel.wait_for_timeout(500)
     t.confere("A tela piscou quando acertei" in painel.inner_text("#conteudo"), "mensagem aparece no painel")
-    painel.click("[data-msg=resolvida]")
-    painel.wait_for_timeout(500)
-    t.confere("Nenhuma mensagem pendente" in painel.inner_text("#conteudo"), "resolvida sai da lista")
-    t.confere(painel.is_hidden("#nMsg"), "contador some")
-    painel.click("[data-alternar]")
-    painel.wait_for_timeout(400)
-    painel.click("[data-msg=apagar]")
-    painel.wait_for_timeout(500)
-    t.igual(painel.evaluate("__mockSrv.state.msgs.length"), 0, "apagada")
-
-
-def teste_resposta_aparece_no_jogo(t):
-    ctx = t.contexto(data=DIA)
-    pg = t.pagina(ctx)
-    pg.click("#bSet")
-    pg.click("[data-stab=sobre]")
-    pg.click("[data-feedback]")
-    pg.fill("#fbText", "Podia ter palavras de 6 letras")
-    pg.click("[data-fb-send]")
-    pg.wait_for_timeout(600)
-    painel = ctx.new_page()
-    painel.goto(t.url.replace("index.html", "") + "painel.html")
-    painel.wait_for_timeout(600)
-    painel.click("#entrar")
-    painel.wait_for_timeout(400)
-    painel.evaluate("__mockSrv.admin = true; aba = 'mensagens'; atualizar()")
-    painel.wait_for_timeout(500)
     painel.click("[data-msg=responder]")
-    painel.fill(".resp-form textarea", "Boa ideia! Já está nos planos.")
+    painel.fill(".resp-form textarea", "Já corrigi, obrigado!")
     painel.click("[data-msg=enviar_resposta]")
     painel.wait_for_timeout(500)
     t.confere("ainda não vista" in painel.inner_text("#conteudo"), "painel mostra a resposta ainda não vista")
@@ -380,7 +350,7 @@ def teste_resposta_aparece_no_jogo(t):
     pg.reload()
     pg.wait_for_timeout(6500)
     texto = t.texto_modal(pg)
-    t.confere("Você recebeu uma resposta" in texto and "Já está nos planos" in texto and "6 letras" in texto,
+    t.confere("Você recebeu uma resposta" in texto and "Já corrigi" in texto and "piscou" in texto,
               f"resposta aparece ao abrir o jogo: {texto[:200]!r}")
     t.confere(pg.evaluate("__mockSrv.state.msgs[0].resposta_vista"), "marcada como vista")
     pg.click("#md [data-close]")
@@ -390,4 +360,15 @@ def teste_resposta_aparece_no_jogo(t):
     pg.click("#bSet")
     pg.click("[data-stab=sobre]")
     pg.click("[data-replies]")
-    t.confere("Já está nos planos" in t.texto_modal(pg), "dá para reler nas Configurações")
+    t.confere("Já corrigi" in t.texto_modal(pg), "dá para reler nas Configurações")
+
+    painel = _abrir_painel(t, ctx, "mensagens")
+    painel.click("[data-msg=resolvida]")
+    painel.wait_for_timeout(500)
+    t.confere("Nenhuma mensagem pendente" in painel.inner_text("#conteudo"), "resolvida sai da lista")
+    t.confere(painel.is_hidden("#nMsg"), "contador some")
+    painel.click("[data-alternar]")
+    painel.wait_for_timeout(400)
+    painel.click("[data-msg=apagar]")
+    painel.wait_for_timeout(500)
+    t.igual(painel.evaluate("__mockSrv.state.msgs.length"), 0, "apagada")

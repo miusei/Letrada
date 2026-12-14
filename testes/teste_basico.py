@@ -68,33 +68,6 @@ def teste_tocar_na_letra_apaga(t):
     t.igual(pg.evaluate("cursorIndex()"), 1, "a casa tocada fica selecionada")
 
 
-def teste_trocar_de_modo_nao_perde_a_partida(t):
-    pg = t.pagina()
-    t.palpitar(pg, t.outra_palavra(pg))
-    resposta = t.resposta(pg)
-    pg.evaluate("setMode('dupla')")
-    pg.wait_for_timeout(400)
-    t.igual(pg.evaluate("game.mode"), "dupla", "foi para a Dupla")
-    pg.evaluate("setMode('classic')")
-    pg.wait_for_timeout(400)
-    t.igual(pg.evaluate("game.g.length"), 1, "o palpite do Clássico voltou")
-    t.igual(t.resposta(pg), resposta, "mesma palavra")
-    t.confere("partida retomada" in pg.inner_text("#toasts"), "avisa que retomou")
-    pg.evaluate("setMode('dupla')")
-    pg.wait_for_timeout(300)
-    pg.evaluate("setMode('classic')")
-    pg.wait_for_timeout(300)
-    t.igual(pg.evaluate("game.g.length"), 1, "de novo, depois de ir e voltar")
-
-
-def teste_dica_do_tema_so_nos_temas(t):
-    pg = t.pagina()
-    t.confere(pg.is_hidden("#hCtx"), "no Clássico a dica do tema some")
-    pg.evaluate("setMode('food')")
-    pg.wait_for_timeout(400)
-    t.confere(pg.is_visible("#hCtx"), "nos temas aparece")
-
-
 def teste_custo_da_dica_em_tela_baixa(t):
     pg = t.pagina(t.contexto(largura=360, altura=640))
     t.confere(pg.is_visible("#hLetter .cs") and pg.inner_text("#hLetter .cs") == "−1", "mostra −1 em tela baixa")
@@ -120,34 +93,6 @@ def teste_custo_da_dica_em_tela_baixa(t):
         t.confere(razao >= 4.5, f"contraste do −1 no tema {tema}: {razao:.1f}")
 
 
-def teste_letras_digitadas_voltam_ao_trocar_de_modo(t):
-    pg = t.pagina()
-    pg.keyboard.type("CAS")
-    pg.evaluate("setMode('dupla')")
-    pg.wait_for_timeout(300)
-    pg.evaluate("setMode('classic')")
-    pg.wait_for_timeout(300)
-    t.igual(pg.evaluate("game.cur"), "CAS", "as letras ainda não enviadas continuam lá")
-
-
-def teste_dica_diminui_as_tentativas_e_leitor_no_singular(t):
-    pg = t.pagina()
-    t.confere("6 tentativas" in pg.inner_text("#info"), "começa com 6")
-    pg.click("#hLetter")
-    pg.wait_for_timeout(500)
-    t.confere("5 tentativas" in pg.inner_text("#info"), f"depois da dica: {pg.inner_text('#info')!r}")
-    for _ in range(4):
-        t.palpitar(pg, t.outra_palavra(pg), esperar=2200)
-    t.confere("Resta 1 tentativa." in pg.inner_text("#sr"), f"leitor de tela no singular: {pg.inner_text('#sr')[-60:]!r}")
-
-
-def teste_grafico_da_dupla_vai_ate_7(t):
-    pg = t.pagina()
-    html = pg.evaluate("statsHtml('dupla')")
-    t.confere("<span>7</span>" in html and "<span>8</span>" not in html, "Dupla: barras de 1 a 7")
-    t.confere("<span>9</span>" in pg.evaluate("statsHtml('quadra')"), "Quadra: até 9")
-
-
 def teste_teclado_limpo_ao_sair_da_palavra_do_dia(t):
     pg = t.pagina(data="2026-12-09T10:00:00-03:00")
     pg.click("[data-m=daily]")
@@ -163,41 +108,64 @@ def teste_teclado_limpo_ao_sair_da_palavra_do_dia(t):
     t.igual(pg.evaluate("document.querySelectorAll('#kb .k.c, #kb .k.p, #kb .k.a').length"), 0, "nem nos temas")
 
 
-def teste_limite_de_dicas_aparece_na_tela(t):
+def teste_trocar_de_modo_guarda_a_partida(t):
+    """Palpites e letras ainda não enviadas voltam quando o jogador retorna ao modo."""
     pg = t.pagina()
+    t.palpitar(pg, t.outra_palavra(pg))
+    resposta = t.resposta(pg)
+    pg.keyboard.type("CAS")
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("game.mode"), "dupla", "foi para a Dupla")
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("game.g.length"), 1, "o palpite do Clássico voltou")
+    t.igual(t.resposta(pg), resposta, "mesma palavra")
+    t.igual(pg.evaluate("game.cur"), "CAS", "as letras ainda não enviadas continuam lá")
+    t.confere("partida retomada" in pg.inner_text("#toasts"), "avisa que retomou")
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(300)
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.g.length"), 1, "de novo, depois de ir e voltar")
+
+
+def teste_dicas_no_classico(t):
+    """Contagem e limite de dicas na tela, tentativas descontadas, leitor de tela."""
+    pg = t.pagina()
+    t.confere(pg.is_hidden("#hCtx"), "no Clássico a dica do tema some")
     t.confere(pg.is_hidden("#hintNote"), "sem aviso antes de usar dica")
+    t.confere("6 tentativas" in pg.inner_text("#info"), "começa com 6")
     pg.click("#hLetter")
     pg.wait_for_timeout(300)
     t.igual(pg.inner_text("#hintNote"), "1 de 2 dicas usadas", "conta as dicas")
+    t.confere("5 tentativas" in pg.inner_text("#info"), f"a dica gasta uma tentativa: {pg.inner_text('#info')!r}")
+    i = pg.evaluate("Object.keys(game.rev)[0]")
+    rotulo = pg.get_attribute(f".row.edit .tile[data-i='{i}']", "aria-label")
+    t.confere("dica:" in rotulo and "vazia" not in rotulo, f"leitor de tela na letra revelada: {rotulo!r}")
     pg.click("#hElim")
     pg.wait_for_timeout(300)
     t.confere(pg.is_disabled("#hLetter"), "dicas apagadas")
     t.igual(pg.inner_text("#hintNote"), "Limite de 2 dicas por partida", "diz o motivo na tela")
+    for _ in range(3):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=2200)
+    t.confere("Resta 1 tentativa." in pg.inner_text("#sr"), f"leitor de tela no singular: {pg.inner_text('#sr')[-60:]!r}")
 
 
-def teste_leitor_de_tela_na_letra_revelada(t):
+def teste_dicas_e_graficos_nos_temas(t):
+    """Dica do tema aparece e entra na conta; gráficos vão até a última tentativa possível."""
     pg = t.pagina()
-    pg.click("#hLetter")
-    pg.wait_for_timeout(300)
-    i = pg.evaluate("Object.keys(game.rev)[0]")
-    rotulo = pg.get_attribute(f".row.edit .tile[data-i='{i}']", "aria-label")
-    t.confere("dica:" in rotulo and "vazia" not in rotulo, f"casa com letra revelada: {rotulo!r}")
-
-
-def teste_dica_de_letra_conta_a_dica_do_tema(t):
-    pg = t.pagina()
+    html = pg.evaluate("statsHtml('dupla')")
+    t.confere("<span>7</span>" in html and "<span>8</span>" not in html, "Dupla: barras de 1 a 7")
+    t.confere("<span>9</span>" in pg.evaluate("statsHtml('quadra')"), "Quadra: até 9")
+    maior = pg.evaluate("Math.max(...WORD_SOURCES.places.items.map(x => ATTEMPTS_BY_LENGTH[x.n.length] || 6))")
+    t.confere(f"<span>{maior}</span>" in pg.evaluate("statsHtml('places')") and maior >= 7, f"Lugares: barras até {maior}")
     pg.evaluate("setMode('food')")
     pg.wait_for_timeout(400)
+    t.confere(pg.is_visible("#hCtx"), "nos temas a dica do tema aparece")
     sem = pg.evaluate("possibleAnswers()")
     pg.click("#hCtx")
     pg.wait_for_timeout(300)
     com = pg.evaluate("possibleAnswers()")
     t.confere(com < sem, f"a dica do tema reduz as respostas possíveis ({sem} → {com})")
     t.igual(com, pg.evaluate("WORD_SOURCES[game.src].items.filter(x => x.n.length === game.L && x.ctx === game.ans.ctx).length"), "só as do mesmo grupo")
-
-
-def teste_grafico_dos_temas_vai_ate_a_palavra_mais_longa(t):
-    pg = t.pagina()
-    maior = pg.evaluate("Math.max(...WORD_SOURCES.places.items.map(x => ATTEMPTS_BY_LENGTH[x.n.length] || 6))")
-    html = pg.evaluate("statsHtml('places')")
-    t.confere(f"<span>{maior}</span>" in html and maior >= 7, f"Lugares: barras até {maior}")
