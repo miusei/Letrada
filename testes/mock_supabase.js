@@ -80,6 +80,22 @@
       if (acao === 'apagar') st.msgs = st.msgs.filter(x => x !== m);
       save(); return { ok: true };
     },
+    admin_responder({ id, resposta }) {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      const m = (st.msgs || []).find(x => x.id === id);
+      if (!m) return { erro: 'nao_encontrada' };
+      m.resposta = resposta || null; m.respondida_em = resposta ? new Date().toISOString() : null; m.resposta_vista = false; m.lida = true;
+      save(); return { ok: true };
+    },
+    minhas_respostas({ visitante }) {
+      const me = uid() && st.players[uid()];
+      return (st.msgs || []).filter(m => m.resposta && !m.resposta_vista && (m.visitante === visitante || (me && m.codigo === me.codigo)))
+        .map(m => ({ id: m.id, tipo: m.tipo, texto: m.texto, resposta: m.resposta, criado: m.criado, respondida_em: m.respondida_em }));
+    },
+    marcar_respostas_vistas({ visitante, ids }) {
+      (st.msgs || []).forEach(m => { if (ids.includes(m.id) && m.visitante === visitante) m.resposta_vista = true; });
+      save(); return null;
+    },
     admin_moderacao() {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
       st.termos = st.termos || ['merda', 'bosta'];

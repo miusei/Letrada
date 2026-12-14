@@ -176,6 +176,11 @@ create table if not exists privado.mensagens (
 );
 create index if not exists mensagens_criado on privado.mensagens (criado desc);
 create index if not exists mensagens_visitante on privado.mensagens (visitante, criado);
+-- resposta do administrador, que aparece no jogo de quem mandou
+alter table privado.mensagens
+  add column if not exists resposta text check (char_length(resposta) <= 1000),
+  add column if not exists respondida_em timestamptz,
+  add column if not exists resposta_vista boolean not null default false;
 
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
@@ -1099,6 +1104,7 @@ begin
     'novas', (select count(*) from privado.mensagens m where not m.lida and not m.resolvida),
     'mensagens', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
       select m.id, m.tipo, m.texto, m.tecnico, m.lida, m.resolvida, m.criado,
+             m.resposta, m.respondida_em, m.resposta_vista,
              j.nome as apelido, j.codigo
         from privado.mensagens m left join privado.jogadores j on j.id = m.jogador
        where m.resolvida = coalesce(admin_mensagens.resolvidas, false)
@@ -1119,6 +1125,55 @@ begin
   end if;
   if not found then return jsonb_build_object('erro', 'nao_encontrada'); end if;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- Responder (texto vazio apaga a resposta). A pessoa vê no jogo na próxima vez
+-- que abrir: no mesmo aparelho de onde mandou ou, se tinha conta, em qualquer um.
+create or replace function public.admin_responder(id bigint, resposta text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v text := nullif(btrim(coalesce(resposta, '')), '');
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if char_length(v) > 1000 then return jsonb_build_object('erro', 'longo'); end if;
+  update privado.mensagens m
+     set resposta = v, respondida_em = case when v is null then null else now() end,
+         resposta_vista = false, lida = true
+   where m.id = admin_responder.id;
+  if not found then return jsonb_build_object('erro', 'nao_encontrada'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Respostas ainda não vistas para este aparelho (ou para a conta, se entrou).
+create or replace function public.minhas_respostas(visitante uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int;
+begin
+  if auth.uid() is not null then
+    select j.id into v_jogador from privado.jogadores j where j.usuario = auth.uid();
+  end if;
+  if visitante is null and v_jogador is null then return '[]'; end if;
+  return (select coalesce(jsonb_agg(x order by x.respondida_em), '[]') from (
+    select m.id, m.tipo, m.texto, m.resposta, m.criado, m.respondida_em
+      from privado.mensagens m
+     where m.resposta is not null and not m.resposta_vista
+       and (m.visitante = minhas_respostas.visitante or (v_jogador is not null and m.jogador = v_jogador))
+     order by m.respondida_em limit 10) x);
+end $$;
+
+-- O jogo avisa que mostrou as respostas (só as do próprio aparelho ou conta).
+create or replace function public.marcar_respostas_vistas(visitante uuid, ids bigint[]) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int;
+begin
+  if auth.uid() is not null then
+    select j.id into v_jogador from privado.jogadores j where j.usuario = auth.uid();
+  end if;
+  update privado.mensagens m set resposta_vista = true
+   where m.id = any (coalesce(ids, '{}'))
+     and (m.visitante = marcar_respostas_vistas.visitante or (v_jogador is not null and m.jogador = v_jogador));
 end $$;
 
 /* ---------------------------------------------------------------------
@@ -1162,18 +1217,20 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean),
     public.admin_termo(text, boolean, boolean), public.admin_buscar(text),
-    public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text)
+    public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
+    public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[])
     from public, anon, authenticated';
 
   -- sem conta
   execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid),
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
-    public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid) to anon, authenticated';
+    public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
+    public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
     public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean), public.admin_buscar(text),
-    public.admin_mensagens(boolean), public.admin_mensagem(bigint, text) to authenticated';
+    public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text) to authenticated';
 end $$;

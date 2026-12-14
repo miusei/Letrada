@@ -1081,7 +1081,8 @@ function showSettings() {
     ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
     <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>
     ${serverEnabled() ? `<h2 class="sec">Fale com a gente</h2>
-    <div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Enviar sugestão ou erro</b><div class="sub">Achou um problema ou teve uma ideia? Conta pra gente</div></div><button class="btn" style="flex:none;padding:0 16px" data-feedback>Escrever</button></div>` : ''}
+    <div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Enviar sugestão ou erro</b><div class="sub">Achou um problema ou teve uma ideia? Conta pra gente</div></div><button class="btn" style="flex:none;padding:0 16px" data-feedback>Escrever</button></div>
+    ${store.get('fbReplies', []).length ? `<div class="tg"><div><b style="font-weight:600">Respostas recebidas</b><div class="sub">${store.get('fbReplies', []).length === 1 ? '1 resposta' : store.get('fbReplies', []).length + ' respostas'} às suas mensagens</div></div><button class="btn" style="flex:none;padding:0 16px" data-replies>Ver</button></div>` : ''}` : ''}
     <h2 class="sec">Apoie o Letrada</h2>
     ${hasDonationMethods()
       ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
@@ -1584,7 +1585,7 @@ function showFeedback() {
       `<button data-fb-type="${v}" aria-pressed="${f.tipo === v}">${l}</button>`).join('')}</div>
     <textarea id="fbText" rows="6" maxlength="1000" placeholder="${hint[f.tipo]}" aria-label="Mensagem">${escapeHtml(f.texto)}</textarea>
     <div class="fb-count sub" id="fbCount">${f.texto.length}/1000</div>
-    <p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Não dá para responder por aqui.</p>
+    <p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Se houver resposta, ela aparece aqui no jogo${signedIn() ? '' : ', neste aparelho'}.</p>
     <div class="btns"><button class="btn" data-settings-back>Voltar</button><button class="btn pri" data-fb-send>Enviar</button></div>`, true);
   const area = $('#fbText');
   area.oninput = () => { f.texto = area.value; $('#fbCount').textContent = `${area.value.length}/1000`; };
@@ -1609,6 +1610,32 @@ function showFeedback() {
     button.textContent = 'Enviar';
     toast(r.erro, 3000);
   };
+}
+
+const FB_TYPES = { sugestao: 'Sua sugestão', erro: 'O erro que você avisou', outro: 'Sua mensagem' };
+const shortDate = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+/** Mostra respostas; "fresh" = acabaram de chegar (senão é a releitura das Configurações). */
+function showReplies(list, fresh) {
+  openModal(`<h2>${fresh ? (list.length === 1 ? 'Você recebeu uma resposta' : 'Você recebeu respostas') : 'Respostas recebidas'}</h2>
+    ${list.map(r => `<div class="reply">
+      <div class="sub">${FB_TYPES[r.tipo] || 'Sua mensagem'} · ${shortDate(r.criado)}</div>
+      <blockquote>${escapeHtml(r.texto)}</blockquote>
+      <div class="sub">Resposta · ${shortDate(r.respondida_em)}</div>
+      <p>${escapeHtml(r.resposta)}</p></div>`).join('')}
+    <div class="btns">${fresh ? '' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-close>Fechar</button></div>`);
+  if (!fresh) $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+}
+
+/** Espera nenhuma janela estar aberta para não atrapalhar (desiste depois de 2 minutos). */
+function showRepliesWhenFree(list, tries = 0) {
+  if (isModalOpen()) {
+    if (tries < 80) setTimeout(() => showRepliesWhenFree(list, tries + 1), 1500);
+    else repliesChecked = false;
+    return;
+  }
+  showReplies(list, true);
+  rememberReplies(list);
 }
 
 /* =====================================================================

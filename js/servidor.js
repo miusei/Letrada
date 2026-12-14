@@ -101,6 +101,8 @@ function registerVisit() {
 function initServer() {
   if (!serverEnabled()) return;
   setTimeout(registerVisit, 3000);
+  // quem já mandou sugestão sem conta: procura resposta (com conta, procura ao entrar)
+  if (Date.now() - store.get('fbSent', 0) < 400 * 864e5) setTimeout(() => { if (!account) checkReplies(); }, 4000);
   if (hasSavedSession() || returningFromLogin()) {
     loadServer().catch(() => { if (returningFromLogin()) toast('Não deu para terminar o login. Confira a internet.', 3000); });
   }
@@ -164,6 +166,7 @@ async function onAuthChange(event, session) {
     }
   } catch (e) { /* sem internet */ }
   renderAccountViews();
+  checkReplies();
   await syncProgress(true);
   if (game && game.mode === 'daily') syncDailyWithServer();
   if (profile && !profile.nome_escolhido && event === 'SIGNED_IN') showNickname(true);
@@ -237,11 +240,29 @@ function feedbackTechInfo() {
 async function sendFeedback(tipo, texto) {
   try {
     const r = await rpc('enviar_mensagem', { tipo, texto, tecnico: feedbackTechInfo(), visitante: visitorId() });
-    if (r && r.ok) return { ok: true };
+    if (r && r.ok) { store.set('fbSent', Date.now()); return { ok: true }; }
     return { erro: FEEDBACK_ERRORS[r && r.erro] || 'Não deu para enviar. Tente de novo.' };
   } catch (e) {
     return { erro: 'Sem conexão. Tente de novo.' };
   }
+}
+
+let repliesChecked = false;
+
+/** Procura respostas às mensagens deste aparelho/conta e mostra quando der. */
+async function checkReplies() {
+  if (repliesChecked || !serverEnabled()) return;
+  repliesChecked = true;
+  let list;
+  try { list = await rpc('minhas_respostas', { visitante: visitorId() }); } catch (e) { repliesChecked = false; return; }
+  if (Array.isArray(list) && list.length) showRepliesWhenFree(list);
+}
+
+/** Guarda no aparelho (para reler nas Configurações) e avisa o servidor que foram vistas. */
+function rememberReplies(list) {
+  const kept = store.get('fbReplies', []).filter(o => !list.some(n => n.id === o.id));
+  store.set('fbReplies', [...list, ...kept].slice(0, 10));
+  rpc('marcar_respostas_vistas', { visitante: visitorId(), ids: list.map(r => r.id) }).catch(() => {});
 }
 
 /* =====================================================================

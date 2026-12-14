@@ -19,6 +19,7 @@ const NOVIDADES = [
     titulo: 'Fale com a gente',
     itens: [
       'Achou um erro ou teve uma ideia? Agora dá para mandar direto pelo jogo, em Configurações → Enviar sugestão ou erro.',
+      'Se a gente responder, a resposta aparece no seu jogo.',
     ],
   },
   {

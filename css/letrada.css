@@ -590,3 +590,6 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 /* sugestão ou erro */
 #fbText{resize:vertical;min-height:120px;font-size:16px}
 .fb-count{text-align:right;margin-top:4px;font-size:12px}
+.reply{border-top:1px solid var(--line);padding:12px 0 2px}.reply:first-of-type{border-top:0;padding-top:4px}
+.reply blockquote{margin:4px 0 12px;padding:8px 12px;border-left:3px solid var(--line);color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}
+.reply p{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}

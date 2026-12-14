@@ -199,7 +199,11 @@ async function carregarMensagens() {
         · ${m.codigo ? `${esc(m.apelido || '(sem apelido)')} #${esc(m.codigo)}` : 'sem conta'}${!m.lida && !m.resolvida ? ' · <b>nova</b>' : ''}</div>
       <p class="texto">${esc(m.texto)}</p>
       <div class="note">${tec(m.tecnico)}</div>
+      ${m.resposta ? `<div class="resp"><div class="note">Sua resposta · ${quando(m.respondida_em)} · ${m.resposta_vista ? 'vista ✓' : 'ainda não vista'}</div><p class="texto">${esc(m.resposta)}</p></div>` : ''}
+      <div class="row resp-form" hidden><textarea rows="3" maxlength="1000" placeholder="Sua resposta (aparece no jogo da pessoa)" aria-label="Resposta">${esc(m.resposta || '')}</textarea>
+        <button class="btn sm pri" data-msg="enviar_resposta">Enviar resposta</button>${m.resposta ? '<button class="btn sm" data-msg="apagar_resposta">Apagar resposta</button>' : ''}</div>
       <div class="row">
+        <button class="btn sm" data-msg="responder">${m.resposta ? 'Editar resposta' : 'Responder'}</button>
         ${m.resolvida ? '<button class="btn sm" data-msg="reabrir">Reabrir</button>'
           : `${m.lida ? '' : '<button class="btn sm" data-msg="lida">Marcar como lida</button>'}<button class="btn sm" data-msg="resolvida">Resolvida</button>`}
         <button class="btn sm danger" data-msg="apagar">Apagar</button>
@@ -209,7 +213,7 @@ async function carregarMensagens() {
     <div class="row"><h2 style="margin-right:auto">${verResolvidas ? 'Resolvidas' : 'Pendentes'}</h2>
       <button class="btn sm" data-alternar>${verResolvidas ? 'Ver pendentes' : 'Ver resolvidas'}</button></div>
     ${lista}
-    <p class="note">As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano. Não há como responder: as mensagens não têm contato.</p>`);
+    <p class="note">A resposta aparece no jogo da pessoa na próxima vez que ela abrir: no aparelho de onde mandou ou, se tinha conta, em qualquer aparelho. Quem não tinha conta e limpou o navegador não recebe. As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano.</p>`);
 }
 
 async function agirMensagem(evento) {
@@ -218,6 +222,16 @@ async function agirMensagem(evento) {
   if ('alternar' in alvo.dataset) { verResolvidas = !verResolvidas; return carregarMensagens(); }
   const acao = alvo.dataset.msg;
   if (!acao) return;
+  const card = alvo.closest('[data-m]');
+  if (acao === 'responder') { const f = card.querySelector('.resp-form'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('textarea').focus(); return; }
+  if (acao === 'enviar_resposta' || acao === 'apagar_resposta') {
+    const texto = acao === 'apagar_resposta' ? '' : card.querySelector('.resp-form textarea').value.trim();
+    if (acao === 'enviar_resposta' && !texto) return alert('Escreva a resposta.');
+    alvo.disabled = true;
+    const { data: r } = await sb.rpc('admin_responder', { id: +card.dataset.m, resposta: texto });
+    if (!r || r.erro) alert('Não deu certo. Tente de novo.');
+    return carregarMensagens();
+  }
   if (acao === 'apagar' && !confirm('Apagar esta mensagem? Não dá para desfazer.')) return;
   alvo.disabled = true;
   const { data: r } = await sb.rpc('admin_mensagem', { id: +alvo.closest('[data-m]').dataset.m, acao });
