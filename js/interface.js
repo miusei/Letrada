@@ -932,6 +932,7 @@ const SKINS = [
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
   { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true },
   { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true },
+  { id: 'equipe', name: 'Equipe', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);

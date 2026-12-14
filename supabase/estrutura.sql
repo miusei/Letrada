@@ -194,7 +194,9 @@ create table if not exists privado.insignias (
 );
 alter table privado.insignias
   add column if not exists descricao text check (char_length(descricao) <= 120),   -- aparece no cartão do jogador
-  add column if not exists visual text check (visual in ('dourado', 'aurora'));  -- aparência exclusiva que ela libera
+  add column if not exists visual text;   -- aparência exclusiva que ela libera
+alter table privado.insignias drop constraint if exists insignias_visual_check;
+alter table privado.insignias add constraint insignias_visual_check check (visual in ('dourado', 'aurora', 'equipe'));
 -- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
 -- mensagens (sugestões e erros), numeros (aba Números). O dono pode tudo.
 create table if not exists privado.cargos (
@@ -249,6 +251,9 @@ update privado.insignias set descricao = coalesce(descricao, case nome
     when 'Testador' then 'Ajudou a testar o jogo' when 'Apoiador' then 'Apoia o desenvolvimento do Letrada' end),
   visual = coalesce(visual, case nome when 'Apoiador' then 'dourado' when 'Testador' then 'aurora' end)
  where nome in ('Dono', 'Moderador', 'Testador', 'Apoiador') and descricao is null;
+-- aparência "Equipe" para Dono e Moderador (só uma vez: depois o dono escolhe no painel)
+update privado.insignias set visual = 'equipe' where nome in ('Dono', 'Moderador') and visual is null
+   and not exists (select 1 from privado.insignias where visual = 'equipe');
 insert into privado.cargos (nome, insignia, permissoes, dono)
   select 'Dono', (select id from privado.insignias where nome = 'Dono'), '{apelidos,insignias,mensagens,numeros}', true
    where not exists (select 1 from privado.cargos where dono);
@@ -1413,7 +1418,7 @@ begin
 end $$;
 
 -- Cria (id vazio) ou edita uma insígnia: nome, emoji, cor, descrição (cartão do
--- jogador) e a aparência exclusiva que ela libera (dourado, aurora ou nenhuma).
+-- jogador) e a aparência exclusiva que ela libera (dourado, aurora, equipe ou nenhuma).
 drop function if exists public.admin_insignia_salvar(int, text, text, text, text, text);
 create or replace function public.admin_insignia_salvar(id int, nome text, icone text, cor text,
                                                         descricao text default null, visual text default null) returns jsonb
@@ -1426,7 +1431,7 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(btrim(coalesce(nome, ''))) not between 2 and 24 or char_length(btrim(coalesce(icone, ''))) not between 1 and 8
      or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' or char_length(coalesce(v_desc, '')) > 120
-     or (v_visual is not null and v_visual not in ('dourado', 'aurora')) then
+     or (v_visual is not null and v_visual not in ('dourado', 'aurora', 'equipe')) then
     return jsonb_build_object('erro', 'dados');
   end if;
   if admin_insignia_salvar.id is null then

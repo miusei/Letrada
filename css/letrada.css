@@ -668,3 +668,12 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 /* fim de partida: Compartilhar e o próximo passo sempre à mão, presos no pé da janela */
 .md .end-btns{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:12px 20px 20px;background:var(--bg);border-top:1px solid var(--line);z-index:2;border-radius:0 0 20px 20px}
 :root[data-skin=terminal] .md .end-btns{background:rgba(4,14,8,.98)}
+/* aparência "Equipe": azul-marinho e prata (Dono e Moderador) */
+:root[data-skin=equipe]{
+--bg:light-dark(#eef2f8,#0d1422);--ink:light-dark(#16223a,#e6ebf4);--mute:light-dark(#5d6b85,#98a5bd);
+--line:light-dark(#d3dbe8,#243049);--surf:light-dark(#e3e9f3,#141d2f);--key:light-dark(#dbe2ee,#1f2a40);
+--ok:light-dark(#2f8a6a,#3aa37f);--mid:light-dark(#d1a02a,#cfa23a);--no:light-dark(#7f8ba3,#3d4a63);
+--face:light-dark(#f8fafd,#18223a);--shade:light-dark(rgba(22,34,58,.45),rgba(0,0,0,.6))}
+:root[data-skin=equipe] .brand{color:light-dark(#1f3a6e,#c9d3e6)}
+:root[data-skin=equipe] header{border-bottom-color:light-dark(#b7c3d8,#34425f)}
+:root[data-skin=equipe] .tile.c,:root[data-skin=equipe] .tile.p,:root[data-skin=equipe] .tile.a{box-shadow:inset 0 0 0 1px rgba(220,228,240,.35)}

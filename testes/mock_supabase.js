@@ -209,7 +209,7 @@
     },
     admin_insignia_salvar({ id, nome, icone, cor, descricao, visual }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
-      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora'].includes(visual))) return { erro: 'dados' };
+      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe'].includes(visual))) return { erro: 'dados' };
       let i = id ? insig(id) : null;
       if (!i) { i = { id: Math.max(...st.insignias.map(x => x.id)) + 1 }; st.insignias.push(i); }
       Object.assign(i, { nome, icone, cor: cor.toLowerCase(), descricao: descricao || null, visual: visual || null });

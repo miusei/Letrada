@@ -214,6 +214,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 select pg_temp.ok((public.meu_acesso() ->> 'dono')::boolean, 'dono reconhecido');
 select pg_temp.ok(jsonb_array_length(public.admin_equipe() -> 'cargos') = 2, 'cargos iniciais: Dono e Moderador');
 select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Dono', 'dono mostra a insígnia de Dono');
+select pg_temp.ok(public.meu_perfil() -> 'insignias' @> '[{"n": "Dono", "v": "equipe"}]', 'Dono libera a aparência Equipe');
 select pg_temp.ok(public.admin_membro(current_setting('t.c2'), current_setting('t.mod')::int) ->> 'ok' = 'true', 'dono dá cargo de moderador');
 select pg_temp.ok(public.admin_membro(current_setting('t.c3'), current_setting('t.dono')::int) ->> 'erro' = 'cargo_invalido', 'ninguém ganha o cargo de dono');
 select set_config('t.ins', (public.admin_insignia_salvar(null, 'Campeão', '🏆', '#AA0000', 'Venceu um torneio') ->> 'id'), false);
