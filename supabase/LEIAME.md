@@ -85,7 +85,9 @@ Proteções automáticas:
 - cria, edita e apaga cargos e escolhe o que cada um pode fazer: *Apelidos e denúncias*, *Dar e tirar insígnias*, *Sugestões e erros*, *Números de uso*. A cópia de segurança e a aba Equipe são sempre só do dono. O cargo **Dono** não se apaga e não se dá a ninguém;
 - cria e apaga insígnias (nome, emoji e cor do nome). Já vêm Dono 👑, Moderador 🛡️, Testador 🧪 e Apoiador 💛.
 
-Cada cargo pode ter uma insígnia, que aparece ao lado do nome no ranking e na lista de amigos. Insígnias que não são de cargo (Testador, Apoiador e as que você criar) são dadas na aba **Moderação**, buscando o jogador pelo ID. Cada jogador mostra no máximo uma insígnia e escolhe qual (ou nenhuma) em Configurações → Geral.
+Cada cargo pode ter uma insígnia, que aparece ao lado do nome no ranking e na lista de amigos. Insígnias que não são de cargo (Testador, Apoiador e as que você criar) são dadas na aba **Moderação**, buscando o jogador pelo ID. Quem ganha uma insígnia ou cargo recebe um aviso no jogo. Cada jogador mostra até 3 insígnias (a primeira dá a cor do nome e da linha no ranking) e escolhe quais, ou nenhuma, em Configurações → Geral. Quem é da equipe tem o botão **Painel da equipe** em Configurações → Geral.
+
+**Lista de jogadores:** a aba **Jogadores** do painel mostra todo mundo (50 por página, os vistos mais recentemente primeiro), com busca por apelido ou ID e o filtro "só bloqueados". "Abrir ficha" leva à ficha do jogador na aba Moderação.
 
 **Motivos e histórico:** toda penalidade precisa de motivo — trocar apelido, bloquear, proibir termo, tirar insígnia e tirar da equipe. A pessoa vê o aviso com o motivo na próxima vez que abrir o jogo. Nas outras ações (ignorar denúncia, desbloquear, liberar troca, dar insígnia) o motivo é opcional. Tudo fica no histórico (aba Moderação e na ficha de cada jogador), apagado sozinho depois de 1 ano. Ninguém da equipe, além do dono, pode penalizar outra pessoa da equipe.
 

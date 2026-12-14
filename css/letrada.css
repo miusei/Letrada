@@ -630,3 +630,7 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .chip.sm{height:32px;padding:0 12px;font-size:13px}
 .chip.sm[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .staff-link{display:flex;align-items:center;justify-content:center;margin-top:8px;text-decoration:none;color:var(--ink)}
+/* quem tem insígnia: linha com a cor dela no ranking e nos amigos */
+[data-selo-row]{background:color-mix(in srgb,var(--sc) 9%,transparent);box-shadow:inset 3px 0 0 var(--sc);border-radius:8px}
+.selo-i+.selo-i{margin-left:1px}
+.prize{font-size:17px;font-weight:600}

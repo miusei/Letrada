@@ -49,16 +49,19 @@
     return out;
   };
   const seloOf = p => {
-    if (!p || p.selo === 0) return null;
-    const o = optionsOf(p), pick = o.find(x => x.id === p.selo) || o[0];
-    return pick ? { n: pick.nome, i: pick.icone, c: pick.cor } : null;
+    if (!p) return null;
+    const o = optionsOf(p);
+    const list = p.selos ? p.selos.map(id => o.find(x => x.id === id)).filter(Boolean) : o.slice(0, 1);
+    if (!list.length) return null;
+    return { n: list[0].nome, i: list[0].icone, c: list[0].cor, mais: list.slice(1, 3).map(b => ({ n: b.nome, i: b.icone })) };
   };
+  const reward = (p, texto) => (p.avisos = p.avisos || []).push({ id: Date.now() + Math.random(), texto, tipo: 'premio', criado: new Date().toISOString() });
   const okReason = m => String(m || '').trim().length >= 3;
   const byIdP = id => Object.values(st.players).find(o => o.id === id);
   const logAction = (alvo, acao, detalhe, motivo, aviso) => {
     const a = me0(), t = byIdP(alvo);
     st.registro.unshift({ quando: new Date().toISOString(), acao, detalhe, motivo: motivo || null, autor: a ? a.nome : 'Dono', alvo: t ? t.nome : null, codigo: t ? t.codigo : null, alvoId: alvo });
-    if (aviso && t) (t.avisos = t.avisos || []).push({ id: Date.now() + Math.random(), texto: aviso + ' Motivo: ' + String(motivo).trim(), criado: new Date().toISOString() });
+    if (aviso && t) (t.avisos = t.avisos || []).push({ id: Date.now() + Math.random(), texto: aviso + ' Motivo: ' + String(motivo).trim(), tipo: 'moderacao', criado: new Date().toISOString() });
   };
   const circleOf = me => new Set(me ? [me.id, ...(st.friends || []).filter(f => f.includes(me.id)).map(f => (f[0] === me.id ? f[1] : f[0]))] : []);
 
@@ -200,6 +203,7 @@
       if (!cargo && p.cargo && !okReason(motivo)) return { erro: 'motivo' };
       const antes = cargoOf(p);
       p.cargo = cargo || null;
+      if (cargo) reward(p, `Você entrou para a equipe do Letrada como ${cargoOf(p).nome}.`);
       logAction(p.id, cargo ? 'dar_cargo' : 'tirar_cargo', cargo ? cargoOf(p).nome : antes && antes.nome, motivo, !cargo && antes ? `Você saiu da equipe (${antes.nome}).` : null);
       save(); return { ok: true };
     },
@@ -224,7 +228,10 @@
       if (!pode('insignias')) return { erro: 'sem_permissao' };
       const i = insig(insignia), p = byIdP(jogador);
       if (!i || st.cargos.some(c => c.insignia === insignia)) return { erro: 'insignia_invalida' };
-      if (dar) { p.ins = [...new Set([...(p.ins || []), insignia])]; logAction(jogador, 'dar_insignia', i.nome, motivo); }
+      if (dar) {
+        if (!(p.ins || []).includes(insignia)) reward(p, `Você ganhou a insígnia ${i.icone} ${i.nome}!`);
+        p.ins = [...new Set([...(p.ins || []), insignia])]; logAction(jogador, 'dar_insignia', i.nome, motivo);
+      }
       else {
         if (!okReason(motivo)) return { erro: 'motivo' };
         if (isStaff(p) && !isOwner()) return { erro: 'equipe' };
@@ -233,10 +240,18 @@
       }
       save(); return { ok: true };
     },
-    escolher_selo({ selo }) {
-      const p = player();
-      if (selo && !optionsOf(p).some(o => o.id === selo)) return { erro: 'nao_e_sua' };
-      p.selo = selo; save(); return { ok: true, selo: seloOf(p) };
+    escolher_selos({ selos }) {
+      const p = player(), list = selos ? [...new Set(selos)] : null;
+      if (list && list.length > 3) return { erro: 'no_maximo_3' };
+      if (list && list.some(id => !optionsOf(p).some(o => o.id === id))) return { erro: 'nao_e_sua' };
+      p.selos = list; save(); return { ok: true, selos: list, selo: seloOf(p) };
+    },
+    admin_jogadores({ busca, bloqueados, pagina }) {
+      if (!pode('apelidos') && !pode('insignias')) return { erro: 'sem_permissao' };
+      const b = String(busca || '').toLowerCase(), c = b.replace(/[^a-z0-9]/g, '').toUpperCase();
+      const all = Object.values(st.players).filter(p => (!bloqueados || p.bloqueado) && (!b || p.codigo === c || (p.nome || '').toLowerCase().includes(b)));
+      return { total: all.length, jogadores: all.slice((pagina || 0) * 50, (pagina || 0) * 50 + 50).map(p => ({ codigo: p.codigo, nome: p.nome || 'Jogador ' + p.id,
+        criado: new Date().toISOString(), visto: new Date().toISOString(), jogos: p.jogos || 0, bloqueado: !!p.bloqueado, cargo: (cargoOf(p) || {}).nome || null, insignias: (p.ins || []).length })) };
     },
     avisos_vistos({ ids }) {
       const p = player(); p.avisos = (p.avisos || []).filter(a => !ids.includes(a.id)); save(); return null;
@@ -291,7 +306,7 @@
       return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo,
         troca_em: espera ? new Date(p.troca_em).toISOString() : null, correcao_ate: p.correcao_ate > Date.now() ? new Date(p.correcao_ate).toISOString() : null, jogos: p.jogos, vitorias: p.vitorias,
         sequencia: liveSeq(p), melhor: p.melhor, ultimo_dia: p.ultimo_dia, dist: p.dist, progresso: p.progresso, progresso_em: p.progresso_em,
-        insignias: optionsOf(p).map(o => ({ id: o.id, n: o.nome, i: o.icone, c: o.cor, cargo: o.cargo })), selo_escolhido: p.selo ?? null, selo: seloOf(p),
+        insignias: optionsOf(p).map(o => ({ id: o.id, n: o.nome, i: o.icone, c: o.cor, cargo: o.cargo })), selos_escolhidos: p.selos ?? null, selo: seloOf(p),
         equipe: isStaff(p) || isOwner(), avisos: p.avisos || [] };
     },
     definir_nome({ nome }) {

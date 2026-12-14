@@ -234,14 +234,25 @@ select pg_temp.ok(public.admin_acao(current_setting('t.j1')::int, 'renomear', nu
 select pg_temp.ok(public.admin_acao(current_setting('t.j3')::int, 'renomear') ->> 'erro' = 'motivo', 'moderador também precisa de motivo');
 select pg_temp.ok(public.admin_acao(current_setting('t.j3')::int, 'renomear', null, false, 'nome de marca') ->> 'ok' = 'true', 'moderador penaliza com motivo');
 select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.ins')::int, true) ->> 'ok' = 'true', 'moderador dá insígnia');
+select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, (select (i ->> 'id')::int from jsonb_array_elements(public.admin_insignias()) i where i ->> 'n' = 'Testador'), true) ->> 'ok' = 'true', 'segunda insígnia');
+select pg_temp.ok((public.admin_jogadores() ->> 'total')::int >= 3, 'lista de jogadores');
+select pg_temp.ok(jsonb_array_length(public.admin_jogadores(current_setting('t.c3')) -> 'jogadores') = 1, 'busca na lista pelo ID');
+select pg_temp.ok((public.admin_jogadores(null, true) ->> 'total')::int = (select count(*) from jsonb_array_elements(public.admin_moderacao() -> 'bloqueados')), 'só bloqueados');
 select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j3')::int, current_setting('t.imod')::int, true) ->> 'erro' = 'insignia_invalida', 'insígnia de cargo não se dá');
-select pg_temp.ok(public.escolher_selo(current_setting('t.ins')::int) ->> 'erro' = 'nao_e_sua', 'não escolhe insígnia que não tem');
-select pg_temp.ok(public.escolher_selo(0) ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' = 'null', 'ocultar a insígnia');
+select pg_temp.ok(public.escolher_selos(array[current_setting('t.ins')::int]) ->> 'erro' = 'nao_e_sua', 'não escolhe insígnia que não tem');
+select pg_temp.ok(public.escolher_selos('{}') ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' = 'null', 'ocultar a insígnia');
+select pg_temp.ok(public.escolher_selos(null) ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' ->> 'n' = 'Moderador', 'volta para a automática');
 select pg_temp.ok(jsonb_array_length(public.admin_buscar(current_setting('t.c3')) -> 'historico') >= 2, 'histórico do jogador');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
-select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Campeão', 'insígnia ganha aparece');
-select pg_temp.ok(public.meu_perfil() -> 'avisos' -> 0 ->> 'texto' like '%Motivo: nome de marca', 'aviso com o motivo');
+select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' in ('Campeão', 'Testador'), 'insígnia ganha aparece');
+select pg_temp.ok(public.meu_perfil() -> 'avisos' @> '[{"tipo": "premio"}]', 'aviso de insígnia ganha');
+select pg_temp.ok(public.meu_perfil() -> 'avisos' @> '[{"tipo": "moderacao"}]' and exists (select 1 from jsonb_array_elements(public.meu_perfil() -> 'avisos') a where a ->> 'texto' like '%Motivo: nome de marca'), 'aviso com o motivo');
+select pg_temp.ok(public.escolher_selos(array[(select (o ->> 'id')::int from jsonb_array_elements(public.meu_perfil() -> 'insignias') o where o ->> 'n' = 'Testador'),
+                                              (select (o ->> 'id')::int from jsonb_array_elements(public.meu_perfil() -> 'insignias') o where o ->> 'n' = 'Campeão')]) -> 'selo' ->> 'n' = 'Testador', 'duas insígnias, na ordem escolhida');
+select pg_temp.ok(public.meu_perfil() -> 'selo' -> 'mais' -> 0 ->> 'n' = 'Campeão', 'a segunda aparece junto');
+select pg_temp.ok(public.escolher_selos(array[1,2,3,4]) ->> 'erro' = 'no_maximo_3', 'no máximo 3');
+select public.escolher_selos(array[(select (o ->> 'id')::int from jsonb_array_elements(public.meu_perfil() -> 'insignias') o where o ->> 'n' = 'Campeão')]);
 select public.avisos_vistos(array(select (a ->> 'id')::bigint from jsonb_array_elements(public.meu_perfil() -> 'avisos') a));
 select pg_temp.ok(jsonb_array_length(public.meu_perfil() -> 'avisos') = 0, 'aviso visto não volta');
 select pg_temp.ok((select count(*) from public.ranking_de_sequencias() limit 1) >= 0, 'ranking com selo funciona');

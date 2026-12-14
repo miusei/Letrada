@@ -40,6 +40,7 @@ const pode = p => !!acesso && (acesso.dono || acesso.permissoes.includes(p));
 const ABAS = {
   numeros: () => pode('numeros'),
   moderacao: () => pode('apelidos') || pode('insignias'),
+  jogadores: () => pode('apelidos') || pode('insignias'),
   mensagens: () => pode('mensagens'),
   equipe: () => acesso && acesso.dono,
 };
@@ -70,6 +71,7 @@ async function atualizar() {
   if (aba === 'moderacao') return carregarModeracao();
   if (aba === 'mensagens') return carregarMensagens();
   if (aba === 'equipe') return carregarEquipe();
+  if (aba === 'jogadores') return carregarJogadores();
   const { data, error } = await sb.rpc('painel', { dias: +$('#dias').value });
   if (error || !data || data.erro) return mostrar(`<div class="msg">Erro ao carregar${error ? ': ' + esc(error.message) : ''}.</div>`);
   marcarNovas(data.mensagens_novas);
@@ -274,6 +276,44 @@ async function moderar(evento) {
   carregarModeracao();
 }
 
+/* ---------- lista de jogadores ---------- */
+
+const lista = { busca: '', bloqueados: false, pagina: 0 };
+
+async function carregarJogadores() {
+  const { data, error } = await sb.rpc('admin_jogadores', { busca: lista.busca || null, bloqueados: lista.bloqueados, pagina: lista.pagina });
+  if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar os jogadores${error ? ': ' + esc(error.message) : ''}.</div>`);
+  const paginas = Math.max(1, Math.ceil(data.total / 50));
+  mostrar(`
+    <div class="row" id="filtro"><input type="text" value="${esc(lista.busca)}" placeholder="Apelido ou ID" aria-label="Buscar jogador" autocomplete="off">
+      <button class="btn sm" data-filtrar>Buscar</button>
+      <label class="chk"><input type="checkbox" data-so-bloq${lista.bloqueados ? ' checked' : ''}> só bloqueados</label></div>
+    <p class="note">${data.total} ${data.total === 1 ? 'jogador' : 'jogadores'} · os que entraram por último aparecem primeiro</p>
+    ${data.jogadores.length ? `<div class="scroll"><table class="log"><thead><tr><th>Jogador</th><th>Visto</th><th>Partidas</th><th>Situação</th><th></th></tr></thead><tbody>
+      ${data.jogadores.map(j => `<tr><td>${esc(j.nome)} <small>#${esc(j.codigo)}</small>${j.cargo ? ` <span class="tag">${esc(j.cargo)}</span>` : ''}</td>
+        <td>${quando(j.visto)}</td><td>${j.jogos}</td>
+        <td>${j.bloqueado ? '<b>bloqueado</b>' : 'ok'}${j.insignias ? ` · ${j.insignias} ${j.insignias === 1 ? 'insígnia' : 'insígnias'}` : ''}</td>
+        <td><button class="btn sm" data-ficha="${esc(j.codigo)}">Abrir ficha</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="note">Ninguém encontrado.</p>'}
+    ${paginas > 1 ? `<div class="row"><button class="btn sm" data-pag="-1"${lista.pagina ? '' : ' disabled'}>‹ Anterior</button>
+      <span class="note">página ${lista.pagina + 1} de ${paginas}</span>
+      <button class="btn sm" data-pag="1"${lista.pagina + 1 < paginas ? '' : ' disabled'}>Próxima ›</button></div>` : ''}`);
+}
+
+function agirJogadores(evento) {
+  const alvo = evento.target.closest('button, input[type=checkbox]');
+  if (!alvo) return;
+  const d = alvo.dataset;
+  if ('filtrar' in d) { lista.busca = $('#filtro input[type=text]').value.trim(); lista.pagina = 0; return carregarJogadores(); }
+  if ('soBloq' in d) { lista.bloqueados = alvo.checked; lista.pagina = 0; return carregarJogadores(); }
+  if (d.pag) { lista.pagina = Math.max(0, lista.pagina + Number(d.pag)); return carregarJogadores(); }
+  if (d.ficha) {                                         // abre a ficha na aba Moderação
+    aba = 'moderacao';
+    document.querySelectorAll('#abas button').forEach(x => x.setAttribute('aria-pressed', x.dataset.aba === aba));
+    carregarModeracao().then(() => { $('#busca input').value = d.ficha; buscarJogador(); });
+  }
+}
+
 /* ---------- equipe: cargos, membros e insígnias (só o dono) ---------- */
 
 const PERMISSOES = [['apelidos', 'Apelidos e denúncias'], ['insignias', 'Dar e tirar insígnias'], ['mensagens', 'Sugestões e erros'], ['numeros', 'Números de uso']];
@@ -438,8 +478,13 @@ $('#conteudo').addEventListener('click', e => {
   if (aba === 'moderacao') moderar(e);
   else if (aba === 'mensagens') agirMensagem(e);
   else if (aba === 'equipe') agirEquipe(e);
+  else if (aba === 'jogadores') agirJogadores(e);
 });
-$('#conteudo').addEventListener('keydown', e => { if (aba === 'moderacao' && e.key === 'Enter' && e.target.closest('#busca')) buscarJogador(); });
+$('#conteudo').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (aba === 'moderacao' && e.target.closest('#busca')) buscarJogador();
+  if (aba === 'jogadores' && e.target.closest('#filtro')) { lista.busca = e.target.value.trim(); lista.pagina = 0; carregarJogadores(); }
+});
 $('#backup').onclick = baixarBackup;
 $('#sair').onclick = () => { acesso = null; sb.auth.signOut(); };
 iniciar();

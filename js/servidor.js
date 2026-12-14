@@ -213,11 +213,11 @@ function noticesSeen(ids) {
   rpc('avisos_vistos', { ids }).catch(() => {});
 }
 
-/** Escolhe a insígnia que aparece (id) ou nenhuma (0). */
-async function chooseBadge(id) {
+/** Escolhe as insígnias que aparecem (lista de ids, na ordem; [] = nenhuma). */
+async function chooseBadges(ids) {
   try {
-    const r = await rpc('escolher_selo', { selo: id });
-    if (r && r.ok && profile) { profile.selo_escolhido = id; profile.selo = r.selo; }
+    const r = await rpc('escolher_selos', { selos: ids });
+    if (r && r.ok && profile) { profile.selos_escolhidos = r.selos; profile.selo = r.selo; }
   } catch (e) { toast('Sem conexão. Tente de novo.', 2200); }
   renderAccountViews();
 }
