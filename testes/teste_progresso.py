@@ -16,6 +16,7 @@ def teste_codigo_leva_o_progresso_para_outro_aparelho(t):
 
     outro = t.pagina()
     outro.click("#bSet")
+    outro.click("[data-stab=dados]")
     outro.click("[data-backup]")
     outro.fill("#bkCode", codigo)
     outro.click("[data-bk-code]")
@@ -33,6 +34,7 @@ def teste_arquivo_baixado_pode_ser_importado(t):
     pg = t.pagina(accept_downloads=True)
     _jogar_e_ganhar(t, pg)
     pg.click("#bSet")
+    pg.click("[data-stab=dados]")
     pg.click("[data-backup]")
     with pg.expect_download() as baixado:
         pg.click("[data-bk-file]")
@@ -41,6 +43,7 @@ def teste_arquivo_baixado_pode_ser_importado(t):
 
     outro = t.pagina()
     outro.click("#bSet")
+    outro.click("[data-stab=dados]")
     outro.click("[data-backup]")
     outro.set_input_files("#bkFile", caminho)
     outro.wait_for_timeout(400)
@@ -52,6 +55,7 @@ def teste_arquivo_baixado_pode_ser_importado(t):
 def teste_codigo_invalido_nao_muda_nada(t):
     pg = t.pagina()
     pg.click("#bSet")
+    pg.click("[data-stab=dados]")
     pg.click("[data-backup]")
     for lixo in ("abc", "LETRADA1.%%%", '{"app":"outro","dados":{}}'):
         pg.fill("#bkCode", lixo)

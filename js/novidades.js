@@ -15,6 +15,13 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14 2',
+    titulo: 'Configurações mais organizadas',
+    itens: [
+      'As Configurações agora têm abas: Geral, Acessibilidade, Dados e Sobre.',
+    ],
+  },
+  {
     data: '2026-12-14',
     titulo: 'Fale com a gente',
     itens: [

@@ -31,3 +31,18 @@ def teste_dupla(t):
 
 def teste_quadra(t):
     conferir_layout(t, "quadra")
+
+
+def teste_configuracoes_em_abas(t):
+    pg = t.pagina()
+    pg.click("#bSet")
+    t.confere("Tema" in t.texto_modal(pg) and "Cores das letras" not in t.texto_modal(pg), "abre na aba Geral")
+    pg.click("[data-stab=acesso]")
+    t.confere("Cores das letras" in t.texto_modal(pg) and "Tema" not in t.texto_modal(pg), "aba Acessibilidade")
+    pg.click("[data-sw=sym]")
+    t.confere(pg.get_attribute("[data-stab=acesso]", "aria-selected") == "true", "mudar uma opção não troca de aba")
+    pg.click("[data-stab=sobre]")
+    pg.click("#md .x")
+    pg.wait_for_timeout(300)
+    pg.click("#bSet")
+    t.confere(pg.get_attribute("[data-stab=sobre]", "aria-selected") == "true", "reabre na última aba usada")

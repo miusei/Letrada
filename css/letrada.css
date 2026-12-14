@@ -593,3 +593,14 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .reply{border-top:1px solid var(--line);padding:12px 0 2px}.reply:first-of-type{border-top:0;padding-top:4px}
 .reply blockquote{margin:4px 0 12px;padding:8px 12px;border-left:3px solid var(--line);color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}
 .reply p{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* abas das Configurações */
+.stabs{display:flex;gap:2px;margin:-4px -20px 0;padding:0 14px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.stabs::-webkit-scrollbar{display:none}
+.stabs button{flex:1 0 auto;min-height:42px;padding:0 10px;font-size:14px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.stabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.stab-body{min-height:min(560px,calc(100vh - 230px));padding-top:4px}
+.stab-body .tg+.note{margin-top:14px}
+.stab-body .credits{font-size:13px;line-height:1.5}
+.stab-body h3.first{margin-top:14px}
+.stab-body>.tg:first-child,.stab-body>.about:first-child{margin-top:14px}
+:root[data-text=lg] .stabs button{font-size:15px}

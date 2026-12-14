@@ -1063,39 +1063,56 @@ function applyAccessibility() {
 
 const LOGO_SVG = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="104" fill="#2f7a4a"/><rect x="24" y="24" width="464" height="430" rx="104" fill="#3d8b56"/><path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/><circle cx="372" cy="150" r="30" fill="#e3ad3c"/></svg>';
 
-function showSettings() {
+const SETTINGS_TABS = [['geral', 'Geral'], ['acesso', 'Acessibilidade'], ['dados', 'Dados'], ['sobre', 'Sobre']];
+let settingsTab = 'geral';
+
+/** Configurações em abas. Sem argumento, volta para a última aba aberta. */
+function showSettings(tab) {
+  if (typeof tab === 'string' && SETTINGS_TABS.some(([id]) => id === tab)) settingsTab = tab;
   const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: store.get('skin', 'papel') };
   const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
+  const row = (title, sub, button) => `<div class="tg"><div><b style="font-weight:600">${title}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${button}</div>`;
+  const replies = store.get('fbReplies', []).length;
+  const tabs = {
+    geral: () => `${accountHtml() ? `<h3 class="first">Conta</h3>${accountHtml()}` : ''}
+      <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
+      <h3>Aparência</h3>
+      <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`,
+    acesso: () => `<h3 class="first">Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
+      <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
+      ${toggle(c, 'sym', 'Símbolos nas letras', 'Marca as letras certas e as de outra posição com um sinal, além da cor')}
+      <h3>Tamanho do texto</h3>${segmented(c, 'text', [['normal', 'Normal'], ['lg', 'Grande']])}
+      ${toggle(c, 'motion', 'Reduzir animações', 'Desliga giros, tremidas e transições')}
+      ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
+      ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
+      <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>`,
+    dados: () => `${row('Guardar progresso', 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', '<button class="btn" style="flex:none;padding:0 16px" data-backup>Abrir</button>')}
+      ${row('Apagar estatísticas', 'Zera os números de todos os modos', '<button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button>')}
+      <p class="note">${signedIn() ? 'Com a conta conectada, o progresso também é guardado na nuvem no fim de cada partida.' : 'Sem conta, tudo fica só neste aparelho. Entrando com Google (aba Geral), o progresso vai junto para qualquer aparelho.'}</p>`,
+    sobre: () => `<div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div></div>
+      ${latestNews() ? row('Novidades', 'O que mudou nas últimas versões', '<button class="btn" style="flex:none;padding:0 16px" data-news>Ver</button>') : ''}
+      ${serverEnabled() ? `<h3>Fale com a gente</h3>
+      ${row('Enviar sugestão ou erro', 'Achou um problema ou teve uma ideia? Conta pra gente', '<button class="btn" style="flex:none;padding:0 16px" data-feedback>Escrever</button>')}
+      ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn" style="flex:none;padding:0 16px" data-replies>Ver</button>') : ''}` : ''}
+      <h3>Apoie o Letrada</h3>
+      ${hasDonationMethods()
+        ? row('Gostou do jogo?', 'Pix ou outras plataformas', '<button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button>')
+        : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
+      <h3>Créditos</h3><p class="note credits">${credits()}</p>`,
+  };
   const draw = () => openModal(`<h2>Configurações</h2>
-    ${accountHtml()}
-    <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
-    <h3>Aparência</h3>
-    <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>
-    <h2 class="sec">Acessibilidade</h2>
-    <h3>Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
-    <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
-    ${toggle(c, 'sym', 'Símbolos nas letras', 'Marca as letras certas e as de outra posição com um sinal, além da cor')}
-    <h3>Tamanho do texto</h3>${segmented(c, 'text', [['normal', 'Normal'], ['lg', 'Grande']])}
-    ${toggle(c, 'motion', 'Reduzir animações', 'Desliga giros, tremidas e transições')}
-    ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
-    ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
-    <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>
-    ${serverEnabled() ? `<h2 class="sec">Fale com a gente</h2>
-    <div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Enviar sugestão ou erro</b><div class="sub">Achou um problema ou teve uma ideia? Conta pra gente</div></div><button class="btn" style="flex:none;padding:0 16px" data-feedback>Escrever</button></div>
-    ${store.get('fbReplies', []).length ? `<div class="tg"><div><b style="font-weight:600">Respostas recebidas</b><div class="sub">${store.get('fbReplies', []).length === 1 ? '1 resposta' : store.get('fbReplies', []).length + ' respostas'} às suas mensagens</div></div><button class="btn" style="flex:none;padding:0 16px" data-replies>Ver</button></div>` : ''}` : ''}
-    <h2 class="sec">Apoie o Letrada</h2>
-    ${hasDonationMethods()
-      ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
-      : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
-    <h2 class="sec">Sobre</h2>
-    <div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div>${latestNews() ? '<button class="btn" style="flex:none;padding:0 14px" data-news>Novidades</button>' : ''}</div>
-    <p class="note">${credits()}</p>
-    <h2 class="sec">Dados</h2>
-    <div class="tg" style="margin-top:0"><div><b style="font-weight:600">Guardar progresso</b><div class="sub">Leve estatísticas, sequências e preferências para outro aparelho, sem conta</div></div><button class="btn" style="flex:none;padding:0 16px" data-backup>Abrir</button></div>
-    <div class="tg"><div><b style="font-weight:600">Apagar estatísticas</b><div class="sub">Zera os números de todos os modos</div></div><button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button></div>`, true);
+    <div class="stabs" role="tablist">${SETTINGS_TABS.map(([id, label]) =>
+      `<button role="tab" data-stab="${id}" aria-selected="${settingsTab === id}">${label}</button>`).join('')}</div>
+    <div class="stab-body" role="tabpanel">${tabs[settingsTab]()}</div>`, true);
   draw();
   $('#md').onclick = event => {
     const button = event.target.closest('button');
+    if (button && button.dataset.stab) {
+      settingsTab = button.dataset.stab;
+      draw();
+      $('#md').scrollTop = 0;
+      return;
+    }
     if (!button || !applyFormClick(c, button.dataset)) return;
     store.set('theme', c.theme);
 
