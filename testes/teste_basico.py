@@ -1,4 +1,5 @@
 """O básico do Clássico: abrir, acertar, errar, palpite inválido, tamanho e nova partida."""
+import re
 
 
 def teste_abre_sem_erros(t):
@@ -97,3 +98,23 @@ def teste_dica_do_tema_so_nos_temas(t):
 def teste_custo_da_dica_em_tela_baixa(t):
     pg = t.pagina(t.contexto(largura=360, altura=640))
     t.confere(pg.is_visible("#hLetter .cs") and pg.inner_text("#hLetter .cs") == "−1", "mostra −1 em tela baixa")
+    nome = pg.evaluate("""(() => { const b = document.querySelector('#hLetter');
+      return [...b.querySelectorAll('b, .cl')].map(e => e.textContent).join(' '); })()""")
+    t.igual(nome, "Revelar letra −1 tentativa", "o leitor de tela ouve a palavra tentativa")
+    t.confere(pg.get_attribute("#hLetter .cs", "aria-hidden") == "true", "o −1 curto fica fora do leitor de tela")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('#hLetter .cl')).display") != "none", "texto longo continua no leitor de tela")
+    def rgb(css):
+        nums = [float(x) for x in re.findall(r"[\d.]+", css)][:3]
+        return nums if css.startswith("rgb") else [x * 255 for x in nums]
+    def lum(c):
+        c = [x / 255 for x in c]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    for tema in ("light", "dark"):
+        pg.evaluate(f"applyTheme('{tema}')")
+        pg.wait_for_timeout(400)
+        frente = rgb(pg.evaluate("getComputedStyle(document.querySelector('#hLetter small')).color"))
+        fundo = rgb(pg.evaluate("getComputedStyle(document.querySelector('#hLetter')).backgroundColor"))
+        a, b = sorted([lum(frente), lum(fundo)])
+        razao = (b + 0.05) / (a + 0.05)
+        t.confere(razao >= 4.5, f"contraste do −1 no tema {tema}: {razao:.1f}")

@@ -158,7 +158,7 @@ header{display:flex;align-items:center;gap:4px;height:56px;flex:none;border-bott
 .k svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .k.c{background:var(--ok);color:#fff}.k.p{background:var(--mid);color:#fff}.k.a{background:var(--no);color:light-dark(#fff,#8f959e);opacity:.9}
 .sp{flex:.5;max-width:23px}
-@media (max-height:700px){header{height:48px}.modes{padding-top:8px}.chip{height:36px}.len{height:28px}.bar{padding:4px 0}.info{display:none}.k{height:42px}.kb{gap:5px}.hb{min-height:38px;flex-direction:row;gap:5px}.hb .cl{display:none}.hb .cs{display:inline}.hb small{color:var(--mid);font-weight:700}.wrap{padding:4px 0}}
+@media (max-height:700px){header{height:48px}.modes{padding-top:8px}.chip{height:36px}.len{height:28px}.bar{padding:4px 0}.info{display:none}.k{height:42px}.kb{gap:5px}.hb{min-height:38px;flex-direction:row;gap:5px;position:relative}.hb .cl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.hb .cs{display:inline}.hb small{color:light-dark(color-mix(in srgb,var(--mid) 50%,var(--ink)),var(--mid));font-weight:700}.wrap{padding:4px 0}}
 
 /* =====================================================================
    LAYOUTS RESPONSIVOS, AVISOS, JANELAS E FORMULÁRIOS
@@ -193,7 +193,7 @@ kbd{font:600 12px Lexend,sans-serif;background:var(--key);color:var(--ink);paddi
  .main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px;grid-template-rows:auto auto auto auto minmax(0,1fr);
   grid-template-areas:"board modes" "board bar" "board log" "board hints" "board kb"}
  .modes{padding-top:8px}.chip{height:34px}.len{height:28px}
- .hb{min-height:36px;flex-direction:row;gap:5px}.hb .cl{display:none}.hb .cs{display:inline}.k{height:38px;font-size:13px}.kb{gap:5px;align-self:end}
+ .hb{min-height:36px;flex-direction:row;gap:5px;position:relative}.hb .cl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.hb .cs{display:inline}.hb small{color:light-dark(color-mix(in srgb,var(--mid) 50%,var(--ink)),var(--mid));font-weight:700}.k{height:38px;font-size:13px}.kb{gap:5px;align-self:end}
  .tips{display:none}.wrap{padding:4px 0}
 }
 .toasts{position:fixed;top:62px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:30;pointer-events:none}
