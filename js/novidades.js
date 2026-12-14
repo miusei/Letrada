@@ -15,6 +15,13 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14',
+    titulo: 'Fale com a gente',
+    itens: [
+      'Achou um erro ou teve uma ideia? Agora dá para mandar direto pelo jogo, em Configurações → Enviar sugestão ou erro.',
+    ],
+  },
+  {
     data: '2026-12-11 5',
     titulo: 'Troca de apelido',
     itens: [

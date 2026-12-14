@@ -38,6 +38,7 @@ let aba = 'numeros';
 async function atualizar() {
   if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
   if (aba === 'moderacao') return carregarModeracao();
+  if (aba === 'mensagens') return carregarMensagens();
   const { data, error } = await sb.rpc('painel', { dias: +$('#dias').value });
   if (error) return mostrar(`<div class="msg">Erro ao carregar: ${esc(error.message)}</div>`);
   if (data.erro) {
@@ -50,6 +51,7 @@ async function atualizar() {
   }
   $('#acoes').hidden = false;
   $('#abas').hidden = false;
+  marcarNovas(data.mensagens_novas);
   desenhar(data);
 }
 
@@ -72,6 +74,7 @@ function desenhar(p) {
       <div class="card"><b>${p.pessoas_7d}</b><small>pessoas diferentes nos últimos 7 dias</small></div>
       <div class="card"><b>${p.contas}</b><small>contas Google · ${p.contas_ativas_7d} ativas na semana</small></div>
       <div class="card"><b>${p.denuncias_pendentes}</b><small>apelidos denunciados</small></div>
+      <div class="card"><b>${p.mensagens_novas || 0}</b><small>sugestões e erros novos</small></div>
     </div>
     <h2>Pessoas por dia</h2>
     <div class="chart" role="img" aria-label="Pessoas por dia">${dias.map(d => `<div class="bar" style="height:${100 * d.pessoas / max}%" title="${esc(d.data)}: ${d.pessoas} pessoas, ${d.novas} novas"><i style="height:${d.pessoas ? 100 * d.novas / d.pessoas : 0}%"></i></div>`).join('')}</div>
@@ -174,6 +177,54 @@ async function moderar(evento) {
   carregarModeracao();
 }
 
+/* ---------- sugestões e erros ---------- */
+
+const TIPOS = { sugestao: 'Sugestão', erro: 'Erro', outro: 'Outro' };
+let verResolvidas = false;
+
+function marcarNovas(n) {
+  const b = $('#nMsg');
+  b.hidden = !n;
+  b.textContent = n || '';
+}
+
+async function carregarMensagens() {
+  const { data, error } = await sb.rpc('admin_mensagens', { resolvidas: verResolvidas });
+  if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar as mensagens${error ? ': ' + esc(error.message) : ''}.</div>`);
+  marcarNovas(data.novas);
+  const tec = t => Object.entries(t || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ');
+  const lista = data.mensagens.map(m => `
+    <div class="den mens${!m.lida && !m.resolvida ? ' nova' : ''}" data-m="${m.id}">
+      <div class="note"><span class="tipo ${esc(m.tipo)}">${TIPOS[m.tipo] || esc(m.tipo)}</span> · ${quando(m.criado)}
+        · ${m.codigo ? `${esc(m.apelido || '(sem apelido)')} #${esc(m.codigo)}` : 'sem conta'}${!m.lida && !m.resolvida ? ' · <b>nova</b>' : ''}</div>
+      <p class="texto">${esc(m.texto)}</p>
+      <div class="note">${tec(m.tecnico)}</div>
+      <div class="row">
+        ${m.resolvida ? '<button class="btn sm" data-msg="reabrir">Reabrir</button>'
+          : `${m.lida ? '' : '<button class="btn sm" data-msg="lida">Marcar como lida</button>'}<button class="btn sm" data-msg="resolvida">Resolvida</button>`}
+        <button class="btn sm danger" data-msg="apagar">Apagar</button>
+      </div>
+    </div>`).join('') || `<p class="note">${verResolvidas ? 'Nenhuma mensagem resolvida.' : 'Nenhuma mensagem pendente. 🎉'}</p>`;
+  mostrar(`
+    <div class="row"><h2 style="margin-right:auto">${verResolvidas ? 'Resolvidas' : 'Pendentes'}</h2>
+      <button class="btn sm" data-alternar>${verResolvidas ? 'Ver pendentes' : 'Ver resolvidas'}</button></div>
+    ${lista}
+    <p class="note">As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano. Não há como responder: as mensagens não têm contato.</p>`);
+}
+
+async function agirMensagem(evento) {
+  const alvo = evento.target.closest('button');
+  if (!alvo) return;
+  if ('alternar' in alvo.dataset) { verResolvidas = !verResolvidas; return carregarMensagens(); }
+  const acao = alvo.dataset.msg;
+  if (!acao) return;
+  if (acao === 'apagar' && !confirm('Apagar esta mensagem? Não dá para desfazer.')) return;
+  alvo.disabled = true;
+  const { data: r } = await sb.rpc('admin_mensagem', { id: +alvo.closest('[data-m]').dataset.m, acao });
+  if (!r || r.erro) alert('Não deu certo. Tente de novo.');
+  carregarMensagens();
+}
+
 async function baixarBackup() {
   const botao = $('#backup');
   botao.disabled = true; botao.textContent = 'Preparando…';
@@ -197,7 +248,7 @@ $('#abas').onclick = e => {
   $('#dias').hidden = aba !== 'numeros';
   atualizar();
 };
-$('#conteudo').addEventListener('click', e => { if (aba === 'moderacao') moderar(e); });
+$('#conteudo').addEventListener('click', e => { if (aba === 'moderacao') moderar(e); else if (aba === 'mensagens') agirMensagem(e); });
 $('#conteudo').addEventListener('keydown', e => { if (aba === 'moderacao' && e.key === 'Enter' && e.target.closest('#busca')) buscarJogador(); });
 $('#backup').onclick = baixarBackup;
 $('#sair').onclick = () => sb.auth.signOut();

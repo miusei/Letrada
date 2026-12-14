@@ -160,6 +160,23 @@ create table if not exists privado.moderacao (
   criado timestamptz not null default now()
 );
 
+-- SUGESTÕES E ERROS enviados pelo botão das Configurações.
+-- "visitante" é o mesmo código aleatório do aparelho (serve só para o limite
+-- por dia); "jogador" fica vazio quando a pessoa não tem conta.
+create table if not exists privado.mensagens (
+  id bigint generated always as identity primary key,
+  tipo text not null check (tipo in ('sugestao', 'erro', 'outro')),
+  texto text not null check (char_length(texto) between 3 and 1000),
+  tecnico jsonb not null default '{}',
+  visitante uuid,
+  jogador int references privado.jogadores (id) on delete set null,
+  resolvida boolean not null default false,
+  lida boolean not null default false,
+  criado timestamptz not null default now()
+);
+create index if not exists mensagens_criado on privado.mensagens (criado desc);
+create index if not exists mensagens_visitante on privado.mensagens (visitante, criado);
+
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
 alter table privado.palavras_do_dia enable row level security;
@@ -173,6 +190,7 @@ alter table privado.visitas enable row level security;
 alter table privado.admins enable row level security;
 alter table privado.amizades enable row level security;
 alter table privado.pedidos_amizade enable row level security;
+alter table privado.mensagens enable row level security;
 
 /* ---------------------------------------------------------------------
    FUNÇÕES INTERNAS
@@ -878,7 +896,8 @@ begin
     'contas', (select count(*) from privado.jogadores),
     'contas_ativas_7d', (select count(*) from privado.jogadores j where j.ultimo_dia >= v_hoje - 6 or j.visto > now() - interval '7 days'),
     'pessoas_7d', (select count(distinct v.visitante) from privado.visitas v where v.dia > v_hoje - 7),
-    'denuncias_pendentes', (select count(*) from privado.denuncias_resumo)
+    'denuncias_pendentes', (select count(*) from privado.denuncias_resumo),
+    'mensagens_novas', (select count(*) from privado.mensagens m where not m.lida and not m.resolvida)
   );
 end $$;
 
@@ -897,6 +916,7 @@ begin
     'partidas_dia', (select coalesce(jsonb_agg(p), '[]') from privado.partidas_dia p),
     'denuncias', (select coalesce(jsonb_agg(d), '[]') from privado.denuncias d),
     'moderacao', (select coalesce(jsonb_agg(m), '[]') from privado.moderacao m),
+    'mensagens', (select coalesce(jsonb_agg(m), '[]') from privado.mensagens m),
     'termos_bloqueados', (select coalesce(jsonb_agg(t), '[]') from privado.termos_bloqueados t),
     'palavras_do_dia', (select coalesce(jsonb_agg(w order by w.ordem), '[]') from privado.palavras_do_dia w),
     'admins', (select coalesce(jsonb_agg(a), '[]') from privado.admins a)
@@ -1026,6 +1046,82 @@ begin
 end $$;
 
 /* ---------------------------------------------------------------------
+   SUGESTÕES E ERROS
+   --------------------------------------------------------------------- */
+
+-- Qualquer pessoa pode mandar (com ou sem conta). Limites: 5 por aparelho ou
+-- conta por dia, 500 no total por dia; links não são aceitos (spam).
+create or replace function public.enviar_mensagem(tipo text, texto text, tecnico jsonb, visitante uuid)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_texto text := btrim(regexp_replace(coalesce(texto, ''), '[\x01-\x08\x0B\x0C\x0E-\x1F]', '', 'g'));
+  v_jogador int;
+  v_tec jsonb := '{}';
+  k text;
+begin
+  if tipo is null or tipo not in ('sugestao', 'erro', 'outro') then return jsonb_build_object('erro', 'tipo'); end if;
+  if char_length(v_texto) < 3 then return jsonb_build_object('erro', 'curto'); end if;
+  if char_length(v_texto) > 1000 then return jsonb_build_object('erro', 'longo'); end if;
+  if v_texto ~* '(https?://|www\.|\m[a-z0-9-]+\.(com|net|org|io|xyz|ru|br|me|ly|gg|link|site|online|top|info|biz)\M)' then
+    return jsonb_build_object('erro', 'link');
+  end if;
+  -- quem tem conta Google fica identificado (sem criar jogador para quem não tem)
+  if auth.uid() is not null then
+    select j.id into v_jogador from privado.jogadores j where j.usuario = auth.uid();
+  end if;
+  if visitante is null and v_jogador is null then return jsonb_build_object('erro', 'sem_aparelho'); end if;
+  if (select count(*) from privado.mensagens m
+       where m.criado > now() - interval '1 day'
+         and (m.visitante = enviar_mensagem.visitante or (v_jogador is not null and m.jogador = v_jogador))) >= 5 then
+    return jsonb_build_object('erro', 'limite');
+  end if;
+  if (select count(*) from privado.mensagens m where m.criado > now() - interval '1 day') >= 500 then
+    return jsonb_build_object('erro', 'cheio');
+  end if;
+  -- dados técnicos: só as chaves esperadas, cada uma curta
+  if jsonb_typeof(tecnico) = 'object' then
+    foreach k in array array['versao', 'aparelho', 'tela', 'modo', 'visual', 'idioma'] loop
+      if tecnico ? k then v_tec := v_tec || jsonb_build_object(k, left(tecnico ->> k, 200)); end if;
+    end loop;
+  end if;
+  insert into privado.mensagens (tipo, texto, tecnico, visitante, jogador)
+  values (tipo, v_texto, v_tec, visitante, v_jogador);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Lista para o painel (as mais novas primeiro; até 200).
+create or replace function public.admin_mensagens(resolvidas boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'novas', (select count(*) from privado.mensagens m where not m.lida and not m.resolvida),
+    'mensagens', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
+      select m.id, m.tipo, m.texto, m.tecnico, m.lida, m.resolvida, m.criado,
+             j.nome as apelido, j.codigo
+        from privado.mensagens m left join privado.jogadores j on j.id = m.jogador
+       where m.resolvida = coalesce(admin_mensagens.resolvidas, false)
+       order by m.criado desc limit 200) x)
+  );
+end $$;
+
+-- acao: 'lida', 'resolvida', 'reabrir' ou 'apagar'.
+create or replace function public.admin_mensagem(id bigint, acao text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if acao = 'lida' then update privado.mensagens m set lida = true where m.id = admin_mensagem.id;
+  elsif acao = 'resolvida' then update privado.mensagens m set resolvida = true, lida = true where m.id = admin_mensagem.id;
+  elsif acao = 'reabrir' then update privado.mensagens m set resolvida = false where m.id = admin_mensagem.id;
+  elsif acao = 'apagar' then delete from privado.mensagens m where m.id = admin_mensagem.id;
+  else return jsonb_build_object('erro', 'acao');
+  end if;
+  if not found then return jsonb_build_object('erro', 'nao_encontrada'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* ---------------------------------------------------------------------
    LIMPEZA AUTOMÁTICA (todo dia às 04:15 de Brasília)
    --------------------------------------------------------------------- */
 
@@ -1036,6 +1132,8 @@ begin
   delete from privado.partidas_dia where dia < privado.hoje() - 30;
   -- visitas anônimas com mais de 90 dias
   delete from privado.visitas where dia < privado.hoje() - 90;
+  -- sugestões e erros: resolvidas somem depois de 6 meses; as outras depois de 1 ano
+  delete from privado.mensagens where (resolvida and criado < now() - interval '6 months') or criado < now() - interval '1 year';
   -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
   delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
 end $$;
@@ -1063,16 +1161,19 @@ do $$ begin
     public.ranking_de_sequencias(boolean), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean),
-    public.admin_termo(text, boolean, boolean), public.admin_buscar(text) from public, anon, authenticated';
+    public.admin_termo(text, boolean, boolean), public.admin_buscar(text),
+    public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text)
+    from public, anon, authenticated';
 
   -- sem conta
   execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid),
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
-    public.ranking_de_sequencias(boolean) to anon, authenticated';
+    public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
-    public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean), public.admin_buscar(text) to authenticated';
+    public.admin_acao(int, text, text, boolean), public.admin_termo(text, boolean, boolean), public.admin_buscar(text),
+    public.admin_mensagens(boolean), public.admin_mensagem(bigint, text) to authenticated';
 end $$;

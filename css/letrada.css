@@ -586,3 +586,7 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 /* abas do ranking: as quatro cabem numa linha no celular */
 .md .seg:has([data-rank]){flex-wrap:nowrap}
 .md .seg:has([data-rank]) button{padding:0 4px;min-width:0;font-size:13.5px;white-space:nowrap}
+
+/* sugestão ou erro */
+#fbText{resize:vertical;min-height:120px;font-size:16px}
+.fb-count{text-align:right;margin-top:4px;font-size:12px}

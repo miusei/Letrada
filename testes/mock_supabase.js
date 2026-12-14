@@ -47,7 +47,38 @@
         dias.push({ dia: d, data: 'd' + d, pessoas: v.length, novas: v.length, voltaram: d < day ? 0 : null,
           diaria: v.filter(x => x.diaria !== null).length, acertos: v.filter(x => x.diaria > 0).length, contas_novas: 0 });
       }
-      return { hoje: day, dias, contas: Object.keys(st.players).length, contas_ativas_7d: 0, pessoas_7d: visits.length, denuncias_pendentes: 0 };
+      return { hoje: day, dias, contas: Object.keys(st.players).length, contas_ativas_7d: 0, pessoas_7d: visits.length, denuncias_pendentes: 0,
+        mensagens_novas: (st.msgs || []).filter(m => !m.lida && !m.resolvida).length };
+    },
+    enviar_mensagem({ tipo, texto, tecnico, visitante }) {
+      const t = String(texto || '').trim();
+      if (!['sugestao', 'erro', 'outro'].includes(tipo)) return { erro: 'tipo' };
+      if (t.length < 3) return { erro: 'curto' };
+      if (t.length > 1000) return { erro: 'longo' };
+      if (/(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|br|me)\b)/i.test(t)) return { erro: 'link' };
+      st.msgs = st.msgs || [];
+      const me = uid() && st.players[uid()];
+      const recent = st.msgs.filter(m => m.visitante === visitante && Date.now() - m.t < 864e5).length;
+      if (recent >= 5) return { erro: 'limite' };
+      st.msgs.push({ id: st.msgs.length + 1, tipo, texto: t, tecnico, visitante, apelido: me ? me.nome : null, codigo: me ? me.codigo : null,
+        lida: false, resolvida: false, t: Date.now(), criado: new Date().toISOString() });
+      save(); return { ok: true };
+    },
+    admin_mensagens({ resolvidas }) {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      const all = st.msgs || [];
+      return { novas: all.filter(m => !m.lida && !m.resolvida).length,
+        mensagens: all.filter(m => m.resolvida === !!resolvidas).slice().reverse() };
+    },
+    admin_mensagem({ id, acao }) {
+      if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      const m = (st.msgs || []).find(x => x.id === id);
+      if (!m) return { erro: 'nao_encontrada' };
+      if (acao === 'lida') m.lida = true;
+      if (acao === 'resolvida') { m.resolvida = true; m.lida = true; }
+      if (acao === 'reabrir') m.resolvida = false;
+      if (acao === 'apagar') st.msgs = st.msgs.filter(x => x !== m);
+      save(); return { ok: true };
     },
     admin_moderacao() {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
@@ -64,6 +95,7 @@
       if (['renomear', 'proibir', 'bloquear'].includes(acao)) p.nome = 'Sr(a) Lontra ' + (3000 + p.id);
       if (acao === 'bloquear') p.bloqueado = true;
       if (acao === 'desbloquear') p.bloqueado = false;
+      if (acao === 'liberar_troca') { p.troca_em = 0; p.correcao_ate = 0; }
       if (acao === 'proibir') { st.termos = st.termos || []; st.termos.push(String(termo).toLowerCase()); }
       if (acao !== 'desbloquear') p.den = [];
       st.log = [{ jogador, tentou: antes, ficou: p.nome, motivo: 'admin: ' + acao, criado: new Date().toISOString() }, ...(st.log || [])];

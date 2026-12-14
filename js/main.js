@@ -91,6 +91,7 @@ const MODAL_ACTIONS = {
   exit: () => { closeModal(); setMode('classic'); },
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
+  feedback: () => showFeedback(),
   keep: () => closeModal(),
   news: () => showNews(),
   appearance: () => showAppearance(),

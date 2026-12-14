@@ -204,6 +204,47 @@ async function reportNickname(id) {
 }
 
 /* =====================================================================
+   SUGESTÕES E ERROS
+   ===================================================================== */
+
+const FEEDBACK_ERRORS = {
+  link: 'Links não são aceitos. Escreva sem o endereço.',
+  curto: 'Escreva um pouco mais.',
+  longo: 'O texto passou de 1000 caracteres.',
+  limite: 'Você já enviou 5 mensagens hoje. Tente de novo amanhã.',
+  cheio: 'Muitas mensagens hoje. Tente de novo amanhã.',
+};
+
+/** Dados técnicos que vão junto (nada pessoal). */
+function feedbackTechInfo() {
+  const ua = navigator.userAgent || '';
+  const device = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+    : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'outro';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox\//.test(ua) ? 'Firefox'
+    : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'outro';
+  const installed = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+  return {
+    versao: appVersion ? appVersion.versao : '?',
+    aparelho: `${device} · ${browser}${installed ? ' · instalado' : ''}`,
+    tela: `${innerWidth}x${innerHeight}`,
+    modo: game ? game.mode : '',
+    visual: `${store.get('skin', 'papel')} · ${store.get('theme', 'auto')}`,
+    idioma: navigator.language || '',
+  };
+}
+
+/** Envia; devolve { ok } ou { erro: 'texto para mostrar' }. */
+async function sendFeedback(tipo, texto) {
+  try {
+    const r = await rpc('enviar_mensagem', { tipo, texto, tecnico: feedbackTechInfo(), visitante: visitorId() });
+    if (r && r.ok) return { ok: true };
+    return { erro: FEEDBACK_ERRORS[r && r.erro] || 'Não deu para enviar. Tente de novo.' };
+  } catch (e) {
+    return { erro: 'Sem conexão. Tente de novo.' };
+  }
+}
+
+/* =====================================================================
    PROGRESSO NA NUVEM
    Usa o mesmo pacote do "Guardar progresso" (BACKUP_KEYS). Se outro
    aparelho salvou antes, junta os dois: em cada modo fica o lado com mais

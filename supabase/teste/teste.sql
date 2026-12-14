@@ -239,6 +239,38 @@ select pg_temp.ok((select count(*) from public.ranking_do_dia(null, true)) = 1, 
 select pg_temp.ok((select count(*) from public.ranking_do_mes()) = 51, 'ranking do mês');
 reset role;
 
+-- ===== sugestões e erros =====
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.ok(public.enviar_mensagem('sugestao', 'Podia ter modo de 6 letras', '{"versao":"1.6.4","senha":"x"}', '44444444-4444-4444-4444-444444444444') ->> 'ok' = 'true', 'sem conta envia sugestão');
+select pg_temp.ok(public.enviar_mensagem('erro', 'veja em https://spam.example', '{}', '44444444-4444-4444-4444-444444444444') ->> 'erro' = 'link', 'link recusado');
+select pg_temp.ok(public.enviar_mensagem('erro', 'compre em loja.com agora', '{}', '44444444-4444-4444-4444-444444444444') ->> 'erro' = 'link', 'domínio sem http recusado');
+select pg_temp.ok(public.enviar_mensagem('erro', 'oi', '{}', '44444444-4444-4444-4444-444444444444') ->> 'erro' = 'curto', 'texto curto');
+select pg_temp.ok(public.enviar_mensagem('elogio', 'Muito bom o jogo', '{}', '44444444-4444-4444-4444-444444444444') ->> 'erro' = 'tipo', 'tipo inválido');
+select pg_temp.ok(public.enviar_mensagem('erro', repeat('a', 1001), '{}', '44444444-4444-4444-4444-444444444444') ->> 'erro' = 'longo', 'texto longo');
+select pg_temp.ok(public.enviar_mensagem('outro', 'Mensagem sem aparelho', '{}', null) ->> 'erro' = 'sem_aparelho', 'precisa do código do aparelho');
+select public.enviar_mensagem('outro', 'Mensagem ' || i, '{}', '44444444-4444-4444-4444-444444444444') from generate_series(2, 5) i;
+select pg_temp.ok(public.enviar_mensagem('outro', 'Sexta mensagem', '{}', '44444444-4444-4444-4444-444444444444') ->> 'erro' = 'limite', '5 por dia');
+do $$ begin
+  perform public.admin_mensagens(false); raise exception 'anon leu as mensagens';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.ok((select tecnico from privado.mensagens order by id limit 1) = '{"versao":"1.6.4"}', 'só dados técnicos esperados');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.enviar_mensagem('erro', 'A tela travou no fim', '{"tela":"390x844"}', '55555555-5555-5555-5555-555555555555') ->> 'ok' = 'true', 'com conta envia');
+select pg_temp.ok(public.admin_mensagens(false) ->> 'erro' = 'sem_permissao', 'quem não é admin não lê');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok((public.admin_mensagens(false) ->> 'novas')::int = 6, 'admin vê as novas');
+select pg_temp.ok((public.admin_mensagens(false) -> 'mensagens' -> 0 ->> 'codigo') is not null, 'mensagem com conta mostra o ID');
+select pg_temp.ok((select (public.painel(7) ->> 'mensagens_novas')::int) = 6, 'painel conta as novas');
+select set_config('t.msg', (public.admin_mensagens(false) -> 'mensagens' -> 0 ->> 'id'), false);
+select pg_temp.ok(public.admin_mensagem(current_setting('t.msg')::bigint, 'resolvida') ->> 'ok' = 'true', 'marcar resolvida');
+select pg_temp.ok(jsonb_array_length(public.admin_mensagens(true) -> 'mensagens') = 1, 'lista de resolvidas');
+select pg_temp.ok(public.admin_mensagem(current_setting('t.msg')::bigint, 'apagar') ->> 'ok' = 'true', 'apagar');
+select pg_temp.ok(public.admin_mensagem(current_setting('t.msg')::bigint, 'apagar') ->> 'erro' = 'nao_encontrada', 'apagar de novo');
+reset role;
+
 -- ===== apagar conta =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);

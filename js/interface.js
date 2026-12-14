@@ -1080,6 +1080,8 @@ function showSettings() {
     ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
     ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
     <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>
+    ${serverEnabled() ? `<h2 class="sec">Fale com a gente</h2>
+    <div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Enviar sugestão ou erro</b><div class="sub">Achou um problema ou teve uma ideia? Conta pra gente</div></div><button class="btn" style="flex:none;padding:0 16px" data-feedback>Escrever</button></div>` : ''}
     <h2 class="sec">Apoie o Letrada</h2>
     ${hasDonationMethods()
       ? `<div class="tg" style="margin-top:6px"><div><b style="font-weight:600">Gostou do jogo?</b><div class="sub">Pix ou outras plataformas</div></div><button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button></div>`
@@ -1565,6 +1567,48 @@ function showDevMessage() {
     <div class="about" style="margin:10px 0 6px">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
     <p>${escapeHtml(DEV_MESSAGE)}</p>
     <div class="btns"><button class="btn pri" data-keep>Valeu!</button></div>`);
+}
+
+/* =====================================================================
+   SUGESTÕES E ERROS
+   ===================================================================== */
+
+let feedbackDraft = { tipo: 'sugestao', texto: '' };
+
+function showFeedback() {
+  const f = feedbackDraft;
+  const types = [['sugestao', 'Sugestão'], ['erro', 'Erro'], ['outro', 'Outro']];
+  const hint = { sugestao: 'Qual é a sua ideia?', erro: 'O que aconteceu? Se puder, conte o que você fez antes.', outro: 'Escreva sua mensagem' };
+  openModal(`<h2>Sugestão ou erro</h2>
+    <div class="seg" role="radiogroup" aria-label="Tipo">${types.map(([v, l]) =>
+      `<button data-fb-type="${v}" aria-pressed="${f.tipo === v}">${l}</button>`).join('')}</div>
+    <textarea id="fbText" rows="6" maxlength="1000" placeholder="${hint[f.tipo]}" aria-label="Mensagem">${escapeHtml(f.texto)}</textarea>
+    <div class="fb-count sub" id="fbCount">${f.texto.length}/1000</div>
+    <p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Não dá para responder por aqui.</p>
+    <div class="btns"><button class="btn" data-settings-back>Voltar</button><button class="btn pri" data-fb-send>Enviar</button></div>`, true);
+  const area = $('#fbText');
+  area.oninput = () => { f.texto = area.value; $('#fbCount').textContent = `${area.value.length}/1000`; };
+  $('#md').onclick = async event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.fbType) { f.texto = area.value; f.tipo = button.dataset.fbType; return showFeedback(); }
+    if ('settingsBack' in button.dataset) { f.texto = area.value; return showSettings(); }
+    if (!('fbSend' in button.dataset)) return;
+    const text = area.value.trim();
+    if (text.length < 3) { toast('Escreva um pouco mais.', 2200); return area.focus(); }
+    button.disabled = true;
+    button.textContent = 'Enviando…';
+    const r = await sendFeedback(f.tipo, text);
+    if (r.ok) {
+      feedbackDraft = { tipo: 'sugestao', texto: '' };
+      openModal(`<h2>Mensagem enviada</h2><p>Obrigado! Toda mensagem é lida.</p>
+        <div class="btns"><button class="btn pri" data-close>Fechar</button></div>`, true);
+      return;
+    }
+    button.disabled = false;
+    button.textContent = 'Enviar';
+    toast(r.erro, 3000);
+  };
 }
 
 /* =====================================================================
