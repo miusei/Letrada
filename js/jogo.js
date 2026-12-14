@@ -865,6 +865,7 @@ function possibleAnswers() {
   return WORD_SOURCES[game.src].items.filter(x => x.n.length === game.L
     && rev.every(([i, ch]) => x.n[+i] === ch)
     && game.elim.every(ch => !x.n.includes(ch))
+    && (!game.ctx || !game.ans.ctx || x.ctx === game.ans.ctx)          // dica do tema já mostrada
     && game.g.every((guess, r) => !game.e[r] || evaluate(guess, x.n).join('') === game.e[r].join(''))).length;
 }
 
@@ -902,6 +903,7 @@ function useHint(kind, fromRemote) {
     if (game.ctx) return reply('Dica do tema já usada');
     game.ctx = true;
     game.log.push(prefix + game.ans.ctx);
+    effect = 'Dica do tema';
   }
   if (effect && !game.vs) {                // quanto a dica ajudou: respostas que ainda servem
     const after = possibleAnswers();

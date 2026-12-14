@@ -243,7 +243,9 @@ function editingRowHtml(letters, b = 0) {
   for (let i = 0; i < game.L; i++) {
     const ch = typed[i] && typed[i] !== ' ' ? typed[i] : '';
     const sel = i === selected && !animating ? ' sel' : '';
-    const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${ch ? ', ' + ch : ', vazia'}"`;
+    const hinted = !ch && b === 0 && game.rev[i] ? letters[i] || game.rev[i] : '';
+    const state = ch ? ', ' + ch : hinted ? `, dica: ${hinted}, ainda não digitada` : ', vazia';
+    const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${state}"`;
     const fresh = i === justTyped ? ' nw' : '';
     if (ch) cells += `<div class="tile f${sel}${fresh}" ${attrs}>${escapeHtml(ch)}</div>`;
     else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i] || game.rev[i])}</div>`;
@@ -287,6 +289,7 @@ function renderHints() {
   $('#hAgain').hidden = !next;
   if (next) $('#hAgain').innerHTML = `<b>${next.label}</b>${next.sub ? `<small>${next.sub}</small>` : ''}`;
   ['#hLetter', '#hElim', '#hCtx'].forEach(id => { $(id).hidden = !!next; });
+  $('#hintNote').hidden = true;
   $('#hints').classList.toggle('done', !!next);
   if (next) { $('#hints').style.display = ''; $('#hints').title = ''; updateCountdowns(); return; }
 
@@ -305,6 +308,12 @@ function renderHints() {
   });
   $('#hints').style.display = game.vs || game.maxH ? '' : 'none';
   $('#hints').title = blocked;
+  // diz na tela por que as dicas apagaram (ou quantas já foram usadas)
+  let note = '';
+  if (blocked && !game.over && !blocked.startsWith('Vez de')) note = blocked;
+  else if (!game.vs && game.maxH && game.hints) note = `${game.hints} de ${game.maxH} dicas usadas`;
+  $('#hintNote').textContent = note;
+  $('#hintNote').hidden = !note;
 }
 
 /* '>' = enviar, '<' = apagar */
@@ -621,8 +630,14 @@ const attemptsText = n => (n === 1 ? '1 tentativa' : `${n} tentativas`);
 /** Tentativas normais de um modo (para o gráfico ir até o fim: a Dupla tem 7, a Quadra 9). */
 function modeRows(modeId) {
   if (modeId === 'daily') return DAILY.attempts;
-  const len = Number(lengthPref[modeId]) || 5;
-  return (ATTEMPTS_BY_LENGTH[len] || 6) + (EXTRA_ROWS[modeWords(modeId)] || 0);
+  const extra = EXTRA_ROWS[modeWords(modeId)] || 0;
+  const chosen = Number(lengthPref[modeId]);
+  if (chosen) return (ATTEMPTS_BY_LENGTH[chosen] || 6) + extra;
+  // "qualquer tamanho" (temas): vai até a palavra mais longa que pode sair
+  const items = (WORD_SOURCES[modeSource(modeId)] || {}).items || [];
+  const lengths = new Set(items.map(x => x.n.length));
+  const most = Math.max(6, ...[...lengths].map(n => ATTEMPTS_BY_LENGTH[n] || 6));
+  return most + extra;
 }
 
 /** Grupos de modos no seletor das estatísticas. */

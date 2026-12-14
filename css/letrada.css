@@ -314,7 +314,8 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .countdown b,.daily-tag b[data-countdown],.hb small span{font-variant-numeric:tabular-nums}
 @media (max-width:380px){.chip{padding:0 12px}.chip.daily{padding:0 11px}.modes{gap:6px}}
 .chip[aria-pressed=true] .dot{display:none}   /* já está no modo: o aviso é desnecessário */
-@media (min-width:900px) and (min-height:600px){.modes{gap:6px}.chip{padding:0 12px}.chip.daily{padding:0 12px}.chip.more{gap:4px}}
+@media (min-width:900px) and (min-height:600px){.modes{gap:6px;flex-wrap:wrap}.chip{padding:0 12px}.chip.daily{padding:0 12px}.chip.more{gap:4px;flex:1 1 auto;max-width:none}}
+/* nome do modo nunca cortado: se não couber, a aba desce para a linha de baixo */
 
 /* Easter eggs: chuva de letras */
 .rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60}
@@ -436,7 +437,7 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .lcfg.on{background:var(--ok);border-color:var(--ok);color:#fff}
 @media (max-height:700px){.lsz,.lcfg{height:34px}.la{height:28px}}
 @media (max-width:440px){.lcfg span{display:none}.lcfg{padding:0 10px}.lv{min-width:84px}}
-@media (min-width:900px) and (min-height:600px){.lens{justify-content:stretch}.lsz{flex:1;justify-content:space-between}.lcfg{flex:none}}
+@media (min-width:900px) and (min-height:600px){.lens{justify-content:stretch;flex-wrap:wrap}.lsz{flex:1 1 auto;justify-content:space-between}.lcfg{flex:1 0 auto;justify-content:center}}
 
 /* Dicas: teclas eliminadas piscam; resumo das dicas no fim */
 .k.gone{animation:gone .7s ease}
@@ -617,3 +618,4 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 .row.edit .tile.sel{border-color:var(--pc,var(--ink))!important;box-shadow:inset 0 -4px 0 var(--pc,var(--ink))!important}
 /* opção escolhida bem marcada também no escuro */
 .seg button[aria-pressed=true]{background:light-dark(var(--bg),color-mix(in srgb,var(--ink) 20%,var(--surf)));color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15),inset 0 0 0 1px light-dark(transparent,color-mix(in srgb,var(--ink) 30%,transparent))}
+.hint-note{grid-column:1/-1;margin:0;text-align:center;font-size:12.5px;color:var(--mute)}

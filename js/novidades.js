@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-14 5',
+    titulo: 'Dicas mais claras',
+    itens: [
+      'Agora aparece quantas dicas você já usou e o motivo quando elas acabam.',
+      'A conta de respostas possíveis leva em conta a dica do tema.',
+      'O gráfico dos temas vai até a última tentativa das palavras mais longas.',
+    ],
+  },
+  {
     data: '2026-12-14 4',
     titulo: 'Correções',
     itens: [

@@ -161,3 +161,43 @@ def teste_teclado_limpo_ao_sair_da_palavra_do_dia(t):
     pg.evaluate("setMode('food')")
     pg.wait_for_timeout(400)
     t.igual(pg.evaluate("document.querySelectorAll('#kb .k.c, #kb .k.p, #kb .k.a').length"), 0, "nem nos temas")
+
+
+def teste_limite_de_dicas_aparece_na_tela(t):
+    pg = t.pagina()
+    t.confere(pg.is_hidden("#hintNote"), "sem aviso antes de usar dica")
+    pg.click("#hLetter")
+    pg.wait_for_timeout(300)
+    t.igual(pg.inner_text("#hintNote"), "1 de 2 dicas usadas", "conta as dicas")
+    pg.click("#hElim")
+    pg.wait_for_timeout(300)
+    t.confere(pg.is_disabled("#hLetter"), "dicas apagadas")
+    t.igual(pg.inner_text("#hintNote"), "Limite de 2 dicas por partida", "diz o motivo na tela")
+
+
+def teste_leitor_de_tela_na_letra_revelada(t):
+    pg = t.pagina()
+    pg.click("#hLetter")
+    pg.wait_for_timeout(300)
+    i = pg.evaluate("Object.keys(game.rev)[0]")
+    rotulo = pg.get_attribute(f".row.edit .tile[data-i='{i}']", "aria-label")
+    t.confere("dica:" in rotulo and "vazia" not in rotulo, f"casa com letra revelada: {rotulo!r}")
+
+
+def teste_dica_de_letra_conta_a_dica_do_tema(t):
+    pg = t.pagina()
+    pg.evaluate("setMode('food')")
+    pg.wait_for_timeout(400)
+    sem = pg.evaluate("possibleAnswers()")
+    pg.click("#hCtx")
+    pg.wait_for_timeout(300)
+    com = pg.evaluate("possibleAnswers()")
+    t.confere(com < sem, f"a dica do tema reduz as respostas possíveis ({sem} → {com})")
+    t.igual(com, pg.evaluate("WORD_SOURCES[game.src].items.filter(x => x.n.length === game.L && x.ctx === game.ans.ctx).length"), "só as do mesmo grupo")
+
+
+def teste_grafico_dos_temas_vai_ate_a_palavra_mais_longa(t):
+    pg = t.pagina()
+    maior = pg.evaluate("Math.max(...WORD_SOURCES.places.items.map(x => ATTEMPTS_BY_LENGTH[x.n.length] || 6))")
+    html = pg.evaluate("statsHtml('places')")
+    t.confere(f"<span>{maior}</span>" in html and maior >= 7, f"Lugares: barras até {maior}")

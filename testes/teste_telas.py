@@ -46,3 +46,14 @@ def teste_configuracoes_em_abas(t):
     pg.wait_for_timeout(300)
     pg.click("#bSet")
     t.confere(pg.get_attribute("[data-stab=sobre]", "aria-selected") == "true", "reabre na última aba usada")
+
+
+def teste_abas_no_computador_sem_corte(t):
+    pg = t.pagina(t.contexto(largura=1280, altura=800))
+    for modo in ("places", "food", "dupla"):
+        pg.evaluate(f"setMode('{modo}')")
+        pg.wait_for_timeout(300)
+        cabe = pg.evaluate("(() => { const e = document.querySelector('.chip.more span'); return e.scrollWidth <= e.clientWidth; })()")
+        t.confere(cabe, f"aba de {modo} inteira")
+        dentro = pg.evaluate("document.querySelector('.lens').getBoundingClientRect().right <= document.querySelector('.modes').getBoundingClientRect().right + 1")
+        t.confere(dentro, f"seletor de tamanho dentro da coluna em {modo}")
