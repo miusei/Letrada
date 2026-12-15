@@ -199,6 +199,7 @@ function renderTimer() {
 
 /** Quantos palpites já foram lidos pelo leitor de tela. */
 let announcedRows = 0;
+let announcedGame = null;          // partida a que announcedRows se refere
 
 /** Tabuleiro: linhas jogadas, linha em edição e linhas vazias. */
 function renderBoard() {
@@ -277,6 +278,14 @@ function editingRowHtml(letters, b = 0) {
 
 /** Lê em voz alta (leitor de tela) os palpites novos depois que a animação termina. */
 function announceNewRows() {
+  // outra partida (troca de modo, partida retomada): a frase antiga sai e o histórico não é relido
+  const current = game.id || game.mode;
+  if (current !== announcedGame) {
+    announcedGame = current;
+    announcedRows = game.g.length;
+    $('#sr').textContent = '';
+    return;
+  }
   if (game.g.length < announcedRows) announcedRows = 0;
   if (game.anim >= 0 || game.g.length <= announcedRows) return;
   const boards = boardCount();
@@ -885,6 +894,7 @@ function showLocalSetup(kind) {
       saveRules(kind, c);
       closeModal();
       leaveOnline(true);
+      pauseCurrentGame();                 // a partida solo (com palpite, dica ou letras) fica guardada para voltar
       mode = kind;
       store.set('mode', mode);
       game = null;
@@ -1357,7 +1367,7 @@ function onTournamentClick(event) {
   if (data.localRounds) { readLocalNames(); localSetup.rounds = +data.localRounds; return drawLocalTab(); }
   if ('localStart' in data) return startLocalTournament(readLocalNames());
   if ('localNext' in data) return startLocalTurn();
-  if ('localEnd' in data) { store.del('localTour'); return drawLocalTab(); }
+  if ('localEnd' in data) return confirmEndLocalTournament();
 }
 
 /* ---------- oficiais ---------- */
@@ -1644,6 +1654,24 @@ function drawLocalTab() {
     <button class="btn pri btn-block" data-local-start>Começar o torneio</button>`, 'aparelho');
 }
 
+/** Encerrar antes do fim: pergunta e, confirmando, mostra a classificação com o que foi jogado. */
+function confirmEndLocalTournament() {
+  const state = store.get('localTour', null);
+  if (!state) return drawLocalTab();
+  openModal(`<h2>Encerrar o torneio?</h2>
+    <p>As rodadas que faltam não serão jogadas. A classificação fica com os pontos de agora.</p>
+    ${localStandingsHtml(state)}
+    <div class="btns"><button class="btn" data-ttab="aparelho">Continuar o torneio</button><button class="btn danger" data-local-end-yes>Encerrar</button></div>`);
+  $('#md').onclick = event => {
+    if (event.target.closest('[data-local-end-yes]')) {
+      const ended = { ...state, done: true, early: true };
+      store.set('localTour', ended);
+      return showLocalHandoff(ended);
+    }
+    onTournamentClick(event);
+  };
+}
+
 /** Tela entre as vezes do torneio local (passe o aparelho) e o pódio no fim. */
 function showLocalHandoff(t) {
   if (!t) return showTournaments('aparelho');
@@ -1652,7 +1680,7 @@ function showLocalHandoff(t) {
     const champions = t.players.filter((_, i) => t.scores[i] === best);
     openModal(`<div class="tresult win"><span class="tbadge">🏆</span>
         <h2>${champions.length > 1 ? 'Empate!' : `${escapeHtml(champions[0])} venceu!`}</h2>
-        <p>${champions.length > 1 ? `${champions.map(escapeHtml).join(' e ')} com ${plural(best, 'ponto', 'pontos')}` : `${plural(best, 'ponto', 'pontos')} em ${plural(t.rounds, 'rodada', 'rodadas')}`}</p></div>
+        <p>${champions.length > 1 ? `${champions.map(escapeHtml).join(' e ')} com ${plural(best, 'ponto', 'pontos')}` : `${plural(best, 'ponto', 'pontos')} em ${plural(t.early ? t.round + (t.turn ? 1 : 0) : t.rounds, 'rodada', 'rodadas')}`}${t.early ? ' · encerrado antes do fim' : ''}</p></div>
       ${localStandingsHtml(t)}
       <div class="btns end-btns"><button class="btn" data-local-again>Novo torneio</button><button class="btn pri" data-close>Fechar</button></div>`);
     $('#md').onclick = event => { if (event.target.closest('[data-local-again]')) { store.del('localTour'); showTournaments('aparelho'); } };

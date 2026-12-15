@@ -305,6 +305,7 @@ const MESSAGE_HANDLERS = {
     }
     const rules = hostingMode === 'versus' ? versusRules : coopRules;
     const players = { type: 'online', names: [rules.me, guestName], turn: 0, room: roomCode };
+    pauseCurrentGame();                   // guarda a partida solo para voltar depois
     mode = hostingMode;
     store.set('mode', mode);
     closeModal();
@@ -324,6 +325,7 @@ const MESSAGE_HANDLERS = {
     if (isReconnecting()) onReconnected();
     const previous = game && game.coop && game.mode === m.G.mode ? game : null;
     const previousTurn = previous ? previous.coop.turn : -1;
+    if (!previous) pauseCurrentGame();    // convidado: guarda a partida solo antes de entrar
     game = m.G;
     mode = game.mode;
     if (!previous) { closeModal(); toast(`Conectado com ${playerName(0)}`); }

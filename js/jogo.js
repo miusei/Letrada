@@ -291,6 +291,7 @@ function createGame(options) {
   }
   const baseRows = options.rows || ATTEMPTS_BY_LENGTH[L];
   return {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),   // identifica a partida (leitor de tela, pausas)
     mode: options.mode, src: options.src, L, rows: baseRows + (EXTRA_ROWS[extra.length + 1] || 0), ans: answer,
     ...(extra.length ? { xa: extra, xe: extra.map(() => []) } : {}),
     g: [], e: [], who: [], cur: '', pos: 0, blocked: 0, hints: 0, maxH: extra.length ? 0 : options.maxH,

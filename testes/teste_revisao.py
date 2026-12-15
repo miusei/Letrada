@@ -109,6 +109,11 @@ def teste_avisos_curtos_nao_cobrem_o_tabuleiro_no_computador(t):
       const b = document.querySelector('#board').getBoundingClientRect();
       return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom); })()""")
     t.igual(sobrepoe, False, "o aviso fica fora do tabuleiro")
+    for alvo in ("#modes", ".bar"):
+        cobre = pg.evaluate(f"""(() => {{ const a = document.querySelector('.toast').getBoundingClientRect();
+          const b = document.querySelector('{alvo}').getBoundingClientRect();
+          return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom); }})()""")
+        t.igual(cobre, False, f"o aviso não cobre {alvo}")
 
 
 def teste_emblema_beta_tester(t):
@@ -122,9 +127,56 @@ def teste_emblema_beta_tester(t):
 
 
 def teste_textos_dos_temas_nao_vazam_do_cartao(t):
-    for largura in (360, 420):
+    for largura in (320, 360, 420):
         pg = t.pagina(t.contexto(largura=largura))
         pg.evaluate("closeModal(); showAppearance()")
         vazando = pg.evaluate("""[...document.querySelectorAll('.look')].filter(c => [...c.querySelectorAll('*')]
           .some(e => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1)).map(c => c.innerText.split('\\n')[0])""")
         t.igual(vazando, [], f"nenhum texto passa da borda do cartão ({largura}px)")
+
+
+def teste_dica_sem_palpite_volta_depois_do_versus(t):
+    pg = t.pagina()
+    pg.evaluate("closeModal(); setMode('classic')")
+    pg.click("#hLetter")
+    pg.wait_for_timeout(300)
+    antes = pg.evaluate("JSON.stringify([game.ans.n, game.hints, game.rev])")
+    pg.evaluate("showLocalSetup('versus')")
+    pg.click("#md [data-go]")
+    pg.wait_for_timeout(500)
+    pg.evaluate("setMode('classic', true)")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("JSON.stringify([game.ans.n, game.hints, game.rev])"), antes, "a partida com a dica volta igual")
+
+
+def teste_encerrar_torneio_local_pede_confirmacao_e_mostra_resultado(t):
+    pg = t.pagina()
+    pg.evaluate("closeModal(); store.set('localTour', { players: ['Ana', 'Bia'], rounds: 3, round: 1, turn: 0, scores: [8, 5], done: false }); showTournaments('aparelho')")
+    pg.click("#md [data-local-end]")
+    t.confere("Encerrar o torneio?" in t.texto_modal(pg), "pede confirmação")
+    t.igual(pg.evaluate("store.get('localTour').done"), False, "nada muda antes de confirmar")
+    pg.click("#md [data-local-end-yes]")
+    texto = t.texto_modal(pg)
+    t.confere("Ana venceu" in texto and "encerrado antes do fim" in texto, f"mostra o resultado final: {texto[:120]!r}")
+
+
+def teste_leitor_de_tela_nao_repete_palpite_de_outro_modo(t):
+    pg = t.pagina()
+    pg.evaluate("closeModal(); setMode('classic')")
+    t.palpitar(pg, t.outra_palavra(pg, exceto=[t.resposta(pg)]))
+    t.confere(pg.inner_text("#sr") != "", "o palpite é lido")
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.inner_text("#sr"), "", "ao trocar de modo, a frase antiga sai")
+
+
+def teste_computador_baixo_sem_rolagem(t):
+    for modo in ("classic", "versus"):
+        pg = t.pagina(t.contexto(largura=1280, altura=600))
+        if modo == "versus":
+            _versus(pg)
+        else:
+            pg.evaluate("closeModal()")
+        pg.wait_for_timeout(300)
+        t.confere(pg.evaluate("document.documentElement.scrollHeight <= innerHeight"), f"a página não rola ({modo})")
+        t.confere(pg.evaluate("[...document.querySelectorAll('#kb .k')].pop().getBoundingClientRect().bottom <= innerHeight"), f"a última linha do teclado aparece ({modo})")

@@ -337,6 +337,8 @@ button:focus-visible {
 }
 .sr {
   position: absolute;
+  top: 0; /* sem isto ele ficava 1 px abaixo da janela e a página inteira rolava */
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1078,12 +1080,15 @@ kbd {
   .wrap {
     padding: 20px 0 12px;
   }
-  /* no computador o tabuleiro começa logo abaixo do topo: os avisos vão para cima da coluna da direita.
+  /* no computador, os avisos curtos vão para o pé da coluna da direita: em cima cobriam o tabuleiro
+     ou as abas de modo e o seletor de tamanho.
      (":root" porque a regra geral de .toasts vem depois no arquivo e ganharia) */
   :root .toasts {
-    top: 70px;
+    top: auto;
+    bottom: 24px;
     left: min(calc(50% + 370px), calc(100% - 172px));
     width: 300px;
+    flex-direction: column-reverse;
   }
   :root .toast {
     max-width: 300px;
@@ -3439,6 +3444,34 @@ textarea {
 @media (min-width: 900px) and (min-height: 600px) and (max-height: 760px) {
   .tips .kbhelp {
     display: none;
+  }
+}
+/* computador baixo (até 700 px): a coluna da direita empurra o teclado para baixo (as linhas da grade
+   são as mesmas dos dois lados), então tudo fica mais compacto: dicas lado a lado, teclas mais baixas */
+@media (min-width: 900px) and (min-height: 600px) and (max-height: 700px) {
+  :root .modes {
+    padding-top: 10px;
+  }
+  :root .bar {
+    padding: 6px 0 10px;
+    gap: 6px;
+  }
+  :root .hints,
+  :root .hints.two {
+    grid-template-columns: 1fr 1fr;
+  }
+  :root .hb {
+    min-height: 42px;
+    padding: 0 12px;
+  }
+  :root .k {
+    height: 46px;
+  }
+  :root .pc {
+    padding: 4px 10px;
+  }
+  :root .pc b {
+    font-size: 20px;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) and (max-height: 690px) {
