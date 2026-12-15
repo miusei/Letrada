@@ -326,13 +326,24 @@ create table if not exists privado.chave_jogadores (
   primary key (chave, jogador)
 );
 create index if not exists chave_jogadores_jogador on privado.chave_jogadores (jogador);
+-- Uma palavra por confronto (rodada + mesa): quem já jogou não tem como passar a
+-- palavra para quem está em outro confronto da mesma rodada.
 create table if not exists privado.chave_palavras (
   chave int not null references privado.chaves (id) on delete cascade,
   rodada smallint not null,
+  mesa smallint not null default 1,
   n text not null,
   w text not null,
-  primary key (chave, rodada)
+  primary key (chave, rodada, mesa)
 );
+-- quem criou a tabela na versão de uma palavra por rodada: acrescenta a mesa
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'privado' and table_name = 'chave_palavras' and column_name = 'mesa') then
+    alter table privado.chave_palavras add column mesa smallint not null default 1;
+    alter table privado.chave_palavras drop constraint if exists chave_palavras_pkey;
+    alter table privado.chave_palavras add primary key (chave, rodada, mesa);
+  end if;
+end $$;
 create table if not exists privado.chave_partidas (
   chave int not null references privado.chaves (id) on delete cascade,
   rodada smallint not null,

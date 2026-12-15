@@ -416,7 +416,7 @@ let tournamentPending = false;
 const TOURNAMENT_ERRORS = {
   rede: 'Sem conexão: o torneio precisa de internet', encerrado: 'Este torneio já acabou', nao_comecou: 'O torneio ainda não começou',
   partida_acabou: 'Essa palavra já terminou', fora_de_ordem: 'Termine a palavra anterior primeiro',
-  aguardando: 'Você já jogou este confronto', eliminado: 'Você já saiu desta chave', nao_existe: 'Torneio não encontrado',
+  aguardando: 'Você já jogou este confronto', conta_nova: 'Contas criadas depois do início ficam para o próximo torneio', eliminado: 'Você já saiu desta chave', nao_existe: 'Torneio não encontrado',
 };
 
 /** Enter num torneio oficial ou numa chave: o servidor confere e devolve as cores (a palavra só no fim). */

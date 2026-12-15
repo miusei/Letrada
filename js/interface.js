@@ -211,6 +211,7 @@ function renderBoard() {
     }).join('');
   }
   justTyped = -1;
+  justErased = null;
   fitBoard();
   announceNewRows();
   $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
@@ -265,7 +266,9 @@ function editingRowHtml(letters, b = 0) {
     const fresh = i === justTyped ? ' nw' : '';
     if (ch) cells += `<div class="tile f${sel}${fresh}" ${attrs}>${escapeHtml(ch)}</div>`;
     else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i] || game.rev[i])}</div>`;
-    else cells += `<div class="tile${sel}" ${attrs}></div>`;
+    else if (justErased && justErased.at === i && b === 0) {     // a letra some devagar em vez de sumir de uma vez
+      cells += `<div class="tile er${sel}" ${attrs}><span class="er-l" aria-hidden="true">${escapeHtml(justErased.ch)}</span></div>`;
+    } else cells += `<div class="tile${sel}" ${attrs}></div>`;
   }
   return `<div class="${cls}" role="row">${cells}</div>`;
 }
@@ -1267,13 +1270,39 @@ function shownBadgeIds() {
 const TOUR_TABS = [['oficiais', 'Oficiais'], ['amigos', 'Entre amigos'], ['aparelho', 'Neste aparelho']];
 const TOUR_ROUNDS = [3, 5, 10];
 const LOCAL_MAX_PLAYERS = 6;
+const MEDALS = ['🥇', '🥈', '🥉'];
+const BACK_ICON = '<path d="M15 6l-6 6 6 6"/>';
+const tourLoading = '<p class="note loading">Carregando…</p>';
+let tourTab = 'oficiais';
+let tournamentsCache = [];
+
 /** Data e hora curtas no horário de Brasília. */
 const tourDate = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 /** Número com a palavra no singular ou no plural. */
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const tourLoading = '<p class="note loading">Carregando…</p>';
-let tourTab = 'oficiais';
-let tournamentsCache = [];
+
+/** Quanto falta até uma data: "2 dias", "5 h", "20 min". */
+function timeUntil(date) {
+  const minutes = Math.max(1, Math.round((new Date(date) - Date.now()) / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h`;
+  return plural(Math.round(minutes / 1440), 'dia', 'dias');
+}
+
+/** Iniciais para o avatar (até duas letras). */
+const initials = name => String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+
+/** Avatar redondo com as iniciais; a cor vem da posição (para distinguir os jogadores). */
+const avatarHtml = (name, index) => `<span class="tav" data-c="${index % 6}" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
+
+/** Fatos de um cartão (rótulo pequeno em cima, valor embaixo). */
+const factsHtml = facts => `<dl class="tfacts">${facts.filter(Boolean).map(([label, value]) =>
+  `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+
+/** Barra de progresso com legenda. */
+const progressHtml = (done, total, caption) => `<div class="tprog">
+    <div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${Math.round(100 * done / Math.max(total, 1))}%"></i></div>
+    <span>${caption}</span></div>`;
 
 /** Tela "Torneios", com as três abas. */
 function showTournaments(tab) {
@@ -1281,7 +1310,7 @@ function showTournaments(tab) {
   openModal(`${backButton('root', 'Outros modos')}<h2>Torneios</h2>
     <div class="stabs" role="tablist">${TOUR_TABS.map(([id, label]) =>
       `<button role="tab" data-ttab="${id}" aria-selected="${tourTab === id}">${label}</button>`).join('')}</div>
-    <div class="stab-body" role="tabpanel" id="tourBody">${tourLoading}</div>`, true);
+    <div class="stab-body tour-body" role="tabpanel" id="tourBody">${tourLoading}</div>`, true);
   $('#md').onclick = onTournamentClick;
   ({ oficiais: drawOfficialTab, amigos: drawFriendsTab, aparelho: drawLocalTab })[tourTab]();
 }
@@ -1304,9 +1333,10 @@ function onTournamentClick(event) {
   if ('bracketNew' in data) return createBracket();
   if ('bracketJoin' in data) return joinBracket();
   if (data.bracketOpen) return showBracket(data.bracketOpen);
+  if (data.bkSize) return chooseBracketSize(+data.bkSize);
   if ('localAdd' in data) return changeLocalPlayers(+1);
   if ('localRemove' in data) return changeLocalPlayers(-1);
-  if (data.localRounds) { localSetup.rounds = +data.localRounds; return drawLocalTab(); }
+  if (data.localRounds) { readLocalNames(); localSetup.rounds = +data.localRounds; return drawLocalTab(); }
   if ('localStart' in data) return startLocalTournament(readLocalNames());
   if ('localNext' in data) return startLocalTurn();
   if ('localEnd' in data) { store.del('localTour'); return drawLocalTab(); }
@@ -1314,45 +1344,67 @@ function onTournamentClick(event) {
 
 /* ---------- oficiais ---------- */
 
-/** Aba "Oficiais": torneios criados pelo painel. */
+const OFFICIAL_STATUS = { aberto: ['on', 'Aberto'], em_breve: ['soon', 'Em breve'], encerrado: ['off', 'Encerrado'] };
+
+/** Cartão de um torneio oficial. */
+function officialCardHtml(t) {
+  const [statusClass, statusLabel] = OFFICIAL_STATUS[t.situacao];
+  const mine = t.eu, done = mine ? mine.jogadas : 0;
+  const when = t.situacao === 'aberto' ? ['Termina em', `<span title="${tourDate(t.fim)}">${timeUntil(t.fim)}</span>`]
+    : t.situacao === 'em_breve' ? ['Começa em', `<span title="${tourDate(t.inicio)}">${timeUntil(t.inicio)}</span>`]
+    : ['Terminou', tourDate(t.fim)];
+  let action = '';
+  if (t.situacao === 'aberto' && done < t.quantidade) {
+    action = !signedIn() ? '<button class="btn pri" data-login>Entrar para jogar</button>'
+      : t.conta_nova ? '<p class="tnote">Sua conta foi criada depois do início, então fica para o próximo torneio.</p>'
+      : `<button class="btn pri" data-tour-play="${t.id}">${done ? 'Continuar' : 'Jogar'}</button>`;
+  } else if (mine && done >= t.quantidade && t.situacao === 'aberto') {
+    action = '<p class="tnote">Você já jogou todas as palavras. A classificação fecha no fim do prazo.</p>';
+  }
+  const footer = action + (t.participantes ? `<button class="btn" data-tour-rank="${t.id}">Classificação</button>` : '');
+  return `<article class="tcard ${statusClass}">
+      <header class="thead">
+        <span class="ticon" aria-hidden="true">${svgIcon(ICONS.trophy)}</span>
+        <div class="ttitle"><h3>${escapeHtml(t.nome)}</h3>${t.descricao ? `<p>${escapeHtml(t.descricao)}</p>` : ''}</div>
+        <span class="tstat ${statusClass}">${statusLabel}</span>
+      </header>
+      ${factsHtml([['Palavras', t.quantidade], ['Jogadores', t.participantes], when,
+        t.premio && ['Prêmio', `${escapeHtml(t.premio.i)} ${escapeHtml(t.premio.n)}`]])}
+      ${mine ? progressHtml(done, t.quantidade, `Você: ${done} de ${t.quantidade} · ${plural(mine.pontos, 'ponto', 'pontos')} · <b>${mine.posicao}º</b>`) : ''}
+      ${t.campeao ? `<p class="tchamp">🏆 Campeão: <b>${escapeHtml(t.campeao)}</b></p>` : ''}
+      ${footer ? `<footer class="tactions">${footer}</footer>` : ''}
+    </article>`;
+}
+
 async function drawOfficialTab() {
   try { tournamentsCache = await rpc('torneios'); } catch (e) { tournamentsCache = null; }
   if (!tournamentsCache) return setTourBody('<p class="note">Sem conexão. Os torneios oficiais precisam de internet.</p>', 'oficiais');
-  const status = t => t.situacao === 'aberto' ? `<span class="tstat on">Aberto até ${tourDate(t.fim)}</span>`
-    : t.situacao === 'em_breve' ? `<span class="tstat">Começa ${tourDate(t.inicio)}</span>` : '<span class="tstat off">Encerrado</span>';
-  const card = t => {
-    const mine = t.eu, done = mine ? mine.jogadas : 0;
-    const canPlay = t.situacao === 'aberto' && done < t.quantidade;
-    const play = !canPlay ? '' : signedIn()
-      ? `<button class="btn pri sm" data-tour-play="${t.id}">${done ? 'Continuar' : 'Jogar'}</button>`
-      : '<button class="btn pri sm" data-login>Entrar para jogar</button>';
-    return `<div class="tcard">
-      <div class="trow"><b>${escapeHtml(t.nome)}</b>${status(t)}</div>
-      ${t.descricao ? `<div class="sub">${escapeHtml(t.descricao)}</div>` : ''}
-      <div class="sub">${plural(t.quantidade, 'palavra', 'palavras')} · ${plural(t.participantes, 'participante', 'participantes')}${t.premio ? ` · prêmio: ${escapeHtml(t.premio.i)} ${escapeHtml(t.premio.n)}` : ''}</div>
-      ${t.campeao ? `<div class="sub">🏆 Campeão: <b>${escapeHtml(t.campeao)}</b></div>` : ''}
-      ${mine ? `<div class="sub">Você: ${done} de ${t.quantidade} · ${plural(mine.pontos, 'ponto', 'pontos')} · ${mine.posicao}º lugar</div>` : ''}
-      <div class="trow">${play}${t.participantes ? `<button class="btn sm" data-tour-rank="${t.id}">Classificação</button>` : ''}</div>
-    </div>`;
-  };
-  setTourBody(`<p class="sub tour-intro">Todo mundo joga as mesmas palavras, uma de cada vez, dentro do prazo. Acertar na 1ª tentativa vale 6 pontos, na 6ª vale 1. Empate: vence quem gastou menos tempo.</p>
-    ${tournamentsCache.length ? tournamentsCache.map(card).join('') : '<p class="note dist-empty">Nenhum torneio oficial no momento. Fique de olho nas novidades!</p>'}
+  setTourBody(`<p class="tintro">Todo mundo joga as mesmas palavras, dentro do prazo. Cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª); no empate, vence quem gastou menos tempo.</p>
+    ${tournamentsCache.length ? tournamentsCache.map(officialCardHtml).join('')
+      : `<div class="tempty">${svgIcon(ICONS.trophy)}<b>Nenhum torneio no momento</b><span>Quando abrir um, ele aparece aqui e nas novidades.</span></div>`}
     ${signedIn() ? '' : '<p class="note">É preciso entrar com a conta Google para participar.</p>'}`, 'oficiais');
 }
 
-/** Classificação de um torneio oficial (50 primeiros e a sua posição). */
+/** Classificação de um torneio oficial: pódio, lista dos 50 primeiros e a sua posição. */
 async function showTournamentRanking(t) {
   openModal(`<h2>${escapeHtml(t.nome)}</h2>${tourLoading}`, true);
   let rows;
   try { rows = await rpc('ranking_torneio', { torneio: t.id }); } catch (e) { rows = null; }
-  const time = s => (s >= 60 ? `${Math.floor(s / 60)}min ${s % 60}s` : `${s}s`);
-  const medal = n => (n <= 3 ? ['🥇', '🥈', '🥉'][n - 1] : n + 'º');
-  const list = (rows || []).map(r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${medal(r.posicao)}</span>
-      <span class="nm"><button class="rk-name" data-card="${r.id}">${nameHtml(r.nome, r.selo)}</button>${r.eu ? ' <em>(você)</em>' : ''}</span>
+  const time = s => (s >= 60 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${s}s`);
+  const name = r => `<button class="rk-name" data-card="${r.id}">${nameHtml(r.nome, r.selo)}</button>`;
+  const podium = (rows || []).filter(r => r.posicao <= 3);
+  const rest = (rows || []).filter(r => r.posicao > 3);
+  const podiumHtml = podium.length ? `<div class="tpodium">${[podium[1], podium[0], podium[2]].filter(Boolean).map(r =>
+      `<div class="tstep p${r.posicao}${r.eu ? ' me' : ''}"><span class="tmedal">${MEDALS[r.posicao - 1]}</span>${name(r)}
+        <b>${plural(r.pontos, 'pt', 'pts')}</b><small>${r.acertos}/${r.jogadas} · ${time(r.segundos)}</small></div>`).join('')}</div>` : '';
+  const list = rest.map(r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${r.posicao}º</span>
+      <span class="nm">${name(r)}${r.eu ? ' <em>(você)</em>' : ''}</span>
       <span class="sc">${r.pontos} pts · ${r.acertos}/${r.jogadas} · ${time(r.segundos)}</span></li>`).join('');
-  openModal(`<button class="backb" data-ttab="oficiais">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Torneios</button>
+  openModal(`<button class="backb" data-ttab="oficiais">${svgIcon(BACK_ICON)}Torneios</button>
     <h2>${escapeHtml(t.nome)}</h2>
-    ${rows === null ? '<p class="note">Sem conexão.</p>' : list ? `<ol class="rank">${list}</ol>` : '<p class="note dist-empty">Ninguém jogou ainda.</p>'}
+    ${rows === null ? '<p class="note">Sem conexão.</p>'
+      : rows.length ? `${podiumHtml}${list ? `<ol class="rank">${list}</ol>` : ''}`
+      : `<div class="tempty">${svgIcon(ICONS.trophy)}<b>Ninguém jogou ainda</b><span>Seja a primeira pessoa a pontuar.</span></div>`}
     <p class="note">Pontos · palavras acertadas/jogadas · tempo somado.</p>`, true);
   $('#md').onclick = event => {
     const card = event.target.closest('button[data-card]');
@@ -1378,36 +1430,41 @@ const bracketError = r => BRACKET_ERRORS[r && r.erro] || 'Não deu certo agora. 
 const roundName = (r, total) => (r === total ? 'Final' : r === total - 1 ? 'Semifinal' : 'Quartas');
 const newBracket = { nome: '', tamanho: 4 };
 
+/** Escolhe 4 ou 8 jogadores para a chave nova (sem apagar o nome digitado). */
+function chooseBracketSize(size) {
+  newBracket.tamanho = size;
+  $('#tourBody').querySelectorAll('[data-bk-size]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.bkSize === size));
+}
+
 /** Aba "Entre amigos": criar, entrar e listar chaves. */
 async function drawFriendsTab() {
-  const intro = `<p class="sub tour-intro">Mata-mata de 4 ou 8 amigos. Em cada confronto os dois jogam a mesma palavra, cada um quando puder (até 48 horas); passa quem acertar com menos tentativas. Empate: menos tempo.</p>`;
-  if (!signedIn()) return setTourBody(`${intro}<button class="btn pri" data-login>Entrar com Google para jogar</button>`, 'amigos');
+  const intro = '<p class="tintro">Mata-mata de 4 ou 8 amigos. Em cada confronto os dois jogam uma palavra, cada um quando puder (até 48 horas); passa quem acertar com menos tentativas.</p>';
+  if (!signedIn()) return setTourBody(`${intro}<button class="btn pri btn-block" data-login>Entrar com Google para jogar</button>`, 'amigos');
   let list;
   try { list = await rpc('minhas_chaves'); } catch (e) { list = null; }
-  const card = c => `<div class="tcard">
-      <div class="trow"><b>${escapeHtml(c.nome)}</b><span class="tstat${c.situacao === 'jogar' ? ' on' : ''}">${BRACKET_SITUATION[c.situacao] || ''}</span></div>
-      <div class="sub">${c.comecou ? `${c.tamanho} jogadores` : `${c.inscritos} de ${c.tamanho} inscritos`} · código <b class="mono">${escapeHtml(c.codigo)}</b></div>
-      <div class="trow"><button class="btn sm${c.situacao === 'jogar' ? ' pri' : ''}" data-bracket-open="${escapeHtml(c.codigo)}">${c.situacao === 'jogar' ? 'Jogar' : 'Abrir'}</button></div>
-    </div>`;
+  const card = c => `<article class="tcard ${c.situacao === 'jogar' ? 'on' : c.comecou ? '' : 'soon'}">
+      <header class="thead">
+        <span class="ticon" aria-hidden="true">${svgIcon(ICONS.versus)}</span>
+        <div class="ttitle"><h3>${escapeHtml(c.nome)}</h3><p>${BRACKET_SITUATION[c.situacao] || ''}</p></div>
+        <span class="tcode">${escapeHtml(c.codigo)}</span>
+      </header>
+      ${c.comecou ? '' : progressHtml(c.inscritos, c.tamanho, `${c.inscritos} de ${c.tamanho} inscritos`)}
+      <footer class="tactions"><button class="btn${c.situacao === 'jogar' ? ' pri' : ''}" data-bracket-open="${escapeHtml(c.codigo)}">${c.situacao === 'jogar' ? 'Jogar' : 'Abrir a chave'}</button></footer>
+    </article>`;
   setTourBody(`${intro}
-    <div class="tcard">
-      <b>Criar uma chave</b>
+    <section class="tform">
+      <h3>Criar uma chave</h3>
       <input type="text" class="in" id="bkName" maxlength="30" placeholder="Nome (ex.: Turma da faculdade)" aria-label="Nome da chave" value="${escapeHtml(newBracket.nome)}">
       <div class="seg" role="group" aria-label="Jogadores">${[4, 8].map(n => `<button data-bk-size="${n}" aria-pressed="${newBracket.tamanho === n}">${n} jogadores</button>`).join('')}</div>
-      <button class="btn pri sm" data-bracket-new>Criar e pegar o código</button>
-    </div>
-    <div class="tcard">
-      <b>Entrar com um código</b>
-      <div class="trow"><input type="text" class="in" id="bkCode" maxlength="6" placeholder="Ex.: K7Q2PX" aria-label="Código da chave" autocapitalize="characters" class="mono">
-        <button class="btn sm" data-bracket-join>Entrar</button></div>
-      <div class="sub">Só entra quem é amigo de quem criou a chave.</div>
-    </div>
-    ${list === null ? '<p class="note">Sem conexão.</p>' : list.length ? `<h3>Suas chaves</h3>${list.map(card).join('')}` : ''}`, 'amigos');
-  $('#tourBody').querySelectorAll('[data-bk-size]').forEach(b => b.addEventListener('click', () => {
-    newBracket.nome = $('#bkName').value;
-    newBracket.tamanho = +b.dataset.bkSize;
-    $('#tourBody').querySelectorAll('[data-bk-size]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  }));
+      <button class="btn pri btn-block" data-bracket-new>Criar e pegar o código</button>
+    </section>
+    <section class="tform">
+      <h3>Entrar com um código</h3>
+      <div class="tjoin"><input type="text" class="in tcode-in" id="bkCode" maxlength="6" placeholder="K7Q2PX" aria-label="Código da chave" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button class="btn" data-bracket-join>Entrar</button></div>
+      <p class="tnote">Só entra quem é amigo de quem criou a chave.</p>
+    </section>
+    ${list === null ? '<p class="note">Sem conexão.</p>' : list.length ? `<h3 class="tsec">Suas chaves</h3>${list.map(card).join('')}` : ''}`, 'amigos');
 }
 
 /** Cria uma chave e abre a tela com o código para os amigos. */
@@ -1430,40 +1487,56 @@ async function joinBracket() {
   showBracket(r.codigo);
 }
 
+/** Código da chave em quadradinhos, como as casas do tabuleiro. */
+const codeTilesHtml = code => `<div class="tcode-big" aria-label="Código ${escapeHtml(code)}">${[...String(code)].map(ch =>
+  `<span aria-hidden="true">${escapeHtml(ch)}</span>`).join('')}</div>`;
+
+/** Desenho do mata-mata: uma coluna por rodada, com linhas ligando cada par ao próximo confronto. */
+function bracketTreeHtml(k) {
+  const byId = Object.fromEntries(k.jogadores.map(j => [j.id, j]));
+  const who = id => (id && byId[id] ? nameHtml(byId[id].nome, byId[id].selo) : '<span class="tbd">a definir</span>');
+  const score = (m, id) => {
+    const p = m.placar && m.placar[id];
+    return p ? `<small>${p.g ? `${p.t}/6` : 'X/6'}</small>` : '';
+  };
+  const slot = (m, id) => `<div class="bk-slot${m.v && m.v === id ? ' win' : m.v ? ' lose' : ''}${id && id === k.eu.id ? ' me' : ''}">
+      <span class="bk-n">${who(id)}</span>${score(m, id)}</div>`;
+  const match = m => `<div class="bk-match">${slot(m, m.a)}${slot(m, m.b)}
+      ${!m.v && m.a && m.b ? `<div class="bk-due">até ${tourDate(m.prazo)}</div>` : ''}</div>`;
+  const columns = [];
+  for (let r = 1; r <= k.rodadas; r++) {
+    const games = k.mesas.filter(m => m.r === r);
+    const pairs = [];
+    for (let i = 0; i < games.length; i += 2) pairs.push(games.slice(i, i + 2));
+    const body = r === k.rodadas ? `<div class="bk-pair last">${games.map(match).join('')}</div>`
+      : pairs.map(pair => `<div class="bk-pair">${pair.map(match).join('')}</div>`).join('');
+    columns.push(`<div class="bk-col${r > 1 ? ' joins' : ''}"><h4>${roundName(r, k.rodadas)}</h4><div class="bk-games">${body}</div></div>`);
+  }
+  return `<div class="bk-tree" style="--cols:${k.rodadas}">${columns.join('')}</div>`;
+}
+
 /** Uma chave: inscritos (antes de começar) ou o chaveamento com os resultados. */
 async function showBracket(code) {
   openModal(`<h2>Chave</h2>${tourLoading}`, true);
   let k;
   try { k = await rpc('ver_chave', { codigo: code }); } catch (e) { k = { erro: 'rede' }; }
-  const back = `<button class="backb" data-ttab="amigos">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Torneios</button>`;
+  const back = `<button class="backb" data-ttab="amigos">${svgIcon(BACK_ICON)}Torneios</button>`;
   if (!k || k.erro) return openModal(`${back}<h2>Chave</h2><p class="note">${bracketError(k)}</p>`, true);
-  const byId = Object.fromEntries(k.jogadores.map(j => [j.id, j]));
-  const who = id => (id && byId[id] ? nameHtml(byId[id].nome, byId[id].selo) : '<span class="tbd">a definir</span>');
   const me = k.eu;
   let body;
   if (!k.comecou) {
-    body = `<p class="sub">Mande o código para os amigos (eles precisam ser seus amigos no Letrada). A chave começa sozinha quando lotar.</p>
-      <div class="bk-code"><b class="mono">${escapeHtml(k.codigo)}</b><button class="btn sm" data-bk-share>Compartilhar</button></div>
-      <h3>${k.jogadores.length} de ${k.tamanho} inscritos</h3>
-      <ol class="bk-players">${k.jogadores.map(j => `<li>${who(j.id)}</li>`).join('')}</ol>
-      <button class="btn sm danger" data-bk-leave>${k.dono ? 'Cancelar a chave' : 'Sair da chave'}</button>`;
+    const free = k.tamanho - k.jogadores.length;
+    body = `<p class="tintro">Mande o código para os amigos (eles precisam ser seus amigos no Letrada). A chave começa sozinha quando lotar.</p>
+      <section class="tform tcenter">${codeTilesHtml(k.codigo)}<button class="btn pri btn-block" data-bk-share>Convidar amigos</button></section>
+      ${progressHtml(k.jogadores.length, k.tamanho, `${k.jogadores.length} de ${k.tamanho} inscritos`)}
+      <ul class="tplayers">${k.jogadores.map((j, i) => `<li>${avatarHtml(j.nome, i)}${nameHtml(j.nome, j.selo)}</li>`).join('')}
+        ${Array.from({ length: free }, () => '<li class="empty"><span class="tav" aria-hidden="true">?</span>vaga aberta</li>').join('')}</ul>
+      <button class="btn danger btn-block" data-bk-leave>${k.dono ? 'Cancelar a chave' : 'Sair da chave'}</button>`;
   } else {
-    const score = (m, id) => {
-      const p = m.placar && m.placar[id];
-      return p ? `<small>${p.g ? `${p.t}/6` : 'X/6'}</small>` : '';
-    };
-    const columns = [];
-    for (let r = 1; r <= k.rodadas; r++) {
-      const games = k.mesas.filter(m => m.r === r).map(m => `<div class="bk-match">
-          ${[m.a, m.b].map(id => `<div class="bk-slot${m.v && m.v === id ? ' win' : m.v ? ' lose' : ''}${id === me.id ? ' me' : ''}">${who(id)}${score(m, id)}</div>`).join('')}
-          ${!m.v && m.a && m.b ? `<div class="bk-due">até ${tourDate(m.prazo)}</div>` : ''}
-        </div>`).join('');
-      columns.push(`<div class="bk-col"><h4>${roundName(r, k.rodadas)}</h4><div class="bk-games">${games}</div></div>`);
-    }
     body = `<div class="bk-status ${me.situacao}">${BRACKET_SITUATION[me.situacao] || ''}${me.situacao === 'jogar' ? ` · ${roundName(me.rodada, k.rodadas)}` : ''}</div>
       ${me.situacao === 'jogar' ? `<button class="btn pri btn-block" data-bk-play>${me.palpites.length ? 'Continuar minha partida' : 'Jogar minha partida'}</button>` : ''}
-      <div class="bk-tree" style="--cols:${k.rodadas}">${columns.join('')}</div>
-      <p class="note">X/6 = não acertou. O placar de cada confronto aparece quando os dois terminam.</p>`;
+      ${bracketTreeHtml(k)}
+      <p class="note">X/6 = não acertou. O placar de cada confronto aparece quando os dois terminam. Quem não jogar em 48 horas perde para quem jogou.</p>`;
   }
   openModal(`${back}<h2>${escapeHtml(k.nome)}</h2>${body}`, true);
   $('#md').onclick = async event => {
@@ -1509,31 +1582,38 @@ function changeLocalPlayers(delta) {
   drawLocalTab();
 }
 
-/** Placar do torneio local, do primeiro para o último. */
+/** Placar do torneio local, do primeiro para o último, com barra relativa ao líder. */
 function localStandingsHtml(t) {
+  const best = Math.max(1, ...t.scores);
   const order = t.players.map((name, i) => ({ name, i, pts: t.scores[i] })).sort((a, b) => b.pts - a.pts);
-  return `<ol class="rank local-rank">${order.map((p, n) => `<li${n === 0 && p.pts > 0 ? ' class="me"' : ''}><span class="pos">${n + 1}º</span>
-      <span class="nm">${escapeHtml(p.name)}</span><span class="sc">${plural(p.pts, 'ponto', 'pontos')}</span></li>`).join('')}</ol>`;
+  return `<ol class="tscore">${order.map((p, n) => `<li${n === 0 && p.pts > 0 ? ' class="lead"' : ''}>
+      <span class="pos">${n + 1}º</span>${avatarHtml(p.name, p.i)}
+      <span class="nm">${escapeHtml(p.name)}<i style="width:${Math.round(100 * p.pts / best)}%"></i></span>
+      <b>${plural(p.pts, 'ponto', 'pontos')}</b></li>`).join('')}</ol>`;
 }
 
 /** Aba "Neste aparelho": montar o torneio ou continuar o que está em andamento. */
 function drawLocalTab() {
   const saved = store.get('localTour', null);
   if (saved && !saved.done) {
-    return setTourBody(`<p class="sub tour-intro">Torneio em andamento · rodada ${saved.round + 1} de ${saved.rounds}</p>
+    return setTourBody(`${progressHtml(saved.round, saved.rounds, `Rodada ${saved.round + 1} de ${saved.rounds}`)}
       ${localStandingsHtml(saved)}
       <div class="btns"><button class="btn danger" data-local-end>Encerrar</button>
         <button class="btn pri" data-local-next>Continuar · vez de ${escapeHtml(saved.players[saved.turn])}</button></div>`, 'aparelho');
   }
-  setTourBody(`<p class="sub tour-intro">De 2 a ${LOCAL_MAX_PLAYERS} pessoas passando o aparelho. Cada um joga uma palavra própria por rodada, sem dicas; acertar na 1ª vale 6 pontos, na 6ª vale 1. Não precisa de internet nem de conta.</p>
-    <h3>Jogadores</h3>
-    <div class="local-names">${localSetup.names.map((name, i) =>
-      `<input type="text" class="in" maxlength="16" data-local-name value="${escapeHtml(name)}" aria-label="Nome do jogador ${i + 1}">`).join('')}</div>
-    <div class="trow"><button class="btn sm" data-local-remove ${localSetup.names.length <= 2 ? 'disabled' : ''}>− Tirar</button>
-      <button class="btn sm" data-local-add ${localSetup.names.length >= LOCAL_MAX_PLAYERS ? 'disabled' : ''}>+ Jogador</button></div>
-    <h3>Rodadas</h3>
-    <div class="seg" role="group" aria-label="Rodadas">${TOUR_ROUNDS.map(n => `<button data-local-rounds="${n}" aria-pressed="${localSetup.rounds === n}">${n}</button>`).join('')}</div>
-    <button class="btn pri local-start" data-local-start>Começar o torneio</button>`, 'aparelho');
+  setTourBody(`<p class="tintro">De 2 a ${LOCAL_MAX_PLAYERS} pessoas passando o aparelho. Cada um joga uma palavra própria por rodada, sem dicas; acertar na 1ª vale 6 pontos, na 6ª vale 1. Não precisa de internet nem de conta.</p>
+    <section class="tform">
+      <h3>Jogadores</h3>
+      <div class="local-names">${localSetup.names.map((name, i) => `<label class="local-name">${avatarHtml(name, i)}
+        <input type="text" class="in" maxlength="16" data-local-name value="${escapeHtml(name)}" aria-label="Nome do jogador ${i + 1}"></label>`).join('')}</div>
+      <div class="tactions"><button class="btn" data-local-remove ${localSetup.names.length <= 2 ? 'disabled' : ''}>− Tirar</button>
+        <button class="btn" data-local-add ${localSetup.names.length >= LOCAL_MAX_PLAYERS ? 'disabled' : ''}>+ Jogador</button></div>
+    </section>
+    <section class="tform">
+      <h3>Rodadas</h3>
+      <div class="seg" role="group" aria-label="Rodadas">${TOUR_ROUNDS.map(n => `<button data-local-rounds="${n}" aria-pressed="${localSetup.rounds === n}">${n}</button>`).join('')}</div>
+    </section>
+    <button class="btn pri btn-block" data-local-start>Começar o torneio</button>`, 'aparelho');
 }
 
 /** Tela entre as vezes do torneio local (passe o aparelho) e o pódio no fim. */
@@ -1542,20 +1622,32 @@ function showLocalHandoff(t) {
   if (t.done) {
     const best = Math.max(...t.scores);
     const champions = t.players.filter((_, i) => t.scores[i] === best);
-    openModal(`<h2>${champions.length > 1 ? 'Empate!' : `🏆 ${escapeHtml(champions[0])} venceu!`}</h2>
-      ${champions.length > 1 ? `<div class="sub">${champions.map(escapeHtml).join(' e ')} terminaram com ${plural(best, 'ponto', 'pontos')}</div>` : ''}
+    openModal(`<div class="tresult win"><span class="tbadge">🏆</span>
+        <h2>${champions.length > 1 ? 'Empate!' : `${escapeHtml(champions[0])} venceu!`}</h2>
+        <p>${champions.length > 1 ? `${champions.map(escapeHtml).join(' e ')} com ${plural(best, 'ponto', 'pontos')}` : `${plural(best, 'ponto', 'pontos')} em ${plural(t.rounds, 'rodada', 'rodadas')}`}</p></div>
       ${localStandingsHtml(t)}
       <div class="btns end-btns"><button class="btn" data-local-again>Novo torneio</button><button class="btn pri" data-close>Fechar</button></div>`);
     $('#md').onclick = event => { if (event.target.closest('[data-local-again]')) { store.del('localTour'); showTournaments('aparelho'); } };
     return;
   }
-  openModal(`<h2>Passe o aparelho</h2>
-    <div class="sub">Rodada ${t.round + 1} de ${t.rounds}</div>
-    <p class="handoff">Vez de <b>${escapeHtml(t.players[t.turn])}</b></p>
+  openModal(`<div class="thandoff">
+      <span class="tround">Rodada ${t.round + 1} de ${t.rounds}</span>
+      ${avatarHtml(t.players[t.turn], t.turn)}
+      <p>Passe o aparelho para</p>
+      <h2>Vez de ${escapeHtml(t.players[t.turn])}</h2>
+    </div>
     ${localStandingsHtml(t)}
     <div class="btns end-btns"><button class="btn pri" data-local-next>Estou pronto</button></div>`);
   $('#md').onclick = onTournamentClick;
 }
+
+/** Cabeçalho do resultado de uma palavra de torneio. */
+const resultHeadHtml = (won, title, subtitle) => `<div class="tresult ${won ? 'win' : 'lose'}">
+    <span class="tbadge">${won ? '✓' : '✕'}</span><h2>${title}</h2><p>${subtitle}</p></div>`;
+
+/** Bolinhas de progresso das palavras (feitas, a atual e as que faltam). */
+const wordDotsHtml = (current, total) => `<div class="tdots" aria-label="Palavra ${current} de ${total}">${Array.from({ length: total }, (_, i) =>
+  `<i class="${i < current ? 'done' : ''}"></i>`).join('')}</div>`;
 
 /** Fim de cada palavra de torneio: resultado, pontos e o próximo passo. */
 function showTournamentStep() {
@@ -1563,21 +1655,20 @@ function showTournamentStep() {
   if (t.kind === 'local') return showLocalWordEnd(t);
   const title = game.won ? 'Você acertou!' : 'Não foi dessa vez';
   if (t.kind === 'chave') {
-    openModal(`<h2>${title}</h2>
-      <div class="sub">${escapeHtml(t.nome)} · ${roundName(t.rodada, t.total)}</div>
+    openModal(`${resultHeadHtml(game.won, title, `${escapeHtml(t.nome)} · ${roundName(t.rodada, t.total)}`)}
       ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
-      <p class="note tour-center">${game.won ? `Você acertou com ${plural(game.g.length, 'tentativa', 'tentativas')}.` : 'Você não acertou.'} O resultado do confronto sai quando o adversário jogar.</p>
+      <p class="note tcenter">${game.won ? `Você acertou com ${plural(game.g.length, 'tentativa', 'tentativas')}.` : 'Você não acertou.'} O resultado do confronto sai quando o adversário jogar.</p>
       <div class="btns end-btns"><button class="btn pri" data-bk-back>Ver a chave</button></div>`);
     $('#md').onclick = event => { if (event.target.closest('[data-bk-back]')) showBracket(t.codigo); };
     return;
   }
   const last = t.ordem >= t.total;
   const meta = { id: t.id, nome: t.nome, quantidade: t.total };
-  openModal(`<h2>${title}</h2>
-    <div class="sub">${escapeHtml(t.nome)} · palavra ${t.ordem} de ${t.total}</div>
+  openModal(`${resultHeadHtml(game.won, title, `${escapeHtml(t.nome)} · palavra ${t.ordem} de ${t.total}`)}
+    ${wordDotsHtml(t.ordem, t.total)}
     ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
     <div class="stats"><div><b>+${t.ganhos}</b><span>Nesta palavra</span></div><div><b>${t.pontos}</b><span>No torneio</span></div></div>
-    <p class="note tour-center">${last ? 'Você terminou o torneio! Veja como ficou a classificação.' : 'Sua pontuação já está guardada: dá para continuar depois, até o fim do prazo.'}</p>
+    <p class="note tcenter">${last ? 'Você terminou o torneio! Veja como ficou a classificação.' : 'Sua pontuação já está guardada: dá para continuar depois, até o fim do prazo.'}</p>
     <div class="btns end-btns">${last ? '' : '<button class="btn" data-tour-rank-now>Classificação</button>'}
       <button class="btn pri" data-tour-next>${last ? 'Ver a classificação' : `Próxima palavra (${t.ordem + 1} de ${t.total})`}</button></div>`);
   $('#md').onclick = event => {
@@ -1590,8 +1681,7 @@ function showTournamentStep() {
 function showLocalWordEnd(t) {
   const state = store.get('localTour', null);
   if (!state) return;
-  openModal(`<h2>${game.won ? 'Acertou!' : 'Não foi dessa vez'}</h2>
-    <div class="sub">${escapeHtml(t.nome)} · +${plural(t.ganhos, 'ponto', 'pontos')}</div>
+  openModal(`${resultHeadHtml(game.won, game.won ? 'Acertou!' : 'Não foi dessa vez', `${escapeHtml(t.nome)} · +${plural(t.ganhos, 'ponto', 'pontos')}`)}
     ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
     <div class="btns end-btns"><button class="btn pri" data-local-handoff>${state.done ? 'Ver o resultado' : 'Continuar'}</button></div>`);
   $('#md').onclick = event => { if (event.target.closest('[data-local-handoff]')) showLocalHandoff(state); };

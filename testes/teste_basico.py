@@ -66,6 +66,13 @@ def teste_tocar_na_letra_apaga(t):
     pg.wait_for_timeout(150)
     t.igual(pg.evaluate("game.cur.trimEnd()"), "C S", "tocar na 2ª letra apaga só ela")
     t.igual(pg.evaluate("cursorIndex()"), 1, "a casa tocada fica selecionada")
+    t.igual(pg.evaluate("document.querySelector('#board .tile.er .er-l')?.textContent"), "A", "a letra apagada some com animação")
+    pg.keyboard.press("Backspace")         # a casa selecionada está vazia: apaga a anterior (o C)
+    pg.wait_for_timeout(50)
+    t.igual(pg.evaluate("[...document.querySelectorAll('#board .tile.er')].map(e => e.dataset.i + e.textContent).join()"), "0C",
+            "só a casa apagada anima")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('#board .er-l')).opacity"), "0", "depois da animação a letra não aparece mais")
 
 
 def teste_custo_da_dica_em_tela_baixa(t):

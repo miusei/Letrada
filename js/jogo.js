@@ -555,6 +555,8 @@ const SECRETS = {
 let typedLetters = '';
 /** Casa que acabou de receber uma letra (para animar só ela). */
 let justTyped = -1;
+/** Casa que acabou de ser apagada e a letra que estava nela (para a animação de apagar). */
+let justErased = null;
 
 /** Registra a letra digitada e dispara o segredo se as últimas letras formarem um. */
 function trackSecret(letter) {
@@ -599,6 +601,7 @@ function eraseLetter() {
   const cells = currentCells();
   let at = cursorIndex();
   if (cells[at] === ' ' && at > 0) at--;
+  if (cells[at] !== ' ') justErased = { at, ch: cells[at] };
   cells[at] = ' ';
   setCurrentCells(cells);
   game.pos = at;
@@ -609,6 +612,7 @@ function eraseLetter() {
 function clearSelectedCell() {
   if (!canEditRow()) return;
   const cells = currentCells();
+  if (cells[cursorIndex()] !== ' ') justErased = { at: cursorIndex(), ch: cells[cursorIndex()] };
   cells[cursorIndex()] = ' ';
   setCurrentCells(cells);
   afterRowEdit();
@@ -625,7 +629,11 @@ function moveCursor(delta) {
 function selectCell(index) {
   if (!canEditRow()) return;
   const cells = currentCells();
-  if (cells[index] !== ' ') { cells[index] = ' '; setCurrentCells(cells); }
+  if (cells[index] !== ' ') {
+    justErased = { at: index, ch: cells[index] };
+    cells[index] = ' ';
+    setCurrentCells(cells);
+  }
   game.pos = index;
   afterRowEdit();
 }

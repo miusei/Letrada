@@ -509,7 +509,7 @@ def teste_torneio_oficial(t):
     pg.click("[data-more]")
     pg.click("#md [data-tour-list]")
     pg.wait_for_timeout(600)
-    t.confere("Torneio de Natal" in t.texto_modal(pg) and "Aberto até" in t.texto_modal(pg), "torneio aparece aberto na lista")
+    t.confere("Torneio de Natal" in t.texto_modal(pg) and "Aberto" in t.texto_modal(pg) and "TERMINA EM" in t.texto_modal(pg).upper(), "torneio aparece aberto na lista")
     pg.click("[data-tour-play]")
     pg.wait_for_timeout(600)
     t.igual(pg.evaluate("game.mode"), "torneio", "entrou no torneio")
@@ -548,7 +548,8 @@ def teste_chave_entre_amigos(t):
     texto = t.texto_modal(pg)
     t.confere("Turma da Letra" in texto and "1 de 4 inscritos" in texto, f"chave criada, esperando inscrições: {texto[:160]!r}")
     codigo = pg.evaluate("__mockSrv.state.chaves[0].codigo")
-    t.confere(codigo in texto, "mostra o código para mandar aos amigos")
+    t.confere(pg.evaluate("[...document.querySelectorAll('.tcode-big span')].map(s => s.textContent).join('')") == codigo,
+              "mostra o código para mandar aos amigos")
     pg.evaluate(f"__mockSrv.encherChave('{codigo}'); showBracket('{codigo}')")
     pg.wait_for_timeout(600)
     texto = t.texto_modal(pg)

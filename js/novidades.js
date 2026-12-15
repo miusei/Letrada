@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-15 2',
+    titulo: 'Torneios de cara nova',
+    itens: [
+      'Cartões com prazo, jogadores, prêmio e uma barra com o seu progresso.',
+      'Pódio na classificação e chaveamento com linhas ligando cada confronto.',
+      'Para ser justo com todos: cada jogador recebe as palavras do torneio numa ordem própria, e só participa quem já tinha conta antes do início.',
+      'No chaveamento entre amigos, cada confronto tem a sua própria palavra.',
+    ],
+  },
+  {
     data: '2026-12-15',
     titulo: 'Torneios',
     itens: [

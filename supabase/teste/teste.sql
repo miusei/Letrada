@@ -376,6 +376,7 @@ select pg_temp.ok(public.admin_mensagem(current_setting('t.msg')::bigint, 'apaga
 reset role;
 
 -- ===== torneios =====
+update privado.jogadores set criado = criado - interval '30 days';   -- contas antigas (as novas ficam de fora)
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select set_config('t.tor', (public.admin_torneio_criar('Torneio de Teste', 'Duas palavras', now() - interval '1 minute', now() + interval '1 day', 2,
@@ -386,7 +387,12 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2
 select pg_temp.ok(public.admin_torneio_criar('Torneio Falso', null, now(), now() + interval '1 day', 2) ->> 'erro' = 'sem_permissao', 'só o dono cria torneio');
 reset role;
 select pg_temp.ok((select count(*) from privado.torneio_palavras where torneio = current_setting('t.tor')::int) = 2, 'palavras sorteadas');
-select set_config('t.tp1', (select n from privado.torneio_palavras where torneio = current_setting('t.tor')::int and ordem = 1), false);
+select set_config('t.a3', (select id::text from privado.jogadores where usuario = '00000000-0000-0000-0000-0000000000a3'), false);
+select set_config('t.tp1', (privado.palavra_torneio(current_setting('t.tor')::int, current_setting('t.a3')::int, 1)).n, false);
+select pg_temp.ok((select count(distinct (privado.palavra_torneio(current_setting('t.tor')::int, j, 1)).n) from generate_series(1, 40) j) = 2,
+                  'cada jogador recebe as palavras numa ordem própria');
+select pg_temp.ok((select count(distinct (privado.palavra_torneio(current_setting('t.tor')::int, 7, k)).n) from generate_series(1, 2) k) = 2,
+                  'a ordem de um jogador passa por todas as palavras');
 select set_config('t.terr', (select n from privado.palavras_validas where n <> current_setting('t.tp1') order by n limit 1), false);
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
@@ -398,6 +404,15 @@ select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 1, current
 select pg_temp.ok(public.meu_torneio(current_setting('t.tor')::int) -> 0 ->> 'palavra' is not null, 'continua de onde parou');
 select pg_temp.ok((select r.pontos from public.ranking_torneio(current_setting('t.tor')::int) r where r.eu) = 5, 'classificação');
 select pg_temp.ok((select x -> 'eu' ->> 'pontos' from jsonb_array_elements(public.torneios()) x where (x ->> 'id')::int = current_setting('t.tor')::int) = '5', 'lista mostra os pontos');
+reset role;
+-- conta criada depois do torneio começar não participa
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000c1');
+insert into auth.identities values ('00000000-0000-0000-0000-0000000000c1', 'google');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', false), public.meu_perfil();
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 1, current_setting('t.terr')) ->> 'erro' = 'conta_nova', 'conta nova fica de fora do torneio');
+select pg_temp.ok((select (x ->> 'conta_nova')::boolean from jsonb_array_elements(public.torneios()) x where (x ->> 'id')::int = current_setting('t.tor')::int), 'a lista avisa a conta nova');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
 reset role;
 update privado.torneios set inicio = now() - interval '2 days', fim = now() - interval '1 second' where id = current_setting('t.tor')::int;
 set role authenticated;
@@ -434,11 +449,11 @@ select pg_temp.ok(public.ver_chave(current_setting('t.ch')) ->> 'comecou' is not
 select pg_temp.ok(jsonb_array_length(public.ver_chave(current_setting('t.ch')) -> 'mesas') = 3, '4 jogadores: 2 semifinais e a final');
 select pg_temp.ok(public.sair_chave(current_setting('t.ch')) ->> 'erro' = 'ja_comecou', 'não sai depois de começar');
 reset role;
-select pg_temp.ok((select count(*) from privado.chave_palavras p join privado.chaves c on c.id = p.chave where c.codigo = current_setting('t.ch')) = 2, 'uma palavra por rodada');
+select pg_temp.ok((select count(*) from privado.chave_palavras p join privado.chaves c on c.id = p.chave where c.codigo = current_setting('t.ch')) = 3, 'uma palavra por confronto');
 -- quem está na semifinal 1 (sementes 1 e 2), a resposta da rodada 1 e uma palavra errada
 select set_config('t.s1', (select j.usuario::text from privado.chave_jogadores cj join privado.jogadores j on j.id = cj.jogador join privado.chaves c on c.id = cj.chave where c.codigo = current_setting('t.ch') and cj.semente = 1), false);
 select set_config('t.s2', (select j.usuario::text from privado.chave_jogadores cj join privado.jogadores j on j.id = cj.jogador join privado.chaves c on c.id = cj.chave where c.codigo = current_setting('t.ch') and cj.semente = 2), false);
-select set_config('t.cr1', (select p.n from privado.chave_palavras p join privado.chaves c on c.id = p.chave where c.codigo = current_setting('t.ch') and p.rodada = 1), false);
+select set_config('t.cr1', (select p.n from privado.chave_palavras p join privado.chaves c on c.id = p.chave where c.codigo = current_setting('t.ch') and p.rodada = 1 and p.mesa = 1), false);
 select set_config('t.cerr', (select n from privado.palavras_validas where n <> current_setting('t.cr1') order by n limit 1), false);
 set role authenticated;
 select set_config('request.jwt.claim.sub', current_setting('t.s1'), false);

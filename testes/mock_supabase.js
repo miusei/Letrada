@@ -297,7 +297,7 @@
         const pts = mine ? mine.filter(p => p.fim).reduce((a, p) => a + (p.ganhou ? 7 - p.palpites.length : 0), 0) : 0;
         return { id: t.id, nome: t.nome, descricao: t.descricao, inicio: t.inicio, fim: t.fim, quantidade: t.quantidade, situacao: sit,
           premio: t.insignia ? { n: insig(t.insignia).nome, i: insig(t.insignia).icone, c: insig(t.insignia).cor } : null,
-          participantes: Object.keys(t.partidas).length, eu: mine ? { pontos: pts, jogadas: mine.filter(p => p.fim).length, posicao: 1 } : null, campeao: null };
+          conta_nova: false, participantes: Object.keys(t.partidas).length, eu: mine ? { pontos: pts, jogadas: mine.filter(p => p.fim).length, posicao: 1 } : null, campeao: null };
       });
     },
     meu_torneio({ torneio }) {

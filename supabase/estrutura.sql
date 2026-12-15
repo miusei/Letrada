@@ -322,13 +322,24 @@ create table if not exists privado.chave_jogadores (
   primary key (chave, jogador)
 );
 create index if not exists chave_jogadores_jogador on privado.chave_jogadores (jogador);
+-- Uma palavra por confronto (rodada + mesa): quem já jogou não tem como passar a
+-- palavra para quem está em outro confronto da mesma rodada.
 create table if not exists privado.chave_palavras (
   chave int not null references privado.chaves (id) on delete cascade,
   rodada smallint not null,
+  mesa smallint not null default 1,
   n text not null,
   w text not null,
-  primary key (chave, rodada)
+  primary key (chave, rodada, mesa)
 );
+-- quem criou a tabela na versão de uma palavra por rodada: acrescenta a mesa
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'privado' and table_name = 'chave_palavras' and column_name = 'mesa') then
+    alter table privado.chave_palavras add column mesa smallint not null default 1;
+    alter table privado.chave_palavras drop constraint if exists chave_palavras_pkey;
+    alter table privado.chave_palavras add primary key (chave, rodada, mesa);
+  end if;
+end $$;
 create table if not exists privado.chave_partidas (
   chave int not null references privado.chaves (id) on delete cascade,
   rodada smallint not null,
@@ -1661,6 +1672,22 @@ begin
   end loop;
 end $$;
 
+-- Palavra da posição N para um jogador: cada um recebe as mesmas palavras numa ordem
+-- própria (fixa por jogador), para "a 3ª é tal" não servir de cola entre amigos.
+create or replace function privado.palavra_torneio(p_torneio int, p_jogador int, p_posicao int) returns privado.torneio_palavras
+language sql stable security definer set search_path = '' as $$
+  select p.* from privado.torneio_palavras p where p.torneio = p_torneio
+   order by md5(p_torneio || ':' || p_jogador || ':' || p.ordem) offset greatest(p_posicao, 1) - 1 limit 1
+$$;
+
+-- Só participa conta criada antes do torneio começar (contas novas, feitas para
+-- descobrir as palavras e jogar de novo com a principal, ficam de fora).
+create or replace function privado.pode_torneio(p_torneio int, p_jogador int) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from privado.jogadores j join privado.torneios t on t.id = p_torneio
+                  where j.id = p_jogador and j.criado < t.inicio)
+$$;
+
 -- Lista para o jogo: torneios abertos, os que vão começar e os que acabaram há até 14 dias.
 create or replace function public.torneios() returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -1676,6 +1703,7 @@ begin
            (select count(distinct p.jogador) from privado.torneio_partidas p where p.torneio = t.id) as participantes,
            (select jsonb_build_object('pontos', c.pontos, 'jogadas', c.jogadas, 'posicao', c.posicao)
               from privado.classificacao_torneio(t.id) c where c.jogador = v_jogador) as eu,
+           v_jogador is not null and not privado.pode_torneio(t.id, v_jogador) as conta_nova,
            (select coalesce(j.nome, 'Jogador ' || j.id) from privado.classificacao_torneio(t.id) c join privado.jogadores j on j.id = c.jogador
              where t.fim < now() and c.posicao = 1 and c.pontos > 0) as campeao
       from privado.torneios t
@@ -1699,8 +1727,9 @@ begin
   if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
   if now() < t.inicio then return jsonb_build_object('erro', 'nao_comecou'); end if;
   if now() > t.fim then return jsonb_build_object('erro', 'encerrado'); end if;
-  select * into v_pal from privado.torneio_palavras p where p.torneio = t.id and p.ordem = jogar_torneio.ordem;
-  if not found then return jsonb_build_object('erro', 'palavra_invalida_ordem'); end if;
+  if not privado.pode_torneio(t.id, v_jogador) then return jsonb_build_object('erro', 'conta_nova'); end if;
+  if jogar_torneio.ordem not between 1 and t.quantidade then return jsonb_build_object('erro', 'palavra_invalida_ordem'); end if;
+  v_pal := privado.palavra_torneio(t.id, v_jogador, jogar_torneio.ordem);
   -- as palavras vão em ordem: só abre a próxima quando a anterior acabou
   if jogar_torneio.ordem > 1 and not exists (select 1 from privado.torneio_partidas p where p.torneio = t.id and p.jogador = v_jogador
                                                and p.ordem = jogar_torneio.ordem - 1 and p.terminou is not null) then
@@ -1727,8 +1756,8 @@ create or replace function public.meu_torneio(torneio int) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('ordem', p.ordem, 'palpites', p.palpites, 'cores', p.cores,
            'fim', p.terminou is not null, 'ganhou', p.ganhou,
-           'palavra', case when p.terminou is not null then w.w end) order by p.ordem), '[]')
-    from privado.torneio_partidas p join privado.torneio_palavras w on w.torneio = p.torneio and w.ordem = p.ordem
+           'palavra', case when p.terminou is not null then (privado.palavra_torneio(p.torneio, p.jogador, p.ordem)).w end) order by p.ordem), '[]')
+    from privado.torneio_partidas p
    where p.torneio = meu_torneio.torneio and p.jogador = (select j.id from privado.jogadores j where j.usuario = auth.uid())
 $$;
 
@@ -1849,7 +1878,8 @@ create or replace function privado.rodadas(p_tamanho int) returns int
 language sql immutable set search_path = '' as $$ select case when p_tamanho = 8 then 3 else 2 end $$;
 
 -- Em que pé o jogador está: a rodada que precisa jogar (ou esperar), ou se saiu / venceu.
-create or replace function privado.minha_vez(p_chave int, p_jogador int, out rodada int, out situacao text)
+drop function if exists privado.minha_vez(int, int);   -- a versão antiga não devolvia a mesa
+create or replace function privado.minha_vez(p_chave int, p_jogador int, out rodada int, out situacao text, out mesa int)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   t int := (select k.tamanho from privado.chaves k where k.id = p_chave);
@@ -1860,7 +1890,7 @@ begin
     for m in 1 .. t / (2 ^ r)::int loop
       v_conf := privado.confronto(p_chave, r, m);
       if p_jogador in (v_conf.a, v_conf.b) then
-        rodada := r;
+        rodada := r; mesa := m;
         if v_conf.a is null or v_conf.b is null then situacao := 'aguardando'; return;   -- adversário ainda não definido
         elsif v_conf.vencedor is null then
           situacao := case when exists (select 1 from privado.chave_partidas p where p.chave = p_chave and p.rodada = r
@@ -1968,11 +1998,13 @@ begin
       from (select x.jogador, row_number() over (order by random()) as n from privado.chave_jogadores x where x.chave = k.id) s
      where j.chave = k.id and j.jogador = s.jogador;
     v_hoje := ((privado.hoje() - 1) % greatest(v_total, 1) + greatest(v_total, 1)) % greatest(v_total, 1) + 1;
-    insert into privado.chave_palavras (chave, rodada, n, w)
-    select k.id, row_number() over (), x.n, x.w from (
-      select p.n, p.w from privado.palavras_do_dia p
-       where ((p.ordem - v_hoje) % v_total + v_total) % v_total > 90
-       order by random() limit privado.rodadas(k.tamanho)) x;
+    -- uma palavra por confronto: 4 jogadores = 3 confrontos, 8 = 7
+    insert into privado.chave_palavras (chave, rodada, mesa, n, w)
+    select k.id, c.rodada, c.mesa, x.n, x.w
+      from (select r as rodada, m as mesa, row_number() over (order by r, m) as i
+              from generate_series(1, privado.rodadas(k.tamanho)) r, generate_series(1, k.tamanho / (2 ^ r)::int) m) c
+      join (select p.n, p.w, row_number() over (order by random()) as i from privado.palavras_do_dia p
+             where ((p.ordem - v_hoje) % v_total + v_total) % v_total > 90) x on x.i = c.i;
     update privado.chaves c set comecou = now() where c.id = k.id;
   end if;
   return jsonb_build_object('ok', true, 'codigo', k.codigo);
@@ -2034,7 +2066,7 @@ begin
   v_vez := privado.minha_vez(v_id, v_eu);
   if v_vez.situacao <> 'jogar' then return jsonb_build_object('erro', v_vez.situacao); end if;
   if not privado.valida(v_palpite) then return jsonb_build_object('erro', 'palavra_invalida'); end if;
-  select * into v_pal from privado.chave_palavras p where p.chave = v_id and p.rodada = v_vez.rodada;
+  select * into v_pal from privado.chave_palavras p where p.chave = v_id and p.rodada = v_vez.rodada and p.mesa = v_vez.mesa;
   insert into privado.chave_partidas (chave, rodada, jogador) values (v_id, v_vez.rodada, v_eu) on conflict do nothing;
   select * into v_part from privado.chave_partidas p where p.chave = v_id and p.rodada = v_vez.rodada and p.jogador = v_eu for update;
   if v_part.terminou is not null then return jsonb_build_object('erro', 'aguardando'); end if;

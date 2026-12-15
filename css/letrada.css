@@ -110,7 +110,7 @@ button:focus-visible {
   padding: env(safe-area-inset-top, 0) max(12px, env(safe-area-inset-right, 0))
     max(10px, env(safe-area-inset-bottom, 0)) max(12px, env(safe-area-inset-left, 0));
 }
-header {
+.topbar {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -603,6 +603,65 @@ header {
 .tile.f.nw {
   animation: pop 0.1s ease-out;
 }
+/* apagar: a casa "solta" a letra, que encolhe e some, e a borda volta ao normal */
+.tile.er {
+  animation: erase-tile 0.24s ease-out;
+}
+.er-l {
+  display: block;
+  animation: erase-letter 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+/* sem animação (sistema ou configuração do jogo): a letra apagada some na hora */
+:root[data-motion] .er-l {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-l {
+    display: none;
+  }
+}
+/* começa com a cara de casa preenchida de cada visual e volta aos poucos à casa vazia */
+:root:not([data-skin="classico"]) .tile.er {
+  animation-name: erase-tile-face;
+}
+@keyframes erase-tile-face {
+  0% {
+    background: var(--face);
+    border-color: var(--mute);
+    box-shadow: inset 0 -3px 0 var(--line);
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes erase-tile {
+  0% {
+    border-color: var(--mute);
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes erase-letter {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45) translateY(10%);
+    filter: blur(1.5px);
+  }
+}
 .tile.ghost {
   color: var(--ok);
   opacity: 0.55;
@@ -820,7 +879,7 @@ header {
   max-width: 23px;
 }
 @media (max-height: 700px) {
-  header {
+  .topbar {
     height: 48px;
   }
   .modes {
@@ -1014,7 +1073,7 @@ kbd {
 }
 /* celular deitado: pouca altura */
 @media (orientation: landscape) and (max-height: 540px) {
-  header {
+  .topbar {
     height: 44px;
   }
   .brand {
@@ -1777,12 +1836,12 @@ textarea {
   #bSupport {
     display: none;
   }
-  header .ib {
+  .topbar .ib {
     width: 40px;
   }
 }
 @media (max-width: 340px) {
-  header .ib {
+  .topbar .ib {
     width: 34px;
   }
   .brand,
@@ -3438,7 +3497,7 @@ textarea {
 :root[data-skin="dourado"] .brand {
   color: light-dark(#8a5a0b, #e2b54a);
 }
-:root[data-skin="dourado"] header {
+:root[data-skin="dourado"] .topbar {
   border-bottom-color: light-dark(#d9b55a, #6b5420);
 }
 :root[data-skin="dourado"] .tile.c,
@@ -3547,7 +3606,7 @@ textarea {
 :root[data-skin="equipe"] .brand {
   color: light-dark(#1f3a6e, #c9d3e6);
 }
-:root[data-skin="equipe"] header {
+:root[data-skin="equipe"] .topbar {
   border-bottom-color: light-dark(#b7c3d8, #34425f);
 }
 :root[data-skin="equipe"] .tile.c,
@@ -3575,7 +3634,7 @@ textarea {
   background-clip: text;
   color: transparent;
 }
-:root[data-skin="realeza"] header {
+:root[data-skin="realeza"] .topbar {
   border-bottom: 1px solid light-dark(#d9b55a, #6b4a1a);
 }
 :root[data-skin="realeza"] .tile.c,
@@ -3615,46 +3674,6 @@ textarea {
 }
 :root[data-motion] .selo.dono .selo-n {
   animation: none;
-}
-/* torneios */
-.tcard {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 12px 14px;
-  margin-bottom: 10px;
-  background: var(--surf);
-  display: grid;
-  gap: 4px;
-}
-.trow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.trow .btn {
-  flex: 1;
-}
-.trow .in {
-  flex: 1;
-  min-width: 0;
-}
-.tstat {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--key);
-  color: var(--mute);
-  white-space: nowrap;
-}
-.tstat.on {
-  background: color-mix(in srgb, var(--ok) 18%, transparent);
-  color: var(--ok);
-}
-.tstat.off {
-  opacity: 0.8;
 }
 .tour-tag span {
   white-space: nowrap;
@@ -3714,137 +3733,611 @@ textarea {
 .ver-line {
   margin: -4px 0 6px;
 }
-/* torneios: textos, chave e torneio local */
-.tour-intro {
-  margin-bottom: 12px;
+
+/* =====================================================================
+   TORNEIOS (oficiais, chave entre amigos e neste aparelho)
+   ===================================================================== */
+.tour-body {
+  display: grid;
+  gap: 12px;
 }
-.tour-center {
+.tintro {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.tnote {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tcenter {
   text-align: center;
 }
-.tcard input[type="text"] {
-  width: 100%;
-}
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  letter-spacing: 0.08em;
-}
-.tbd {
+.tsec {
+  margin: 6px 0 -4px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--mute);
-  font-style: italic;
 }
-.bk-code {
+
+/* cartão de torneio ou de chave */
+.tcard {
+  --accent: var(--mute);
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surf);
+}
+.tcard.on {
+  --accent: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.tcard.soon {
+  --accent: var(--mid);
+}
+.tcard.off {
+  opacity: 0.85;
+}
+.thead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ticon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.ticon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ttitle {
+  flex: 1;
+  min-width: 0;
+}
+.ttitle h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ttitle p {
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.tstat {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.tcode {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font:
+    600 13px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--mute);
+}
+.tfacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 1px;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line);
+}
+.tfacts div {
+  padding: 8px 10px;
+  background: var(--bg);
+}
+.tfacts dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mute);
+}
+.tfacts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tprog {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.tprog b {
+  color: var(--ink);
+}
+.tbar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--key);
+  overflow: hidden;
+}
+.tbar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transition: width 0.4s ease;
+}
+.tchamp {
+  margin: 0;
+  font-size: 14px;
+}
+.tactions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tactions .btn {
+  flex: 1;
+  min-width: 130px;
+}
+.tactions .tnote {
+  flex-basis: 100%;
+}
+.tempty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--mute);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+}
+.tempty svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  margin-bottom: 6px;
+}
+.tempty b {
+  color: var(--ink);
+}
+
+/* formulários (criar chave, entrar, montar o torneio local) */
+.tform {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.tform h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.tjoin {
+  display: flex;
+  gap: 8px;
+}
+.tjoin .in {
+  flex: 1;
+  min-width: 0;
+}
+.tjoin .btn {
+  flex: none;
+  padding: 0 20px;
+}
+.tcode-in {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.tcode-big {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.tcode-big span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font:
+    700 24px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+/* avatares e lista de inscritos */
+.tav {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--no);
+}
+.tav[data-c="0"] {
+  background: var(--p0);
+}
+.tav[data-c="1"] {
+  background: var(--p1);
+}
+.tav[data-c="2"] {
+  background: var(--ok);
+}
+.tav[data-c="3"] {
+  background: var(--mid);
+}
+.tav[data-c="4"] {
+  background: #7b5cc4;
+}
+.tav[data-c="5"] {
+  background: #2c8c9a;
+}
+.tplayers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.tplayers li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
-  border: 1px dashed var(--line);
-  border-radius: 14px;
-  margin: 10px 0;
-}
-.bk-code b {
-  font-size: 24px;
-}
-.bk-players {
-  margin: 6px 0 14px;
-  padding-left: 22px;
-  display: grid;
-  gap: 4px;
-}
-.bk-status {
-  text-align: center;
-  font-weight: 600;
-  padding: 10px;
+  padding: 6px 10px;
   border-radius: 12px;
   background: var(--surf);
-  margin-bottom: 10px;
+}
+.tplayers li.empty {
+  color: var(--mute);
+  background: none;
+  border: 1px dashed var(--line);
+}
+
+/* mata-mata */
+.bk-status {
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 600;
+  background: var(--surf);
 }
 .bk-status.jogar {
-  background: color-mix(in srgb, var(--ok) 18%, transparent);
   color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
 }
 .bk-status.campeao {
-  background: color-mix(in srgb, var(--mid) 24%, transparent);
+  background: color-mix(in srgb, var(--mid) 22%, transparent);
+}
+.bk-status.eliminado {
+  color: var(--mute);
 }
 .bk-tree {
+  --gap: 22px;
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(var(--cols), minmax(132px, 1fr));
+  column-gap: var(--gap);
   margin-top: 12px;
   overflow-x: auto;
+  padding-bottom: 4px;
 }
 .bk-col {
   display: grid;
   grid-template-rows: auto 1fr;
   gap: 8px;
-  min-width: 110px;
+}
+.bk-col h4 {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
 }
 .bk-games {
   display: flex;
   flex-direction: column;
   justify-content: space-around;
-  gap: 10px;
+  gap: 12px;
 }
-.bk-col h4 {
-  margin: 0;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--mute);
-  text-align: center;
+.bk-pair {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 12px;
+  flex: 1;
+}
+/* linha em "]" ligando os dois confrontos do par ao próximo */
+.bk-pair:not(.last)::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: calc(var(--gap) / -2);
+  width: calc(var(--gap) / 2);
+  border: 2px solid var(--line);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+.bk-col.joins .bk-match::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--gap) / -2);
+  top: 50%;
+  width: calc(var(--gap) / 2);
+  border-top: 2px solid var(--line);
 }
 .bk-match {
+  position: relative;
   border: 1px solid var(--line);
   border-radius: 12px;
-  overflow: hidden;
   background: var(--surf);
 }
 .bk-slot {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  padding: 6px 8px;
+  min-height: 34px;
+  padding: 6px 10px;
   font-size: 13px;
-  min-height: 32px;
 }
 .bk-slot + .bk-slot {
   border-top: 1px solid var(--line);
+}
+.bk-n {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .bk-slot.win {
   font-weight: 700;
 }
 .bk-slot.lose {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .bk-slot.me {
   box-shadow: inset 3px 0 0 var(--ok);
 }
 .bk-slot small {
+  flex: none;
   color: var(--mute);
   font-variant-numeric: tabular-nums;
 }
 .bk-due {
+  padding: 3px 0 5px;
+  border-top: 1px solid var(--line);
+  text-align: center;
   font-size: 11px;
   color: var(--mute);
-  text-align: center;
-  padding: 2px 0 4px;
 }
+.tbd {
+  color: var(--mute);
+  font-style: italic;
+}
+
+/* classificação: pódio */
+.tpodium {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+.tstep {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 6px 10px;
+  border-radius: 14px 14px 8px 8px;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  text-align: center;
+  min-width: 0;
+}
+.tstep.p1 {
+  padding-top: 20px;
+  background: color-mix(in srgb, var(--mid) 16%, var(--surf));
+  border-color: color-mix(in srgb, var(--mid) 45%, var(--line));
+}
+.tstep.p2 {
+  padding-top: 14px;
+}
+.tstep.me {
+  box-shadow: 0 0 0 2px var(--ok);
+}
+.tstep .rk-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tmedal {
+  font-size: 26px;
+  line-height: 1;
+}
+.tstep small {
+  color: var(--mute);
+  font-size: 11px;
+}
+
+/* resultado de cada palavra e vez de jogar */
+.tresult {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.tresult h2 {
+  margin-top: 4px;
+}
+.tresult p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+.tbadge {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mute);
+  background: var(--key);
+}
+.tresult.win .tbadge {
+  color: #fff;
+  background: var(--ok);
+}
+.tdots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.tdots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--key);
+}
+.tdots i.done {
+  background: var(--ok);
+}
+.thandoff {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 0 14px;
+  text-align: center;
+}
+.thandoff .tav {
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+  margin: 6px 0 2px;
+}
+.thandoff p {
+  margin: 0;
+  color: var(--mute);
+}
+.thandoff h2,
+.tresult h2 {
+  margin: 0;
+  padding: 0 40px; /* o mesmo espaço do botão de fechar dos dois lados: o título fica no centro */
+}
+.tround {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+  background: var(--surf);
+}
+
+/* torneio neste aparelho: nomes e placar */
 .local-names {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 8px;
-  margin-bottom: 8px;
 }
-.local-names input {
-  width: 100%;
+.local-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.local-start {
-  width: 100%;
-  margin-top: 16px;
+.local-name .in {
+  flex: 1;
+  min-width: 0;
 }
-.handoff {
-  text-align: center;
-  font-size: 22px;
-  margin: 16px 0;
+.tscore {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.tscore li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surf);
+}
+.tscore li.lead {
+  background: color-mix(in srgb, var(--mid) 16%, var(--surf));
+}
+.tscore .pos {
+  width: 22px;
+  font-weight: 700;
+  color: var(--mute);
+}
+.tscore .nm {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.tscore .nm i {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ok);
+  opacity: 0.6;
+}
+.tscore b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tbar i {
+    transition: none;
+  }
 }
