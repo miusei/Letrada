@@ -39,7 +39,9 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 - Tabelas no esquema `privado`, com RLS ligado. Funções que o jogo chama ficam em `public`,
   com `security definer set search_path = ''`, e entram na lista de permissões no fim do
   `estrutura.sql` (só o necessário para `anon` e `authenticated`).
-- `estrutura.sql` pode ser rodado de novo a qualquer hora sem perder dados.
+- `estrutura.sql` pode ser rodado de novo a qualquer hora sem perder dados. Depois de mudar, rode
+  `python ferramentas/divide_estrutura.py`: o SQL Editor corta colagens com mais de ~100 mil caracteres,
+  então no Supabase se rodam as partes (`estrutura-parte1.sql`, ...), em ordem.
 - O teste `supabase/teste/teste.sql` termina com uma auditoria de segurança que falha se alguma
   tabela ficar sem RLS, alguma função privilegiada sem `search_path` ou alguma função nova aberta para quem não entrou.
 

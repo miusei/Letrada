@@ -35,3 +35,19 @@ def teste_estilos_do_js_so_com_valores_calculados(t):
         codigo = open(os.path.join(RAIZ, arquivo), encoding="utf-8").read()
         fixos = [s for s in re.findall(r'style="([^"]*)"', codigo) if "${" not in s]
         t.igual(fixos, [], f"estilos fixos em {arquivo} (use uma classe do CSS)")
+
+
+def teste_partes_da_estrutura_cabem_no_editor_e_estao_em_dia(t):
+    """As partes do estrutura.sql cabem no SQL Editor e são iguais ao arquivo original."""
+    import sys
+    sys.path.insert(0, os.path.join(RAIZ, "ferramentas"))
+    from divide_estrutura import dividir, LIMITE
+    original = open(os.path.join(RAIZ, "supabase", "estrutura.sql"), encoding="utf-8").read()
+    esperadas = dividir(original)
+    for n, parte in enumerate(esperadas, 1):
+        caminho = os.path.join(RAIZ, "supabase", f"estrutura-parte{n}.sql")
+        t.confere(os.path.exists(caminho), f"falta {caminho}: rode ferramentas/divide_estrutura.py")
+        gravada = open(caminho, encoding="utf-8").read()
+        t.confere(len(gravada) < 95_000, f"parte {n} grande demais para o editor")
+        t.confere(parte.rstrip("\n") in gravada, f"parte {n} desatualizada: rode ferramentas/divide_estrutura.py")
+    t.confere(LIMITE < 95_000, "limite das partes")

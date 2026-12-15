@@ -4,6 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 [ -f diarias.sql ] || python3 ../ferramentas/gera_supabase.py
-for f in teste/simula_supabase.sql estrutura.sql palavras.sql bloqueadas.sql diarias.sql teste/teste.sql; do
+python3 ../ferramentas/divide_estrutura.py >/dev/null      # roda as partes, como no Supabase
+for f in teste/simula_supabase.sql estrutura-parte*.sql palavras.sql bloqueadas.sql diarias.sql teste/teste.sql; do
   psql -q -v ON_ERROR_STOP=1 -f "$f"
 done

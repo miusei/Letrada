@@ -6,7 +6,8 @@ Ranking da Palavra do dia e progresso salvo com login Google. O jogo continua fu
 
 | Arquivo | O que é | Vai pro GitHub? |
 |---|---|---|
-| `estrutura.sql` | Tabelas, regras de segurança, funções que conferem os palpites, rankings e limpeza automática | Sim |
+| `estrutura.sql` | Tabelas, regras de segurança, funções que conferem os palpites, rankings e limpeza automática (o original, para editar) | Sim |
+| `estrutura-parte1.sql`, `estrutura-parte2.sql` | O mesmo `estrutura.sql` dividido em partes que cabem no SQL Editor (ele corta colagens com mais de ~100 mil caracteres). **É isto que se roda no Supabase** | Sim |
 | `palavras.sql` | Palavras aceitas como palpite e datas especiais (gerado) | Sim |
 | `bloqueadas.sql` | Lista inicial de palavras proibidas em apelidos e nomes reservados | Sim |
 | `diarias.sql` | **Ordem secreta** das palavras do dia (gerado) | **Não** (está no `.gitignore`) |
@@ -23,7 +24,7 @@ Ranking da Palavra do dia e progresso salvo com login Google. O jogo continua fu
    - em **Email**, desligue "Allow new users to sign up" (só Google entra no ranking).
 3. **Authentication → URL Configuration**: Site URL `https://miusei.github.io/Letrada/`.
 4. **Integrations → Cron**: ative (é o que roda a limpeza diária).
-5. **SQL Editor → New query**: cole e rode, nesta ordem, `estrutura.sql`, `palavras.sql`, `bloqueadas.sql` e `diarias.sql`. Se rodar o `estrutura.sql` antes de ativar o Cron, rode ele de novo depois.
+5. **SQL Editor → New query**: cole e rode, nesta ordem, `estrutura-parte1.sql`, `estrutura-parte2.sql` (cada um numa query nova), `palavras.sql`, `bloqueadas.sql` e `diarias.sql`. Se rodar a estrutura antes de ativar o Cron, rode ele de novo depois.
 6. Mande para o desenvolvedor só a **URL do projeto** e a **chave anon/publishable** (Project Settings → API). Essas duas são públicas: vão dentro do jogo.
 
 > Nunca compartilhe a chave `service_role`/secret, a senha do banco nem o Client Secret do Google.
@@ -34,7 +35,7 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 
 ## Atualizar
 
-- Mudou `estrutura.sql`: rode de novo no SQL Editor (não apaga nada).
+- Mudou `estrutura.sql`: gere as partes com `python ferramentas/divide_estrutura.py` e rode cada parte, em ordem, numa query nova do SQL Editor (não apaga nada).
 - Mudou a lista de palavras do jogo: `python ferramentas/gera_supabase.py` e rode o `palavras.sql` novo. **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco).
 
 ## Painel
@@ -76,7 +77,7 @@ Os segredos ficam só no GitHub (nem aparecem nos registros). Nunca cole a senha
 **Para restaurar** (se o projeto do Supabase se perder):
 
 1. Baixe o `.7z` da aba Actions e abra com o [7-Zip](https://www.7-zip.org) usando a `BACKUP_SENHA`. Saem dois arquivos: `0-contas.sql` e `1-jogo.sql`.
-2. Crie um projeto novo no Supabase, configure o login como na primeira vez e rode só o `estrutura.sql`.
+2. Crie um projeto novo no Supabase, configure o login como na primeira vez e rode só as partes da estrutura (`estrutura-parte1.sql` e as seguintes, em ordem).
 3. Com o PostgreSQL instalado no computador, rode os dois arquivos, nessa ordem, no banco novo (endereço do Session pooler do projeto novo):
    `psql "ENDEREÇO" -f 0-contas.sql -f 1-jogo.sql`
 4. Troque a URL e a chave em `SERVER`, no `js/config.js`, e publique.
