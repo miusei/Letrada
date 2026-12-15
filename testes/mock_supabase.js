@@ -32,7 +32,8 @@
   const liveSeq = p => (p.ultimo_dia >= today() - 1 ? p.sequencia : 0);
   // equipe: cargos, insígnias, histórico e avisos (como em estrutura.sql)
   st.insignias = st.insignias || [{ id: 1, nome: 'Dono', icone: '👑', cor: '#b7791f' }, { id: 2, nome: 'Moderador', icone: '🛡️', cor: '#2b6cb0' },
-    { id: 3, nome: 'Testador', icone: '🧪', cor: '#6b46c1' }, { id: 4, nome: 'Apoiador', icone: '💛', cor: '#c05621' }];
+    { id: 3, nome: 'Testador', icone: '🧪', cor: '#6b46c1' }, { id: 4, nome: 'Apoiador', icone: '💛', cor: '#c05621' },
+    { id: 5, nome: 'Beta tester', icone: 'β', cor: '#1b6fa8', descricao: 'Testou o Letrada antes do lançamento', visual: 'prancheta' }];
   st.cargos = st.cargos || [{ id: 1, nome: 'Dono', insignia: 1, permissoes: ['apelidos', 'insignias', 'mensagens', 'numeros'], dono: true },
     { id: 2, nome: 'Moderador', insignia: 2, permissoes: ['apelidos', 'insignias'], dono: false }];
   st.registro = st.registro || [];
@@ -209,7 +210,7 @@
     },
     admin_insignia_salvar({ id, nome, icone, cor, descricao, visual }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
-      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe', 'realeza'].includes(visual))) return { erro: 'dados' };
+      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe', 'realeza', 'prancheta'].includes(visual))) return { erro: 'dados' };
       let i = id ? insig(id) : null;
       if (!i) { i = { id: Math.max(...st.insignias.map(x => x.id)) + 1 }; st.insignias.push(i); }
       Object.assign(i, { nome, icone, cor: cor.toLowerCase(), descricao: descricao || null, visual: visual || null });

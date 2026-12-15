@@ -109,3 +109,13 @@ def teste_avisos_curtos_nao_cobrem_o_tabuleiro_no_computador(t):
       const b = document.querySelector('#board').getBoundingClientRect();
       return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom); })()""")
     t.igual(sobrepoe, False, "o aviso fica fora do tabuleiro")
+
+
+def teste_emblema_beta_tester(t):
+    """Beta tester libera a aparência Prancheta; sem a insígnia ela aparece bloqueada com o nome da insígnia."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); showAppearance()")
+    t.confere("Prancheta" in t.texto_modal(pg) and "insígnia Beta tester" in t.texto_modal(pg), "Prancheta bloqueada para quem não tem")
+    pg.evaluate("store.set('looks', ['prancheta']); applySkin('prancheta')")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "com a insígnia, a aparência liga")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.brand'), '::after').content"), '"β"', "marca β no topo")

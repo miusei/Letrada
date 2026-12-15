@@ -1001,6 +1001,7 @@ const SKINS = [
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
   { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador' },
   { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador' },
+  { id: 'prancheta', name: 'Prancheta', desc: 'Papel quadriculado de projeto, azul e branco', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester' },
   // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
   { id: 'equipe', name: 'Equipe', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
   { id: 'realeza', name: 'Realeza', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },

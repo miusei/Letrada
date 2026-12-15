@@ -115,7 +115,7 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(btrim(coalesce(nome, ''))) not between 2 and 24 or char_length(btrim(coalesce(icone, ''))) not between 1 and 8
      or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' or char_length(coalesce(v_desc, '')) > 120
-     or (v_visual is not null and v_visual not in ('dourado', 'aurora', 'equipe', 'realeza')) then
+     or (v_visual is not null and v_visual not in ('dourado', 'aurora', 'equipe', 'realeza', 'prancheta')) then
     return jsonb_build_object('erro', 'dados');
   end if;
   if admin_insignia_salvar.id is null then

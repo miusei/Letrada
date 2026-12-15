@@ -24,6 +24,7 @@ const NOVIDADES = [
       'Símbolos de acessibilidade maiores e diferentes: ✓ na posição certa e ⇄ em outra posição.',
       'Apagar estatísticas e sair do versus no meio agora pedem confirmação.',
       'Versus no computador com o placar arrumado, e os pontos só aparecem depois de as letras virarem.',
+      'Nova insígnia β Beta tester, para quem testou o Letrada antes do lançamento, com a aparência exclusiva Prancheta.',
     ],
   },
   {

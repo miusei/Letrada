@@ -3589,6 +3589,7 @@ textarea {
 .pc-i {
   font-size: 24px;
   line-height: 1;
+  color: var(--sc); /* ícones de texto (como o β) na cor da insígnia; emojis não mudam */
 }
 /* fim de partida: Compartilhar e o próximo passo sempre à mão, presos no pé da janela */
 .md .end-btns {
@@ -4459,4 +4460,64 @@ a.btn {
   margin: 0 0 6px;
   font-size: 13px;
   color: var(--mute);
+}
+
+/* =====================================================================
+   APARÊNCIA "PRANCHETA" (insígnia Beta tester): papel quadriculado de projeto,
+   azul de planta baixa, casas vazias tracejadas e a marca "beta" no topo.
+   ===================================================================== */
+:root[data-skin="prancheta"] {
+  --bg: light-dark(#eef5fb, #0b1a2a);
+  --ink: light-dark(#10273d, #e3eefa);
+  --mute: light-dark(#5a7189, #8fa7c0);
+  --line: light-dark(#cfe0ef, #1f3650);
+  --surf: light-dark(#e3eef8, #10243a);
+  --key: light-dark(#d9e7f4, #18314d);
+  --ok: light-dark(#2e9a6e, #3cae80);
+  --mid: light-dark(#d4a32a, #d2a83a);
+  --no: light-dark(#7d90a6, #34506e);
+  --face: light-dark(#f9fcff, #12283f);
+  --shade: light-dark(rgba(16, 39, 61, 0.45), rgba(0, 0, 0, 0.6));
+  --grid: light-dark(rgba(27, 111, 168, 0.08), rgba(120, 180, 240, 0.06));
+}
+:root[data-skin="prancheta"] body {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-skin="prancheta"] .brand {
+  color: light-dark(#1b6fa8, #8cc4f0);
+}
+:root[data-skin="prancheta"] .brand::after {
+  /* selo "β" redondo depois do nome (cabe até no celular estreito) */
+  content: "β";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  border-radius: 50%;
+  vertical-align: 10px;
+  font:
+    700 12px/1 Inter,
+    system-ui,
+    sans-serif;
+  color: #fff;
+  background: light-dark(#1b6fa8, #2b7fbd);
+  box-shadow: 0 0 0 2px light-dark(#cfe0ef, #1f3650);
+}
+:root[data-skin="prancheta"] .topbar {
+  border-bottom: 1px dashed light-dark(#9fc2e0, #2d4f73);
+}
+:root[data-skin="prancheta"] .row:not(.used) .tile:not(.f):not(.c):not(.p):not(.a):not(.sel) {
+  border-style: dashed;
+}
+:root[data-skin="prancheta"] .tile.c,
+:root[data-skin="prancheta"] .tile.p,
+:root[data-skin="prancheta"] .tile.a {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+:root[data-skin="prancheta"] .chip[aria-pressed="true"],
+:root[data-skin="prancheta"] .chip.on {
+  box-shadow: inset 0 0 0 1px light-dark(#1b6fa8, #8cc4f0);
 }

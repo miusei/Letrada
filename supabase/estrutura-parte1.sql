@@ -200,7 +200,7 @@ alter table privado.insignias
   add column if not exists descricao text check (char_length(descricao) <= 120),   -- aparece no cartão do jogador
   add column if not exists visual text;   -- aparência exclusiva que ela libera
 alter table privado.insignias drop constraint if exists insignias_visual_check;
-alter table privado.insignias add constraint insignias_visual_check check (visual in ('dourado', 'aurora', 'equipe', 'realeza'));
+alter table privado.insignias add constraint insignias_visual_check check (visual in ('dourado', 'aurora', 'equipe', 'realeza', 'prancheta'));
 -- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
 -- mensagens (sugestões e erros), numeros (aba Números). O dono pode tudo.
 create table if not exists privado.cargos (
@@ -249,6 +249,10 @@ create index if not exists avisos_pendentes on privado.avisos (jogador) where no
 -- Insígnias e cargos de partida (rodar de novo não duplica).
 insert into privado.insignias (nome, icone, cor) values
   ('Dono', '👑', '#b7791f'), ('Moderador', '🛡️', '#2b6cb0'), ('Testador', '🧪', '#6b46c1'), ('Apoiador', '💛', '#c05621')
+on conflict (nome) do nothing;
+-- Beta tester: quem jogou antes do lançamento. Libera a aparência Prancheta.
+insert into privado.insignias (nome, icone, cor, descricao, visual)
+values ('Beta tester', 'β', '#1b6fa8', 'Testou o Letrada antes do lançamento', 'prancheta')
 on conflict (nome) do nothing;
 update privado.insignias set descricao = coalesce(descricao, case nome
     when 'Dono' then 'Criou o Letrada' when 'Moderador' then 'Cuida da comunidade'

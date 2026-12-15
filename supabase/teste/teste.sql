@@ -487,6 +487,9 @@ select pg_temp.ok(public.sair_chave(current_setting('t.ch2')) ->> 'ok' = 'true',
 select pg_temp.ok(public.ver_chave(current_setting('t.ch2')) ->> 'erro' = 'nao_existe', 'chave apagada');
 reset role;
 
+-- ===== insígnia Beta tester =====
+select pg_temp.ok((select visual from privado.insignias where nome = 'Beta tester') = 'prancheta', 'Beta tester libera a Prancheta');
+
 -- ===== avisos para todos =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
