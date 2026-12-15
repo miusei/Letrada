@@ -119,3 +119,12 @@ def teste_emblema_beta_tester(t):
     pg.evaluate("store.set('looks', ['prancheta']); applySkin('prancheta')")
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "com a insígnia, a aparência liga")
     t.igual(pg.evaluate("getComputedStyle(document.querySelector('.brand'), '::after').content"), '"β"', "marca β no topo")
+
+
+def teste_textos_dos_temas_nao_vazam_do_cartao(t):
+    for largura in (360, 420):
+        pg = t.pagina(t.contexto(largura=largura))
+        pg.evaluate("closeModal(); showAppearance()")
+        vazando = pg.evaluate("""[...document.querySelectorAll('.look')].filter(c => [...c.querySelectorAll('*')]
+          .some(e => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1)).map(c => c.innerText.split('\\n')[0])""")
+        t.igual(vazando, [], f"nenhum texto passa da borda do cartão ({largura}px)")
