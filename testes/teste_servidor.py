@@ -793,3 +793,24 @@ def teste_painel_torneio_com_palavras_escolhidas_e_sistema(t):
     painel.click("[data-aba=historico]")
     painel.wait_for_timeout(600)
     t.confere(len(painel.inner_text("#conteudo")) > 40, "histórico lista as ações")
+
+
+def teste_dono_da_cargo_pela_ficha_do_jogador(t):
+    """Na ficha do jogador o dono coloca e tira o cargo da pessoa."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    _outro_jogador(pg)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx, "moderacao")
+    painel.fill("#busca input", "#amg234")
+    painel.click("[data-buscar]")
+    painel.wait_for_timeout(500)
+    painel.select_option("[data-cargo-ficha]", label="Moderador")
+    painel.click("[data-salvar-cargo-ficha]")
+    painel.wait_for_timeout(600)
+    t.confere("MODERADOR" in painel.inner_text("#achado h3").upper(), "virou moderadora pela ficha")
+    painel.fill("#achado [data-motivo]", "saiu da equipe")
+    painel.select_option("[data-cargo-ficha]", "")
+    painel.click("[data-salvar-cargo-ficha]")
+    painel.wait_for_timeout(600)
+    t.confere("MODERADOR" not in painel.inner_text("#achado h3").upper(), "saiu da equipe pela ficha")

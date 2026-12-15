@@ -27,6 +27,18 @@ const buscaHtml = () => bloco('Ficha de jogador', `<div class="row" id="busca"><
     <div id="achado"></div>`);
 
 let todasInsignias = null;   // lista para dar insígnias (carregada uma vez)
+let todosCargos = null;      // cargos da equipe, para o dono escolher na ficha (carregados uma vez)
+
+/** Linha da ficha onde o dono coloca, troca ou tira o cargo da pessoa. */
+function cargoNaFicha(r) {
+  if (!dono() || !todosCargos) return '';
+  const atual = todosCargos.find(c => c.nome === r.cargo);
+  if (atual && atual.dono) return '';
+  const opcoes = todosCargos.filter(c => !c.dono)
+    .map(c => `<option value="${c.id}"${atual && atual.id === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
+  return `<div class="row">Equipe: <select data-cargo-ficha${atual ? ' data-tem-cargo' : ''} aria-label="Cargo na equipe"><option value="">fora da equipe</option>${opcoes}</select>
+      <button class="btn sm" data-salvar-cargo-ficha>Salvar cargo</button></div>`;
+}
 
 /** Ficha de um jogador pelo código. */
 async function buscarJogador(codigo) {
@@ -35,6 +47,10 @@ async function buscarJogador(codigo) {
   const box = $('#achado');
   if (!r || r.erro) { box.innerHTML = `<p class="note">${r && r.erro === 'nao_encontrado' ? 'Nenhum jogador com esse ID.' : 'Não deu para buscar.'}</p>`; return; }
   if (pode('insignias') && !todasInsignias) ({ data: todasInsignias } = await chamar('admin_insignias'));
+  if (dono() && !todosCargos) {
+    const { data: eq } = await chamar('admin_equipe');
+    todosCargos = eq && eq.cargos ? eq.cargos : null;
+  }
   const protegido = r.equipe && !dono();          // só o dono mexe em quem é da equipe
   const daveis = (todasInsignias || []).filter(i => !i.de_cargo && !(r.insignias || []).some(x => x.id === i.id));
   const insignias = pode('insignias') ? `
@@ -49,6 +65,7 @@ async function buscarJogador(codigo) {
         · ${plural(r.denuncias, 'denúncia', 'denúncias')}${r.bloqueado ? ' · <b>bloqueado</b>' : ''}</div>
       ${protegido ? '<p class="note">É da equipe: só o dono pode penalizar.</p>' : ''}
       ${insignias}
+      ${cargoNaFicha(r)}
       ${apelido ? `<div class="row">
         <button class="btn sm" data-acao="renomear">Trocar apelido</button>
         ${r.troca_em ? `<button class="btn sm" data-acao="liberar_troca" title="Pode trocar em ${quando(r.troca_em)}">Liberar troca de apelido agora</button>` : ''}
@@ -125,6 +142,17 @@ secao({
       recarregarBusca = !!card.closest('#achado');
     } else if ('darIns' in alvo.dataset) {
       ({ data: r } = await chamar('admin_dar_insignia', { jogador: +card.dataset.j, insignia: +card.querySelector('[data-ins]').value, dar: true, motivo: motivoDoCartao().trim() || null }));
+      recarregarBusca = true;
+    } else if ('salvarCargoFicha' in alvo.dataset) {
+      const cargo = +card.querySelector('[data-cargo-ficha]').value || null;
+      let motivo = motivoDoCartao().trim() || null;
+      const tinhaCargo = card.querySelector('[data-cargo-ficha]').hasAttribute('data-tem-cargo');
+      if (!cargo && !tinhaCargo) return;
+      if (!cargo && !(motivo && motivo.length >= 3)) {
+        motivo = pedirMotivo('Por que tirar da equipe?', true);
+        if (!motivo) return;
+      }
+      ({ data: r } = await chamar('admin_membro', { codigo: $('#busca input').value, cargo, motivo }));
       recarregarBusca = true;
     } else if (alvo.dataset.tirarIns) {
       const motivo = motivoDoCartao().trim().length >= 3 ? motivoDoCartao().trim() : pedirMotivo('Por que tirar esta insígnia?', true);

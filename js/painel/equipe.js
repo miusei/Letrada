@@ -56,6 +56,7 @@ secao({
       const box = $('#novoCargo');
       ({ data: r } = await chamar('admin_cargo', { acao: 'criar', nome: box.querySelector('input').value, insignia: +box.querySelector('select').value || null, permissoes: [] }));
     } else return;
+    todosCargos = null;   // a ficha de jogador volta a buscar os cargos atualizados
     if (!r || r.erro) return avisarErro(r);
     this.carregar();
   },
@@ -110,6 +111,7 @@ secao({
       ({ data: r } = await chamar('admin_insignia_apagar', { id: +d.apagarIns }));
     } else return;
     todasInsignias = null;
+    todosCargos = null;
     if (!r || r.erro) return avisarErro(r, { dados: 'Confira o nome (2 a 24 letras), o emoji e a cor.' });
     this.carregar();
   },

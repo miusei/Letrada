@@ -200,6 +200,7 @@
       if (!isOwner()) return { erro: 'sem_permissao' };
       const p = Object.values(st.players).find(o => o.codigo === String(codigo).replace('#', '').toUpperCase());
       if (!p) return { erro: 'nao_encontrado' };
+      if (cargoOf(p) && cargoOf(p).dono) return { erro: 'dono' };
       if (cargo && !st.cargos.some(c => c.id === cargo && !c.dono)) return { erro: 'cargo_invalido' };
       if (!cargo && p.cargo && !okReason(motivo)) return { erro: 'motivo' };
       const antes = cargoOf(p);

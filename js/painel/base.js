@@ -77,6 +77,8 @@ const ERROS = {
   de_cargo: 'Essa insígnia é de um cargo. Troque a insígnia do cargo antes.',
   dados: 'Confira os campos: algum está vazio, curto demais ou num formato que não vale.',
   nao_encontrado: 'Nenhum jogador com esse ID.',
+  cargo_invalido: 'Esse cargo não existe mais. Recarregue a página.',
+  dono: 'O cargo de dono não muda pelo painel.',
   nao_existe: 'Isso não existe mais. Atualize a página.',
 };
 /** Avisa um erro vindo do servidor (com mensagens próprias da seção, se houver). */

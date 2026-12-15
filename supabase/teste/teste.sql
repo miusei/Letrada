@@ -203,6 +203,7 @@ select pg_temp.ok((select count(*) from privado.avisos a join privado.jogadores 
 -- ===== equipe: cargos, insígnias, motivos =====
 select set_config('t.c2', (select codigo from privado.jogadores j join auth.users u on u.id = j.usuario where u.id = '00000000-0000-0000-0000-0000000000a2'), false);
 select set_config('t.c3', (select codigo from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a3'), false);
+select set_config('t.c1', (select codigo from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a1'), false);
 select set_config('t.j1', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a1'), false);
 select set_config('t.j3', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a3'), false);
 select set_config('t.j2', (select id::text from privado.jogadores j where j.usuario = '00000000-0000-0000-0000-0000000000a2'), false);
@@ -217,6 +218,7 @@ select pg_temp.ok(public.meu_perfil() -> 'selo' ->> 'n' = 'Dono', 'dono mostra a
 select pg_temp.ok(public.meu_perfil() -> 'insignias' @> '[{"n": "Dono", "v": "realeza"}]' and (public.meu_perfil() -> 'selo' ->> 'o')::boolean, 'Dono libera a Realeza e é marcado como dono');
 select pg_temp.ok(public.admin_membro(current_setting('t.c2'), current_setting('t.mod')::int) ->> 'ok' = 'true', 'dono dá cargo de moderador');
 select pg_temp.ok(public.admin_membro(current_setting('t.c3'), current_setting('t.dono')::int) ->> 'erro' = 'cargo_invalido', 'ninguém ganha o cargo de dono');
+select pg_temp.ok(public.admin_membro(current_setting('t.c1'), current_setting('t.mod')::int) ->> 'erro' = 'dono', 'o cargo de dono não muda pelo painel');
 select set_config('t.ins', (public.admin_insignia_salvar(null, 'Campeão', '🏆', '#AA0000', 'Venceu um torneio') ->> 'id'), false);
 select pg_temp.ok(current_setting('t.ins') <> '', 'dono cria insígnia');
 select pg_temp.ok(public.admin_insignia_salvar(null, 'X', '🏆', 'vermelho') ->> 'erro' = 'dados', 'insígnia com dados ruins');

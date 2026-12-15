@@ -43,7 +43,7 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 Em **https://miusei.github.io/Letrada/painel.html** (não tem link no jogo). O menu à esquerda tem cinco grupos; cada pessoa da equipe só vê o que o cargo permite:
 
 - **Geral:** *Visão geral* (o que precisa de atenção — denúncias, mensagens, limpeza que não rodou, lista de palavras perto do fim, cópia antiga — e os números de hoje) e *Números* (aberturas, novos, quem voltou, Palavras do dia terminadas e acertadas, contas).
-- **Comunidade:** *Moderação* (denúncias, termos proibidos, bloqueados), *Jogadores* (buscar por código, penalidades, insígnias), *Mensagens* (sugestões e erros) e *Avisos* (para todos).
+- **Comunidade:** *Moderação* (denúncias, termos proibidos, bloqueados), *Jogadores* (buscar por código, penalidades, insígnias e, para o dono, o cargo na equipe), *Mensagens* (sugestões e erros) e *Avisos* (para todos).
 - **Jogo:** *Torneios*, *Aparências* e *Insígnias*.
 - **Equipe:** *Membros e cargos* e *Histórico* (tudo o que a equipe fez, com filtro por ação).
 - **Sistema** (só o dono): tamanho do banco perto do limite de 500 MB do plano grátis, linhas por tabela, quando rodaram a limpeza e a última cópia, botão para rodar a limpeza agora e ver a Palavra do dia de ontem, hoje ou amanhã (fica no histórico).

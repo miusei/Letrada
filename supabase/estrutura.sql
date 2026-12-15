@@ -1556,6 +1556,12 @@ declare
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if v_jogador is null then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  -- o cargo de dono não sai nem entra por aqui (evita o dono se rebaixar sem querer)
+  if exists (select 1 from privado.jogadores j left join privado.cargos c on c.id = j.cargo
+              where j.id = v_jogador and (c.dono or exists (select 1 from privado.admins a where a.usuario = j.usuario)))
+  then
+    return jsonb_build_object('erro', 'dono');
+  end if;
   if admin_membro.cargo is not null then
     select c.nome into v_novo from privado.cargos c where c.id = admin_membro.cargo and not c.dono;
     if v_novo is null then return jsonb_build_object('erro', 'cargo_invalido'); end if;
