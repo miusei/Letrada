@@ -352,6 +352,26 @@ create table if not exists privado.chave_partidas (
   primary key (chave, rodada, jogador)
 );
 
+-- AVISOS PARA TODOS: escritos no painel (aba Moderação), aparecem no jogo para
+-- qualquer pessoa, com ou sem conta, entre o início e o fim.
+create table if not exists privado.anuncios (
+  id int generated always as identity primary key,
+  titulo text not null check (char_length(titulo) between 3 and 60),
+  texto text not null check (char_length(texto) between 3 and 400),
+  formato text not null default 'janela' check (formato in ('janela', 'faixa')),
+  botao text check (botao is null or char_length(botao) between 2 and 24),
+  acao text check (acao is null or acao in ('torneios', 'classico', 'link')),
+  link text check (link is null or (char_length(link) <= 300 and link ~ '^https://[^[:space:]<>"'']+$')),
+  inicio timestamptz not null default now(),
+  fim timestamptz not null,
+  autor int references privado.jogadores (id) on delete set null,
+  criado timestamptz not null default now(),
+  check (fim > inicio),
+  check ((botao is null) = (acao is null)),
+  check ((acao = 'link') = (link is not null))
+);
+create index if not exists anuncios_fim on privado.anuncios (fim);
+
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
 alter table privado.palavras_do_dia enable row level security;
@@ -375,6 +395,7 @@ alter table privado.torneios enable row level security;
 alter table privado.torneio_palavras enable row level security;
 alter table privado.torneio_partidas enable row level security;
 alter table privado.chaves enable row level security;
+alter table privado.anuncios enable row level security;
 alter table privado.chave_jogadores enable row level security;
 alter table privado.chave_palavras enable row level security;
 alter table privado.chave_partidas enable row level security;
@@ -1428,7 +1449,7 @@ create or replace function public.meu_acesso() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'dono', privado.sou_admin(),
-    'permissoes', (select coalesce(jsonb_agg(p), '[]') from unnest(array['apelidos', 'insignias', 'mensagens', 'numeros']) p
+    'permissoes', (select coalesce(jsonb_agg(p), '[]') from unnest(array['apelidos', 'insignias', 'mensagens', 'numeros', 'anuncios']) p
                     where privado.pode(p)))
 $$;
 
@@ -1459,7 +1480,7 @@ create or replace function public.admin_cargo(acao text, id int default null, no
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_perm text[] := array(select distinct p from unnest(coalesce(admin_cargo.permissoes, '{}')) p
-                          where p in ('apelidos', 'insignias', 'mensagens', 'numeros'));
+                          where p in ('apelidos', 'insignias', 'mensagens', 'numeros', 'anuncios'));
   v_nome text := btrim(coalesce(admin_cargo.nome, ''));
   v_id int;
 begin
@@ -2081,6 +2102,78 @@ begin
 end $$;
 
 /* ---------------------------------------------------------------------
+   AVISOS PARA TODOS (painel → jogo)
+   --------------------------------------------------------------------- */
+
+-- Os avisos no ar agora (no máximo 10, os mais novos primeiro), para as janelas, a faixa e o quadro. Funciona sem conta.
+create or replace function public.anuncios() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(x order by x.inicio desc), '[]') from (
+    select a.id, a.titulo, a.texto, a.formato, a.botao, a.acao, a.link, a.inicio, a.fim
+      from privado.anuncios a where now() between a.inicio and a.fim
+     order by a.inicio desc limit 10) x
+$$;
+
+-- Lista para o painel: no ar, agendados e os que acabaram há até 30 dias.
+create or replace function public.admin_anuncios() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.pode('anuncios') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return (select coalesce(jsonb_agg(x order by x.inicio desc), '[]') from (
+    select a.id, a.titulo, a.texto, a.formato, a.botao, a.acao, a.link, a.inicio, a.fim, a.criado,
+           case when now() < a.inicio then 'agendado' when now() <= a.fim then 'no_ar' else 'encerrado' end as situacao,
+           (select coalesce(j.nome, 'Jogador ' || j.id) from privado.jogadores j where j.id = a.autor) as autor
+      from privado.anuncios a where a.fim > now() - interval '30 days') x);
+end $$;
+
+-- Publicar um aviso. O botão é opcional: abre os torneios, o Clássico ou um link https.
+create or replace function public.admin_anuncio_salvar(titulo text, texto text, formato text, inicio timestamptz, fim timestamptz,
+                                                       botao text default null, acao text default null, link text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_titulo text := btrim(coalesce(titulo, ''));
+  v_texto text := btrim(coalesce(texto, ''));
+  v_botao text := nullif(btrim(coalesce(botao, '')), '');
+  v_acao text := nullif(btrim(coalesce(acao, '')), '');
+  v_link text := nullif(btrim(coalesce(link, '')), '');
+  v_inicio timestamptz := coalesce(admin_anuncio_salvar.inicio, now());
+  v_id int;
+begin
+  if not privado.pode('anuncios') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if v_acao is null then v_botao := null; v_link := null; end if;
+  if v_acao is distinct from 'link' then v_link := null; end if;
+  if char_length(v_titulo) not between 3 and 60 or char_length(v_texto) not between 3 and 400
+     or formato not in ('janela', 'faixa') or fim is null or fim <= v_inicio
+     or (v_acao is not null and (v_acao not in ('torneios', 'classico', 'link') or char_length(coalesce(v_botao, '')) not between 2 and 24))
+     or (v_acao = 'link' and (v_link is null or char_length(v_link) > 300 or v_link !~ '^https://[^[:space:]<>"'']+$')) then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  if fim <= now() then return jsonb_build_object('erro', 'ja_acabou'); end if;
+  if fim > v_inicio + interval '60 days' then return jsonb_build_object('erro', 'longo_demais'); end if;
+  insert into privado.anuncios (titulo, texto, formato, botao, acao, link, inicio, fim, autor)
+  values (v_titulo, v_texto, formato, v_botao, v_acao, v_link, v_inicio, fim, privado.autor())
+  returning id into v_id;
+  perform privado.registrar(null, 'anuncio', v_titulo, null);
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- Tirar do ar agora (o que ainda não começou é apagado).
+create or replace function public.admin_anuncio_encerrar(id int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  a privado.anuncios;
+begin
+  if not privado.pode('anuncios') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select * into a from privado.anuncios x where x.id = admin_anuncio_encerrar.id;
+  if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  if a.inicio > now() then delete from privado.anuncios x where x.id = a.id;
+  elsif a.fim > now() then update privado.anuncios x set fim = now() where x.id = a.id;
+  end if;
+  perform privado.registrar(null, 'anuncio_encerrado', a.titulo, null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* ---------------------------------------------------------------------
    SUGESTÕES E ERROS
    --------------------------------------------------------------------- */
 
@@ -2222,6 +2315,7 @@ begin
   -- prêmios dos torneios que acabaram; torneios com mais de 1 ano somem (com as partidas)
   perform privado.premiar_torneios();
   delete from privado.torneios where fim < now() - interval '1 year';
+  delete from privado.anuncios where fim < now() - interval '90 days';
   -- chaveamentos: os que não lotaram em 7 dias e os que começaram há mais de 60 dias
   delete from privado.chaves where (comecou is null and criado < now() - interval '7 days') or comecou < now() - interval '60 days';
   -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
@@ -2256,6 +2350,7 @@ do $$ begin
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
     public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
+    public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text), public.admin_anuncio_encerrar(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
     public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),
@@ -2269,7 +2364,7 @@ do $$ begin
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
     public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int),
-    public.torneios(), public.ranking_torneio(int) to anon, authenticated';
+    public.torneios(), public.ranking_torneio(int), public.anuncios() to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
@@ -2277,6 +2372,7 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
     public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
     public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text), public.admin_anuncio_encerrar(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
     public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),

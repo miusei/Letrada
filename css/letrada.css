@@ -3882,13 +3882,13 @@ textarea {
 .tprog b {
   color: var(--ink);
 }
-.tbar {
+.tprog-bar {
   height: 6px;
   border-radius: 999px;
   background: var(--key);
   overflow: hidden;
 }
-.tbar i {
+.tprog-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -4337,7 +4337,101 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
-  .tbar i {
+  .tprog-bar i {
     transition: none;
   }
+}
+
+/* =====================================================================
+   AVISOS PARA TODOS (faixa no topo e janela)
+   ===================================================================== */
+.ann {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  margin: 8px 0 0;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg));
+  animation: ann-in 0.3s ease-out;
+}
+.ann[hidden] {
+  display: none;
+}
+.ann-tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ann-tx span {
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.ann .btn {
+  flex: none;
+}
+a.btn {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+.ann-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--mute);
+}
+.ann-x svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.ann-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ann-ic {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+}
+.ann-ic svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.ann-body {
+  white-space: pre-line;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@keyframes ann-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.ann-card .ann-body {
+  margin: 6px 0 0;
+}
+.ann-card .btn {
+  margin-top: 10px;
 }

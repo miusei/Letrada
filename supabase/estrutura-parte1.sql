@@ -356,6 +356,26 @@ create table if not exists privado.chave_partidas (
   primary key (chave, rodada, jogador)
 );
 
+-- AVISOS PARA TODOS: escritos no painel (aba Moderação), aparecem no jogo para
+-- qualquer pessoa, com ou sem conta, entre o início e o fim.
+create table if not exists privado.anuncios (
+  id int generated always as identity primary key,
+  titulo text not null check (char_length(titulo) between 3 and 60),
+  texto text not null check (char_length(texto) between 3 and 400),
+  formato text not null default 'janela' check (formato in ('janela', 'faixa')),
+  botao text check (botao is null or char_length(botao) between 2 and 24),
+  acao text check (acao is null or acao in ('torneios', 'classico', 'link')),
+  link text check (link is null or (char_length(link) <= 300 and link ~ '^https://[^[:space:]<>"'']+$')),
+  inicio timestamptz not null default now(),
+  fim timestamptz not null,
+  autor int references privado.jogadores (id) on delete set null,
+  criado timestamptz not null default now(),
+  check (fim > inicio),
+  check ((botao is null) = (acao is null)),
+  check ((acao = 'link') = (link is not null))
+);
+create index if not exists anuncios_fim on privado.anuncios (fim);
+
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
 alter table privado.palavras_do_dia enable row level security;
@@ -379,6 +399,7 @@ alter table privado.torneios enable row level security;
 alter table privado.torneio_palavras enable row level security;
 alter table privado.torneio_partidas enable row level security;
 alter table privado.chaves enable row level security;
+alter table privado.anuncios enable row level security;
 alter table privado.chave_jogadores enable row level security;
 alter table privado.chave_palavras enable row level security;
 alter table privado.chave_partidas enable row level security;

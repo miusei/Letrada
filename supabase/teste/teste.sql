@@ -487,6 +487,36 @@ select pg_temp.ok(public.sair_chave(current_setting('t.ch2')) ->> 'ok' = 'true',
 select pg_temp.ok(public.ver_chave(current_setting('t.ch2')) ->> 'erro' = 'nao_existe', 'chave apagada');
 reset role;
 
+-- ===== avisos para todos =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_anuncio_salvar('Oi', 'Texto do aviso', 'janela', now(), now() + interval '1 day') ->> 'erro' = 'dados', 'aviso: título curto recusado');
+select pg_temp.ok(public.admin_anuncio_salvar('Torneio de Natal', 'Venha jogar', 'janela', now(), now() + interval '1 day', 'Abrir', 'link', 'javascript:alert(1)') ->> 'erro' = 'dados', 'aviso: só link https');
+select pg_temp.ok(public.admin_anuncio_salvar('Torneio de Natal', 'Venha jogar', 'janela', now(), now() + interval '1 day', 'Abrir', 'link', 'https://x.com/"><script>') ->> 'erro' = 'dados', 'aviso: link com aspas recusado');
+select pg_temp.ok(public.admin_anuncio_salvar('Torneio de Natal', 'Venha jogar', 'janela', now(), now() + interval '90 days') ->> 'erro' = 'longo_demais', 'aviso: no máximo 60 dias');
+select pg_temp.ok(public.admin_anuncio_salvar('Torneio de Natal', 'Venha jogar', 'popup', now(), now() + interval '1 day') ->> 'erro' = 'dados', 'aviso: formato inválido');
+select set_config('t.an1', public.admin_anuncio_salvar('Torneio de Natal', 'Venha jogar', 'janela', now() - interval '1 minute', now() + interval '1 day', 'Ver torneios', 'torneios') ->> 'id', false);
+select set_config('t.an2', public.admin_anuncio_salvar('Manutenção', 'O ranking volta logo', 'faixa', now() + interval '1 day', now() + interval '2 days') ->> 'id', false);
+select pg_temp.ok(current_setting('t.an1') <> '' and current_setting('t.an2') <> '', 'dono publica avisos');
+select pg_temp.ok(jsonb_array_length(public.admin_anuncios()) >= 2, 'painel lista os avisos');
+reset role;
+select pg_temp.ok((select count(*) from privado.registro_equipe where acao = 'anuncio') >= 2, 'aviso fica no histórico da equipe');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.admin_anuncio_salvar('Aviso falso', 'Texto', 'janela', now(), now() + interval '1 day') ->> 'erro' = 'sem_permissao', 'sem permissão não publica');
+select pg_temp.ok(public.admin_anuncios() ->> 'erro' = 'sem_permissao', 'sem permissão não lista');
+reset role;
+set role anon;
+select pg_temp.ok(jsonb_array_length(public.anuncios()) = 1 and public.anuncios() -> 0 ->> 'titulo' = 'Torneio de Natal', 'sem conta vê só o aviso no ar');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.an1')::int) ->> 'ok' = 'true', 'tirar do ar');
+select pg_temp.ok(jsonb_array_length(public.anuncios()) = 0, 'aviso encerrado some do jogo');
+select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.an2')::int) ->> 'ok' = 'true', 'cancelar o agendado');
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.admin_anuncios()) x where (x ->> 'id')::int = current_setting('t.an2')::int), 'agendado cancelado é apagado');
+reset role;
+
 -- ===== apagar conta =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
@@ -517,7 +547,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
                                    'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao',
-                                   'torneios', 'ranking_torneio')
+                                   'torneios', 'ranking_torneio', 'anuncios')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
 -- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated

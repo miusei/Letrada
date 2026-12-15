@@ -270,7 +270,9 @@ code {
   border-color: #c0392b;
   color: #fff;
 }
-input[type="text"] {
+input[type="text"],
+input[type="url"],
+#avisos textarea {
   min-height: 36px;
   border-radius: 9px;
   border: 1px solid var(--line);
@@ -383,4 +385,22 @@ select {
     system-ui,
     sans-serif;
   resize: vertical;
+}
+
+/* avisos para todos */
+#avisos textarea {
+  flex: 1 1 100%;
+  min-height: 70px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+#avisos {
+  margin-bottom: 18px;
+}
+.tag.ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.tag.off {
+  color: var(--mute);
 }

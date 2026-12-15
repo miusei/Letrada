@@ -27,6 +27,9 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 
 ## CSS
 
+- Antes de criar uma classe, procure se o nome já existe (`grep -n "\.nome" css/*.css`). Componentes novos
+  usam um prefixo próprio (`.t...` nos torneios, `.ann...` nos avisos) para não pegar estilo de outro lugar.
+
 - Cores sempre pelas variáveis de `:root` (`var(--ok)`, `var(--mute)`...), para funcionar nos temas
   claro, escuro e nos visuais.
 - No HTML montado pelo JavaScript, `style="..."` só para valores calculados (largura de barra,

@@ -65,7 +65,7 @@ function startNewFromHeader() {
 let pendingRestart = null;
 $('#bNew').addEventListener('click', startNewFromHeader);
 $('#bHelp').addEventListener('click', showHelp);
-$('#bNews').addEventListener('click', showNews);
+$('#bNews').addEventListener('click', () => showNews());
 $('#bStats').addEventListener('click', showStats);
 $('#bSet').addEventListener('click', showSettings);
 $('#bSupport').addEventListener('click', showDonation);
@@ -209,6 +209,12 @@ checkForUpdate();
 setInterval(checkForUpdate, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
+$('#ann').addEventListener('click', e => {
+  if (e.target.closest('[data-ann-close]')) return closeAnnouncementBar();
+  const go = e.target.closest('[data-ann-go]');
+  if (go) { closeAnnouncementBar(); runAnnouncementAction(go.dataset.annGo); }
+  if (e.target.closest('a.ann-go')) closeAnnouncementBar();
+});
 $('#lens').addEventListener('click', e => {
   if (e.target.closest('[data-go-classic]')) setMode('classic');
   if (e.target.closest('[data-tour-list]')) showTournaments();

@@ -14,6 +14,7 @@
    ===================================================================== */
 
 const ICONS = {
+  megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8a5 5 0 0 1 0 8M7 15l1 5h3l-1-5"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
   themes: '<path d="M3 4v7.2a1 1 0 0 0 .3.7l9.4 9.4a1 1 0 0 0 1.4 0l6.6-6.6a1 1 0 0 0 0-1.4L11.3 3.9a1 1 0 0 0-.7-.3H3.4A.4.4 0 0 0 3 4z"/><circle cx="7.5" cy="8" r="1.5"/>',
   coop: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.8-3.6 3.2-5.5 6-5.5s5.2 1.9 6 5.5M15 14.6c2.6-.3 4.9 1.3 5.6 4.4"/>',
@@ -1301,7 +1302,7 @@ const factsHtml = facts => `<dl class="tfacts">${facts.filter(Boolean).map(([lab
 
 /** Barra de progresso com legenda. */
 const progressHtml = (done, total, caption) => `<div class="tprog">
-    <div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${Math.round(100 * done / Math.max(total, 1))}%"></i></div>
+    <div class="tprog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${Math.round(100 * done / Math.max(total, 1))}%"></i></div>
     <span>${caption}</span></div>`;
 
 /** Tela "Torneios", com as três abas. */
@@ -1685,6 +1686,87 @@ function showLocalWordEnd(t) {
     ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
     <div class="btns end-btns"><button class="btn pri" data-local-handoff>${state.done ? 'Ver o resultado' : 'Continuar'}</button></div>`);
   $('#md').onclick = event => { if (event.target.closest('[data-local-handoff]')) showLocalHandoff(state); };
+}
+
+/* =====================================================================
+   AVISOS PARA TODOS (escritos no painel)
+   "janela": aparece uma vez por aparelho; "faixa": fica no topo até a pessoa fechar.
+   ===================================================================== */
+
+const SEEN_ANNOUNCEMENTS_KEEP = 50;
+let announcementBar = null;
+let activeAnnouncements = [];        // os que estão no ar agora (para o quadro de avisos)
+
+/** Avisos já vistos neste aparelho (só os ids mais recentes). */
+const seenAnnouncements = () => store.get('anunciosVistos', []);
+function markAnnouncementSeen(id) {
+  store.set('anunciosVistos', [id, ...seenAnnouncements().filter(x => x !== id)].slice(0, SEEN_ANNOUNCEMENTS_KEEP));
+}
+
+/** Botão do aviso (abrir torneios, ir para o Clássico ou um link https). */
+function announcementButtonHtml(a) {
+  if (!a.botao || !a.acao) return '';
+  if (a.acao === 'link') {
+    if (!/^https:\/\/[^\s<>"']+$/.test(a.link || '')) return '';
+    return `<a class="btn pri ann-go" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.botao)}</a>`;
+  }
+  return `<button class="btn pri ann-go" data-ann-go="${a.acao === 'torneios' ? 'torneios' : 'classico'}">${escapeHtml(a.botao)}</button>`;
+}
+
+/** O que o botão do aviso faz (o link abre sozinho, é um <a>). */
+function runAnnouncementAction(action) {
+  closeModal();
+  if (action === 'torneios') showTournaments('oficiais');
+  if (action === 'classico') setMode('classic');
+}
+
+/** Mostra os avisos que a pessoa ainda não viu. */
+function showAnnouncements(list) {
+  activeAnnouncements = list;
+  renderNewsButton();
+  const seen = seenAnnouncements();
+  const fresh = list.filter(a => !seen.includes(a.id));
+  const bar = fresh.find(a => a.formato === 'faixa');
+  const windows = fresh.filter(a => a.formato === 'janela');
+  if (bar) showAnnouncementBar(bar);
+  if (windows.length) showAnnouncementWhenFree(windows[0]);
+}
+
+/** Faixa no topo, com o título, o texto e um X para fechar. */
+function showAnnouncementBar(a) {
+  const el = $('#ann');
+  announcementBar = a;
+  el.innerHTML = `<div class="ann-tx"><b>${escapeHtml(a.titulo)}</b><span>${escapeHtml(a.texto)}</span></div>
+    ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
+    <button class="ann-x" data-ann-close aria-label="Fechar aviso">${svgIcon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
+  el.hidden = false;
+  fitBoard();
+}
+
+/** Fecha a faixa (e não mostra mais este aviso). */
+function closeAnnouncementBar() {
+  if (announcementBar) markAnnouncementSeen(announcementBar.id);
+  announcementBar = null;
+  $('#ann').hidden = true;
+  fitBoard();
+}
+
+/** Janela de aviso, quando nenhuma outra janela estiver aberta. */
+function showAnnouncementWhenFree(a, tries = 0) {
+  if (isModalOpen()) {
+    if (tries < 80) setTimeout(() => showAnnouncementWhenFree(a, tries + 1), 1500);
+    return;
+  }
+  markAnnouncementSeen(a.id);
+  openModal(`<div class="ann-head"><span class="ann-ic" aria-hidden="true">${svgIcon(ICONS.megaphone)}</span><span class="sub">Aviso</span></div>
+    <h2>${escapeHtml(a.titulo)}</h2>
+    <p class="ann-body">${escapeHtml(a.texto)}</p>
+    <div class="btns">${a.botao ? '<button class="btn" data-close>Agora não</button>' : ''}${announcementButtonHtml(a) || '<button class="btn pri" data-close>Entendi</button>'}</div>`);
+  $('#md').onclick = event => {
+    const go = event.target.closest('[data-ann-go]');
+    if (go) runAnnouncementAction(go.dataset.annGo);
+    if (event.target.closest('a.ann-go')) closeModal();
+  };
 }
 
 /** Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia. */
@@ -2155,8 +2237,19 @@ const hasUnseenNews = () => !!latestNews() && store.get('newsSeen', '') < latest
 
 /** Mostra ou esconde o pontinho do botão de novidades. */
 function renderNewsButton() {
-  $('#bNews').hidden = !latestNews();
-  $('#bNews .dot').hidden = !hasUnseenNews();
+  $('#bNews').hidden = !latestNews() && !activeAnnouncements.length;
+  const unseenNotice = activeAnnouncements.some(a => !seenAnnouncements().includes(a.id));
+  $('#bNews .dot').hidden = !hasUnseenNews() && !unseenNotice;
+}
+
+/** Quadro de avisos: todos os avisos no ar, para reler depois de fechar. */
+function noticeBoardHtml() {
+  if (!activeAnnouncements.length) return '<p class="note dist-empty">Nenhum aviso no momento.</p>';
+  return activeAnnouncements.map(a => `<section class="news ann-card">
+      <div class="nh"><b>${escapeHtml(a.titulo)}</b>${seenAnnouncements().includes(a.id) ? '' : '<span class="tag">novo</span>'}<small>até ${tourDate(a.fim)}</small></div>
+      <p class="ann-body">${escapeHtml(a.texto)}</p>
+      ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
+    </section>`).join('');
 }
 
 /** Data 'AAAA-MM-DD' por extenso curto: '9 de dezembro'. */
@@ -2167,15 +2260,27 @@ function newsDate(iso) {
 }
 
 /** Janela de novidades. */
-function showNews() {
+function showNews(tab) {
   const seenBefore = store.get('newsSeen', '');
+  const hasBoard = activeAnnouncements.length > 0;
+  const current = hasBoard && tab !== 'novidades' ? 'avisos' : 'novidades';
   const entry = (n, i) => `<section class="news${i === 0 ? ' top' : ''}">
     <div class="nh"><b>${escapeHtml(n.titulo)}</b>${n.data > seenBefore && seenBefore ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
     <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
   const version = appVersion ? `<p class="sub ver-line">Você está na versão ${escapeHtml(appVersion.versao)}</p>` : '';
-  openModal(`<h2>Novidades</h2>${version}${NOVIDADES.map(entry).join('')}
+  const tabs = hasBoard ? `<div class="stabs" role="tablist">${[['avisos', `Avisos (${activeAnnouncements.length})`], ['novidades', 'Novidades']].map(([id, label]) =>
+    `<button role="tab" data-news-tab="${id}" aria-selected="${current === id}">${label}</button>`).join('')}</div>` : '';
+  const body = current === 'avisos' ? noticeBoardHtml() : `${version}${NOVIDADES.map(entry).join('')}`;
+  openModal(`<h2>${hasBoard ? 'Avisos e novidades' : 'Novidades'}</h2>${tabs}<div class="stab-body">${body}</div>
     <div class="btns"><button class="btn pri" data-keep>Bora jogar</button></div>`);
-  store.set('newsSeen', latestNews().data);
+  $('#md').onclick = event => {
+    const t = event.target.closest('[data-news-tab]');
+    if (t) return showNews(t.dataset.newsTab);
+    const go = event.target.closest('[data-ann-go]');
+    if (go) runAnnouncementAction(go.dataset.annGo);
+  };
+  if (current === 'avisos') activeAnnouncements.forEach(a => markAnnouncementSeen(a.id));
+  else if (latestNews()) store.set('newsSeen', latestNews().data);
   store.set('newsDay', brasiliaDate());
   renderNewsButton();
 }
@@ -2185,7 +2290,7 @@ function maybeShowNews(firstVisit) {
   if (firstVisit && latestNews()) store.set('newsSeen', latestNews().data);  // primeira visita: só o "Como jogar"
   renderNewsButton();
   if (!latestNews() || isModalOpen()) return;
-  if (hasUnseenNews() && store.get('newsDay', '') !== brasiliaDate()) showNews();
+  if (hasUnseenNews() && store.get('newsDay', '') !== brasiliaDate()) showNews('novidades');
 }
 
 /* =====================================================================

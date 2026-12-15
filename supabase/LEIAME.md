@@ -50,6 +50,15 @@ Para liberar o painel para a sua conta (uma vez, depois de entrar com Google no 
 insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gmail.com';
 ```
 
+## Avisos para todos
+
+Na aba **Moderação** do painel, a seção **Avisos para todos** publica um recado no jogo sem precisar de versão nova: título, texto, começo e fim (horário de Brasília, até 60 dias) e, se quiser, um botão que abre os torneios, o Clássico ou um link `https://`.
+
+- **Janela:** abre uma vez em cada aparelho.
+- **Faixa:** fica no topo do jogo até a pessoa fechar.
+
+Aparece para todo mundo, com ou sem conta. "Tirar do ar" encerra na hora (o que ainda não começou é cancelado). Quem pode publicar: o dono e os cargos com a permissão **Avisos para todos** (aba Equipe). Cada aviso fica no histórico da equipe.
+
 ## Torneios
 
 - **Oficiais:** só o dono cria, pela aba **Torneios** do painel (nome, período em horário de Brasília, de 1 a 10 palavras e, se quiser, uma insígnia de prêmio). As palavras são sorteadas na hora, longe das próximas 90 Palavras do dia. Acertar na 1ª tentativa vale 6 pontos, na 6ª vale 1; empate: menos tempo. Quando acaba, o campeão recebe a insígnia e um aviso no jogo.

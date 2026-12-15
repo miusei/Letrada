@@ -102,10 +102,18 @@ function registerVisit() {
   rpc('registrar_visita', { visitante: visitorId() }).then(() => store.set('visitDay', day), () => {});
 }
 
+/** Avisos para todos que estão no ar (escritos no painel). Sem internet, simplesmente não aparecem. */
+async function loadAnnouncements() {
+  let list;
+  try { list = await rpc('anuncios'); } catch (e) { return; }
+  if (Array.isArray(list)) showAnnouncements(list);
+}
+
 /** Ao abrir o jogo: retoma a sessão salva ou termina o login que voltou do Google. */
 function initServer() {
   if (!serverEnabled()) return;
   setTimeout(registerVisit, 3000);
+  setTimeout(loadAnnouncements, 2000);
   // quem já mandou sugestão sem conta: procura resposta (com conta, procura ao entrar)
   if (Date.now() - store.get('fbSent', 0) < 400 * 864e5) setTimeout(() => { if (!account) checkReplies(); }, 4000);
   if (hasSavedSession() || returningFromLogin()) {

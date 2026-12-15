@@ -172,7 +172,7 @@
       save(); return { ok: true, termo, outros_trocados: remover ? 0 : 2 };
     },
     meu_acesso() {
-      return { dono: isOwner(), permissoes: ['apelidos', 'insignias', 'mensagens', 'numeros'].filter(pode) };
+      return { dono: isOwner(), permissoes: ['apelidos', 'insignias', 'mensagens', 'numeros', 'anuncios'].filter(pode) };
     },
     admin_equipe() {
       if (!isOwner()) return { erro: 'sem_permissao' };
@@ -380,6 +380,32 @@
       if (fim) { p.fim = true; p.ganhou = ganhou; }
       save();
       return { cores, fim, ganhou, rodada: turn.rodada, ...(fim ? { palavra: ans.w } : {}) };
+    },
+    // ----- avisos para todos
+    anuncios() {
+      const now = Date.now();
+      return (st.anuncios || []).filter(a => new Date(a.inicio) <= now && now <= new Date(a.fim)).slice(0, 10);
+    },
+    admin_anuncios() {
+      if (!pode('anuncios')) return { erro: 'sem_permissao' };
+      const now = Date.now();
+      return (st.anuncios || []).map(a => ({ ...a, autor: 'Dono',
+        situacao: now < new Date(a.inicio) ? 'agendado' : now <= new Date(a.fim) ? 'no_ar' : 'encerrado' }));
+    },
+    admin_anuncio_salvar({ titulo, texto, formato, inicio, fim, botao, acao, link }) {
+      if (!pode('anuncios')) return { erro: 'sem_permissao' };
+      if (!titulo || titulo.length < 3 || !texto || texto.length < 3 || !(new Date(fim) > new Date(inicio))) return { erro: 'dados' };
+      if (acao === 'link' && !/^https:\/\/[^\s<>"']+$/.test(link || '')) return { erro: 'dados' };
+      st.anuncios = st.anuncios || [];
+      const id = st.anuncios.length + 1;
+      st.anuncios.unshift({ id, titulo, texto, formato, inicio, fim, botao: acao ? botao : null, acao: acao || null, link: acao === 'link' ? link : null });
+      save(); return { ok: true, id };
+    },
+    admin_anuncio_encerrar({ id }) {
+      if (!pode('anuncios')) return { erro: 'sem_permissao' };
+      const a = (st.anuncios || []).find(x => x.id === id);
+      if (!a) return { erro: 'nao_existe' };
+      a.fim = new Date(Date.now() - 1000).toISOString(); save(); return { ok: true };   // o relógio dos testes fica parado
     },
     copia_de_seguranca() {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };

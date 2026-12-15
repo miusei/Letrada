@@ -641,3 +641,63 @@ def teste_seguranca_paginas_tem_politica_e_painel_nao_abre_em_moldura(t):
     t.confere("Entrar" not in conteudo and "Números" not in conteudo, f"painel não roda numa moldura: {conteudo[:80]!r}")
     t.confere(any("painel dentro de outra página" in e for e in t.erros), "o painel se recusou a rodar")
     t.erros = [e for e in t.erros if "painel dentro de outra página" not in e]   # esse erro é o esperado
+
+
+def teste_avisos_para_todos(t):
+    """O dono escreve na aba Moderação; a janela aparece uma vez e a faixa fica até fechar, mesmo sem conta."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    pg.evaluate("closeModal()")
+    painel = _abrir_painel(t, ctx, "moderacao")
+    t.confere("AVISOS PARA TODOS" in painel.inner_text("#conteudo").upper(), "seção de avisos na Moderação")
+    painel.fill("[data-av-titulo]", "Torneio de Natal!")
+    painel.fill("[data-av-texto]", "De 20 a 25 de dezembro.\nO campeão ganha insígnia.")
+    painel.select_option("[data-av-acao]", "torneios")
+    painel.fill("[data-av-botao]", "Ver torneios")
+    painel.click("[data-publicar-aviso]")
+    painel.wait_for_timeout(500)
+    t.confere("NO AR" in painel.inner_text("#conteudo").upper(), "aviso publicado aparece no ar")
+    painel.fill("[data-av-titulo]", "Ranking em manutenção")
+    painel.fill("[data-av-texto]", "Volta em uma hora.")
+    painel.check("[name=avFormato][value=faixa]")
+    painel.click("[data-publicar-aviso]")
+    painel.wait_for_timeout(500)
+
+    pg.reload()
+    pg.wait_for_timeout(3500)
+    texto = t.texto_modal(pg)
+    t.confere("Torneio de Natal!" in texto and "Ver torneios" in texto, f"janela do aviso: {texto[:120]!r}")
+    t.confere(pg.is_visible("#ann") and "Ranking em manutenção" in pg.inner_text("#ann"), "faixa no topo")
+    pg.click("#md [data-ann-go]")
+    pg.wait_for_timeout(500)
+    t.confere("Oficiais" in t.texto_modal(pg), "o botão do aviso abre os torneios")
+    pg.evaluate("closeModal()")
+    pg.click("#ann [data-ann-close]")
+    t.confere(not pg.is_visible("#ann"), "fechar a faixa")
+    pg.reload()
+    pg.wait_for_timeout(3500)
+    t.confere(not pg.is_visible("#ann") and "Torneio de Natal!" not in t.texto_modal(pg), "aviso visto não volta")
+    pg.click("#bNews")
+    texto = t.texto_modal(pg)
+    t.confere("Avisos (2)" in texto and "Torneio de Natal!" in texto and "Ranking em manutenção" in texto, f"quadro de avisos: {texto[:160]!r}")
+    pg.click("#md [data-news-tab=novidades]")
+    t.confere("Você está na versão" in t.texto_modal(pg), "aba de novidades continua lá")
+    pg.evaluate("closeModal()")
+
+    painel.click("[data-encerrar-aviso]")
+    painel.wait_for_timeout(500)
+    t.confere("ENCERRADO" in painel.inner_text("#conteudo").upper(), "tirar do ar pelo painel: " + painel.inner_text("#avisos")[-300:])
+
+
+def teste_seguranca_aviso_com_html_vira_texto(t):
+    """Título e texto do aviso aparecem como texto; link que não é https não vira botão."""
+    pg = t.pagina(t.contexto(data=DIA))
+    pg.evaluate("closeModal()")
+    pg.evaluate(f"""showAnnouncements([
+      {{ id: 91, titulo: {XSS!r}, texto: {XSS!r}, formato: 'janela', botao: 'Abrir', acao: 'link', link: 'javascript:window.__xss=1' }},
+      {{ id: 92, titulo: {XSS!r}, texto: {XSS!r}, formato: 'faixa', botao: null, acao: null, link: null }}])""")
+    pg.wait_for_timeout(500)
+    t.igual(pg.evaluate("document.querySelectorAll('#md img[src=x], #ann img[src=x]').length"), 0, "HTML do aviso não vira elemento")
+    t.igual(pg.evaluate("document.querySelectorAll('#md a, #ann a').length"), 0, "link que não é https não vira botão")
+    t.igual(pg.evaluate("window.__xss || 0"), 0, "nenhum script rodou")

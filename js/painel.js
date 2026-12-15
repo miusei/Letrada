@@ -48,7 +48,7 @@ const pode = p => !!acesso && (acesso.dono || acesso.permissoes.includes(p));
 /* Abas e quem vê cada uma. */
 const ABAS = {
   numeros: () => pode('numeros'),
-  moderacao: () => pode('apelidos') || pode('insignias'),
+  moderacao: () => pode('apelidos') || pode('insignias') || pode('anuncios'),
   jogadores: () => pode('apelidos') || pode('insignias'),
   mensagens: () => pode('mensagens'),
   torneios: () => acesso && acesso.dono,
@@ -155,7 +155,8 @@ const buscaHtml = `<h2>Buscar jogador pelo ID</h2>
 
 /** Aba "Moderação": denúncias, apelidos e termos bloqueados. */
 async function carregarModeracao() {
-  if (!pode('apelidos')) return mostrar(buscaHtml);          // só insígnias: a busca basta
+  const avisos = pode('anuncios') ? await avisosHtml() : '';
+  if (!pode('apelidos')) return mostrar(avisos + (pode('insignias') ? buscaHtml : ''));   // sem apelidos: só o que a pessoa pode
   const { data, error } = await sb.rpc('admin_moderacao');
   if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar a moderação${error ? ': ' + esc(error.message) : ''}.</div>`);
   const den = data.denuncias.map(d => `
@@ -179,6 +180,7 @@ async function carregarModeracao() {
   const bloq = data.bloqueados.map(b => `<span>nº ${b.jogador} · ${esc(b.nome || '')} <button data-desbloquear="${b.jogador}" title="Desbloquear">desbloquear</button></span>`).join('');
   const termos = data.termos.map(t => `<span>${esc(t.termo)}${t.inteira ? ' <small>(inteira)</small>' : ''} <button data-remover="${esc(t.termo)}" title="Tirar da lista">×</button></span>`).join('');
   mostrar(`
+    ${avisos}
     ${buscaHtml}
     <h2>Denúncias</h2>
     <p class="note">"Proibir" coloca o termo na lista: ninguém mais consegue usar, e quem já usa vira apelido fofo. Dá para encurtar o termo (por exemplo, só a parte ofensiva do apelido).</p>
@@ -256,6 +258,7 @@ function pedirMotivo(texto, obrigatorio) {
 async function moderar(evento) {
   const alvo = evento.target.closest('button');
   if (!alvo) return;
+  if (alvo.closest('#avisos')) return agirAvisos(alvo);
   if ('buscar' in alvo.dataset) return buscarJogador();
   const card = alvo.closest('[data-j]');
   const motivoDoCartao = () => ((card && card.querySelector('[data-motivo]')) || {}).value || '';
@@ -335,6 +338,68 @@ function agirJogadores(evento) {
   }
 }
 
+/* ---------- avisos para todos (aba Moderação, permissão "anuncios") ---------- */
+
+const ACOES_AVISO = [['', 'Sem botão'], ['torneios', 'Abrir os torneios'], ['classico', 'Ir para o Clássico'], ['link', 'Abrir um link']];
+const SITUACAO_AVISO = { no_ar: '<b class="tag ok">no ar</b>', agendado: '<b class="tag">agendado</b>', encerrado: '<span class="tag off">encerrado</span>' };
+const ERROS_AVISO = {
+  dados: 'Confira: título de 3 a 60 letras, texto de 3 a 400, fim depois do começo, e o botão com texto (e link começando com https://).',
+  ja_acabou: 'A data de término já passou.', longo_demais: 'Um aviso pode ficar no ar por no máximo 60 dias.', sem_permissao: 'Sem permissão para avisos.',
+};
+
+/** Formulário para escrever um aviso e a lista dos que estão no ar, agendados ou acabaram há pouco. */
+async function avisosHtml() {
+  const { data } = await sb.rpc('admin_anuncios');
+  const lista = Array.isArray(data) ? data : [];
+  const linhas = lista.map(a => `<tr><td><b>${esc(a.titulo)}</b><br><small>${esc(a.texto.slice(0, 90))}${a.texto.length > 90 ? '…' : ''}</small></td>
+      <td>${a.formato === 'faixa' ? 'Faixa' : 'Janela'}</td><td>${quando(a.inicio)} – ${quando(a.fim)}</td>
+      <td>${SITUACAO_AVISO[a.situacao] || ''}</td><td>${esc(a.autor || '—')}</td>
+      <td>${a.situacao === 'encerrado' ? '' : `<button class="btn sm danger" data-encerrar-aviso="${a.id}">${a.situacao === 'agendado' ? 'Cancelar' : 'Tirar do ar'}</button>`}</td></tr>`).join('');
+  return `<section id="avisos">
+    <h2>Avisos para todos</h2>
+    <p class="note">Aparece no jogo para todo mundo, com ou sem conta. <b>Janela</b>: abre uma vez em cada aparelho. <b>Faixa</b>: fica no topo do jogo até a pessoa fechar.</p>
+    <div class="den" id="novoAviso">
+      <div class="row"><input type="text" maxlength="60" placeholder="Título (ex.: Torneio de Natal!)" data-av-titulo aria-label="Título do aviso"></div>
+      <div class="row"><textarea maxlength="400" rows="3" placeholder="Texto do aviso" data-av-texto aria-label="Texto do aviso"></textarea></div>
+      <div class="row">
+        <label class="chk"><input type="radio" name="avFormato" value="janela" checked> Janela</label>
+        <label class="chk"><input type="radio" name="avFormato" value="faixa"> Faixa no topo</label>
+        <label class="chk">Começa <input type="datetime-local" data-av-ini value="${agoraLocal()}"></label>
+        <label class="chk">Termina <input type="datetime-local" data-av-fim value="${agoraLocal(72)}"></label>
+      </div>
+      <div class="row">
+        <label class="chk">Botão <select data-av-acao>${ACOES_AVISO.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select></label>
+        <input type="text" maxlength="24" placeholder="Texto do botão (ex.: Jogar agora)" data-av-botao aria-label="Texto do botão">
+        <input type="url" maxlength="300" placeholder="https://..." data-av-link aria-label="Link do botão">
+      </div>
+      <div class="row"><button class="btn sm" data-publicar-aviso>Publicar aviso</button>
+        <span class="note">Horários de Brasília. No máximo 60 dias no ar.</span></div>
+    </div>
+    ${linhas ? `<div class="scroll"><table class="log"><thead><tr><th>Aviso</th><th>Formato</th><th>Período</th><th>Situação</th><th>Por</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+      : '<p class="note">Nenhum aviso nos últimos 30 dias.</p>'}
+  </section>`;
+}
+
+/** Publicar, tirar do ar ou cancelar um aviso. */
+async function agirAvisos(alvo) {
+  let r;
+  if ('publicarAviso' in alvo.dataset) {
+    const box = $('#novoAviso'), val = sel => box.querySelector(sel).value.trim();
+    const acao = val('[data-av-acao]') || null;
+    if (!confirm('Publicar este aviso para todos os jogadores?')) return;
+    ({ data: r } = await sb.rpc('admin_anuncio_salvar', {
+      titulo: val('[data-av-titulo]'), texto: val('[data-av-texto]'), formato: box.querySelector('[name=avFormato]:checked').value,
+      inicio: paraIso(val('[data-av-ini]')), fim: paraIso(val('[data-av-fim]')),
+      botao: acao ? val('[data-av-botao]') : null, acao, link: acao === 'link' ? val('[data-av-link]') : null,
+    }));
+  } else if (alvo.dataset.encerrarAviso) {
+    if (!confirm('Tirar este aviso do ar agora?')) return;
+    ({ data: r } = await sb.rpc('admin_anuncio_encerrar', { id: +alvo.dataset.encerrarAviso }));
+  } else return;
+  if (!r || r.erro) return alert(ERROS_AVISO[r && r.erro] || 'Não deu certo. Tente de novo.');
+  carregarModeracao();
+}
+
 /* ---------- torneios oficiais (só o dono) ---------- */
 
 /** "2026-12-20T18:00" do campo de data para ISO com o fuso de Brasília. */
@@ -388,7 +453,7 @@ async function agirTorneios(evento) {
 
 /* ---------- equipe: cargos, membros e insígnias (só o dono) ---------- */
 
-const PERMISSOES = [['apelidos', 'Apelidos e denúncias'], ['insignias', 'Dar e tirar insígnias'], ['mensagens', 'Sugestões e erros'], ['numeros', 'Números de uso']];
+const PERMISSOES = [['apelidos', 'Apelidos e denúncias'], ['insignias', 'Dar e tirar insígnias'], ['mensagens', 'Sugestões e erros'], ['numeros', 'Números de uso'], ['anuncios', 'Avisos para todos']];
 
 /** Aba "Equipe": membros, cargos e insígnias. */
 async function carregarEquipe() {
