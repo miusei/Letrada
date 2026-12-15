@@ -677,3 +677,19 @@ textarea{width:100%;font:14px/1.4 Inter,sans-serif;border-radius:10px;border:1px
 :root[data-skin=equipe] .brand{color:light-dark(#1f3a6e,#c9d3e6)}
 :root[data-skin=equipe] header{border-bottom-color:light-dark(#b7c3d8,#34425f)}
 :root[data-skin=equipe] .tile.c,:root[data-skin=equipe] .tile.p,:root[data-skin=equipe] .tile.a{box-shadow:inset 0 0 0 1px rgba(220,228,240,.35)}
+/* aparência "Realeza": vinho e ouro, só do dono */
+:root[data-skin=realeza]{
+--bg:light-dark(#f7efe9,#160b0f);--ink:light-dark(#3a1420,#f4e6dc);--mute:light-dark(#7e5a63,#b9a09f);
+--line:light-dark(#e7d3cb,#3a2027);--surf:light-dark(#f0e2da,#211116);--key:light-dark(#ecd9cf,#2e1820);
+--ok:light-dark(#3d8b5a,#46a06a);--mid:light-dark(#d9a521,#d8ab33);--no:light-dark(#8a6f78,#4f3840);
+--face:light-dark(#fffaf6,#28141b);--shade:light-dark(rgba(58,20,32,.45),rgba(0,0,0,.6))}
+:root[data-skin=realeza] .brand{background:linear-gradient(100deg,#8a5a0b,#d9a521 45%,#8a5a0b);-webkit-background-clip:text;background-clip:text;color:transparent}
+:root[data-skin=realeza] header{border-bottom:1px solid light-dark(#d9b55a,#6b4a1a)}
+:root[data-skin=realeza] .tile.c,:root[data-skin=realeza] .tile.p,:root[data-skin=realeza] .tile.a{box-shadow:inset 0 0 0 1px rgba(255,214,120,.5)}
+:root[data-skin=realeza] .chip[aria-pressed=true],:root[data-skin=realeza] .chip.on{box-shadow:inset 0 0 0 1px #d9a521}
+/* o nome do dono brilha em dourado no ranking, nos amigos e no cartão */
+.selo.dono .selo-n{background:linear-gradient(100deg,var(--sc) 0%,#f3d27a 40%,var(--sc) 60%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:brilho 3.5s linear infinite}
+[data-dono][data-selo-row]{background:linear-gradient(90deg,color-mix(in srgb,#d9a521 16%,transparent),transparent 75%);box-shadow:inset 3px 0 0 #d9a521}
+@keyframes brilho{from{background-position:100% 0}to{background-position:-150% 0}}
+@media (prefers-reduced-motion:reduce){.selo.dono .selo-n{animation:none}}
+:root[data-motion] .selo.dono .selo-n{animation:none}

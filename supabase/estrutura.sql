@@ -196,7 +196,7 @@ alter table privado.insignias
   add column if not exists descricao text check (char_length(descricao) <= 120),   -- aparece no cartão do jogador
   add column if not exists visual text;   -- aparência exclusiva que ela libera
 alter table privado.insignias drop constraint if exists insignias_visual_check;
-alter table privado.insignias add constraint insignias_visual_check check (visual in ('dourado', 'aurora', 'equipe'));
+alter table privado.insignias add constraint insignias_visual_check check (visual in ('dourado', 'aurora', 'equipe', 'realeza'));
 -- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
 -- mensagens (sugestões e erros), numeros (aba Números). O dono pode tudo.
 create table if not exists privado.cargos (
@@ -260,6 +260,10 @@ insert into privado.cargos (nome, insignia, permissoes, dono)
 insert into privado.cargos (nome, insignia, permissoes)
   select 'Moderador', (select id from privado.insignias where nome = 'Moderador'), '{apelidos,insignias}'
    where not exists (select 1 from privado.cargos where nome = 'Moderador');
+-- aparência "Realeza" só do dono (só uma vez: depois o dono escolhe no painel)
+update privado.insignias i set visual = 'realeza'
+ where i.id = (select c.insignia from privado.cargos c where c.dono limit 1) and coalesce(i.visual, 'equipe') = 'equipe'
+   and not exists (select 1 from privado.insignias where visual = 'realeza');
 
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
@@ -804,7 +808,8 @@ language sql stable security definer set search_path = '' as $$
     select x.* from (select o.*, 0 as ordem from o where p_selos is null order by o.do_cargo desc, o.id limit 1) x
   ), l as (select e.*, row_number() over (order by e.ordem, e.do_cargo desc, e.id) as n from escolhidas e)
   select case when not exists (select 1 from l) then null else
-    (select jsonb_build_object('n', l.nome, 'i', l.icone, 'c', l.cor) from l where l.n = 1)
+    (select jsonb_build_object('n', l.nome, 'i', l.icone, 'c', l.cor,
+            'o', exists (select 1 from privado.cargos c where c.dono and c.insignia = l.id)) from l where l.n = 1)   -- o: é a do dono
     || jsonb_build_object('mais', (select coalesce(jsonb_agg(jsonb_build_object('n', l.nome, 'i', l.icone) order by l.n), '[]') from l where l.n between 2 and 3)) end
 $$;
 
@@ -1431,7 +1436,7 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(btrim(coalesce(nome, ''))) not between 2 and 24 or char_length(btrim(coalesce(icone, ''))) not between 1 and 8
      or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' or char_length(coalesce(v_desc, '')) > 120
-     or (v_visual is not null and v_visual not in ('dourado', 'aurora', 'equipe')) then
+     or (v_visual is not null and v_visual not in ('dourado', 'aurora', 'equipe', 'realeza')) then
     return jsonb_build_object('erro', 'dados');
   end if;
   if admin_insignia_salvar.id is null then

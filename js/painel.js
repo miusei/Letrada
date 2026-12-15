@@ -355,7 +355,7 @@ async function carregarEquipe() {
     <p class="note">Insígnias que não são de cargo podem ser dadas a qualquer jogador na aba Moderação (busca pelo ID).</p>`);
 }
 
-const VISUAIS = [['', 'sem aparência exclusiva'], ['dourado', 'libera a aparência Dourado'], ['aurora', 'libera a aparência Aurora'], ['equipe', 'libera a aparência Equipe']];
+const VISUAIS = [['', 'sem aparência exclusiva'], ['dourado', 'libera a aparência Dourado'], ['aurora', 'libera a aparência Aurora'], ['equipe', 'libera a aparência Equipe'], ['realeza', 'libera a aparência Realeza']];
 /** Formulário de uma insígnia (vazio = nova). */
 function insigniaHtml(i) {
   const v = i || { id: '', nome: '', icone: '', cor: '#2b6cb0', descricao: '', visual: '' };

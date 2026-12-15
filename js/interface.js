@@ -933,6 +933,7 @@ const SKINS = [
   { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true },
   { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true },
   { id: 'equipe', name: 'Equipe', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true },
+  { id: 'realeza', name: 'Realeza', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
@@ -1347,11 +1348,11 @@ function nameHtml(name, selo) {
   if (!selo || !/^#[0-9a-fA-F]{6}$/.test(selo.c || '')) return escapeHtml(name);
   const all = [selo, ...(selo.mais || [])];
   const icons = all.map(b => `<span class="selo-i" role="img" aria-label="${escapeHtml(b.n)}" title="${escapeHtml(b.n)}">${escapeHtml(b.i)}</span>`).join('');
-  return `<span class="selo" style="--sc:${selo.c}">${icons} ${escapeHtml(name)}</span>`;
+  return `<span class="selo${selo.o ? ' dono' : ''}" style="--sc:${selo.c}">${icons} <span class="selo-n">${escapeHtml(name)}</span></span>`;
 }
 
 /** Linha de quem tem insígnia: fundo e borda na cor dela (ranking e amigos). */
-const highlightAttrs = selo => (selo && /^#[0-9a-fA-F]{6}$/.test(selo.c || '') ? ` data-selo-row style="--sc:${selo.c}"` : '');
+const highlightAttrs = selo => (selo && /^#[0-9a-fA-F]{6}$/.test(selo.c || '') ? ` data-selo-row${selo.o ? ' data-dono' : ''} style="--sc:${selo.c}"` : '');
 
 function rankingRows(kind, rows, friendsOnly) {
   if (!rows.length) {
