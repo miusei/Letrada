@@ -12,24 +12,28 @@
 <link rel="stylesheet" href="css/painel.css">
 </head>
 <body>
-<main>
-  <header>
-    <h1>Letrada · Painel</h1>
-    <div class="row" id="acoes" hidden>
-      <select id="dias" aria-label="Período">
-        <option value="7">7 dias</option>
-        <option value="30" selected>30 dias</option>
-        <option value="90">90 dias</option>
-      </select>
-      <button class="btn" id="backup">Baixar cópia de segurança</button>
-      <button class="btn" id="sair">Sair</button>
-    </div>
-  </header>
-  <div class="tabs" id="abas" hidden><button data-aba="numeros" aria-pressed="true">Números</button><button data-aba="moderacao" aria-pressed="false">Moderação</button><button data-aba="jogadores" aria-pressed="false">Jogadores</button><button data-aba="mensagens" aria-pressed="false">Mensagens <span class="badge" id="nMsg" hidden></span></button><button data-aba="torneios" aria-pressed="false">Torneios</button><button data-aba="equipe" aria-pressed="false">Equipe</button></div>
-  <div id="conteudo"><p class="note">Carregando…</p></div>
-</main>
+<header class="top">
+  <div class="brand"><img src="icones/letrada-192.png" alt="" width="28" height="28"><span>Letrada</span><small>Painel</small></div>
+  <div class="row" id="acoes" hidden>
+    <button class="btn" id="backup" aria-label="Baixar cópia de segurança">Baixar cópia<span class="wide-only"> de segurança</span></button>
+    <button class="btn" id="sair">Sair</button>
+  </div>
+</header>
+<div class="shell">
+  <nav class="side" id="abas" aria-label="Seções do painel" hidden></nav>
+  <main id="conteudo"><p class="note">Carregando…</p></main>
+</div>
 
 <script src="js/config.js"></script>
-<script src="js/painel.js"></script>
+<script src="js/painel/base.js"></script>
+<script src="js/painel/visao.js"></script>
+<script src="js/painel/numeros.js"></script>
+<script src="js/painel/moderacao.js"></script>
+<script src="js/painel/mensagens.js"></script>
+<script src="js/painel/torneios.js"></script>
+<script src="js/painel/aparencias.js"></script>
+<script src="js/painel/equipe.js"></script>
+<script src="js/painel/sistema.js"></script>
+<script src="js/painel/iniciar.js"></script>
 </body>
 </html>

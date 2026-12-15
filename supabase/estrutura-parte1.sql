@@ -199,8 +199,8 @@ create table if not exists privado.insignias (
 alter table privado.insignias
   add column if not exists descricao text check (char_length(descricao) <= 120),   -- aparece no cartão do jogador
   add column if not exists visual text;   -- aparência exclusiva que ela libera
+-- a aparência pode ser uma das embutidas ou uma criada no painel: conferida em admin_insignia_salvar, não aqui
 alter table privado.insignias drop constraint if exists insignias_visual_check;
-alter table privado.insignias add constraint insignias_visual_check check (visual in ('dourado', 'aurora', 'equipe', 'realeza', 'prancheta'));
 -- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
 -- mensagens (sugestões e erros), numeros (aba Números). O dono pode tudo.
 create table if not exists privado.cargos (
@@ -380,6 +380,30 @@ create table if not exists privado.anuncios (
 );
 create index if not exists anuncios_fim on privado.anuncios (fim);
 
+-- CONFIGURAÇÃO E ESTADO DO SISTEMA (última limpeza, última cópia de segurança...)
+create table if not exists privado.config (
+  chave text primary key,
+  valor jsonb not null,
+  atualizado timestamptz not null default now()
+);
+
+-- APARÊNCIAS CRIADAS NO PAINEL: cores do claro e do escuro, mais a cor de identidade.
+-- Ficam disponíveis para quem tem a insígnia que as libera (insignias.visual = id).
+create table if not exists privado.aparencias (
+  id text primary key check (id ~ '^[a-z][a-z0-9-]{2,23}$'),
+  nome text not null check (char_length(nome) between 2 and 24),
+  descricao text check (char_length(descricao) <= 80),
+  claro jsonb not null,
+  escuro jsonb not null,
+  marca text not null check (marca ~ '^#[0-9a-f]{6}$'),
+  criado timestamptz not null default now(),
+  atualizado timestamptz not null default now()
+);
+
+-- torneios: quem pode jogar (só contas antigas, contra conta feita para espiar) e palavras escolhidas à mão
+alter table privado.torneios add column if not exists contas_antigas boolean not null default true;
+alter table privado.torneios add column if not exists escolhidas boolean not null default false;
+
 -- Segurança extra: mesmo que alguém exponha o esquema por engano, nada se lê sem regra.
 alter table privado.palavras_validas enable row level security;
 alter table privado.palavras_do_dia enable row level security;
@@ -404,6 +428,8 @@ alter table privado.torneio_palavras enable row level security;
 alter table privado.torneio_partidas enable row level security;
 alter table privado.chaves enable row level security;
 alter table privado.anuncios enable row level security;
+alter table privado.config enable row level security;
+alter table privado.aparencias enable row level security;
 alter table privado.chave_jogadores enable row level security;
 alter table privado.chave_palavras enable row level security;
 alter table privado.chave_partidas enable row level security;
@@ -1252,9 +1278,10 @@ end $$;
 
 -- Cópia de segurança de tudo o que é do jogo, num arquivo só (botão do painel).
 create or replace function public.copia_de_seguranca() returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  perform privado.marcar('ultima_copia', to_jsonb(now()));       -- aparece no painel (Sistema)
   return jsonb_build_object(
     'letrada_backup', 1,
     'criado', now(),
@@ -1273,7 +1300,16 @@ begin
     'cargos', (select coalesce(jsonb_agg(c), '[]') from privado.cargos c),
     'jogador_insignias', (select coalesce(jsonb_agg(x), '[]') from privado.jogador_insignias x),
     'registro_equipe', (select coalesce(jsonb_agg(r), '[]') from privado.registro_equipe r),
-    'avisos', (select coalesce(jsonb_agg(a), '[]') from privado.avisos a)
+    'avisos', (select coalesce(jsonb_agg(a), '[]') from privado.avisos a),
+    'torneios', (select coalesce(jsonb_agg(t), '[]') from privado.torneios t),
+    'torneio_palavras', (select coalesce(jsonb_agg(t), '[]') from privado.torneio_palavras t),
+    'torneio_partidas', (select coalesce(jsonb_agg(t), '[]') from privado.torneio_partidas t),
+    'chaves', (select coalesce(jsonb_agg(c), '[]') from privado.chaves c),
+    'chave_jogadores', (select coalesce(jsonb_agg(c), '[]') from privado.chave_jogadores c),
+    'chave_palavras', (select coalesce(jsonb_agg(c), '[]') from privado.chave_palavras c),
+    'chave_partidas', (select coalesce(jsonb_agg(c), '[]') from privado.chave_partidas c),
+    'anuncios', (select coalesce(jsonb_agg(a), '[]') from privado.anuncios a),
+    'aparencias', (select coalesce(jsonb_agg(a), '[]') from privado.aparencias a)
   );
 end $$;
 

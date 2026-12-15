@@ -115,7 +115,8 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(btrim(coalesce(nome, ''))) not between 2 and 24 or char_length(btrim(coalesce(icone, ''))) not between 1 and 8
      or coalesce(cor, '') !~ '^#[0-9a-fA-F]{6}$' or char_length(coalesce(v_desc, '')) > 120
-     or (v_visual is not null and v_visual not in ('dourado', 'aurora', 'equipe', 'realeza', 'prancheta')) then
+     or (v_visual is not null and not (v_visual = any (privado.aparencias_embutidas())
+                                       or exists (select 1 from privado.aparencias a where a.id = v_visual))) then
     return jsonb_build_object('erro', 'dados');
   end if;
   if admin_insignia_salvar.id is null then
@@ -212,7 +213,7 @@ end $$;
 create or replace function public.admin_insignias() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case when not privado.pode('insignias') then jsonb_build_object('erro', 'sem_permissao') else
-    (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'n', i.nome, 'i', i.icone, 'c', i.cor,
+    (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'n', i.nome, 'i', i.icone, 'c', i.cor, 'v', i.visual,
              'de_cargo', exists (select 1 from privado.cargos c where c.insignia = i.id)) order by i.id), '[]')
        from privado.insignias i) end
 $$;
@@ -270,7 +271,7 @@ $$;
 create or replace function privado.pode_torneio(p_torneio int, p_jogador int) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from privado.jogadores j join privado.torneios t on t.id = p_torneio
-                  where j.id = p_jogador and j.criado < t.inicio)
+                  where j.id = p_jogador and (j.criado < t.inicio or not t.contas_antigas))
 $$;
 
 -- Lista para o jogo: torneios abertos, os que vão começar e os que acabaram há até 14 dias.
@@ -392,7 +393,8 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return (select coalesce(jsonb_agg(x order by x.inicio desc), '[]') from (
-    select t.id, t.nome, t.descricao, t.inicio, t.fim, t.quantidade, t.premiado,
+    select t.id, t.nome, t.descricao, t.inicio, t.fim, t.quantidade, t.premiado, t.insignia, t.contas_antigas, t.escolhidas,
+           exists (select 1 from privado.torneio_partidas p where p.torneio = t.id) as jogado,
            (select jsonb_build_object('n', i.nome, 'i', i.icone) from privado.insignias i where i.id = t.insignia) as premio,
            (select count(distinct p.jogador) from privado.torneio_partidas p where p.torneio = t.id) as participantes,
            (select coalesce(j.nome, 'Jogador ' || j.id) from privado.classificacao_torneio(t.id) c join privado.jogadores j on j.id = c.jogador
@@ -738,6 +740,294 @@ begin
 end $$;
 
 /* ---------------------------------------------------------------------
+   PAINEL: VISÃO GERAL, SISTEMA E HISTÓRICO
+   --------------------------------------------------------------------- */
+
+-- Aparências embutidas no jogo (as do painel não podem usar estes nomes).
+create or replace function privado.aparencias_embutidas() returns text[]
+language sql immutable set search_path = '' as $$
+  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta']
+$$;
+
+-- Guarda um valor de estado do sistema (ex.: hora da última limpeza).
+create or replace function privado.marcar(p_chave text, p_valor jsonb) returns void
+language sql security definer set search_path = '' as $$
+  insert into privado.config (chave, valor, atualizado) values (p_chave, p_valor, now())
+  on conflict (chave) do update set valor = excluded.valor, atualizado = now()
+$$;
+
+-- Quantos dias de Palavra do dia ainda faltam na lista (depois ela recomeça do começo).
+create or replace function privado.dias_restantes() returns int
+language sql stable security definer set search_path = '' as $$
+  select greatest((select count(*)::int from privado.palavras_do_dia) - privado.hoje(), 0)
+$$;
+
+-- Resumo para a primeira tela do painel: o que precisa de atenção. Qualquer pessoa da equipe vê.
+create or replace function public.admin_visao() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from privado.cargos c join privado.jogadores j on j.cargo = c.id where j.usuario = auth.uid())
+     and not privado.sou_admin() then
+    return jsonb_build_object('erro', 'sem_permissao');
+  end if;
+  return jsonb_build_object(
+    'denuncias', (select count(*) from privado.denuncias_resumo),
+    'mensagens', (select count(*) from privado.mensagens m where not m.lida and not m.resolvida),
+    'pessoas_hoje', (select count(*) from privado.visitas v where v.dia = privado.hoje()),
+    'partidas_hoje', (select count(*) from privado.partidas_dia p where p.dia = privado.hoje() and p.ganhou is not null),
+    'contas', (select count(*) from privado.jogadores),
+    'torneios_abertos', (select count(*) from privado.torneios t where now() between t.inicio and t.fim),
+    'torneios_breve', (select count(*) from privado.torneios t where t.inicio > now()),
+    'avisos_no_ar', (select count(*) from privado.anuncios a where now() between a.inicio and a.fim),
+    'dias_restantes', privado.dias_restantes(),
+    'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
+    'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
+    'dono', privado.sou_admin());
+end $$;
+
+-- Saúde do sistema (só o dono): tamanho do banco, linhas por tabela, limpeza e cópia.
+create or replace function public.admin_sistema() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'banco_bytes', pg_database_size(current_database()),
+    'tabelas', (select jsonb_agg(jsonb_build_object('nome', c.relname, 'linhas', c.reltuples::bigint,
+                  'bytes', pg_total_relation_size(c.oid)) order by pg_total_relation_size(c.oid) desc)
+                  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where n.nspname = 'privado' and c.relkind = 'r'),
+    'dias_restantes', privado.dias_restantes(),
+    'palavras_do_dia', (select count(*) from privado.palavras_do_dia),
+    'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
+    'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
+    'agora', now());
+end $$;
+
+-- Rodar a limpeza diária agora (só o dono). Também entrega prêmios de torneios que acabaram.
+create or replace function public.admin_limpeza_agora() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  perform privado.limpeza();
+  perform privado.registrar(null, 'limpeza', 'rodada pelo painel', null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- A Palavra do dia de ontem, hoje ou amanhã (só o dono, para conferir um problema relatado). Fica no histórico.
+create or replace function public.admin_palavra_do_dia(deslocamento int default 0) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v record;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if deslocamento not between -1 and 1 then return jsonb_build_object('erro', 'dados'); end if;
+  v := privado.palavra(privado.hoje() + deslocamento);
+  perform privado.registrar(null, 'ver_palavra_do_dia', 'nº ' || (privado.hoje() + deslocamento), null);
+  return jsonb_build_object('numero', privado.hoje() + deslocamento, 'palavra', v.w);
+end $$;
+
+-- Histórico completo da equipe, com filtro por tipo de ação e páginas de 50 (só o dono).
+create or replace function public.admin_historico(acao text default null, pagina int default 0) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'total', (select count(*) from privado.registro_equipe r where admin_historico.acao is null or r.acao = admin_historico.acao),
+    'acoes', (select coalesce(jsonb_agg(distinct r.acao), '[]') from privado.registro_equipe r),
+    'itens', (select coalesce(jsonb_agg(x order by x.quando desc), '[]') from (
+      select r.quando, r.acao, r.detalhe, r.motivo,
+             (select coalesce(j.nome, 'Jogador ' || j.id) from privado.jogadores j where j.id = r.autor) as autor,
+             (select coalesce(j.nome, 'Jogador ' || j.id) from privado.jogadores j where j.id = r.alvo) as alvo,
+             (select j.codigo from privado.jogadores j where j.id = r.alvo) as codigo
+        from privado.registro_equipe r
+       where admin_historico.acao is null or r.acao = admin_historico.acao
+       order by r.quando desc offset greatest(coalesce(pagina, 0), 0) * 50 limit 50) x));
+end $$;
+
+/* ---------------------------------------------------------------------
+   APARÊNCIAS CRIADAS NO PAINEL
+   --------------------------------------------------------------------- */
+
+-- As 10 cores de um modo (claro ou escuro), todas em #rrggbb.
+create or replace function privado.cores_ok(p jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select jsonb_typeof(p) = 'object'
+     and (select bool_and(coalesce(p ->> k, '') ~ '^#[0-9a-fA-F]{6}$')
+            from unnest(array['bg', 'ink', 'mute', 'line', 'surf', 'key', 'ok', 'mid', 'no', 'face']) k)
+$$;
+
+-- Lista para o jogo (funciona sem conta): o jogo aplica as cores de quem tem a insígnia que libera.
+create or replace function public.aparencias() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'nome', a.nome, 'descricao', a.descricao,
+           'claro', a.claro, 'escuro', a.escuro, 'marca', a.marca) order by a.criado), '[]')
+    from privado.aparencias a
+$$;
+
+-- Criar ou editar (só o dono). id: letras minúsculas, números e hífen; não pode ser o de uma embutida.
+create or replace function public.admin_aparencia_salvar(id text, nome text, descricao text, claro jsonb, escuro jsonb, marca text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_id text := lower(btrim(coalesce(id, '')));
+  v_existia boolean;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if v_id !~ '^[a-z][a-z0-9-]{2,23}$' or char_length(btrim(coalesce(nome, ''))) not between 2 and 24
+     or char_length(coalesce(descricao, '')) > 80 or not privado.cores_ok(claro) or not privado.cores_ok(escuro)
+     or coalesce(marca, '') !~ '^#[0-9a-fA-F]{6}$' then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  if v_id = any (privado.aparencias_embutidas()) then return jsonb_build_object('erro', 'nome_em_uso'); end if;
+  v_existia := exists (select 1 from privado.aparencias a where a.id = v_id);
+  insert into privado.aparencias as a (id, nome, descricao, claro, escuro, marca)
+  values (v_id, btrim(admin_aparencia_salvar.nome), nullif(btrim(coalesce(admin_aparencia_salvar.descricao, '')), ''),
+          admin_aparencia_salvar.claro, admin_aparencia_salvar.escuro, lower(admin_aparencia_salvar.marca))
+  on conflict on constraint aparencias_pkey do update set nome = excluded.nome, descricao = excluded.descricao,
+    claro = excluded.claro, escuro = excluded.escuro, marca = excluded.marca, atualizado = now();
+  perform privado.registrar(null, case when v_existia then 'editar_aparencia' else 'criar_aparencia' end, btrim(admin_aparencia_salvar.nome), null);
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- Apagar: as insígnias que liberavam esta aparência ficam sem aparência.
+create or replace function public.admin_aparencia_apagar(id text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_nome text;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  delete from privado.aparencias a where a.id = admin_aparencia_apagar.id returning a.nome into v_nome;
+  if v_nome is null then return jsonb_build_object('erro', 'nao_existe'); end if;
+  update privado.insignias i set visual = null where i.visual = admin_aparencia_apagar.id;
+  perform privado.registrar(null, 'apagar_aparencia', v_nome, null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* ---------------------------------------------------------------------
+   TORNEIOS: CRIAR E EDITAR COM MAIS OPÇÕES (painel)
+   --------------------------------------------------------------------- */
+
+-- Palavra digitada no painel → forma de comparar (maiúscula, sem acento).
+create or replace function privado.normalizar(p text) returns text
+language sql immutable set search_path = '' as $$
+  select translate(upper(btrim(coalesce(p, ''))), 'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ', 'AAAAAEEEEIIIIOOOOOUUUUC')
+$$;
+
+-- Criar (id nulo) ou editar um torneio. Depois que começou (ou que alguém jogou), só mudam
+-- nome, descrição, prêmio e o fim. palavras: lista escolhida à mão (cinco letras, da lista de
+-- palavras aceitas); vazia = sorteio longe das próximas 90 Palavras do dia.
+create or replace function public.admin_torneio_salvar(id int, nome text, descricao text, inicio timestamptz, fim timestamptz,
+  quantidade int, insignia int default null, palavras text[] default null, contas_antigas boolean default true)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  t privado.torneios;
+  v_id int := admin_torneio_salvar.id;
+  v_total int := (select count(*) from privado.palavras_do_dia);
+  v_hoje int := ((privado.hoje() - 1) % greatest(v_total, 1) + greatest(v_total, 1)) % greatest(v_total, 1) + 1;
+  v_pal text[] := array(select x from unnest(coalesce(palavras, '{}')) x where btrim(x) <> '');
+  v_qtd int := case when cardinality(v_pal) > 0 then cardinality(v_pal) else quantidade end;
+  v_travado boolean := false;
+  v_ruim text;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if char_length(btrim(coalesce(nome, ''))) not between 3 and 40 or inicio is null or fim is null or fim <= inicio
+     or v_qtd not between 1 and 10 or char_length(coalesce(descricao, '')) > 200 then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  if fim < now() then return jsonb_build_object('erro', 'ja_acabou'); end if;
+  -- palavras escolhidas: todas precisam existir na lista de palpites aceitos, sem repetir
+  select x into v_ruim from unnest(v_pal) x
+   where length(privado.normalizar(x)) <> 5 or not privado.valida(privado.normalizar(x)) limit 1;
+  if v_ruim is not null then return jsonb_build_object('erro', 'palavra', 'palavra', v_ruim); end if;
+  if (select count(distinct privado.normalizar(x)) from unnest(v_pal) x) <> cardinality(v_pal) then
+    return jsonb_build_object('erro', 'repetida');
+  end if;
+  if v_id is not null then
+    select * into t from privado.torneios x where x.id = v_id for update;
+    if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+    v_travado := now() >= t.inicio or exists (select 1 from privado.torneio_partidas p where p.torneio = v_id);
+    if v_travado and (inicio <> t.inicio or v_qtd <> t.quantidade or cardinality(v_pal) > 0 or contas_antigas <> t.contas_antigas) then
+      return jsonb_build_object('erro', 'ja_comecou');
+    end if;
+    update privado.torneios x set nome = btrim(admin_torneio_salvar.nome),
+           descricao = nullif(btrim(coalesce(admin_torneio_salvar.descricao, '')), ''),
+           inicio = admin_torneio_salvar.inicio, fim = admin_torneio_salvar.fim, quantidade = v_qtd,
+           insignia = admin_torneio_salvar.insignia, contas_antigas = admin_torneio_salvar.contas_antigas,
+           escolhidas = case when v_travado then x.escolhidas else cardinality(v_pal) > 0 end,
+           premiado = false
+     where x.id = v_id;
+    if v_travado then
+      perform privado.registrar(null, 'editar_torneio', btrim(nome), null);
+      return jsonb_build_object('ok', true, 'id', v_id);
+    end if;
+    -- ainda não começou: palavras refeitas (escolhidas ou novo sorteio)
+    if cardinality(v_pal) = 0 and v_qtd = t.quantidade and not t.escolhidas then
+      perform privado.registrar(null, 'editar_torneio', btrim(nome), null);
+      return jsonb_build_object('ok', true, 'id', v_id);
+    end if;
+    delete from privado.torneio_palavras p where p.torneio = v_id;
+  else
+    if v_total < v_qtd then return jsonb_build_object('erro', 'sem_palavras'); end if;
+    insert into privado.torneios (nome, descricao, inicio, fim, quantidade, insignia, contas_antigas, escolhidas)
+    values (btrim(admin_torneio_salvar.nome), nullif(btrim(coalesce(admin_torneio_salvar.descricao, '')), ''),
+            admin_torneio_salvar.inicio, admin_torneio_salvar.fim, v_qtd, admin_torneio_salvar.insignia,
+            admin_torneio_salvar.contas_antigas, cardinality(v_pal) > 0)
+    returning torneios.id into v_id;
+  end if;
+  if cardinality(v_pal) > 0 then
+    insert into privado.torneio_palavras (torneio, ordem, n, w)
+    select v_id, k, privado.normalizar(v_pal[k]), lower(btrim(v_pal[k])) from generate_series(1, cardinality(v_pal)) k;
+  else
+    insert into privado.torneio_palavras (torneio, ordem, n, w)
+    select v_id, row_number() over (), x.n, x.w from (
+      select p.n, p.w from privado.palavras_do_dia p
+       where ((p.ordem - v_hoje) % v_total + v_total) % v_total > 90
+       order by random() limit v_qtd) x;
+  end if;
+  perform privado.registrar(null, case when admin_torneio_salvar.id is null then 'criar_torneio' else 'editar_torneio' end, btrim(nome), null);
+  return jsonb_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- Encerrar agora (o campeão recebe o prêmio na hora).
+create or replace function public.admin_torneio_encerrar(id int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  t privado.torneios;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select * into t from privado.torneios x where x.id = admin_torneio_encerrar.id;
+  if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  if now() < t.inicio then return jsonb_build_object('erro', 'nao_comecou'); end if;
+  if now() > t.fim then return jsonb_build_object('erro', 'ja_acabou'); end if;
+  update privado.torneios x set fim = now() - interval '1 second' where x.id = t.id;
+  perform privado.premiar_torneios();
+  perform privado.registrar(null, 'encerrar_torneio', t.nome, null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- As palavras de um torneio, na ordem (só o dono; fica no histórico).
+create or replace function public.admin_torneio_palavras(id int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_nome text := (select t.nome from privado.torneios t where t.id = admin_torneio_palavras.id);
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if v_nome is null then return jsonb_build_object('erro', 'nao_existe'); end if;
+  perform privado.registrar(null, 'ver_palavras_torneio', v_nome, null);
+  return (select coalesce(jsonb_agg(p.w order by p.ordem), '[]') from privado.torneio_palavras p where p.torneio = admin_torneio_palavras.id);
+end $$;
+
+-- Classificação completa, com o ID de cada um (só o dono).
+create or replace function public.admin_torneio_resultado(id int) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('posicao', c.posicao, 'nome', coalesce(j.nome, 'Jogador ' || j.id),
+            'codigo', j.codigo, 'pontos', c.pontos, 'acertos', c.acertos, 'jogadas', c.jogadas, 'segundos', c.segundos)
+            order by c.posicao), '[]')
+            from privado.classificacao_torneio(admin_torneio_resultado.id) c join privado.jogadores j on j.id = c.jogador);
+end $$;
+
+/* ---------------------------------------------------------------------
    SUGESTÕES E ERROS
    --------------------------------------------------------------------- */
 
@@ -880,6 +1170,7 @@ begin
   perform privado.premiar_torneios();
   delete from privado.torneios where fim < now() - interval '1 year';
   delete from privado.anuncios where fim < now() - interval '90 days';
+  perform privado.marcar('ultima_limpeza', to_jsonb(now()));
   -- chaveamentos: os que não lotaram em 7 dias e os que começaram há mais de 60 dias
   delete from privado.chaves where (comecou is null and criado < now() - interval '7 days') or comecou < now() - interval '60 days';
   -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
@@ -915,6 +1206,7 @@ do $$ begin
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
     public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text), public.admin_anuncio_encerrar(int),
+    public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
     public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),
@@ -928,7 +1220,7 @@ do $$ begin
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
     public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int),
-    public.torneios(), public.ranking_torneio(int), public.anuncios() to anon, authenticated';
+    public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias() to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
@@ -937,6 +1229,7 @@ do $$ begin
     public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
     public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text), public.admin_anuncio_encerrar(int),
+    public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
     public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),

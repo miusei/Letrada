@@ -24,6 +24,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/online.js` | Multijogador online (PeerJS) com reconexão |
 | `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
 | `js/main.js` | Liga os eventos e inicia o jogo |
+| `js/painel/` | Painel de administração, um arquivo por seção (`base.js` tem o menu e as funções comuns) |
 | `js/vendor/qrcode.js` | Gerador de QR Code do Pix (Kazuhiko Arase, MIT) |
 | `palavras.json`, `palavras-7.json`, `palavras-8.json` | Banco de palavras: respostas e palpites aceitos (7 e 8 letras em arquivos à parte, baixados depois) |
 | `LICENSE`, `LICENCAS/` | Direitos do código próprio e licenças de terceiros |

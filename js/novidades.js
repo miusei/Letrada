@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-15 5',
+    titulo: 'Aparências novas a caminho',
+    itens: [
+      'O jogo agora recebe aparências especiais criadas pela equipe, sem precisar atualizar.',
+      'Elas são liberadas por insígnias: fique de olho nos torneios.',
+    ],
+  },
+  {
     data: '2026-12-15 4',
     titulo: 'Seu tema no online',
     itens: [

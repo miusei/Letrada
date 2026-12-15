@@ -210,7 +210,7 @@
     },
     admin_insignia_salvar({ id, nome, icone, cor, descricao, visual }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
-      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe', 'realeza', 'prancheta'].includes(visual))) return { erro: 'dados' };
+      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe', 'realeza', 'prancheta'].includes(visual) && !(st.aparencias || []).some(a => a.id === visual))) return { erro: 'dados' };
       let i = id ? insig(id) : null;
       if (!i) { i = { id: Math.max(...st.insignias.map(x => x.id)) + 1 }; st.insignias.push(i); }
       Object.assign(i, { nome, icone, cor: cor.toLowerCase(), descricao: descricao || null, visual: visual || null });
@@ -267,18 +267,81 @@
       const p = player(); p.avisos = (p.avisos || []).filter(a => !ids.includes(a.id)); save(); return null;
     },
     // ----- torneios (as funções do jogo, como evaluate, já existem quando são chamadas)
-    admin_torneio_criar({ nome, descricao, inicio, fim, quantidade, insignia }) {
+    admin_torneio_criar(args) { return this.admin_torneio_salvar({ ...args, id: null }); },
+    admin_torneio_salvar({ id, nome, descricao, inicio, fim, quantidade, insignia, palavras, contas_antigas }) {
+      // o painel não carrega util.js: normalização própria aqui
+      const normalizeWord = w => String(w).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
       if (!isOwner()) return { erro: 'sem_permissao' };
-      if (!nome || nome.length < 3 || !(new Date(fim) > new Date(inicio)) || !(quantidade >= 1 && quantidade <= 10)) return { erro: 'dados' };
+      const qtd = palavras && palavras.length ? palavras.length : quantidade;
+      if (!nome || nome.length < 3 || !(new Date(fim) > new Date(inicio)) || !(qtd >= 1 && qtd <= 10)) return { erro: 'dados' };
       st.tours = st.tours || [];
-      // as palavras são sorteadas na primeira jogada (o painel não carrega a lista de palavras)
-      const t = { id: st.tours.length + 1, nome, descricao: descricao || null, inicio, fim, quantidade, insignia: insignia || null, palavras: null, partidas: {} };
-      st.tours.push(t); save(); return { ok: true, id: t.id };
+      // o servidor de verdade confere na lista de palavras aceitas; aqui basta 5 letras e alguma vogal
+      const ruim = (palavras || []).find(w => normalizeWord(w).length !== 5 || !/[AEIOU]/.test(normalizeWord(w)));
+      if (ruim) return { erro: 'palavra', palavra: ruim };
+      const escolhidas = palavras && palavras.length ? palavras.map(w => ({ w: w.toLowerCase(), n: normalizeWord(w) })) : null;
+      if (id) {
+        const t = st.tours.find(x => x.id === id);
+        if (!t) return { erro: 'nao_existe' };
+        Object.assign(t, { nome, descricao: descricao || null, inicio, fim, quantidade: qtd, insignia: insignia || null, contas_antigas: contas_antigas !== false });
+        if (escolhidas) { t.palavras = escolhidas; t.escolhidas = true; }
+      } else {
+        st.tours.push({ id: st.tours.length + 1, nome, descricao: descricao || null, inicio, fim, quantidade: qtd, insignia: insignia || null,
+          palavras: escolhidas, escolhidas: !!escolhidas, contas_antigas: contas_antigas !== false, partidas: {} });
+      }
+      save(); return { ok: true, id: id || st.tours.length };
+    },
+    admin_torneio_encerrar({ id }) {
+      const t = (st.tours || []).find(x => x.id === id);
+      if (!t) return { erro: 'nao_existe' };
+      t.fim = new Date(Date.now() - 1000).toISOString(); save(); return { ok: true };
+    },
+    admin_torneio_palavras({ id }) {
+      const t = (st.tours || []).find(x => x.id === id);
+      return t ? (t.palavras || []).map(p => p.w) : { erro: 'nao_existe' };
+    },
+    admin_torneio_resultado({ id }) {
+      return this.ranking_torneio({ torneio: id }).map(r => ({ ...r, codigo: 'X' + r.id }));
     },
     admin_torneios() {
       if (!isOwner()) return { erro: 'sem_permissao' };
       return (st.tours || []).map(t => ({ id: t.id, nome: t.nome, descricao: t.descricao, inicio: t.inicio, fim: t.fim, quantidade: t.quantidade,
+        insignia: t.insignia, escolhidas: !!t.escolhidas, contas_antigas: t.contas_antigas !== false, jogado: Object.keys(t.partidas).length > 0,
         premio: t.insignia ? { n: insig(t.insignia).nome, i: insig(t.insignia).icone } : null, participantes: Object.keys(t.partidas).length, lider: null }));
+    },
+    // ----- painel: visão geral, sistema, histórico, aparências
+    admin_visao() {
+      if (!isOwner() && !cargoOf(me0())) return { erro: 'sem_permissao' };
+      const now = Date.now();
+      return { denuncias: Object.values(st.players).filter(p => (p.den || []).length).length, mensagens: (st.msgs || []).filter(m => !m.lida && !m.resolvida).length,
+        pessoas_hoje: Object.values(st.visits || {}).filter(v => v.dia === today()).length, partidas_hoje: 0, contas: Object.keys(st.players).length,
+        torneios_abertos: (st.tours || []).filter(t => new Date(t.inicio) <= now && now <= new Date(t.fim)).length, torneios_breve: 0,
+        avisos_no_ar: this.anuncios().length, dias_restantes: 1000, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null, dono: isOwner() };
+    },
+    admin_sistema() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      return { banco_bytes: 12 * 1048576, tabelas: [{ nome: 'jogadores', linhas: Object.keys(st.players).length, bytes: 65536 }],
+        dias_restantes: 1000, palavras_do_dia: 1103, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null };
+    },
+    admin_limpeza_agora() { if (!isOwner()) return { erro: 'sem_permissao' }; st.limpeza = new Date().toISOString(); save(); return { ok: true }; },
+    admin_palavra_do_dia({ deslocamento }) { return isOwner() ? { numero: today() + deslocamento, palavra: 'teste' } : { erro: 'sem_permissao' }; },
+    admin_historico() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      return { total: (st.log || []).length, acoes: [], itens: (st.log || []).slice(0, 50) };
+    },
+    aparencias() { return st.aparencias || []; },
+    admin_aparencia_salvar({ id, nome, descricao, claro, escuro, marca }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      if (!/^[a-z][a-z0-9-]{2,23}$/.test(id || '') || !nome || nome.length < 2) return { erro: 'dados' };
+      if (['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta'].includes(id)) return { erro: 'nome_em_uso' };
+      st.aparencias = (st.aparencias || []).filter(a => a.id !== id);
+      st.aparencias.push({ id, nome, descricao, claro, escuro, marca });
+      save(); return { ok: true, id };
+    },
+    admin_aparencia_apagar({ id }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      st.aparencias = (st.aparencias || []).filter(a => a.id !== id);
+      st.insignias.forEach(i => { if (i.visual === id) i.visual = null; });
+      save(); return { ok: true };
     },
     admin_torneio_apagar({ id }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
@@ -410,6 +473,7 @@
     },
     copia_de_seguranca() {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
+      st.copia = new Date().toISOString(); save();
       return { letrada_backup: 1, jogadores: Object.values(st.players), partidas_dia: Object.values(st.games) };
     },
     conferir_dia({ palpites, visitante }) {

@@ -520,6 +520,54 @@ select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.an2')::int) -
 select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.admin_anuncios()) x where (x ->> 'id')::int = current_setting('t.an2')::int), 'agendado cancelado é apagado');
 reset role;
 
+-- ===== painel: visão geral, sistema, histórico, aparências e torneios editáveis =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_visao() ? 'dias_restantes' and (public.admin_visao() ->> 'dono')::boolean, 'visão geral do dono');
+select pg_temp.ok((public.admin_sistema() ->> 'banco_bytes')::bigint > 0 and jsonb_array_length(public.admin_sistema() -> 'tabelas') > 10, 'sistema: tamanho e tabelas');
+select pg_temp.ok(public.admin_limpeza_agora() ->> 'ok' = 'true', 'limpeza pelo painel');
+select pg_temp.ok(public.admin_sistema() ->> 'ultima_limpeza' is not null, 'guarda a hora da última limpeza');
+select pg_temp.ok(public.admin_palavra_do_dia(0) ->> 'palavra' is not null and public.admin_palavra_do_dia(5) ->> 'erro' = 'dados', 'palavra do dia só de ontem a amanhã');
+select pg_temp.ok((public.admin_historico() ->> 'total')::int > 0 and public.admin_historico('ver_palavra_do_dia') -> 'itens' -> 0 ->> 'acao' = 'ver_palavra_do_dia', 'histórico com filtro');
+-- aparências
+select set_config('t.cores', '{"bg":"#f0f4ff","ink":"#101828","mute":"#5b6478","line":"#d5dcef","surf":"#e7ecfa","key":"#dde4f6","ok":"#2e9a6e","mid":"#d4a32a","no":"#7d88a6","face":"#ffffff"}', false);
+select pg_temp.ok(public.admin_aparencia_salvar('papel', 'Papel 2', null, current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'nome_em_uso', 'não usa o id de uma embutida');
+select pg_temp.ok(public.admin_aparencia_salvar('natal', 'Natal', null, '{"bg":"red"}'::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'dados', 'cores precisam ser #rrggbb');
+select pg_temp.ok(public.admin_aparencia_salvar('natal', 'Natal', 'Vermelho e verde', current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#B22222') ->> 'ok' = 'true', 'cria aparência');
+select pg_temp.ok(public.admin_insignia_salvar(null, 'Natalino', '🎄', '#b22222', 'Jogou no Natal', 'natal') ->> 'ok' = 'true', 'insígnia libera aparência do painel');
+select pg_temp.ok(public.admin_insignia_salvar(null, 'Fantasma', '👻', '#333333', null, 'nao-existe') ->> 'erro' = 'dados', 'aparência inexistente recusada');
+reset role; set role anon;
+select pg_temp.ok(public.aparencias() @> '[{"id": "natal", "marca": "#b22222"}]', 'jogo recebe as aparências sem conta');
+reset role; set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_aparencia_apagar('natal') ->> 'ok' = 'true', 'apaga aparência');
+reset role;
+select pg_temp.ok((select visual from privado.insignias where nome = 'Natalino') is null, 'insígnia perde a aparência apagada');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.admin_aparencia_salvar('xyz', 'Xyz', null, current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'sem_permissao', 'só o dono cria aparência');
+select pg_temp.ok(public.admin_sistema() ->> 'erro' = 'sem_permissao', 'só o dono vê o sistema');
+-- torneio com palavras escolhidas, edição e encerramento
+reset role;
+select set_config('t.pv', (select string_agg(n, ',') from (select n from privado.palavras_validas order by n limit 2) x), false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_torneio_salvar(null, 'Escolhido', null, now() + interval '1 hour', now() + interval '1 day', 3, null, array['XXXXX']) ->> 'erro' = 'palavra', 'palavra fora da lista recusada');
+select pg_temp.ok(public.admin_torneio_salvar(null, 'Escolhido', null, now() + interval '1 hour', now() + interval '1 day', 3, null, array[split_part(current_setting('t.pv'), ',', 1), split_part(current_setting('t.pv'), ',', 1)]) ->> 'erro' = 'repetida', 'palavra repetida recusada');
+select set_config('t.te', public.admin_torneio_salvar(null, 'Escolhido', null, now() + interval '1 hour', now() + interval '1 day', 3, null,
+  string_to_array(lower(current_setting('t.pv')), ','), false) ->> 'id', false);
+select pg_temp.ok(jsonb_array_length(public.admin_torneio_palavras(current_setting('t.te')::int)) = 2, 'torneio com as 2 palavras escolhidas');
+select pg_temp.ok(public.admin_torneio_salvar(current_setting('t.te')::int, 'Escolhido 2', 'agora com descrição', now() + interval '2 hours', now() + interval '2 days', 4) ->> 'ok' = 'true', 'edita antes de começar (sorteia 4)');
+select pg_temp.ok(jsonb_array_length(public.admin_torneio_palavras(current_setting('t.te')::int)) = 4, 'virou sorteio de 4 palavras');
+reset role;
+update privado.torneios set inicio = now() - interval '1 minute' where id = current_setting('t.te')::int;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_torneio_salvar(current_setting('t.te')::int, 'Escolhido 3', null, now() - interval '1 minute', now() + interval '3 days', 2) ->> 'erro' = 'ja_comecou', 'depois de começar não muda as palavras');
+select pg_temp.ok(public.admin_torneio_encerrar(current_setting('t.te')::int) ->> 'ok' = 'true', 'encerrar agora');
+select pg_temp.ok(jsonb_typeof(public.admin_torneio_resultado(current_setting('t.te')::int)) = 'array', 'resultado completo');
+reset role;
+
 -- ===== apagar conta =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
@@ -550,7 +598,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
                                    'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao',
-                                   'torneios', 'ranking_torneio', 'anuncios')
+                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
 -- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated

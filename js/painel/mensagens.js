@@ -1,0 +1,132 @@
+/* PAINEL · Mensagens (sugestões e erros dos jogadores) e Avisos para todos. */
+
+const TIPOS = { sugestao: 'Sugestão', erro: 'Erro', outro: 'Outro' };
+let verResolvidas = false;
+
+secao({
+  id: 'mensagens', grupo: 'Comunidade', nome: 'Mensagens', contador: 'nMsg',
+  icone: '<path d="M4 5h16v11H8l-4 4z"/>',
+  ver: () => pode('mensagens'),
+  async carregar() {
+    const { data, error } = await chamar('admin_mensagens', { resolvidas: verResolvidas });
+    if (error || !data || data.erro) return falhou('as mensagens', error);
+    contador('nMsg', data.novas);
+    const tec = t => Object.entries(t || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ');
+    const itens = data.mensagens.map(m => `
+      <div class="den mens${!m.lida && !m.resolvida ? ' nova' : ''}" data-m="${m.id}">
+        <div class="note"><span class="tipo ${esc(m.tipo)}">${TIPOS[m.tipo] || esc(m.tipo)}</span> · ${quando(m.criado)}
+          · ${m.codigo ? `${esc(m.apelido || '(sem apelido)')} #${esc(m.codigo)}` : 'sem conta'}${!m.lida && !m.resolvida ? ' · <b>nova</b>' : ''}</div>
+        <p class="texto">${esc(m.texto)}</p>
+        <div class="note">${tec(m.tecnico)}</div>
+        ${m.resposta ? `<div class="resp"><div class="note">Sua resposta · ${quando(m.respondida_em)} · ${m.resposta_vista ? 'vista ✓' : 'ainda não vista'}</div><p class="texto">${esc(m.resposta)}</p></div>` : ''}
+        <div class="row resp-form" hidden><textarea rows="3" maxlength="1000" placeholder="Sua resposta (aparece no jogo da pessoa)" aria-label="Resposta">${esc(m.resposta || '')}</textarea>
+          <button class="btn sm pri" data-msg="enviar_resposta">Enviar resposta</button>${m.resposta ? '<button class="btn sm" data-msg="apagar_resposta">Apagar resposta</button>' : ''}</div>
+        <div class="row">
+          <button class="btn sm" data-msg="responder">${m.resposta ? 'Editar resposta' : 'Responder'}</button>
+          ${m.resolvida ? '<button class="btn sm" data-msg="reabrir">Reabrir</button>'
+            : `${m.lida ? '' : '<button class="btn sm" data-msg="lida">Marcar como lida</button>'}<button class="btn sm" data-msg="resolvida">Resolvida</button>`}
+          <button class="btn sm danger" data-msg="apagar">Apagar</button>
+        </div>
+      </div>`).join('') || `<p class="ok-line">${verResolvidas ? 'Nenhuma mensagem resolvida.' : 'Nenhuma mensagem pendente. 🎉'}</p>`;
+    mostrar(`${cabecalho('Mensagens', 'Sugestões e erros enviados pelos jogadores. A resposta aparece no jogo de quem mandou.',
+      `<button class="btn sm" data-alternar>${verResolvidas ? 'Ver pendentes' : 'Ver resolvidas'}</button>`)}
+      ${bloco(verResolvidas ? 'Resolvidas' : 'Pendentes', itens)}
+      <p class="note">A resposta aparece na próxima vez que a pessoa abrir o jogo: no aparelho de onde mandou ou, se tinha conta, em qualquer aparelho. Quem não tinha conta e limpou o navegador não recebe. As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano.</p>`);
+  },
+  async agir(evento) {
+    const alvo = evento.target.closest('button');
+    if (!alvo) return;
+    if ('alternar' in alvo.dataset) { verResolvidas = !verResolvidas; return this.carregar(); }
+    const acao = alvo.dataset.msg;
+    if (!acao) return;
+    const card = alvo.closest('[data-m]');
+    if (acao === 'responder') { const f = card.querySelector('.resp-form'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('textarea').focus(); return; }
+    if (acao === 'enviar_resposta' || acao === 'apagar_resposta') {
+      const texto = acao === 'apagar_resposta' ? '' : card.querySelector('.resp-form textarea').value.trim();
+      if (acao === 'enviar_resposta' && !texto) return alert('Escreva a resposta.');
+      alvo.disabled = true;
+      const { data: r } = await chamar('admin_responder', { id: +card.dataset.m, resposta: texto });
+      if (!r || r.erro) alert('Não deu certo. Tente de novo.');
+      return this.carregar();
+    }
+    if (acao === 'apagar' && !confirm('Apagar esta mensagem? Não dá para desfazer.')) return;
+    alvo.disabled = true;
+    const { data: r } = await chamar('admin_mensagem', { id: +card.dataset.m, acao });
+    if (!r || r.erro) alert('Não deu certo. Tente de novo.');
+    this.carregar();
+  },
+});
+
+/* ---------- avisos para todos ---------- */
+
+const ACOES_AVISO = [['', 'Sem botão'], ['torneios', 'Abrir os torneios'], ['classico', 'Ir para o Clássico'], ['link', 'Abrir um link']];
+const SITUACAO_AVISO = { no_ar: '<b class="tag ok">no ar</b>', agendado: '<b class="tag">agendado</b>', encerrado: '<span class="tag off">encerrado</span>' };
+const ERROS_AVISO = {
+  dados: 'Confira: título de 3 a 60 letras, texto de 3 a 400, fim depois do começo, e o botão com texto (e link começando com https://).',
+  ja_acabou: 'A data de término já passou.', longo_demais: 'Um aviso pode ficar no ar por no máximo 60 dias.', sem_permissao: 'Sem permissão para avisos.',
+};
+
+/**
+ * Publica um aviso (também usado pelos torneios, para anunciar um torneio novo).
+ * @returns {Promise<object>} resposta do servidor
+ */
+async function publicarAviso(aviso) {
+  const { data } = await chamar('admin_anuncio_salvar', aviso);
+  return data;
+}
+
+secao({
+  id: 'avisos', grupo: 'Comunidade', nome: 'Avisos', icone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8a5 5 0 0 1 0 8"/>',
+  ver: () => pode('anuncios'),
+  async carregar() {
+    const { data, error } = await chamar('admin_anuncios');
+    if (error || !Array.isArray(data)) return falhou('os avisos', error);
+    const linhas = data.map(a => `<tr><td><b>${esc(a.titulo)}</b><br><small>${esc(a.texto.slice(0, 90))}${a.texto.length > 90 ? '…' : ''}</small></td>
+        <td>${a.formato === 'faixa' ? 'Faixa' : 'Janela'}</td><td>${quando(a.inicio)} – ${quando(a.fim)}</td>
+        <td>${SITUACAO_AVISO[a.situacao] || ''}</td><td>${esc(a.autor || '—')}</td>
+        <td>${a.situacao === 'encerrado' ? '' : `<button class="btn sm danger" data-encerrar-aviso="${a.id}">${a.situacao === 'agendado' ? 'Cancelar' : 'Tirar do ar'}</button>`}</td></tr>`).join('');
+    mostrar(`${cabecalho('Avisos para todos', 'Aparece no jogo para todo mundo, com ou sem conta. <b>Janela</b>: abre uma vez em cada aparelho. <b>Faixa</b>: fica no topo até a pessoa fechar. Todos ficam no quadro de avisos do jogo.')}
+      <section class="blk" id="avisos">
+        <div class="blk-h"><h2>Novo aviso</h2></div>
+        <div class="form" id="novoAviso">
+          <label class="fld">Título<input type="text" maxlength="60" placeholder="Ex.: Torneio de Natal!" data-av-titulo></label>
+          <label class="fld">Texto<textarea maxlength="400" rows="3" placeholder="O que você quer avisar" data-av-texto></textarea></label>
+          <div class="fld"><span>Formato</span><div class="row">
+            <label class="chk"><input type="radio" name="avFormato" value="janela" checked> Janela</label>
+            <label class="chk"><input type="radio" name="avFormato" value="faixa"> Faixa no topo</label></div></div>
+          <div class="cols">
+            <label class="fld">Começa<input type="datetime-local" data-av-ini value="${agoraLocal()}"></label>
+            <label class="fld">Termina<input type="datetime-local" data-av-fim value="${agoraLocal(72)}"></label>
+          </div>
+          <div class="cols">
+            <label class="fld">Botão<select data-av-acao>${ACOES_AVISO.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select></label>
+            <label class="fld">Texto do botão<input type="text" maxlength="24" placeholder="Ex.: Jogar agora" data-av-botao></label>
+            <label class="fld">Link<input type="url" maxlength="300" placeholder="https://..." data-av-link></label>
+          </div>
+          <div class="row"><button class="btn pri" data-publicar-aviso>Publicar aviso</button><span class="note">Horários de Brasília. No máximo 60 dias no ar.</span></div>
+        </div>
+      </section>
+      ${bloco('Avisos recentes', linhas ? `<div class="scroll"><table class="log"><thead><tr><th>Aviso</th><th>Formato</th><th>Período</th><th>Situação</th><th>Por</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+        : '<p class="note">Nenhum aviso nos últimos 30 dias.</p>')}`);
+  },
+  async agir(evento) {
+    const alvo = evento.target.closest('button');
+    if (!alvo) return;
+    let r;
+    if ('publicarAviso' in alvo.dataset) {
+      const box = $('#novoAviso'), val = sel => box.querySelector(sel).value.trim();
+      const acao = val('[data-av-acao]') || null;
+      if (!confirm('Publicar este aviso para todos os jogadores?')) return;
+      r = await publicarAviso({
+        titulo: val('[data-av-titulo]'), texto: val('[data-av-texto]'), formato: box.querySelector('[name=avFormato]:checked').value,
+        inicio: paraIso(val('[data-av-ini]')), fim: paraIso(val('[data-av-fim]')),
+        botao: acao ? val('[data-av-botao]') : null, acao, link: acao === 'link' ? val('[data-av-link]') : null,
+      });
+    } else if (alvo.dataset.encerrarAviso) {
+      if (!confirm('Tirar este aviso do ar agora?')) return;
+      ({ data: r } = await chamar('admin_anuncio_encerrar', { id: +alvo.dataset.encerrarAviso }));
+    } else return;
+    if (!r || r.erro) return avisarErro(r, ERROS_AVISO);
+    this.carregar();
+  },
+});

@@ -14,12 +14,12 @@ const BROWSER = ['window', 'document', 'navigator', 'location', 'localStorage', 
   'DOMParser', 'AbortController', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'scrollTo',
   'devicePixelRatio', 'open', 'close', 'print', 'isSecureContext', 'QRCodeEncoder', 'importScripts', 'skipWaiting', 'Response', 'Request', 'Headers', 'CompressionStream', 'DecompressionStream', 'Peer', 'supabase'];
 
-/** Nomes declarados no topo de cada script do jogo (function, const, let, class). */
-function sharedGlobals() {
+/** Nomes declarados no topo de cada script de uma pasta (function, const, let, class). */
+function sharedGlobals(dir = 'js') {
   const names = {};
-  for (const file of readdirSync('js')) {
-    if (!file.endsWith('.js') || file === 'painel.js') continue;
-    const code = readFileSync(`js/${file}`, 'utf8');
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.js')) continue;
+    const code = readFileSync(`${dir}/${file}`, 'utf8');
     for (const [, kind, name] of code.matchAll(/^(?:async\s+)?(function|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)) {
       names[name] = kind === 'let' ? 'writable' : 'readonly';
     }
@@ -60,13 +60,12 @@ export default [
   { ignores: ['js/vendor/**'] },             // bibliotecas de terceiros, como vieram
   {
     files: ['js/*.js'],
-    ignores: ['js/painel.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, ...sharedGlobals() } },
     rules,
   },
   {
-    files: ['js/painel.js'],          // o painel é uma página à parte: só enxerga o config.js
-    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly' } },
+    files: ['js/painel/*.js'],        // o painel é uma página à parte: enxerga o config.js e os próprios arquivos
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly', ...sharedGlobals('js/painel') } },
     rules,
   },
   {

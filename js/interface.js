@@ -1023,6 +1023,36 @@ const SKINS = [
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
 
+/* ---------- aparências criadas no painel ---------- */
+
+const CUSTOM_COLOR_KEYS = ['bg', 'ink', 'mute', 'line', 'surf', 'key', 'ok', 'mid', 'no', 'face'];
+
+/**
+ * Junta à lista de temas as aparências criadas no painel (vêm do servidor; a última lista
+ * fica guardada para funcionar sem internet). Todas são exclusivas: liberadas por insígnia.
+ */
+function setCustomLooks(list) {
+  const valid = (Array.isArray(list) ? list : []).filter(a => /^[a-z][a-z0-9-]{2,23}$/.test(a.id || '')
+    && !SKINS.some(s => s.id === a.id && !s.custom)
+    && CUSTOM_COLOR_KEYS.every(k => isHexColor(a.claro && a.claro[k]) && isHexColor(a.escuro && a.escuro[k])));
+  for (let i = SKINS.length - 1; i >= 0; i--) if (SKINS[i].custom) SKINS.splice(i, 1);
+  valid.forEach(a => SKINS.push({
+    id: a.id, name: String(a.nome || a.id).slice(0, 24), desc: String(a.descricao || 'Aparência especial').slice(0, 80),
+    mark: safeColor(a.marca), sample: [a.claro.ok, a.claro.mid, a.claro.no, a.claro.bg], exclusive: true, custom: true,
+    colors: { claro: a.claro, escuro: a.escuro },
+  }));
+  store.set('customLooks', valid);
+}
+
+/** Liga (ou desliga, com null) as cores de uma aparência do painel, como variáveis do CSS. */
+function applyCustomColors(skin) {
+  const style = document.documentElement.style;
+  CUSTOM_COLOR_KEYS.forEach(k => {
+    if (skin) style.setProperty('--' + k, `light-dark(${safeColor(skin.colors.claro[k])}, ${safeColor(skin.colors.escuro[k])})`);
+    else style.removeProperty('--' + k);
+  });
+}
+
 /** O tema que esta pessoa está usando (só um que ela tem de verdade). */
 const myLook = () => { const id = store.get('skin', 'papel'); return lookAvailable(id) ? id : 'papel'; };
 /** Tema vindo do outro aparelho: só se este jogo conhecer (versão mais antiga = visual neutro, sem nada). */
@@ -1053,7 +1083,9 @@ let rainStop = null;
 function applySkin(choice) {
   const root = document.documentElement;
   if (!lookAvailable(choice)) choice = 'papel';          // exclusiva sem a insígnia: volta ao padrão
-  if (choice !== 'papel') root.dataset.skin = choice;
+  const custom = SKINS.find(s => s.id === choice && s.custom);
+  applyCustomColors(custom);
+  if (choice !== 'papel') root.dataset.skin = custom ? 'custom' : choice;
   else delete root.dataset.skin;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
   if (rainStop) { rainStop(); rainStop = null; }
@@ -1146,8 +1178,8 @@ function showAppearance() {
   const skinCard = s => {
     const open = lookAvailable(s.id), on = open && s.id === skin;
     return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" ${open ? `data-look-skin="${s.id}"` : 'disabled'} aria-pressed="${on}">
-      <span class="swatch" style="background:${s.sample[3]}">${s.sample.slice(0, 3).map(c => `<i style="background:${c}"></i>`).join('')}</span>
-      <b>${s.name}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : `🔒 insígnia ${s.badge}`) + '</span>' : ''}</b><small>${s.desc}</small></button>`;
+      <span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>
+      <b>${escapeHtml(s.name)}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : s.badge ? `🔒 insígnia ${escapeHtml(s.badge)}` : '🔒 com insígnia') + '</span>' : ''}</b><small>${escapeHtml(s.desc)}</small></button>`;
   };
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;

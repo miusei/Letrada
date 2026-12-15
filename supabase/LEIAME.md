@@ -40,7 +40,15 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 
 ## Painel
 
-Em **https://miusei.github.io/Letrada/painel.html** (não tem link no jogo) você vê quantas pessoas abriram o jogo por dia, quantas eram novas, quantas voltaram no dia seguinte, quantas terminaram a Palavra do dia e quantas acertaram, e as contas criadas. Também tem o botão de **cópia de segurança** manual.
+Em **https://miusei.github.io/Letrada/painel.html** (não tem link no jogo). O menu à esquerda tem cinco grupos; cada pessoa da equipe só vê o que o cargo permite:
+
+- **Geral:** *Visão geral* (o que precisa de atenção — denúncias, mensagens, limpeza que não rodou, lista de palavras perto do fim, cópia antiga — e os números de hoje) e *Números* (aberturas, novos, quem voltou, Palavras do dia terminadas e acertadas, contas).
+- **Comunidade:** *Moderação* (denúncias, termos proibidos, bloqueados), *Jogadores* (buscar por código, penalidades, insígnias), *Mensagens* (sugestões e erros) e *Avisos* (para todos).
+- **Jogo:** *Torneios*, *Aparências* e *Insígnias*.
+- **Equipe:** *Membros e cargos* e *Histórico* (tudo o que a equipe fez, com filtro por ação).
+- **Sistema** (só o dono): tamanho do banco perto do limite de 500 MB do plano grátis, linhas por tabela, quando rodaram a limpeza e a última cópia, botão para rodar a limpeza agora e ver a Palavra do dia de ontem, hoje ou amanhã (fica no histórico).
+
+No topo fica o botão de **cópia de segurança** manual.
 
 A contagem não usa rastreador: cada aparelho cria um código aleatório (sem nome, e-mail ou nada da pessoa) e o jogo avisa o servidor uma vez por dia. Os códigos ficam 90 dias.
 
@@ -52,7 +60,7 @@ insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gm
 
 ## Avisos para todos
 
-Na aba **Moderação** do painel, a seção **Avisos para todos** publica um recado no jogo sem precisar de versão nova: título, texto, começo e fim (horário de Brasília, até 60 dias) e, se quiser, um botão que abre os torneios, o Clássico ou um link `https://`.
+Na seção **Avisos** do painel publica um recado no jogo sem precisar de versão nova: título, texto, começo e fim (horário de Brasília, até 60 dias) e, se quiser, um botão que abre os torneios, o Clássico ou um link `https://`.
 
 - **Janela:** abre uma vez em cada aparelho.
 - **Faixa:** fica no topo do jogo até a pessoa fechar.
@@ -61,11 +69,15 @@ Aparece para todo mundo, com ou sem conta. "Tirar do ar" encerra na hora (o que 
 
 ## Torneios
 
-- **Oficiais:** só o dono cria, pela aba **Torneios** do painel (nome, período em horário de Brasília, de 1 a 10 palavras e, se quiser, uma insígnia de prêmio). As palavras são sorteadas na hora, longe das próximas 90 Palavras do dia. Acertar na 1ª tentativa vale 6 pontos, na 6ª vale 1; empate: menos tempo. Quando acaba, o campeão recebe a insígnia e um aviso no jogo.
+- **Oficiais:** só o dono cria, pela seção **Torneios** do painel: nome, descrição, período em horário de Brasília, insígnia de prêmio e as palavras — **sorteadas** (1 a 10, longe das próximas 90 Palavras do dia) ou **escolhidas** por você (precisam estar na lista de palavras aceitas). Opções: só contas criadas antes do início e publicar um aviso para todos junto. Dá para **editar** (depois de começar, só nome, descrição, prêmio e fim), **duplicar**, ver as palavras (fica no histórico), ver a classificação e **encerrar agora**. Acertar na 1ª tentativa vale 6 pontos, na 6ª vale 1; empate: menos tempo. Quando acaba, o campeão recebe a insígnia e um aviso no jogo.
 - **Chaveamento entre amigos:** qualquer pessoa com conta cria uma chave de 4 ou 8 e passa o código; só amigos de quem criou entram. Quando lota, o servidor sorteia as posições e uma palavra por rodada. Cada confronto tem 48 horas; quem não jogar no prazo perde para quem jogou.
 - **Neste aparelho:** não usa o servidor.
 
 Tudo é conferido no servidor (ninguém vê a palavra antes de terminar, nem o placar do adversário antes de jogar). A limpeza diária apaga torneios com mais de 1 ano e chaves velhas.
+
+## Aparências
+
+Na seção **Aparências** do painel o dono cria temas novos sem publicar versão: nome, descrição, cor de identidade (o selo no online) e as 10 cores para o modo claro e o escuro, com prévia ao vivo e aviso quando o contraste fica fraco. Toda aparência criada é **exclusiva**: para liberar, escolha-a como visual de uma insígnia (seção Insígnias) e dê a insígnia. O jogo baixa a lista ao abrir e guarda para funcionar sem internet. Apagar uma aparência tira ela das insígnias; quem estava usando volta ao padrão.
 
 ## Cópia de segurança
 

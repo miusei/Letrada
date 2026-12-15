@@ -31,7 +31,8 @@ def teste_html_sem_estilo_ou_script_embutido(t):
 
 def teste_estilos_do_js_so_com_valores_calculados(t):
     """No HTML montado pelo JavaScript, style= só para valores calculados (cor da insígnia, largura de barra)."""
-    for arquivo in ("js/interface.js", "js/painel.js"):
+    import glob
+    for arquivo in ["js/interface.js"] + sorted(os.path.relpath(f, RAIZ) for f in glob.glob(os.path.join(RAIZ, "js", "painel", "*.js"))):
         codigo = open(os.path.join(RAIZ, arquivo), encoding="utf-8").read()
         fixos = [s for s in re.findall(r'style="([^"]*)"', codigo) if "${" not in s]
         t.igual(fixos, [], f"estilos fixos em {arquivo} (use uma classe do CSS)")

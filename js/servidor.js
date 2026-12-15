@@ -102,6 +102,15 @@ function registerVisit() {
   rpc('registrar_visita', { visitante: visitorId() }).then(() => store.set('visitDay', day), () => {});
 }
 
+/** Aparências criadas no painel. Se a pessoa usa uma delas, aplica as cores novas na hora. */
+async function loadCustomLooks() {
+  let list;
+  try { list = await rpc('aparencias'); } catch (e) { return; }
+  if (!Array.isArray(list)) return;
+  setCustomLooks(list);
+  applySkin(store.get('skin', 'papel'));
+}
+
 /** Avisos para todos que estão no ar (escritos no painel). Sem internet, simplesmente não aparecem. */
 async function loadAnnouncements() {
   let list;
@@ -114,6 +123,7 @@ function initServer() {
   if (!serverEnabled()) return;
   setTimeout(registerVisit, 3000);
   setTimeout(loadAnnouncements, 2000);
+  setTimeout(loadCustomLooks, 1500);
   // quem já mandou sugestão sem conta: procura resposta (com conta, procura ao entrar)
   if (Date.now() - store.get('fbSent', 0) < 400 * 864e5) setTimeout(() => { if (!account) checkReplies(); }, 4000);
   if (hasSavedSession() || returningFromLogin()) {
