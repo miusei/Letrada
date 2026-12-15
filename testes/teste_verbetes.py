@@ -15,4 +15,6 @@ def teste_verbete_aparece_no_fim(t):
 
 def teste_palavra_comum_nao_tem_verbete(t):
     pg = t.pagina(esperar=5000)
-    t.igual(pg.evaluate("meaningOf({ n: 'CASA' })"), None, "palavra comum sem verbete")
+    v = pg.evaluate("meaningOf({ n: 'CASA' })")
+    # CASA não tem verbete; no máximo aparece "pode ser uma forma de casar" (e é: ele casa), nunca com certeza
+    t.confere(v is None or v.get("base") == "talvez", f"palavra comum sem verbete próprio: {v}")

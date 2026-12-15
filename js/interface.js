@@ -89,6 +89,7 @@ function renderModes() {
   const where = isOnline() ? 'Online' : 'Neste aparelho';
   let label = 'Outros modos';
   if (other && current.theme) label = `<em>Temas ·</em> ${current.name}`;
+  else if (other && current.words) label = `<em>Várias palavras ·</em> ${current.name}`;
   else if (mode === 'coop') label = `<em>Jogar junto ·</em> ${where}`;
   else if (mode === 'versus') label = `<em>${game?.vs?.cfg.dm ? 'Deathmatch' : 'Versus'} ·</em> ${where}`;
   else if (mode === 'torneio' && game && game.tor) label = `<em>${game.tor.kind === 'local' ? 'Vez de' : 'Torneio ·'}</em> ${escapeHtml(game.tor.nome)}`;
@@ -151,7 +152,7 @@ function renderLengthOrTurn() {
     const t = game.tor;
     const where = t.kind === 'oficial' ? `Palavra <b>${t.ordem} de ${t.total}</b> · ${plural(t.pontos, 'ponto', 'pontos')}`
       : t.kind === 'chave' ? `<b>${roundName(t.rodada, t.total)}</b> · ${escapeHtml(t.nome)}`
-      : `Rodada <b>${t.rodada} de ${t.total}</b>`;
+      : localTurnLabel(t);
     el.innerHTML = `<div class="turn daily-tag tour-tag"><span>🏆 ${where}</span></div>`
       + '<button class="more-link" data-tour-list>Ver torneios →</button>';
     return;
@@ -409,6 +410,9 @@ function renderMultiKeys(boards) {
   }).join('');
 }
 
+/** Quanto uma peça pode ser mais larga que alta (só nos modos de várias palavras). */
+const TILE_MAX_STRETCH = 1.6;
+
 /** Calcula o tamanho das peças para o tabuleiro caber no espaço disponível. */
 function fitBoard() {
   if (!game) return;
@@ -420,17 +424,23 @@ function fitBoard() {
   const style = getComputedStyle(area);                 // espaço útil, descontando o respiro da área
   const innerW = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const innerH = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  const tileFor = (cols, gridRows) => {
+  // largura e altura que cada peça pode ter nesse arranjo (cols × linhas de tabuleiros)
+  const tileBox = (cols, gridRows) => {
     const width = (innerW - (boards === 1 ? 28 : 8) - boardGap * (cols - 1)) / cols - frame;  // 28 px: bolinhas de quem jogou
     const height = (innerH - 4 - boardGap * (gridRows - 1)) / gridRows - frame;
-    return Math.min((width - (game.L - 1) * tileGap) / game.L, (height - (game.rows - 1) * tileGap) / game.rows);
+    return { w: (width - (game.L - 1) * tileGap) / game.L, h: (height - (game.rows - 1) * tileGap) / game.rows };
   };
+  const tileFor = (cols, gridRows) => { const box = tileBox(cols, gridRows); return Math.min(box.w, box.h); };
   // Quadra: 2×2 ou os quatro lado a lado (telas largas), o que der peças maiores
   let layout = boards === 1 ? [1, 1] : boards === 2 ? [2, 1] : [2, 2];
   if (boards === 4 && tileFor(4, 1) > tileFor(2, 2)) layout = [4, 1];
   $('#board').classList.toggle('wide', layout[0] === 4);
-  const size = Math.floor(Math.min(tileFor(...layout), maxTile));
-  $('#board').style.setProperty('--t', Math.max(size, boards === 1 ? 22 : 9) + 'px');
+  const size = Math.max(Math.floor(Math.min(tileFor(...layout), maxTile)), boards === 1 ? 22 : 9);
+  // várias palavras em tela estreita e alta: a altura limita a peça e sobrava largura.
+  // As peças ficam até 60% mais largas que altas, para os tabuleiros ocuparem a tela toda.
+  const width = boards > 1 ? Math.max(size, Math.floor(Math.min(tileBox(...layout).w, size * TILE_MAX_STRETCH, maxTile))) : size;
+  $('#board').style.setProperty('--t', size + 'px');
+  $('#board').style.setProperty('--tw', width + 'px');
 }
 
 /** Balão com quem digitou um palpite (coop e versus). */
@@ -503,8 +513,8 @@ const answersHtml = (typed = false) => {
 function verbeteHtml(answer) {
   const v = meaningOf(answer);
   if (!v || !v.defs || !v.defs.length) {
-    // Palavra do dia sem verbete no arquivo: pelo menos o link para o dicionário
-    if (game.mode !== 'daily' || !answer || !answer.w) return '';
+    // sem verbete no arquivo: pelo menos o link para o dicionário (que também explica as flexões)
+    if (!answer || !answer.w) return '';
     const url = 'https://pt.wiktionary.org/wiki/' + encodeURIComponent(answer.w);
     return `<div class="verbete"><div class="vh"><span class="vs">${escapeHtml(wordDisplay(answer))}</span></div>
       <a class="vf" href="${url}" target="_blank" rel="noopener">O que significa? Ver no Wikcionário ↗</a></div>`;
@@ -524,6 +534,7 @@ function verbeteHtml(answer) {
   ].join('');
   const link = 'https://pt.wiktionary.org/wiki/' + encodeURIComponent(v.w);
   return `<div class="verbete">
+    ${v.base ? `<p class="vbase"><b>${escapeHtml(wordDisplay(answer))}</b> ${v.base === 'forma' ? 'é uma forma de' : 'pode ser uma forma de'} <b>${escapeHtml(v.w)}</b>:</p>` : ''}
     <div class="vh"><span class="vs">${syllables || escapeHtml(v.w)}</span><span class="vc">${escapeHtml(v.classe)}</span></div>
     ${defs}${extra}
     <a class="vf" href="${link}" target="_blank" rel="noopener">Wikcionário · CC BY-SA 4.0 ↗</a>
@@ -639,6 +650,9 @@ function showHelp() {
   ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
   <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>Quer mais? No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>
   <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Outros modos), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
+  <h3>Temas</h3><p>Em Outros modos → Temas, a resposta é sempre de um assunto, como Comidas ou Lugares, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>
+  <h3>Torneios</h3><p>Em Outros modos → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>
+  <h3>Insígnias</h3><p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
   <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>
   <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
@@ -719,9 +733,9 @@ const segmented = (c, key, options) => `<div class="seg">${options.map(([value, 
 
 /** Campo numérico com botões − e +. */
 const stepper = (c, key, min, max, step, format = x => x) => `<div class="step">
-  <button data-step="${key}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Menos">−</button>
-  <output>${format(c[key])}</output>
-  <button data-step="${key}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="Mais">+</button></div>`;
+  <button data-step="${key}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Menos"${c[key] <= min ? ' disabled' : ''}>−</button>
+  <output aria-live="polite">${format(c[key])}</output>
+  <button data-step="${key}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="Mais"${c[key] >= max ? ' disabled' : ''}>+</button></div>`;
 
 /** Linha com título, descrição e um interruptor. */
 const toggle = (c, key, title, subtitle) => `<div class="tg"><div><b class="u-w6">${title}</b>${subtitle ? `<div class="sub">${subtitle}</div>` : ''}</div>
@@ -797,10 +811,11 @@ function showSoloRules() {
     return '';
   };
   bindForm(c, () => openModal(`<h2>Personalizar</h2><p class="sub">Vale para o Clássico e os Temas.</p>
-    ${toggle(c, 'custom', 'Regras personalizadas', 'Desligado: sem tempo, tentativas conforme o tamanho e 2 dicas')}
+    ${toggle(c, 'custom', 'Regras personalizadas', c.custom ? 'Ligado: escolha abaixo o tempo, as tentativas e as dicas' : 'Desligado: sem tempo, tentativas conforme o tamanho e 2 dicas')}
     ${c.custom ? `<h3>Tempo</h3>${segmented(c, 'timer', [['off', 'Sem tempo'], ['game', 'Por partida'], ['move', 'Por jogada']])}
       ${timerFields()}
       <h3>Tentativas</h3>${stepper(c, 'att', 0, 10, 1, v => v || 'Auto')}
+      <p class="note">${c.att ? 'De 3 a 10. Volte ao Auto tirando abaixo de 3.' : 'Auto: o jogo escolhe conforme o tamanho da palavra (6 para 5 letras). Toque em + para escolher de 3 a 10.'}</p>
       <h3>Dicas por partida</h3>${segmented(c, 'max', HINT_OPTIONS)}
       <p class="note">Partidas personalizadas não entram nas estatísticas.</p>` : ''}
     <div class="btns"><button class="btn pri" data-go>Jogar</button></div>`, true),
@@ -984,10 +999,11 @@ const SKINS = [
   { id: 'classico', name: 'Clássico', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
   { id: 'terminal', name: 'Terminal', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'] },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
-  { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true },
-  { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true },
-  { id: 'equipe', name: 'Equipe', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true },
-  { id: 'realeza', name: 'Realeza', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true },
+  { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador' },
+  { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador' },
+  // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
+  { id: 'equipe', name: 'Equipe', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
+  { id: 'realeza', name: 'Realeza', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
@@ -1100,13 +1116,13 @@ function showAppearance() {
     const open = lookAvailable(s.id), on = open && s.id === skin;
     return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" ${open ? `data-look-skin="${s.id}"` : 'disabled'} aria-pressed="${on}">
       <span class="swatch" style="background:${s.sample[3]}">${s.sample.slice(0, 3).map(c => `<i style="background:${c}"></i>`).join('')}</span>
-      <b>${s.name}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : '🔒 com insígnia') + '</span>' : ''}</b><small>${s.desc}</small></button>`;
+      <b>${s.name}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : `🔒 insígnia ${s.badge}`) + '</span>' : ''}</b><small>${s.desc}</small></button>`;
   };
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
     <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
-    <h3>Tema</h3><div class="looks">${SKINS.map(skinCard).join('')}</div>
+    <h3>Tema</h3><div class="looks">${SKINS.filter(s => !s.hidden || lookAvailable(s.id)).map(skinCard).join('')}</div>
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
@@ -1183,7 +1199,7 @@ function showSettings(tab) {
       <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`,
     acesso: () => `<h3 class="first">Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
       <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
-      ${toggle(c, 'sym', 'Símbolos nas letras', 'Marca as letras certas e as de outra posição com um sinal, além da cor')}
+      ${toggle(c, 'sym', 'Símbolos nas letras', '✓ na posição certa e ⇄ em outra posição, além da cor')}
       <h3>Tamanho do texto</h3>${segmented(c, 'text', [['normal', 'Normal'], ['lg', 'Grande']])}
       ${toggle(c, 'motion', 'Reduzir animações', 'Desliga giros, tremidas e transições')}
       ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
@@ -1199,7 +1215,7 @@ function showSettings(tab) {
       ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn btn-tight" data-replies>Ver</button>') : ''}` : ''}
       <h3>Apoie o Letrada</h3>
       ${hasDonationMethods()
-        ? row('Gostou do jogo?', 'Pix ou outras plataformas', '<button class="btn pri btn-tight" data-donate>Apoiar</button>')
+        ? row('Gostou do jogo?', donationSummary(), '<button class="btn pri btn-tight" data-donate>Apoiar</button>')
         : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
       <h3>Créditos</h3><p class="note credits">${credits()}</p>`,
   };
@@ -1583,12 +1599,22 @@ function changeLocalPlayers(delta) {
   drawLocalTab();
 }
 
+/** Etiqueta do torneio local acima do tabuleiro: a rodada atual ou, no fim da vez, quem joga depois. */
+function localTurnLabel(t) {
+  const state = store.get('localTour', null);
+  if (!game.over || !state) return `Rodada <b>${t.rodada} de ${t.total}</b>`;
+  if (state.done) return '<b>Torneio encerrado</b>';
+  return `Próxima: <b>${escapeHtml(state.players[state.turn])}</b> · rodada ${state.round + 1} de ${state.rounds}`;
+}
+
 /** Placar do torneio local, do primeiro para o último, com barra relativa ao líder. */
 function localStandingsHtml(t) {
-  const best = Math.max(1, ...t.scores);
+  const best = Math.max(1, ...t.scores), top = Math.max(...t.scores);
   const order = t.players.map((name, i) => ({ name, i, pts: t.scores[i] })).sort((a, b) => b.pts - a.pts);
-  return `<ol class="tscore">${order.map((p, n) => `<li${n === 0 && p.pts > 0 ? ' class="lead"' : ''}>
-      <span class="pos">${n + 1}º</span>${avatarHtml(p.name, p.i)}
+  // empate divide a posição: 12, 12, 6 pontos = 1º, 1º, 3º
+  const position = p => 1 + order.filter(o => o.pts > p.pts).length;
+  return `<ol class="tscore">${order.map(p => `<li${p.pts === top && p.pts > 0 ? ' class="lead"' : ''}>
+      <span class="pos">${position(p)}º</span>${avatarHtml(p.name, p.i)}
       <span class="nm">${escapeHtml(p.name)}<i style="width:${Math.round(100 * p.pts / best)}%"></i></span>
       <b>${plural(p.pts, 'ponto', 'pontos')}</b></li>`).join('')}</ol>`;
 }
@@ -1890,6 +1916,26 @@ function showNickname(first) {
     if (!data) return;
     if ('nickSave' in data) save();
     else if ('settingsBack' in data) showSettings();
+  };
+}
+
+/** Confirmação antes de zerar as estatísticas (não dá para desfazer). */
+function confirmResetStats() {
+  const stats = store.get('stats', {});
+  const played = Object.values(stats).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
+  openModal(`<h2>Apagar as estatísticas?</h2>
+    <p class="note">Zera vitórias, sequências e gráficos de todos os modos${played ? ` (${plural(played, 'partida', 'partidas')} registradas)` : ''}${signedIn() ? ', aqui e na cópia da nuvem' : ''}. <b>Não dá para desfazer.</b></p>
+    <p class="note">O ranking da Palavra do dia, que fica no servidor, não muda.</p>
+    <div class="btns"><button class="btn" data-settings-back>Cancelar</button><button class="btn danger" data-reset-yes>Apagar tudo</button></div>`, true);
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('resetYes' in data) {
+      store.set('stats', {});
+      if (signedIn()) syncProgress();              // sem isso a nuvem devolveria os números antigos
+      toast('Estatísticas apagadas');
+      showSettings('dados');
+    } else if ('settingsBack' in data) showSettings('dados');
   };
 }
 
@@ -2409,6 +2455,11 @@ const donationLinks = () => DONATION.links.filter(link => link.url && /^https?:\
 const hasPix = () => !!DONATION.pix.key.trim();
 /** Há alguma forma de apoio configurada? */
 const hasDonationMethods = () => hasPix() || donationLinks().length > 0;
+/** "Pix", "Pix ou Ko-fi", "Ko-fi ou Apoia.se": só o que está configurado de verdade. */
+const donationSummary = () => {
+  const names = [...(hasPix() ? ['Pix'] : []), ...donationLinks().map(link => link.label || link.name || 'link')];
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} ou ${names[names.length - 1]}` : names[0] || '';
+};
 
 /** Mostra o botão de coração no topo quando há alguma forma de apoio configurada. */
 function renderSupportButton() {

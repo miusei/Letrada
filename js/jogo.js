@@ -107,8 +107,45 @@ function loadMeanings() {
     .catch(() => { meanings = {}; });
 }
 
-/** Verbete da resposta, se ela for uma das palavras com verbete. */
-const meaningOf = answer => (meanings && answer && answer.n && meanings[answer.n]) || null;
+/*
+ * Formas de base possíveis de uma palavra flexionada (sem acento, maiúscula), da mais
+ * provável para a menos: plural (MAPAS → MAPA, LIMOES → LIMAO, PAPEIS → PAPEL),
+ * feminino (BONITA → BONITO) e verbo conjugado (ACUSA → ACUSAR, VENDEM → VENDER).
+ * Cada par é [terminação da palavra, terminação da base].
+ */
+const BASE_ENDINGS = [
+  ['OES', 'AO'], ['AES', 'AO'], ['AOS', 'AO'], ['EIS', 'EL'], ['OIS', 'OL'], ['AIS', 'AL'], ['UIS', 'UL'], ['IS', 'IL'],
+  ['NS', 'M'], ['RES', 'R'], ['ZES', 'Z'], ['SES', 'S'], ['S', ''], ['AS', 'O'], ['A', 'O'],
+  ['AM', 'AR'], ['EM', 'ER'], ['EM', 'IR'], ['OU', 'AR'], ['EU', 'ER'], ['IU', 'IR'], ['AVA', 'AR'], ['AVAM', 'AR'],
+  ['IA', 'ER'], ['IA', 'IR'], ['A', 'AR'], ['E', 'ER'], ['E', 'IR'], ['O', 'AR'], ['O', 'ER'], ['O', 'IR'],
+];
+
+/* Plural (termina em S e a base não) é quase sempre certo. Feminino e verbo podem enganar:
+   CASA também é forma de CASAR, e CASA não é feminino de CASO. Esses aparecem como "pode ser". */
+const isSureBase = (end, base) => end.endsWith('S') && !base.endsWith('S');
+
+/** Candidatas a forma de base, na ordem de BASE_ENDINGS (sem repetir), com `sure` = plural ou feminino. */
+function baseFormCandidates(n, withConfidence = false) {
+  const out = [];
+  BASE_ENDINGS.forEach(([end, base]) => {
+    if (n.length > end.length + 1 && n.endsWith(end)) {
+      const candidate = n.slice(0, -end.length) + base;
+      if (candidate !== n && !out.some(c => c.n === candidate)) out.push({ n: candidate, sure: isSureBase(end, base) && !(end === 'AS' && base === 'O') });
+    }
+  });
+  return withConfidence ? out : out.map(c => c.n);
+}
+
+/**
+ * Verbete da resposta. Se a palavra não tem verbete próprio mas a forma de base tem
+ * (MAPAS → MAPA), devolve o da base com `base: true`, para a tela avisar.
+ */
+function meaningOf(answer) {
+  if (!meanings || !answer || !answer.n) return null;
+  if (meanings[answer.n]) return meanings[answer.n];
+  const found = baseFormCandidates(answer.n, true).find(c => meanings[c.n]);
+  return found ? { ...meanings[found.n], base: found.sure ? 'forma' : 'talvez' } : null;
+}
 
 /** Já terminou a Palavra do dia de hoje? */
 function dailyDoneToday() {
@@ -697,10 +734,13 @@ function submitGuess(fromRemote) {
   if (game.vs) {
     if (newlySolved) (game.vs.bs = game.vs.bs || [0, 0])[player] += newlySolved;   // o bônus de acerto já entrou em points
     game.vs.rp[player] += points;
-    if (points && game.vs.cfg.fmt === 'points') announce(`+${points} para ${playerName(player)}`);
-    else if (newlySolved && boards > 1) announce(`${playerName(player)} resolveu ${newlySolved > 1 ? newlySolved + ' palavras' : 'uma palavra'}`);
+    // o aviso só sai depois que as letras viram: antes disso ele entregaria o resultado
+    const message = points && game.vs.cfg.fmt === 'points' ? `+${points} para ${playerName(player)}`
+      : newlySolved && boards > 1 ? `${playerName(player)} resolveu ${newlySolved > 1 ? newlySolved + ' palavras' : 'uma palavra'}` : '';
+    if (message) setTimeout(() => announce(message), flipDuration());
   } else if (newlySolved && boards > 1 && solvedCount() < boards) {
-    toast(`${solvedCount()} de ${boards} palavras`);
+    const message = `${solvedCount()} de ${boards} palavras`;
+    setTimeout(() => toast(message), flipDuration());
   }
   const solved = solvedCount() === boards;
   if (solved) { game.over = true; game.won = true; }
@@ -820,6 +860,7 @@ function finishGame() {
   if (game.vs) return setTimeout(showRoundEnd, delay);
   if (game.mode === 'torneio') {        // torneios não entram nas estatísticas
     if (game.tor.kind === 'local') recordLocalTurn();
+    renderBar();                        // a etiqueta passa a dizer quem joga depois
     renderSide();
     return setTimeout(showTournamentStep, delay);
   }
@@ -1001,10 +1042,27 @@ function recordStats() {
    TROCA DE MODO
    ===================================================================== */
 
+/** Há uma disputa a dois (coop ou versus) em andamento, que se perderia ao trocar de modo? */
+function matchInProgress() {
+  if (!game || (game.mode !== 'versus' && game.mode !== 'coop')) return false;
+  if (game.vs) return !game.vs.matchOver && (game.g.length > 0 || game.vs.round > 1);
+  return !game.over && game.g.length > 0;
+}
+
+/** Pergunta antes de abandonar o coop ou o versus no meio. */
+function confirmLeaveMatch(leave) {
+  const versus = game.mode === 'versus';
+  openModal(`<h2>${versus ? 'Abandonar a disputa?' : 'Sair da partida?'}</h2>
+    <p>${versus ? 'O placar atual será perdido.' : 'A partida em andamento será perdida.'}${isOnline() ? ' A sala online também fecha para o outro jogador.' : ''}</p>
+    <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn danger" data-leave-yes>Sair</button></div>`);
+  $('#md').onclick = event => { if (event.target.closest('[data-leave-yes]')) { closeModal(); leave(); } };
+}
+
 /** Troca de modo (guarda a partida solo em andamento para continuar depois). */
-function setMode(modeId) {
+function setMode(modeId, confirmed = false) {
   const target = MODES.find(m => m.id === modeId);
   if (!target || target.off) return;
+  if (!confirmed && modeId !== mode && matchInProgress()) return confirmLeaveMatch(() => setMode(modeId, true));
   if (target.lock) return toast(modeId === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
   if (modeId === 'daily' && !dailyAvailable()) return toast('A Palavra do dia precisa de internet. Verifique a conexão e tente de novo');
   if (isOnline()) leaveOnline();
@@ -1081,6 +1139,9 @@ function startBracketMatch(k) {
 
 /** Neste aparelho: começa do zero com os nomes e o número de rodadas escolhidos. */
 function startLocalTournament(names) {
+  const seen = new Set();
+  const repeated = names.find(name => { const key = normalizeWord(name); if (seen.has(key)) return true; seen.add(key); return false; });
+  if (repeated) return toast(`Dois jogadores com o nome "${repeated}": mude um deles`, 2800);
   const state = { players: names, rounds: localSetup.rounds, round: 0, turn: 0, scores: names.map(() => 0), done: false };
   store.set('localTour', state);
   showLocalHandoff(state);

@@ -15,6 +15,18 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-15 3',
+    titulo: 'Ajustes e acabamento',
+    itens: [
+      'Quadro de avisos: os avisos do jogo ficam junto das novidades para reler quando quiser.',
+      'Quadra e Dupla no celular usam a tela toda, com peças maiores.',
+      'Significado também para palavras no plural, no feminino e verbos conjugados (MAPAS mostra o de MAPA).',
+      'Símbolos de acessibilidade maiores e diferentes: ✓ na posição certa e ⇄ em outra posição.',
+      'Apagar estatísticas e sair do versus no meio agora pedem confirmação.',
+      'Versus no computador com o placar arrumado, e os pontos só aparecem depois de as letras virarem.',
+    ],
+  },
+  {
     data: '2026-12-15 2',
     titulo: 'Torneios de cara nova',
     itens: [

@@ -107,7 +107,7 @@ const MODAL_ACTIONS = {
   friends: () => showFriends(),
   delacct: () => confirmDeleteAccount(),
   restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
-  reset: () => { store.set('stats', {}); toast('Estatísticas apagadas'); },
+  reset: () => confirmResetStats(),
 };
 
 $('#ov').addEventListener('click', event => {

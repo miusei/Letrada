@@ -363,7 +363,8 @@ button:focus-visible {
   --ok: light-dark(#e8701a, #f5813a);
   --mid: light-dark(#2f86e0, #5aa6f5);
 }
-/* símbolos: ponto cheio = posição certa, anel = outra posição */
+/* símbolos: ✓ = posição certa, ⇄ = está na palavra, em outra posição.
+   Formas diferentes (não só tamanhos) e grandes o bastante para ler sem depender da cor. */
 .tile,
 .k {
   position: relative;
@@ -372,27 +373,26 @@ button:focus-visible {
 :root[data-sym] .tile.p::after,
 :root[data-sym] .k.c::after,
 :root[data-sym] .k.p::after {
-  content: "";
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: max(6px, calc(var(--t, 40px) * 0.16));
-  height: max(6px, calc(var(--t, 40px) * 0.16));
-  border-radius: 50%;
-  box-sizing: border-box;
+  top: 2px;
+  right: 3px;
+  font:
+    800 max(11px, calc(var(--t, 40px) * 0.3))/1 Inter,
+    system-ui,
+    sans-serif;
+  color: currentColor;
 }
 :root[data-sym] .tile.c::after,
 :root[data-sym] .k.c::after {
-  background: #fff;
+  content: "✓";
 }
 :root[data-sym] .tile.p::after,
 :root[data-sym] .k.p::after {
-  border: 2px solid #fff;
+  content: "⇄";
 }
 :root[data-sym] .k::after {
-  width: 7px !important;
-  height: 7px !important;
-  top: 4px;
+  font-size: 12px;
+  top: 3px;
   right: 4px;
 }
 /* texto grande */
@@ -585,7 +585,7 @@ button:focus-visible {
   gap: 6px;
 }
 .tile {
-  width: var(--t);
+  width: var(--tw, var(--t));
   height: var(--t);
   border: 2px solid var(--line);
   border-radius: 8px;
@@ -1007,9 +1007,20 @@ kbd {
   }
   .bar {
     flex-direction: column;
+    flex-wrap: nowrap; /* em coluna, quebrar linha virava colunas lado a lado (placar estreito, tempo à direita) */
     align-items: stretch;
     gap: 8px;
     padding: 10px 0 16px;
+  }
+  .bar .sb,
+  .bar .tbar {
+    flex: none; /* "100%" no sentido da coluna seria altura: a barra de tempo ficava em pé */
+  }
+  .bar .clock {
+    align-self: flex-start;
+  }
+  .bar .info {
+    margin-left: 0;
   }
   .lens {
     justify-content: space-between;
@@ -1067,8 +1078,15 @@ kbd {
   .wrap {
     padding: 20px 0 12px;
   }
-  .toasts {
-    top: 84px;
+  /* no computador o tabuleiro começa logo abaixo do topo: os avisos vão para cima da coluna da direita.
+     (":root" porque a regra geral de .toasts vem depois no arquivo e ganharia) */
+  :root .toasts {
+    top: 70px;
+    left: min(calc(50% + 370px), calc(100% - 172px));
+    width: 300px;
+  }
+  :root .toast {
+    max-width: 300px;
   }
 }
 /* celular deitado: pouca altura */
@@ -3387,10 +3405,7 @@ textarea {
 :root:not([data-cb]) .k.p {
   color: #2a1f06;
 }
-:root:not([data-cb])[data-sym] .tile.p::after,
-:root:not([data-cb])[data-sym] .k.p::after {
-  border-color: #2a1f06;
-}
+
 /* teclado no escuro: letra que não está na palavra fica mais apagada que as não usadas */
 :root {
   --kno: light-dark(var(--no), color-mix(in srgb, var(--key) 40%, var(--bg)));
@@ -4434,4 +4449,14 @@ a.btn {
 }
 .ann-card .btn {
   margin-top: 10px;
+}
+.step button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.vbase {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--mute);
 }
