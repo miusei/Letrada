@@ -44,3 +44,13 @@ def teste_versus_online_com_duas_palavras(t):
     t.palpitar(b, respostas[1], esperar=3500)
     t.confere(b.evaluate("game.vs.roundOver"), "a rodada deveria ter acabado para o convidado")
     t.igual(a.evaluate("game.vs.bs"), b.evaluate("game.vs.bs"), "placar de palavras igual nas duas abas")
+
+
+def teste_tema_de_cada_jogador_no_placar_online(t):
+    """O placar mostra o tema de cada um, nos dois aparelhos, sem mudar as cores do tabuleiro de ninguém."""
+    a, b = montar_sala(t, "versus")
+    for pagina, quem in ((a, "anfitrião"), (b, "convidado")):
+        chips = pagina.evaluate("[...document.querySelectorAll('#sb .lk')].map(e => e.textContent)")
+        t.igual(len(chips), 2, f"um selo de tema por jogador ({quem})")
+        t.confere(all(c for c in chips), f"o selo diz o nome do tema ({quem}): {chips}")
+    t.igual(a.evaluate("knownLook('tema-de-versao-futura')"), None, "tema que esta versão não conhece fica neutro")

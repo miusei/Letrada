@@ -27,6 +27,9 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 
 ## CSS
 
+- Tema novo (lista `SKINS` em `js/interface.js`) precisa de `mark`, a cor de identidade que aparece no
+  selo do placar online. O tema do outro jogador nunca muda as cores do tabuleiro e do teclado de quem olha.
+
 - Antes de criar uma classe, procure se o nome já existe (`grep -n "\.nome" css/*.css`). Componentes novos
   usam um prefixo próprio (`.t...` nos torneios, `.ann...` nos avisos) para não pegar estilo de outro lugar.
 

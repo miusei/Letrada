@@ -51,3 +51,13 @@ def teste_partes_da_estrutura_cabem_no_editor_e_estao_em_dia(t):
         t.confere(len(gravada) < 95_000, f"parte {n} grande demais para o editor")
         t.confere(parte.rstrip("\n") in gravada, f"parte {n} desatualizada: rode ferramentas/divide_estrutura.py")
     t.confere(LIMITE < 95_000, "limite das partes")
+
+
+def teste_todo_tema_tem_cor_de_identidade(t):
+    """Cada tema tem `mark` (#rrggbb): é a cor do selo dele no placar online."""
+    codigo = open(os.path.join(RAIZ, "js", "interface.js"), encoding="utf-8").read()
+    bloco = codigo[codigo.index("const SKINS = ["):codigo.index("];", codigo.index("const SKINS = ["))]
+    temas = re.findall(r"\{ id: '([a-z]+)'[^\n]*", bloco)
+    sem = [linha.split("'")[1] for linha in re.findall(r"\{ id: '[a-z]+'[^\n]*", bloco) if not re.search(r"mark: '#[0-9a-fA-F]{6}'", linha)]
+    t.confere(len(temas) >= 8, f"temas encontrados: {temas}")
+    t.igual(sem, [], "temas sem cor de identidade (mark)")

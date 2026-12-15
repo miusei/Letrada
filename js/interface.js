@@ -123,7 +123,7 @@ function renderScoreboard() {
       : byPoints ? 'pontos' : v.wins[i] === 1 ? 'rodada' : 'rodadas';
     return `<div class="pc p${i}${!game.over && turn === i ? ' on' : ''}">
       <span class="nm">${escapeHtml(playerName(i))}${isOnline() && i === myIndex ? ' · você' : ''}</span>
-      <b>${value}</b><small>${caption}</small></div>`;
+      <b>${value}</b><small>${caption}</small>${lookChipHtml(i)}</div>`;
   };
   $('#sb').innerHTML = card(0)
     + `<div class="mid"><small>Rodada ${v.round}</small><small>${byPoints ? 'até ' + v.cfg.target : 'melhor de ' + v.cfg.best}</small></div>`
@@ -160,7 +160,7 @@ function renderLengthOrTurn() {
   if (game.coop) {
     const turn = game.coop.turn, mine = !isOnline() || turn === myIndex;
     const text = game.over ? 'Partida encerrada' : mine && isOnline() ? '<b>Sua vez</b>' : `Vez de <b>${escapeHtml(playerName(turn))}</b>`;
-    el.innerHTML = `<div class="turn p${turn}"><i></i><span>${text}</span></div>`;
+    el.innerHTML = `<div class="turn p${turn}"><i></i><span>${text}</span>${lookChipHtml(turn)}</div>`;
     return;
   }
   // seletor compacto: ‹ 5 letras › e, ao lado, o botão de personalizar
@@ -599,7 +599,7 @@ function showRoundEnd() {
       + (v.bs[0] === v.bs[1] && last.w >= 0 ? ' · desempate nos pontos' : '')
     : last.reason === 'solve' ? `${escapeHtml(playerName(last.w))} acertou a palavra`
     : last.reason === 'bank' ? `${escapeHtml(playerName(1 - last.w))} ficou sem tempo no banco` : 'As tentativas acabaram';
-  const row = i => `<div class="rs p${i}${v.matchOver && v.champ === i ? ' champ' : ''}"><i></i><span>${escapeHtml(playerName(i))}</span>`
+  const row = i => `<div class="rs p${i}${v.matchOver && v.champ === i ? ' champ' : ''}"><i></i><span>${escapeHtml(playerName(i))}${lookChipHtml(i)}</span>`
     + (byPoints ? `<em>${last.rp[i] >= 0 ? '+' : ''}${last.rp[i]} na rodada</em>` : '')
     + `<b>${byPoints ? v.score[i] : v.wins[i]}</b></div>`;
   const heading = v.matchOver ? 'Placar final' : byPoints ? `Placar · até ${v.cfg.target}` : `Rodadas · melhor de ${v.cfg.best}`;
@@ -1004,20 +1004,40 @@ function showModesMenu(view = 'root') {
    APARÊNCIA: tema visual, estilo de animação e sons
    ===================================================================== */
 
+/*
+ * Temas. Todo tema precisa de `mark`: a cor que o identifica no selo do placar online
+ * (o teste de qualidade falha se faltar). `sample` são as cores da prévia: certo, outra posição, fora, fundo.
+ */
 const SKINS = [
-  { id: 'papel', name: 'Papel e tinta', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'] },
-  { id: 'classico', name: 'Clássico', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
-  { id: 'terminal', name: 'Terminal', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'] },
+  { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'] },
+  { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
+  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'] },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
-  { id: 'dourado', name: 'Dourado', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador' },
-  { id: 'aurora', name: 'Aurora', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador' },
-  { id: 'prancheta', name: 'Prancheta', desc: 'Papel quadriculado de projeto, azul e branco', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester' },
+  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador' },
+  { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador' },
+  { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Papel quadriculado de projeto, azul e branco', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester' },
   // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
-  { id: 'equipe', name: 'Equipe', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
-  { id: 'realeza', name: 'Realeza', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
+  { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
+  { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
+
+/** O tema que esta pessoa está usando (só um que ela tem de verdade). */
+const myLook = () => { const id = store.get('skin', 'papel'); return lookAvailable(id) ? id : 'papel'; };
+/** Tema vindo do outro aparelho: só se este jogo conhecer (versão mais antiga = visual neutro, sem nada). */
+const knownLook = id => (SKINS.some(s => s.id === id) ? id : null);
+
+/**
+ * Selo com o tema de um jogador no online: três bolinhas com as cores do tema e o nome.
+ * Mostra quem é quem sem mudar as cores do tabuleiro e do teclado de ninguém.
+ */
+function lookChipHtml(i) {
+  const id = game && game.coop && game.coop.type === 'online' && game.coop.looks ? knownLook(game.coop.looks[i]) : null;
+  const skin = id && SKINS.find(s => s.id === id);
+  if (!skin) return '';
+  return `<span class="lk" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}" title="Tema ${escapeHtml(skin.name)}"><i></i><span>${escapeHtml(skin.name)}</span></span>`;
+}
 /** A pessoa pode usar este visual? (os exclusivos dependem de insígnia) */
 const lookAvailable = id => { const s = SKINS.find(x => x.id === id); return !!s && (!s.exclusive || unlockedLooks().includes(id)); };
 const ANIMS = [

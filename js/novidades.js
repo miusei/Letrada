@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-15 4',
+    titulo: 'Seu tema no online',
+    itens: [
+      'No versus e no jogar junto online, o placar mostra o tema de cada jogador, com a cor dele.',
+      'Cada um continua vendo o tabuleiro com o próprio tema: o do outro aparece só no selo.',
+    ],
+  },
+  {
     data: '2026-12-15 3',
     titulo: 'Ajustes e acabamento',
     itens: [

@@ -160,7 +160,7 @@ async function joinRoom(typedCode) {
     myIndex = 1;
     roomCode = code;
     bindConnection(outgoing);
-    outgoing.on('open', () => outgoing.send({ t: 'hi', name: coopRules.me, v: appVersion && appVersion.versao }));
+    outgoing.on('open', () => outgoing.send({ t: 'hi', name: coopRules.me, v: appVersion && appVersion.versao, look: myLook() }));
   });
 }
 
@@ -304,7 +304,8 @@ const MESSAGE_HANDLERS = {
       return;
     }
     const rules = hostingMode === 'versus' ? versusRules : coopRules;
-    const players = { type: 'online', names: [rules.me, guestName], turn: 0, room: roomCode };
+    // tema de cada um, para o outro ver no placar (só o nome; as cores do tabuleiro não mudam)
+    const players = { type: 'online', names: [rules.me, guestName], looks: [myLook(), knownLook(m.look)], turn: 0, room: roomCode };
     pauseCurrentGame();                   // guarda a partida solo para voltar depois
     mode = hostingMode;
     store.set('mode', mode);
