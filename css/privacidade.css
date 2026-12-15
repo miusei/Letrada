@@ -1,0 +1,69 @@
+/* Política de privacidade (privacidade.html): texto longo, fonte serifada para leitura. */
+:root {
+  color-scheme: light dark;
+  --bg: #faf6ee;
+  --fg: #2a2520;
+  --muted: #6b6259;
+  --line: #e4dccd;
+  --accent: #2f7d4f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1916;
+    --fg: #ece6db;
+    --muted: #a59c90;
+    --line: #35312b;
+    --accent: #5cb57f;
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    17px/1.6 Georgia,
+    "Times New Roman",
+    serif;
+}
+main {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+h1 {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  margin: 0 0 4px;
+}
+h2 {
+  font-size: 1.2rem;
+  margin: 2em 0 0.4em;
+}
+.sub {
+  color: var(--muted);
+  margin: 0 0 2em;
+  font-size: 0.95rem;
+}
+a {
+  color: var(--accent);
+}
+ul {
+  padding-left: 1.2em;
+}
+li {
+  margin: 0.3em 0;
+}
+.voltar {
+  display: inline-block;
+  margin-bottom: 24px;
+  text-decoration: none;
+  font-family: system-ui, sans-serif;
+  font-size: 0.95rem;
+}
+footer {
+  margin-top: 3em;
+  padding-top: 1em;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.9rem;
+}

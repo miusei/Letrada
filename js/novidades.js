@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-15',
+    titulo: 'Torneios',
+    itens: [
+      'Novo menu Torneios, em Outros modos, com três jeitos de disputar.',
+      'Oficiais: todo mundo joga as mesmas palavras dentro do prazo, com classificação e insígnia de prêmio para o campeão.',
+      'Entre amigos: crie uma chave de 4 ou 8, mande o código e dispute no mata-mata, cada um jogando quando puder.',
+      'Neste aparelho: de 2 a 6 pessoas passando o celular, sem internet nem conta.',
+    ],
+  },
+  {
     data: '2026-12-14 7',
     titulo: 'Insígnias com vantagens',
     itens: [

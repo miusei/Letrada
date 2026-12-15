@@ -375,6 +375,103 @@ select pg_temp.ok(public.admin_mensagem(current_setting('t.msg')::bigint, 'apaga
 select pg_temp.ok(public.admin_mensagem(current_setting('t.msg')::bigint, 'apagar') ->> 'erro' = 'nao_encontrada', 'apagar de novo');
 reset role;
 
+-- ===== torneios =====
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select set_config('t.tor', (public.admin_torneio_criar('Torneio de Teste', 'Duas palavras', now() - interval '1 minute', now() + interval '1 day', 2,
+        (select (i ->> 'id')::int from jsonb_array_elements(public.admin_insignias()) i where i ->> 'n' = 'Apoiador')) ->> 'id'), false);
+select pg_temp.ok(current_setting('t.tor') <> '', 'dono cria torneio');
+select pg_temp.ok(public.admin_torneio_criar('X', null, now(), now() + interval '1 day', 2) ->> 'erro' = 'dados', 'nome curto recusado');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.admin_torneio_criar('Torneio Falso', null, now(), now() + interval '1 day', 2) ->> 'erro' = 'sem_permissao', 'só o dono cria torneio');
+reset role;
+select pg_temp.ok((select count(*) from privado.torneio_palavras where torneio = current_setting('t.tor')::int) = 2, 'palavras sorteadas');
+select set_config('t.tp1', (select n from privado.torneio_palavras where torneio = current_setting('t.tor')::int and ordem = 1), false);
+select set_config('t.terr', (select n from privado.palavras_validas where n <> current_setting('t.tp1') order by n limit 1), false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 2, current_setting('t.terr')) ->> 'erro' = 'fora_de_ordem', 'palavras em ordem');
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 1, 'XXXXX') ->> 'erro' = 'palavra_invalida', 'palavra fora da lista');
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 1, current_setting('t.terr')) ->> 'fim' = 'false', 'palpite errado');
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 1, current_setting('t.tp1')) @> '{"fim": true, "ganhou": true, "pontos": 5}', 'acertou na 2ª: 5 pontos');
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 1, current_setting('t.tp1')) ->> 'erro' = 'partida_acabou', 'não joga de novo');
+select pg_temp.ok(public.meu_torneio(current_setting('t.tor')::int) -> 0 ->> 'palavra' is not null, 'continua de onde parou');
+select pg_temp.ok((select r.pontos from public.ranking_torneio(current_setting('t.tor')::int) r where r.eu) = 5, 'classificação');
+select pg_temp.ok((select x -> 'eu' ->> 'pontos' from jsonb_array_elements(public.torneios()) x where (x ->> 'id')::int = current_setting('t.tor')::int) = '5', 'lista mostra os pontos');
+reset role;
+update privado.torneios set inicio = now() - interval '2 days', fim = now() - interval '1 second' where id = current_setting('t.tor')::int;
+set role authenticated;
+select pg_temp.ok(public.jogar_torneio(current_setting('t.tor')::int, 2, current_setting('t.terr')) ->> 'erro' = 'encerrado', 'encerrado não aceita palpite');
+select pg_temp.ok((select x ->> 'campeao' from jsonb_array_elements(public.torneios()) x where (x ->> 'id')::int = current_setting('t.tor')::int) is not null, 'campeão aparece');
+select pg_temp.ok(public.meu_perfil() -> 'avisos' @> '[{"tipo": "premio"}]' and public.meu_perfil() -> 'insignias' @> '[{"n": "Apoiador"}]', 'campeão ganha a insígnia e o aviso');
+reset role;
+
+-- ===== chaveamento entre amigos =====
+-- b1 cria; b2, b3 e b4 são amigos de b1; b5 não é.
+insert into auth.users (id) select ('00000000-0000-0000-0000-0000000000b' || i)::uuid from generate_series(1, 5) i;
+insert into auth.identities select ('00000000-0000-0000-0000-0000000000b' || i)::uuid, 'google' from generate_series(1, 5) i;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b' || i, false), public.meu_perfil() from generate_series(1, 5) i;
+reset role;
+insert into privado.amizades (a, b)
+  select least(x.id, y.id), greatest(x.id, y.id) from privado.jogadores x, privado.jogadores y
+   where x.usuario = '00000000-0000-0000-0000-0000000000b1' and y.usuario::text ~ '0000000000b[234]$';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
+select pg_temp.ok(public.criar_chave('X', 4) ->> 'erro' = 'dados', 'nome curto recusado na chave');
+select pg_temp.ok(public.criar_chave('Amigos', 5) ->> 'erro' = 'dados', 'só chave de 4 ou 8');
+select set_config('t.ch', public.criar_chave('Amigos da Letra', 4) ->> 'codigo', false);
+select pg_temp.ok(current_setting('t.ch') ~ '^[A-Z2-9]{6}$', 'chave criada com código');
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'eu' ->> 'situacao' = 'inscricao', 'esperando inscrições');
+select pg_temp.ok(public.jogar_chave(current_setting('t.ch'), current_setting('t.erra')) ->> 'erro' = 'inscricao', 'não joga antes de lotar');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b5', false);
+select pg_temp.ok(public.entrar_chave(current_setting('t.ch')) ->> 'erro' = 'nao_amigo', 'só amigos de quem criou entram');
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) ->> 'erro' = 'nao_existe', 'quem não participa não vê a chave');
+select pg_temp.ok(public.jogar_chave(current_setting('t.ch'), current_setting('t.erra')) ->> 'erro' = 'nao_existe', 'quem não participa não joga');
+select pg_temp.ok(public.entrar_chave('ZZZZZZ') ->> 'erro' = 'nao_existe', 'código inexistente');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b' || i, false), public.entrar_chave(current_setting('t.ch')) from generate_series(2, 4) i;
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) ->> 'comecou' is not null, 'lotou e começou');
+select pg_temp.ok(jsonb_array_length(public.ver_chave(current_setting('t.ch')) -> 'mesas') = 3, '4 jogadores: 2 semifinais e a final');
+select pg_temp.ok(public.sair_chave(current_setting('t.ch')) ->> 'erro' = 'ja_comecou', 'não sai depois de começar');
+reset role;
+select pg_temp.ok((select count(*) from privado.chave_palavras p join privado.chaves c on c.id = p.chave where c.codigo = current_setting('t.ch')) = 2, 'uma palavra por rodada');
+-- quem está na semifinal 1 (sementes 1 e 2), a resposta da rodada 1 e uma palavra errada
+select set_config('t.s1', (select j.usuario::text from privado.chave_jogadores cj join privado.jogadores j on j.id = cj.jogador join privado.chaves c on c.id = cj.chave where c.codigo = current_setting('t.ch') and cj.semente = 1), false);
+select set_config('t.s2', (select j.usuario::text from privado.chave_jogadores cj join privado.jogadores j on j.id = cj.jogador join privado.chaves c on c.id = cj.chave where c.codigo = current_setting('t.ch') and cj.semente = 2), false);
+select set_config('t.cr1', (select p.n from privado.chave_palavras p join privado.chaves c on c.id = p.chave where c.codigo = current_setting('t.ch') and p.rodada = 1), false);
+select set_config('t.cerr', (select n from privado.palavras_validas where n <> current_setting('t.cr1') order by n limit 1), false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('t.s1'), false);
+select pg_temp.ok(public.jogar_chave(current_setting('t.ch'), 'XXXXX') ->> 'erro' = 'palavra_invalida', 'chave: palavra fora da lista');
+select pg_temp.ok(public.jogar_chave(current_setting('t.ch'), current_setting('t.cerr')) @> '{"fim": false, "rodada": 1}', 'chave: palpite errado');
+select pg_temp.ok(public.jogar_chave(current_setting('t.ch'), current_setting('t.cr1')) @> '{"fim": true, "ganhou": true}', 'chave: acertou na 2ª');
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'eu' ->> 'situacao' = 'aguardando', 'espera o adversário');
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'mesas' -> 0 -> 'placar' = 'null', 'placar escondido até decidir');
+select pg_temp.ok(public.jogar_chave(current_setting('t.ch'), current_setting('t.cr1')) ->> 'erro' = 'aguardando', 'não joga duas vezes');
+select set_config('request.jwt.claim.sub', current_setting('t.s2'), false);
+select public.jogar_chave(current_setting('t.ch'), current_setting('t.cerr')) from generate_series(1, 6);
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'eu' ->> 'situacao' = 'eliminado', 'quem errou tudo sai');
+select set_config('request.jwt.claim.sub', current_setting('t.s1'), false);
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'mesas' -> 0 ->> 'v' is not null
+              and public.ver_chave(current_setting('t.ch')) -> 'mesas' -> 0 -> 'placar' <> 'null', 'confronto decidido mostra o placar');
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'eu' ->> 'situacao' = 'aguardando', 'na final, esperando a outra semifinal');
+reset role;
+-- a outra semifinal passa do prazo sem ninguém jogar: passa a menor semente
+update privado.chaves set comecou = now() - interval '49 hours' where codigo = current_setting('t.ch');
+update privado.chave_partidas set comecou = comecou - interval '49 hours', terminou = terminou - interval '49 hours';
+set role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('t.s1'), false);
+select pg_temp.ok(public.ver_chave(current_setting('t.ch')) -> 'eu' @> '{"situacao": "jogar", "rodada": 2}', 'prazo vencido: final liberada');
+select pg_temp.ok(jsonb_array_length(public.minhas_chaves()) >= 1, 'lista minhas chaves');
+reset role;
+select pg_temp.ok((select count(*) from privado.chaves where codigo = current_setting('t.ch')) = 1, 'chave guardada');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b1', false);
+select set_config('t.ch2', public.criar_chave('Segunda chave', 8) ->> 'codigo', false);
+select pg_temp.ok(public.sair_chave(current_setting('t.ch2')) ->> 'ok' = 'true', 'quem criou desiste antes de começar');
+select pg_temp.ok(public.ver_chave(current_setting('t.ch2')) ->> 'erro' = 'nao_existe', 'chave apagada');
+reset role;
+
 -- ===== apagar conta =====
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
@@ -382,6 +479,37 @@ select pg_temp.ok(public.apagar_minha_conta() ->> 'ok' = 'true', 'apagar conta')
 reset role;
 select pg_temp.ok(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-0000000000a1')
               and not exists (select 1 from privado.partidas_dia p left join privado.jogadores j on j.id = p.jogador where j.id is null), 'conta e partidas apagadas');
+-- ===== auditoria de segurança (vale para qualquer função ou tabela nova) =====
+-- 1) toda tabela do esquema privado tem RLS ligado
+select pg_temp.ok(not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                               where n.nspname = 'privado' and c.relkind = 'r' and not c.relrowsecurity),
+                  'segurança: RLS em todas as tabelas do privado');
+-- 2) anon e authenticated não enxergam o esquema privado
+select pg_temp.ok(not has_schema_privilege('anon', 'privado', 'usage') and not has_schema_privilege('authenticated', 'privado', 'usage'),
+                  'segurança: esquema privado fechado');
+-- 3) toda função SECURITY DEFINER (privado e public) fixa o search_path
+select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                               where n.nspname in ('privado', 'public') and p.prosecdef
+                                 and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
+                  'segurança: search_path fixo em todas as funções privilegiadas');
+-- 4) nenhuma função interna pode ser chamada de fora
+select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                               where n.nspname = 'privado'
+                                 and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
+                  'segurança: funções internas fechadas');
+-- 5) sem conta (anon) só chama as funções públicas da lista; nada de painel, torneio, chave ou conta
+select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                               where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+                                 and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
+                                   'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao',
+                                   'torneios', 'ranking_torneio')
+                                 and p.prolang <> (select oid from pg_language where lanname = 'c')),
+                  'segurança: anon só chama o que é público');
+-- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated
+select pg_temp.ok(not exists (select 1 from information_schema.role_table_grants g
+                               where g.table_schema in ('public', 'privado') and g.grantee in ('anon', 'authenticated')),
+                  'segurança: nenhuma tabela exposta');
+
 select privado.limpeza();
 \o
 \echo 'Todos os testes do servidor passaram.'

@@ -488,3 +488,155 @@ def teste_aparencia_exclusiva_bloqueada_sem_insignia(t):
     pg.evaluate("showAppearance()")
     pg.wait_for_timeout(300)
     t.confere(pg.is_disabled("#md .look.locked"), "aparência exclusiva aparece trancada")
+
+
+def teste_torneio_oficial(t):
+    """Dono cria pelo painel; jogador entra, joga as palavras em sequência e vê a classificação."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    pg.evaluate("closeModal()")
+    painel = _abrir_painel(t, ctx, "torneios")
+    painel.fill("[data-t-nome]", "Torneio de Natal")
+    painel.fill("[data-t-qtd]", "2")
+    painel.click("[data-criar-torneio]")
+    painel.wait_for_timeout(500)
+    t.confere("Torneio de Natal" in painel.inner_text("#conteudo"), "torneio criado no painel")
+
+    pg.reload()
+    pg.wait_for_timeout(2600)
+    pg.evaluate("closeModal()")
+    pg.click("[data-more]")
+    pg.click("#md [data-tour-list]")
+    pg.wait_for_timeout(600)
+    t.confere("Torneio de Natal" in t.texto_modal(pg) and "Aberto até" in t.texto_modal(pg), "torneio aparece aberto na lista")
+    pg.click("[data-tour-play]")
+    pg.wait_for_timeout(600)
+    t.igual(pg.evaluate("game.mode"), "torneio", "entrou no torneio")
+    t.confere("Palavra 1 de 2" in pg.inner_text("#lens"), "mostra a palavra 1 de 2")
+    resposta = pg.evaluate("__mockSrv.state.tours[0].palavras[0].n")
+    t.palpitar(pg, t.outra_palavra(pg, exceto=[resposta]), esperar=2200)
+    t.palpitar(pg, resposta, esperar=3800)
+    texto = t.texto_modal(pg)
+    t.confere("Você acertou" in texto and "+5" in texto, f"fim da palavra com os pontos: {texto[:160]!r}")
+    t.igual(pg.evaluate("store.get('stats', {}).torneio"), None, "torneio não entra nas estatísticas")
+    pg.click("[data-tour-next]")
+    pg.wait_for_timeout(700)
+    t.confere("Palavra 2 de 2" in pg.inner_text("#lens"), "foi para a palavra 2")
+    for _ in range(6):
+        t.palpitar(pg, t.outra_palavra(pg, exceto=[pg.evaluate("__mockSrv.state.tours[0].palavras[1].n")]), esperar=2200)
+    pg.wait_for_timeout(1500)
+    pg.click("[data-tour-next]")
+    pg.wait_for_timeout(700)
+    texto = t.texto_modal(pg)
+    t.confere("Torneio de Natal" in texto and "5 pts" in texto, f"classificação no fim: {texto[:200]!r}")
+    pg.reload()
+    pg.wait_for_timeout(2600)
+    t.confere(pg.evaluate("game.mode") != "torneio", "recarregar não fica preso no torneio")
+
+
+def teste_chave_entre_amigos(t):
+    """Cria uma chave de 4, completa com bots, joga a semifinal e a final e vira campeão."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    pg.evaluate("closeModal(); showTournaments('amigos')")
+    pg.wait_for_timeout(600)
+    pg.fill("#bkName", "Turma da Letra")
+    pg.click("#md [data-bracket-new]")
+    pg.wait_for_timeout(600)
+    texto = t.texto_modal(pg)
+    t.confere("Turma da Letra" in texto and "1 de 4 inscritos" in texto, f"chave criada, esperando inscrições: {texto[:160]!r}")
+    codigo = pg.evaluate("__mockSrv.state.chaves[0].codigo")
+    t.confere(codigo in texto, "mostra o código para mandar aos amigos")
+    pg.evaluate(f"__mockSrv.encherChave('{codigo}'); showBracket('{codigo}')")
+    pg.wait_for_timeout(600)
+    texto = t.texto_modal(pg)
+    t.confere("Sua vez de jogar" in texto and "SEMIFINAL" in texto.upper() and "FINAL" in texto.upper(), f"chaveamento desenhado: {texto[:200]!r}")
+    pg.click("#md [data-bk-play]")
+    pg.wait_for_timeout(500)
+    t.igual(pg.evaluate("game.mode + ':' + game.tor.kind"), "torneio:chave", "entrou no confronto")
+    for rodada in (0, 1):
+        resposta = pg.evaluate(f"__mockSrv.state.chaves[0].words[{rodada}].n")
+        t.palpitar(pg, resposta, esperar=3800)
+        t.confere("Você acertou" in t.texto_modal(pg), f"acertou a palavra da rodada {rodada + 1}")
+        pg.click("#md [data-bk-back]")
+        pg.wait_for_timeout(700)
+        if rodada == 0:
+            t.confere("Sua vez de jogar · Final" in t.texto_modal(pg), "passou para a final")
+            pg.click("#md [data-bk-play]")
+            pg.wait_for_timeout(500)
+    t.confere("Você foi campeão" in t.texto_modal(pg), "campeão da chave")
+    t.igual(pg.evaluate("store.get('stats', {}).torneio"), None, "chave não entra nas estatísticas")
+
+
+def teste_torneio_neste_aparelho(t):
+    """Dois jogadores passando o aparelho, 3 rodadas, sem internet nem conta."""
+    ctx = t.contexto()
+    pg = t.pagina(ctx)
+    pg.evaluate("closeModal(); showTournaments('aparelho')")
+    inputs = pg.query_selector_all("[data-local-name]")
+    inputs[0].fill("Ana")
+    inputs[1].fill("Bia")
+    pg.click("#md [data-local-start]")
+    t.confere("Vez de Ana" in t.texto_modal(pg), "primeira vez é da Ana")
+    for vez in range(6):
+        pg.click("#md [data-local-next]")
+        pg.wait_for_timeout(300)
+        t.igual(pg.evaluate("game.maxH"), 0, "sem dicas no torneio")
+        if vez % 2 == 0:       # Ana acerta de primeira, Bia erra tudo
+            t.palpitar(pg, t.resposta(pg), esperar=3600)
+        else:
+            for _ in range(6):
+                t.palpitar(pg, t.outra_palavra(pg), esperar=1900)
+            pg.wait_for_timeout(1700)
+        pg.click("#md [data-local-handoff]")
+        pg.wait_for_timeout(300)
+    texto = t.texto_modal(pg)
+    t.confere("Ana venceu" in texto and "18 pontos" in texto and "0 pontos" in texto, f"pódio no fim: {texto[:200]!r}")
+    t.igual(pg.evaluate("store.get('stats', {}).torneio"), None, "torneio local não entra nas estatísticas")
+
+
+XSS = '<img src=x onerror="window.__xss=1"><b>X</b>'
+
+
+def teste_seguranca_textos_do_servidor_nao_viram_html(t):
+    """Nomes vindos do servidor (apelido, chave, torneio, resposta) aparecem como texto, nunca como HTML."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    pg.evaluate("closeModal()")
+    pg.evaluate(f"""(() => {{
+      const s = __mockSrv.state, me = Object.values(s.players)[0];
+      me.nome = {XSS!r};
+      s.tours = [{{ id: 1, nome: {XSS!r}, descricao: {XSS!r}, inicio: new Date(Date.now() - 6e4).toISOString(),
+        fim: new Date(Date.now() + 864e5).toISOString(), quantidade: 1, insignia: null, palavras: null, partidas: {{}} }}];
+      s.chaves = [{{ codigo: 'K77777', nome: {XSS!r}, tamanho: 4, dono: me.id, players: [me.id], comecou: null, partidas: {{}} }}];
+    }})()""")
+    telas = ["showTournaments('oficiais')", "showTournaments('amigos')", "showBracket('K77777')",
+             "showTournamentRanking({id: 1, nome: " + repr(XSS) + ", quantidade: 1})", "showRanking('dia')", "showFriends && showFriends()"]
+    for tela in telas:
+        pg.evaluate(tela)
+        pg.wait_for_timeout(700)
+        injetado = pg.evaluate("document.querySelectorAll('#md img[src=x], #md b:not([class])').length && [...document.querySelectorAll('#md b')].some(b => b.textContent === 'X')")
+        t.confere(not injetado, f"HTML do servidor virou elemento em {tela}")
+        if tela.startswith("showBracket"):
+            t.confere("onerror" in t.texto_modal(pg), "o nome aparece escrito, como foi digitado")
+    t.igual(pg.evaluate("window.__xss || 0"), 0, "nenhum script de texto do servidor rodou")
+
+
+def teste_seguranca_paginas_tem_politica_e_painel_nao_abre_em_moldura(t):
+    """As três páginas têm política de conteúdo (CSP) e o painel se recusa a rodar dentro de outra página."""
+    pg = t.pagina()
+    for pagina in ("index.html", "painel.html", "privacidade.html"):
+        pg.goto(t.url.replace("index.html", "") + pagina)
+        csp = pg.evaluate("document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')?.content || ''")
+        t.confere("script-src 'self'" in csp and "object-src 'none'" in csp and "unsafe-eval" not in csp, f"CSP em {pagina}")
+        t.igual(pg.evaluate("document.querySelectorAll('script:not([src])').length"), 0, f"sem script embutido em {pagina}")
+    pg.goto(t.url)
+    pg.evaluate("""(() => { const f = document.createElement('iframe'); f.id = 'fr'; f.src = 'painel.html'; document.body.append(f); })()""")
+    pg.wait_for_timeout(1500)
+    conteudo = pg.evaluate("document.getElementById('fr').contentDocument?.getElementById('conteudo')?.innerText || ''")
+    t.confere("Entrar" not in conteudo and "Números" not in conteudo, f"painel não roda numa moldura: {conteudo[:80]!r}")
+    t.confere(any("painel dentro de outra página" in e for e in t.erros), "o painel se recusou a rodar")
+    t.erros = [e for e in t.erros if "painel dentro de outra página" not in e]   # esse erro é o esperado

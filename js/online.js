@@ -29,6 +29,7 @@ const RECONNECT_WINDOW_MS = 30000;
 const RETRY_INTERVAL_MS = 2500;
 const SILENCE_LIMIT_MS = 9000;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem I, L, O, 0 e 1, que se confundem
+/** Identificador da sala no servidor do PeerJS. */
 const roomPeerId = code => 'palpite-jogo-' + code;
 
 let peer = null;          // conexão PeerJS deste aparelho
@@ -50,6 +51,7 @@ const isReconnecting = () => reconnectDeadline > 0;
    ENVIO
    ===================================================================== */
 
+/** Manda uma mensagem para o outro jogador (se a conexão estiver aberta). */
 function sendMessage(message) {
   if (!connection?.open) return;
   try { connection.send(message); } catch (e) { /* conexão caindo: o batimento cuida */ }
@@ -102,6 +104,7 @@ const PEER_ERRORS = {
   'server-error': 'Servidor de salas indisponível.',
   'browser-incompatible': 'Este navegador não suporta o modo online.',
 };
+/** Mensagem para um erro de conexão do PeerJS. */
 const peerErrorMessage = error => PEER_ERRORS[error && error.type]
   || 'Não foi possível conectar. O modo online precisa do jogo publicado (GitHub Pages) e de internet.';
 
@@ -197,6 +200,7 @@ function abandonOnlineGame(message) {
    RECONEXÃO
    ===================================================================== */
 
+/** A conexão caiu: tenta voltar por alguns segundos antes de desistir. */
 function onConnectionLost() {
   if (leaving || !isOnline() || isReconnecting()) return;
   connection = null;
@@ -206,6 +210,7 @@ function onConnectionLost() {
   if (myIndex === 1) retryConnection();   // quem tenta voltar é o convidado
 }
 
+/** Tenta reconectar à sala. */
 function retryConnection() {
   clearTimeout(retryTimer);
   if (!isReconnecting()) return;
@@ -223,6 +228,7 @@ function retryConnection() {
   retryTimer = setTimeout(retryConnection, RETRY_INTERVAL_MS);
 }
 
+/** A conexão voltou: sincroniza a partida. */
 function onReconnected() {
   reconnectDeadline = 0;
   lastHeard = performance.now();
@@ -230,6 +236,7 @@ function onReconnected() {
   toast('Conexão restabelecida');
 }
 
+/** Liga os eventos de uma conexão com o outro jogador. */
 function bindConnection(conn) {
   conn.on('data', message => { lastHeard = performance.now(); onMessage(message); });
   conn.on('close', () => { if (connection !== conn) return; connection = null; if (!leaving) onConnectionLost(); });
@@ -270,6 +277,7 @@ function heartbeat() {
 /** Deixa só letras (e espaços de casas vazias) no tamanho da palavra. */
 const sanitizeRow = text => String(text || '').replace(/[^A-Z ]/g, '').slice(0, game.L);
 
+/** Trata cada mensagem recebida do outro jogador. */
 function onMessage(message) {
   if (!message || typeof message !== 'object') return;
   const handler = MESSAGE_HANDLERS[message.t];

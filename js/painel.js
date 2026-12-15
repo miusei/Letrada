@@ -7,18 +7,23 @@ const URLS = [
 // o painel nunca abre dentro de outro site (evita clique enganado por cima de uma página falsa)
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('painel dentro de outra página'); }
 const $ = s => document.querySelector(s);
+/** Escapa texto para colocar no HTML. */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Porcentagem arredondada (— quando não há base). */
 const pct = (a, b) => (b ? Math.round(100 * a / b) + '%' : '—');
 let sb = null;
 
+/** Carrega a biblioteca do Supabase, tentando cada endereço. */
 function carregar(urls) {
   return urls.reduce((p, url) => p.catch(() => new Promise((ok, erro) => {
     const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = erro; document.head.append(s);
   })), Promise.reject());
 }
 
+/** Põe o conteúdo da aba atual na tela. */
 function mostrar(html) { $('#conteudo').innerHTML = html; }
 
+/** Liga o painel: conecta ao servidor e confere o acesso. */
 async function iniciar() {
   try { if (!window.supabase) await carregar(URLS); } catch (e) { return mostrar('<div class="msg">Sem conexão com o servidor.</div>'); }
   sb = window.supabase.createClient(SERVER.url, SERVER.key, {
@@ -27,6 +32,7 @@ async function iniciar() {
   sb.auth.onAuthStateChange((evento, sessao) => setTimeout(() => sessao ? atualizar() : pedirLogin(), 0));
 }
 
+/** Tela de entrar com Google. */
 function pedirLogin() {
   $('#acoes').hidden = true;
   $('#abas').hidden = true;
@@ -37,6 +43,7 @@ function pedirLogin() {
 
 let aba = null;
 let acesso = null;           // { dono, permissoes: [...] } de meu_acesso
+/** A pessoa tem esta permissão? */
 const pode = p => !!acesso && (acesso.dono || acesso.permissoes.includes(p));
 /* Abas e quem vê cada uma. */
 const ABAS = {
@@ -44,9 +51,11 @@ const ABAS = {
   moderacao: () => pode('apelidos') || pode('insignias'),
   jogadores: () => pode('apelidos') || pode('insignias'),
   mensagens: () => pode('mensagens'),
+  torneios: () => acesso && acesso.dono,
   equipe: () => acesso && acesso.dono,
 };
 
+/** Recarrega a aba atual. */
 async function atualizar() {
   if (/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
   if (!acesso) {
@@ -74,12 +83,14 @@ async function atualizar() {
   if (aba === 'mensagens') return carregarMensagens();
   if (aba === 'equipe') return carregarEquipe();
   if (aba === 'jogadores') return carregarJogadores();
+  if (aba === 'torneios') return carregarTorneios();
   const { data, error } = await sb.rpc('painel', { dias: +$('#dias').value });
   if (error || !data || data.erro) return mostrar(`<div class="msg">Erro ao carregar${error ? ': ' + esc(error.message) : ''}.</div>`);
   marcarNovas(data.mensagens_novas);
   desenhar(data);
 }
 
+/** Aba "Números": visitas, partidas e gráficos. */
 function desenhar(p) {
   const dias = p.dias, hoje = dias[dias.length - 1] || {}, ontem = dias[dias.length - 2] || {};
   const max = Math.max(1, ...dias.map(d => d.pessoas));
@@ -116,6 +127,7 @@ function desenhar(p) {
 /* ---------- moderação ---------- */
 
 const MOTIVOS = { filtro: 'filtro automático', denuncias: '3 denúncias', 'termo novo': 'termo proibido depois' };
+/** Data e hora curtas no horário de Brasília. */
 const quando = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 const ACOES = {
@@ -125,6 +137,7 @@ const ACOES = {
   cargo_criar: 'criou o cargo', cargo_editar: 'editou o cargo', cargo_apagar: 'apagou o cargo', criar_insignia: 'criou a insígnia', apagar_insignia: 'apagou a insígnia',
 };
 const PENALIDADES = ['renomear', 'proibir', 'bloquear'];
+/** Campo de motivo, obrigatório em toda penalidade. */
 const campoMotivo = () => '<input type="text" maxlength="300" data-motivo placeholder="Motivo (obrigatório para trocar, bloquear e proibir; a pessoa vê)" aria-label="Motivo">';
 
 /** Tabela do histórico da equipe. */
@@ -140,6 +153,7 @@ const buscaHtml = `<h2>Buscar jogador pelo ID</h2>
     <div class="row" id="busca"><input type="text" placeholder="#7K3Q9P" aria-label="ID do jogador" autocomplete="off"><button class="btn sm" data-buscar>Buscar</button></div>
     <div id="achado"></div>`;
 
+/** Aba "Moderação": denúncias, apelidos e termos bloqueados. */
 async function carregarModeracao() {
   if (!pode('apelidos')) return mostrar(buscaHtml);          // só insígnias: a busca basta
   const { data, error } = await sb.rpc('admin_moderacao');
@@ -183,6 +197,7 @@ async function carregarModeracao() {
 
 let todasInsignias = null;   // lista para dar insígnias (carregada uma vez)
 
+/** Ficha de um jogador pelo apelido ou código. */
 async function buscarJogador() {
   const { data: r } = await sb.rpc('admin_buscar', { codigo: $('#busca input').value });
   const box = $('#achado');
@@ -227,6 +242,7 @@ const ERROS = {
   dados: 'Confira o nome (2 a 24 letras), o emoji e a cor.',
   nao_encontrado: 'Nenhum jogador com esse ID.',
 };
+/** Avisa um erro vindo do servidor. */
 const avisarErro = r => alert(ERROS[r && r.erro] || 'Não deu certo. Tente de novo.');
 /* Pede o motivo numa caixinha (para ações fora do cartão). Vazio = cancelou, se for obrigatório. */
 function pedirMotivo(texto, obrigatorio) {
@@ -236,6 +252,7 @@ function pedirMotivo(texto, obrigatorio) {
   return m.trim();
 }
 
+/** Cliques da aba de moderação. */
 async function moderar(evento) {
   const alvo = evento.target.closest('button');
   if (!alvo) return;
@@ -282,6 +299,7 @@ async function moderar(evento) {
 
 const lista = { busca: '', bloqueados: false, pagina: 0 };
 
+/** Aba "Jogadores": lista com busca, filtro e páginas. */
 async function carregarJogadores() {
   const { data, error } = await sb.rpc('admin_jogadores', { busca: lista.busca || null, bloqueados: lista.bloqueados, pagina: lista.pagina });
   if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar os jogadores${error ? ': ' + esc(error.message) : ''}.</div>`);
@@ -302,6 +320,7 @@ async function carregarJogadores() {
       <button class="btn sm" data-pag="1"${lista.pagina + 1 < paginas ? '' : ' disabled'}>Próxima ›</button></div>` : ''}`);
 }
 
+/** Cliques da lista de jogadores. */
 function agirJogadores(evento) {
   const alvo = evento.target.closest('button, input[type=checkbox]');
   if (!alvo) return;
@@ -316,10 +335,62 @@ function agirJogadores(evento) {
   }
 }
 
+/* ---------- torneios oficiais (só o dono) ---------- */
+
+/** "2026-12-20T18:00" do campo de data para ISO com o fuso de Brasília. */
+const paraIso = local => (local ? new Date(local + ':00-03:00').toISOString() : null);
+/** Data e hora de Brasília no formato do campo datetime-local. */
+const agoraLocal = (horas = 0) => new Date(Date.now() + horas * 3600e3 - 3 * 3600e3).toISOString().slice(0, 16);
+
+/** Aba "Torneios": criar, listar e apagar torneios oficiais. */
+async function carregarTorneios() {
+  const [{ data, error }, { data: ins }] = await Promise.all([sb.rpc('admin_torneios'), sb.rpc('admin_insignias')]);
+  if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar os torneios${error ? ': ' + esc(error.message) : ''}.</div>`);
+  const premios = (Array.isArray(ins) ? ins : []).filter(i => !i.de_cargo);
+  const situacao = t => (new Date(t.inicio) > new Date() ? 'vai começar' : new Date(t.fim) >= new Date() ? '<b>aberto</b>' : t.premiado ? 'encerrado e premiado' : 'encerrado');
+  mostrar(`
+    <h2>Novo torneio</h2>
+    <div class="den" id="novoTorneio">
+      <div class="row"><input type="text" maxlength="40" placeholder="Nome (ex.: Torneio de Natal)" data-t-nome aria-label="Nome do torneio">
+        <label class="chk">Palavras <input class="num-input" type="number" min="1" max="10" value="5" data-t-qtd aria-label="Quantidade de palavras"></label></div>
+      <div class="row"><input type="text" maxlength="200" placeholder="Descrição (opcional)" data-t-desc aria-label="Descrição"></div>
+      <div class="row"><label class="chk">Começa <input type="datetime-local" data-t-ini value="${agoraLocal()}"></label>
+        <label class="chk">Termina <input type="datetime-local" data-t-fim value="${agoraLocal(72)}"></label>
+        <label class="chk">Prêmio <select data-t-premio><option value="">sem insígnia</option>${premios.map(i => `<option value="${i.id}">${esc(i.i)} ${esc(i.n)}</option>`).join('')}</select></label></div>
+      <div class="row"><button class="btn sm" data-criar-torneio>Criar torneio</button>
+        <span class="note">As palavras são sorteadas na hora, longe das próximas Palavras do dia. Horários de Brasília.</span></div>
+    </div>
+    <h2>Torneios</h2>
+    ${data.length ? `<div class="scroll"><table class="log"><thead><tr><th>Torneio</th><th>Período</th><th>Situação</th><th>Jogadores</th><th>Líder</th><th></th></tr></thead><tbody>
+      ${data.map(t => `<tr><td><b>${esc(t.nome)}</b> <small>${t.quantidade} palavras${t.premio ? ' · ' + esc(t.premio.i) + ' ' + esc(t.premio.n) : ''}</small></td>
+        <td>${quando(t.inicio)} – ${quando(t.fim)}</td><td>${situacao(t)}</td><td>${t.participantes}</td><td>${esc(t.lider || '—')}</td>
+        <td><button class="btn sm danger" data-apagar-torneio="${t.id}">Apagar</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="note">Nenhum torneio ainda.</p>'}
+    <p class="note">O campeão recebe a insígnia escolhida e um aviso no jogo quando o torneio termina (na limpeza diária ou quando alguém abre a lista de torneios).</p>`);
+}
+
+/** Cliques da aba de torneios. */
+async function agirTorneios(evento) {
+  const alvo = evento.target.closest('button');
+  if (!alvo) return;
+  let r;
+  if ('criarTorneio' in alvo.dataset) {
+    const box = $('#novoTorneio'), val = sel => box.querySelector(sel).value.trim();
+    ({ data: r } = await sb.rpc('admin_torneio_criar', { nome: val('[data-t-nome]'), descricao: val('[data-t-desc]') || null,
+      inicio: paraIso(val('[data-t-ini]')), fim: paraIso(val('[data-t-fim]')), quantidade: +val('[data-t-qtd]'), insignia: +val('[data-t-premio]') || null }));
+  } else if (alvo.dataset.apagarTorneio) {
+    if (!confirm('Apagar este torneio e todas as partidas dele? Não dá para desfazer.')) return;
+    ({ data: r } = await sb.rpc('admin_torneio_apagar', { id: +alvo.dataset.apagarTorneio }));
+  } else return;
+  if (!r || r.erro) return alert({ dados: 'Confira o nome (3 a 40 letras), as datas (o fim depois do começo) e as palavras (1 a 10).', ja_acabou: 'A data de término já passou.' }[r && r.erro] || 'Não deu certo. Tente de novo.');
+  carregarTorneios();
+}
+
 /* ---------- equipe: cargos, membros e insígnias (só o dono) ---------- */
 
 const PERMISSOES = [['apelidos', 'Apelidos e denúncias'], ['insignias', 'Dar e tirar insígnias'], ['mensagens', 'Sugestões e erros'], ['numeros', 'Números de uso']];
 
+/** Aba "Equipe": membros, cargos e insígnias. */
 async function carregarEquipe() {
   const { data, error } = await sb.rpc('admin_equipe');
   if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar a equipe${error ? ': ' + esc(error.message) : ''}.</div>`);
@@ -360,7 +431,7 @@ const VISUAIS = [['', 'sem aparência exclusiva'], ['dourado', 'libera a aparên
 function insigniaHtml(i) {
   const v = i || { id: '', nome: '', icone: '', cor: '#2b6cb0', descricao: '', visual: '' };
   return `<div class="den ins-form" data-ins-id="${v.id}" style="--sc:${esc(v.cor)}">
-    <div class="row"><input type="text" value="${esc(v.icone)}" placeholder="Emoji" maxlength="8" style="max-width:80px" data-i-icone aria-label="Emoji">
+    <div class="row"><input class="icon-input" type="text" value="${esc(v.icone)}" placeholder="Emoji" maxlength="8" data-i-icone aria-label="Emoji">
       <input type="text" value="${esc(v.nome)}" placeholder="Nome" maxlength="24" data-i-nome aria-label="Nome">
       <input type="color" value="${esc(v.cor)}" data-i-cor aria-label="Cor do nome">
       ${i ? `<span class="note">${i.do_cargo ? 'insígnia do cargo ' + esc(i.do_cargo) : i.jogadores + ' ' + (i.jogadores === 1 ? 'jogador' : 'jogadores')}</span>` : ''}</div>
@@ -371,6 +442,7 @@ function insigniaHtml(i) {
   </div>`;
 }
 
+/** Cliques da aba da equipe. */
 async function agirEquipe(evento) {
   const alvo = evento.target.closest('button');
   if (!alvo) return;
@@ -412,12 +484,14 @@ async function agirEquipe(evento) {
 const TIPOS = { sugestao: 'Sugestão', erro: 'Erro', outro: 'Outro' };
 let verResolvidas = false;
 
+/** Mostra quantas mensagens novas há (no selo da aba). */
 function marcarNovas(n) {
   const b = $('#nMsg');
   b.hidden = !n;
   b.textContent = n || '';
 }
 
+/** Aba "Mensagens": sugestões e erros enviados pelos jogadores. */
 async function carregarMensagens() {
   const { data, error } = await sb.rpc('admin_mensagens', { resolvidas: verResolvidas });
   if (error || !data || data.erro) return mostrar(`<div class="msg">Não deu para carregar as mensagens${error ? ': ' + esc(error.message) : ''}.</div>`);
@@ -440,12 +514,13 @@ async function carregarMensagens() {
       </div>
     </div>`).join('') || `<p class="note">${verResolvidas ? 'Nenhuma mensagem resolvida.' : 'Nenhuma mensagem pendente. 🎉'}</p>`;
   mostrar(`
-    <div class="row"><h2 style="margin-right:auto">${verResolvidas ? 'Resolvidas' : 'Pendentes'}</h2>
+    <div class="row"><h2 class="u-mr-auto">${verResolvidas ? 'Resolvidas' : 'Pendentes'}</h2>
       <button class="btn sm" data-alternar>${verResolvidas ? 'Ver pendentes' : 'Ver resolvidas'}</button></div>
     ${lista}
     <p class="note">A resposta aparece no jogo da pessoa na próxima vez que ela abrir: no aparelho de onde mandou ou, se tinha conta, em qualquer aparelho. Quem não tinha conta e limpou o navegador não recebe. As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano.</p>`);
 }
 
+/** Cliques da aba de mensagens (responder, resolver). */
 async function agirMensagem(evento) {
   const alvo = evento.target.closest('button');
   if (!alvo) return;
@@ -469,6 +544,7 @@ async function agirMensagem(evento) {
   carregarMensagens();
 }
 
+/** Baixa a cópia de segurança do servidor. */
 async function baixarBackup() {
   const botao = $('#backup');
   botao.disabled = true; botao.textContent = 'Preparando…';
@@ -496,6 +572,7 @@ $('#conteudo').addEventListener('click', e => {
   else if (aba === 'mensagens') agirMensagem(e);
   else if (aba === 'equipe') agirEquipe(e);
   else if (aba === 'jogadores') agirJogadores(e);
+  else if (aba === 'torneios') agirTorneios(e);
 });
 $('#conteudo').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;

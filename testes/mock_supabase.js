@@ -265,6 +265,122 @@
     avisos_vistos({ ids }) {
       const p = player(); p.avisos = (p.avisos || []).filter(a => !ids.includes(a.id)); save(); return null;
     },
+    // ----- torneios (as funções do jogo, como evaluate, já existem quando são chamadas)
+    admin_torneio_criar({ nome, descricao, inicio, fim, quantidade, insignia }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      if (!nome || nome.length < 3 || !(new Date(fim) > new Date(inicio)) || !(quantidade >= 1 && quantidade <= 10)) return { erro: 'dados' };
+      st.tours = st.tours || [];
+      // as palavras são sorteadas na primeira jogada (o painel não carrega a lista de palavras)
+      const t = { id: st.tours.length + 1, nome, descricao: descricao || null, inicio, fim, quantidade, insignia: insignia || null, palavras: null, partidas: {} };
+      st.tours.push(t); save(); return { ok: true, id: t.id };
+    },
+    admin_torneios() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      return (st.tours || []).map(t => ({ id: t.id, nome: t.nome, descricao: t.descricao, inicio: t.inicio, fim: t.fim, quantidade: t.quantidade,
+        premio: t.insignia ? { n: insig(t.insignia).nome, i: insig(t.insignia).icone } : null, participantes: Object.keys(t.partidas).length, lider: null }));
+    },
+    admin_torneio_apagar({ id }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      st.tours = (st.tours || []).filter(t => t.id !== id); save(); return { ok: true };
+    },
+    torneios() {
+      const me = me0(), now = Date.now();
+      (st.tours || []).forEach(t => {
+        if (t.palavras || typeof WORD_SOURCES === 'undefined') return;
+        const pool = WORD_SOURCES.classic.items.filter(x => x.n.length === 5);
+        t.palavras = [...Array(t.quantidade)].map((_, i) => pool[(i * 37 + 11) % pool.length]);
+        save();
+      });
+      return (st.tours || []).map(t => {
+        const sit = now < new Date(t.inicio) ? 'em_breve' : now <= new Date(t.fim) ? 'aberto' : 'encerrado';
+        const mine = me && t.partidas[me.id];
+        const pts = mine ? mine.filter(p => p.fim).reduce((a, p) => a + (p.ganhou ? 7 - p.palpites.length : 0), 0) : 0;
+        return { id: t.id, nome: t.nome, descricao: t.descricao, inicio: t.inicio, fim: t.fim, quantidade: t.quantidade, situacao: sit,
+          premio: t.insignia ? { n: insig(t.insignia).nome, i: insig(t.insignia).icone, c: insig(t.insignia).cor } : null,
+          participantes: Object.keys(t.partidas).length, eu: mine ? { pontos: pts, jogadas: mine.filter(p => p.fim).length, posicao: 1 } : null, campeao: null };
+      });
+    },
+    meu_torneio({ torneio }) {
+      const t = (st.tours || []).find(x => x.id === torneio), me = me0();
+      return ((t && me && t.partidas[me.id]) || []).map(p => ({ ...p, palavra: p.fim ? t.palavras[p.ordem - 1].w : null }));
+    },
+    jogar_torneio({ torneio, ordem, palpite }) {
+      const t = (st.tours || []).find(x => x.id === torneio), me = player();
+      if (!t) return { erro: 'nao_existe' };
+      if (Date.now() > new Date(t.fim)) return { erro: 'encerrado' };
+      const list = t.partidas[me.id] = t.partidas[me.id] || [];
+      if (ordem > 1 && !(list[ordem - 2] && list[ordem - 2].fim)) return { erro: 'fora_de_ordem' };
+      if (!isAcceptedGuess('classic', palpite)) return { erro: 'palavra_invalida' };
+      const p = list[ordem - 1] = list[ordem - 1] || { ordem, palpites: [], cores: [], fim: false, ganhou: null };
+      if (p.fim) return { erro: 'partida_acabou' };
+      const ans = t.palavras[ordem - 1], cores = evaluate(palpite, ans.n).join('');
+      p.palpites.push(palpite); p.cores.push(cores);
+      const ganhou = palpite === ans.n, fim = ganhou || p.palpites.length >= 6;
+      if (fim) { p.fim = true; p.ganhou = ganhou; }
+      save();
+      return { cores, fim, ganhou, pontos: ganhou ? 7 - p.palpites.length : 0, ...(fim ? { palavra: ans.w } : {}) };
+    },
+    ranking_torneio({ torneio }) {
+      const t = (st.tours || []).find(x => x.id === torneio), me = me0();
+      if (!t) return [];
+      return Object.entries(t.partidas).map(([id, list]) => {
+        const p = byIdP(+id) || { nome: 'Jogador ' + id, id: +id };
+        return { nome: p.nome, pontos: list.filter(x => x.fim).reduce((a, x) => a + (x.ganhou ? 7 - x.palpites.length : 0), 0),
+          acertos: list.filter(x => x.ganhou).length, jogadas: list.filter(x => x.fim).length, segundos: 30, eu: me && p.id === me.id, id: p.id, selo: seloOf(p) };
+      }).sort((a, b) => b.pontos - a.pontos).map((r, i) => ({ posicao: i + 1, ...r }));
+    },
+    // ----- chaveamento entre amigos (os outros jogadores são bots que erram tudo na hora)
+    criar_chave({ nome, tamanho }) {
+      const me = player();
+      if (!nome || nome.length < 3 || nome.length > 30 || ![4, 8].includes(tamanho)) return { erro: 'dados' };
+      st.chaves = st.chaves || [];
+      const codigo = 'K' + String(st.chaves.length + 1).padStart(5, '7').replace(/[01]/g, '7');
+      st.chaves.push({ codigo, nome, tamanho, dono: me.id, players: [me.id], comecou: null, partidas: {} });
+      save(); return { ok: true, codigo };
+    },
+    entrar_chave({ codigo }) {
+      const k = (st.chaves || []).find(c => c.codigo === codigo);
+      return k ? { ok: true, codigo } : { erro: 'nao_existe' };
+    },
+    sair_chave({ codigo }) {
+      const k = (st.chaves || []).find(c => c.codigo === codigo);
+      if (!k) return { erro: 'nao_existe' };
+      if (k.comecou) return { erro: 'ja_comecou' };
+      st.chaves = st.chaves.filter(c => c !== k); save(); return { ok: true };
+    },
+    minhas_chaves() {
+      const me = me0();
+      return (st.chaves || []).filter(k => me && k.players.includes(me.id)).map(k => ({ codigo: k.codigo, nome: k.nome, tamanho: k.tamanho,
+        comecou: !!k.comecou, inscritos: k.players.length, situacao: bracketTurn(k, me.id).situacao }));
+    },
+    ver_chave({ codigo }) {
+      const k = (st.chaves || []).find(c => c.codigo === codigo), me = me0();
+      if (!k || !me || !k.players.includes(me.id)) return { erro: 'nao_existe' };
+      const rounds = k.tamanho === 8 ? 3 : 2, mesas = [];
+      if (k.comecou) for (let r = 1; r <= rounds; r++) for (let m = 1; m <= k.tamanho / 2 ** r; m++) {
+        const c = bracketMatch(k, r, m);
+        const placar = c.v ? Object.fromEntries([c.a, c.b].map(id => [id, { t: (k.partidas[r + ':' + id] || { palpites: [] }).palpites.length || 6, g: !!(k.partidas[r + ':' + id] || {}).ganhou, s: 30 }])) : null;
+        mesas.push({ r, m, a: c.a, b: c.b, v: c.v, prazo: new Date(Date.now() + 864e5).toISOString(), placar });
+      }
+      const turn = bracketTurn(k, me.id), mine = k.partidas[turn.rodada + ':' + me.id] || { palpites: [], cores: [] };
+      return { codigo: k.codigo, nome: k.nome, tamanho: k.tamanho, comecou: k.comecou, dono: k.dono === me.id, rodadas: rounds,
+        jogadores: k.players.map((id, i) => ({ id, nome: (byIdP(id) || {}).nome || 'Amigo ' + id, semente: k.comecou ? i + 1 : null, selo: null })),
+        mesas, eu: { id: me.id, rodada: turn.rodada, situacao: turn.situacao, palpites: mine.palpites, cores: mine.cores } };
+    },
+    jogar_chave({ codigo, palpite }) {
+      const k = (st.chaves || []).find(c => c.codigo === codigo), me = player();
+      if (!k || !k.players.includes(me.id)) return { erro: 'nao_existe' };
+      const turn = bracketTurn(k, me.id);
+      if (turn.situacao !== 'jogar') return { erro: turn.situacao };
+      if (!isAcceptedGuess('classic', palpite)) return { erro: 'palavra_invalida' };
+      const key = turn.rodada + ':' + me.id, p = k.partidas[key] = k.partidas[key] || { palpites: [], cores: [], fim: false };
+      const ans = k.words[turn.rodada - 1], cores = evaluate(palpite, ans.n).join('');
+      p.palpites.push(palpite); p.cores.push(cores);
+      const ganhou = palpite === ans.n, fim = ganhou || p.palpites.length >= 6;
+      if (fim) { p.fim = true; p.ganhou = ganhou; }
+      save();
+      return { cores, fim, ganhou, rodada: turn.rodada, ...(fim ? { palavra: ans.w } : {}) };
+    },
     copia_de_seguranca() {
       if (!window.__mockSrv.admin) return { erro: 'sem_permissao' };
       return { letrada_backup: 1, jogadores: Object.values(st.players), partidas_dia: Object.values(st.games) };
@@ -465,5 +581,41 @@
     },
   };
 
-  window.__mockSrv = { answerFor, state: st, offline: false, today: () => today() };
+  /* Chaveamento no servidor de teste: a mesma regra do de verdade, mas os bots
+     (ids negativos) contam como se tivessem errado tudo assim que o confronto abre. */
+  function bracketMatch(k, r, m) {
+    let a, b;
+    if (r === 1) { a = k.players[2 * m - 2]; b = k.players[2 * m - 1]; }
+    else { a = bracketMatch(k, r - 1, 2 * m - 1).v; b = bracketMatch(k, r - 1, 2 * m).v; }
+    if (!a || !b) return { a, b, v: null };
+    const res = id => (id < 0 ? { fim: true, ganhou: false, palpites: Array(6) } : k.partidas[r + ':' + id] || {});
+    const pa = res(a), pb = res(b);
+    if (!pa.fim || !pb.fim) return { a, b, v: null };
+    if (pa.ganhou !== pb.ganhou) return { a, b, v: pa.ganhou ? a : b };
+    return { a, b, v: pa.palpites.length <= pb.palpites.length ? a : b };
+  }
+  function bracketTurn(k, id) {
+    if (!k.comecou) return { situacao: 'inscricao' };
+    const rounds = k.tamanho === 8 ? 3 : 2;
+    for (let r = 1; r <= rounds; r++) for (let m = 1; m <= k.tamanho / 2 ** r; m++) {
+      const c = bracketMatch(k, r, m);
+      if (c.a !== id && c.b !== id) continue;
+      if (!c.a || !c.b) return { rodada: r, situacao: 'aguardando' };
+      if (!c.v) return { rodada: r, situacao: (k.partidas[r + ':' + id] || {}).fim ? 'aguardando' : 'jogar' };
+      if (c.v !== id) return { rodada: r, situacao: 'eliminado' };
+      if (r === rounds) return { rodada: r, situacao: 'campeao' };
+    }
+    return { situacao: 'aguardando' };
+  }
+
+  window.__mockSrv = {
+    /** Teste: completa a chave com bots e começa (com palavras fixas). */
+    encherChave(codigo) {
+      const k = st.chaves.find(c => c.codigo === codigo);
+      while (k.players.length < k.tamanho) k.players.push(-k.players.length);
+      const pool = WORD_SOURCES.classic.items.filter(x => x.n.length === 5);
+      k.words = [pool[3], pool[8], pool[13]];
+      k.comecou = new Date().toISOString();
+      save();
+    }, answerFor, state: st, offline: false, today: () => today() };
 })();

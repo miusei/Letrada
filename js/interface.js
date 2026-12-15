@@ -14,6 +14,7 @@
    ===================================================================== */
 
 const ICONS = {
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
   themes: '<path d="M3 4v7.2a1 1 0 0 0 .3.7l9.4 9.4a1 1 0 0 0 1.4 0l6.6-6.6a1 1 0 0 0 0-1.4L11.3 3.9a1 1 0 0 0-.7-.3H3.4A.4.4 0 0 0 3 4z"/><circle cx="7.5" cy="8" r="1.5"/>',
   coop: '<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.8-3.6 3.2-5.5 6-5.5s5.2 1.9 6 5.5M15 14.6c2.6-.3 4.9 1.3 5.6 4.4"/>',
   versus: '<path d="M4 4l7 7M4 4h4M4 4v4M20 4l-9.5 9.5M20 4h-4M20 4v4M7.5 14.5l2 2M5 17l2-2 2 2-2 2zM16.5 14.5l-2 2M19 17l-2-2-2 2 2 2z"/>',
@@ -24,6 +25,7 @@ const ICONS = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
 };
+/** Ícone SVG a partir dos traços (paths) de 24×24. */
 const svgIcon = (paths, cls = '') => `<svg ${cls ? `class="${cls}" ` : ''}viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 const STATE_LABEL = { c: 'certa', p: 'em outra posição', a: 'não está' };
 
@@ -31,6 +33,7 @@ const STATE_LABEL = { c: 'certa', p: 'em outra posição', a: 'não está' };
    TELA PRINCIPAL
    ===================================================================== */
 
+/** Redesenha a tela inteira a partir do estado da partida. */
 function render() {
   renderModes();
   renderBar();
@@ -87,6 +90,7 @@ function renderModes() {
   if (other && current.theme) label = `<em>Temas ·</em> ${current.name}`;
   else if (mode === 'coop') label = `<em>Jogar junto ·</em> ${where}`;
   else if (mode === 'versus') label = `<em>${game?.vs?.cfg.dm ? 'Deathmatch' : 'Versus'} ·</em> ${where}`;
+  else if (mode === 'torneio' && game && game.tor) label = `<em>${game.tor.kind === 'local' ? 'Vez de' : 'Torneio ·'}</em> ${escapeHtml(game.tor.nome)}`;
   const dailyDot = dailyDoneToday() ? '' : '<i class="dot" aria-hidden="true"></i>';
   $('#modes').innerHTML = `<button class="chip daily" data-m="daily" aria-pressed="${mode === 'daily'}" title="Palavra do dia"${dailyDot ? ' aria-label="Palavra do dia, ainda não jogada hoje"' : ''}>Do dia${dailyDot}</button>
   <button class="chip" data-m="classic" aria-pressed="${mode === 'classic'}">Clássico</button>
@@ -100,13 +104,14 @@ function renderBar() {
   if (game.vs) renderScoreboard();
   else renderLengthOrTurn();
   const source = WORD_SOURCES[game.src];
-  const showsLength = !game.vs && !game.coop && game.mode !== 'daily';   // o seletor já diz o tamanho
+  const showsLength = !game.vs && !game.coop && game.mode !== 'daily' && game.mode !== 'torneio';   // o seletor já diz o tamanho
   $('#info').textContent = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `${game.L} letras · `) + attemptsText(availableRows())   // diminui quando uma dica gasta uma tentativa
     + (game.custom ? ' · Personalizado' : '')
     + (game.coop ? ' · ' + source.name : '')
     + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
 }
 
+/** Placar do versus (pontos ou rodadas de cada jogador). */
 function renderScoreboard() {
   const v = game.vs, turn = game.coop.turn, byPoints = v.cfg.fmt === 'points';
   const card = i => {
@@ -131,6 +136,7 @@ function updateCountdowns() {
   nodes.forEach(node => { node.textContent = text; });
 }
 
+/** Linha abaixo dos modos: tamanho da palavra, vez do coop ou etiqueta do torneio. */
 function renderLengthOrTurn() {
   const el = $('#lens');
   if (game.mode === 'daily') {
@@ -138,6 +144,15 @@ function renderLengthOrTurn() {
       + (game.over ? ` · nova em <b data-countdown></b>` : '') + '</span></div>'
       + (game.over ? '' : '<button class="more-link" data-go-classic>Quer mais? <b>Clássico</b>, sem limite →</button>');
     updateCountdowns();
+    return;
+  }
+  if (game.mode === 'torneio' && game.tor) {
+    const t = game.tor;
+    const where = t.kind === 'oficial' ? `Palavra <b>${t.ordem} de ${t.total}</b> · ${plural(t.pontos, 'ponto', 'pontos')}`
+      : t.kind === 'chave' ? `<b>${roundName(t.rodada, t.total)}</b> · ${escapeHtml(t.nome)}`
+      : `Rodada <b>${t.rodada} de ${t.total}</b>`;
+    el.innerHTML = `<div class="turn daily-tag tour-tag"><span>🏆 ${where}</span></div>`
+      + '<button class="more-link" data-tour-list>Ver torneios →</button>';
     return;
   }
   if (game.coop) {
@@ -183,6 +198,7 @@ function renderTimer() {
 /** Quantos palpites já foram lidos pelo leitor de tela. */
 let announcedRows = 0;
 
+/** Tabuleiro: linhas jogadas, linha em edição e linhas vazias. */
 function renderBoard() {
   const board = $('#board'), boards = boardCount();
   board.classList.toggle('multi', boards > 1);
@@ -279,11 +295,20 @@ function announceNewRows() {
  */
 function nextStepAction() {
   if (!game.over || game.anim >= 0) return null;
+  if (game.mode === 'torneio' && game.tor) {
+    const t = game.tor;
+    if (t.kind === 'chave') return { label: 'Ver a chave', run: () => showBracket(t.codigo) };
+    if (t.kind === 'local') return { label: 'Continuar o torneio', run: () => showLocalHandoff(store.get('localTour', null)) };
+    return t.ordem < t.total
+      ? { label: `Próxima palavra (${t.ordem + 1} de ${t.total})`, run: () => startTournament({ id: t.id, nome: t.nome, quantidade: t.total }) }
+      : { label: 'Ver a classificação', run: () => showTournamentRanking({ id: t.id, nome: t.nome, quantidade: t.total }) };
+  }
   if (game.mode === 'daily') return { label: 'Jogar mais no Clássico', sub: 'Sem limite de partidas · nova palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
   if (game.vs && !game.vs.matchOver) return { label: 'Próxima rodada', run: () => nextRound() };
   return { label: game.vs ? 'Revanche' : 'Nova partida', run: () => newGame(game.mode) };
 }
 
+/** Botões de dica: quantas restam e por que estão bloqueadas. */
 function renderHints() {
   const next = nextStepAction();
   $('#hAgain').hidden = !next;
@@ -321,6 +346,7 @@ const KEYBOARD_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', '>ZXCVBNM<'];
 
 /** Cores da tecla em cada tabuleiro ainda aberto (várias palavras): um gradiente dividido. */
 const STATE_COLOR = { c: 'var(--ok)', p: 'var(--mid)', a: 'var(--kno)', '': 'var(--key)' };
+/** Cor de uma tecla nos modos de várias palavras (uma fatia por palavra). */
 function multiKeyStyle(parts) {
   const n = parts.length;
   if (n === 2) return `background:linear-gradient(90deg,${STATE_COLOR[parts[0]]} 50%,${STATE_COLOR[parts[1]]} 50%)`;
@@ -336,6 +362,7 @@ function flashKeys(letters) {
   }), 50);
 }
 
+/** Teclado na tela, com a cor de cada letra. */
 function renderKeys() {
   const boards = boardCount();
   if (boards > 1) return renderMultiKeys(boards);
@@ -404,6 +431,7 @@ function fitBoard() {
 
 /** Balão com quem digitou um palpite (coop e versus). */
 let whoTipTimer = null;
+/** Balão que mostra quem digitou uma letra (jogar junto). */
 function showWhoTyped(row, tileEl) {
   if (!game.coop || game.who[row] === undefined) return;
   const tip = $('#tip'), player = game.who[row], rect = tileEl.getBoundingClientRect();
@@ -430,7 +458,7 @@ function renderConnectionBanner() {
    JANELAS
    ===================================================================== */
 
-const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 
 /**
  * Abre a janela com o conteúdo dado.
@@ -446,11 +474,13 @@ function openModal(html, keepHandler) {
   $('#ov').classList.add('on');
 }
 
+/** Fecha a janela aberta (e solta o tratador de cliques dela). */
 function closeModal() {
   $('#md').onclick = null;
   $('#ov').classList.remove('on');
 }
 
+/** Há alguma janela aberta? */
 const isModalOpen = () => $('#ov').classList.contains('on');
 
 /** Resposta como deve aparecer: em maiúsculas, com acento. */
@@ -496,6 +526,7 @@ function verbeteHtml(answer) {
   </div>`;
 }
 
+/** Janela de fim de partida (resultado, verbete e próximos passos). */
 function showGameEnd() {
   const coop = game.coop;
   const finalPlayer = coop && game.won ? playerName(game.who[game.g.length - 1]) : '';
@@ -517,13 +548,13 @@ function showGameEnd() {
     details = `<h3>${escapeHtml(modeName(game.mode))}</h3>${statsHtml(game.mode, game.won ? game.g.length : 0)}`;
   }
   const daily = game.mode === 'daily';
-  if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note" style="text-align:center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
+  if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note u-center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
   const mainButton = daily ? '<button class="btn pri" data-exit>Ir para o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
-  if (daily && serverEnabled()) details += `<button class="btn" style="width:100%;margin-top:14px" data-ranking>🏆 Ver o ranking de hoje</button>`;
+  if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>🏆 Ver o ranking de hoje</button>`;
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
     ${answersHtml(!game.won)}
-    ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div style="text-align:center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
+    ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div class="u-center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
     ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
     ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
     ${multi ? '' : verbeteHtml(game.ans)}
@@ -533,6 +564,7 @@ function showGameEnd() {
   updateCountdowns();
 }
 
+/** Janela de fim de rodada do versus. */
 function showRoundEnd() {
   const v = game.vs, last = v.last || { w: -1, reason: 'rows', rp: [0, 0] }, byPoints = v.cfg.fmt === 'points';
   const title = v.matchOver ? `${escapeHtml(playerName(v.champ))} venceu!`
@@ -576,6 +608,7 @@ function shareText() {
   return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n');
 }
 
+/** Compartilha (ou copia) o resultado com os quadradinhos. */
 async function shareResult() {
   const text = shareText();
   try {
@@ -592,6 +625,7 @@ async function shareResult() {
 const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT). Verbetes: Wikcionário (CC BY-SA 4.0), com cortes.'
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 
+/** Janela "Como jogar". */
 function showHelp() {
   const example = (word, index, state) =>
     `<div class="ex">${[...word].map((ch, j) => `<div class="tile ${j === index ? state : ''}">${ch}</div>`).join('')}</div>`;
@@ -611,6 +645,7 @@ function showHelp() {
 
 /* ---------- estatísticas ---------- */
 
+/** Números e gráfico de tentativas de um modo. */
 function statsHtml(modeId, highlightRow) {
   const s = store.get('stats', {})[modeId] || emptyStats();
   const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
@@ -627,6 +662,7 @@ function statsHtml(modeId, highlightRow) {
     + `<h3>Acertos por tentativa</h3>${chart}`;
 }
 
+/** "1 tentativa" ou "N tentativas". */
 const attemptsText = n => (n === 1 ? '1 tentativa' : `${n} tentativas`);
 
 /** Tentativas normais de um modo (para o gráfico ir até o fim: a Dupla tem 7, a Quadra 9). */
@@ -649,6 +685,7 @@ const STATS_GROUPS = [
   ['Temas', m => m.theme],
 ];
 
+/** Janela de estatísticas, com um seletor de modo. */
 function showStats() {
   const visible = MODES.filter(m => !m.lock && !m.hidden && !m.off);
   const selected = visible.some(m => m.id === mode) ? mode : 'classic';
@@ -660,8 +697,8 @@ function showStats() {
   }).join('');
   openModal(`<h2>Estatísticas</h2>
     <label class="pick"><span>Modo</span><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></label>
-    <div id="stBody" style="margin-top:16px">${statsHtml(selected)}</div>
-    ${serverEnabled() ? '<button class="btn" style="width:100%;margin-top:16px" data-ranking>🏆 Ranking da Palavra do dia</button>' : ''}
+    <div class="u-mt16" id="stBody">${statsHtml(selected)}</div>
+    ${serverEnabled() ? '<button class="btn btn-block u-mt16" data-ranking>🏆 Ranking da Palavra do dia</button>' : ''}
     <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
   $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
 }
@@ -672,19 +709,23 @@ function showStats() {
    data-set/data-v = opção, data-step = mais/menos, data-sw = liga/desliga.
    ===================================================================== */
 
+/** Grupo de botões em que só um fica marcado (ex.: tamanho, tempo). */
 const segmented = (c, key, options) => `<div class="seg">${options.map(([value, label]) =>
   `<button data-set="${key}" data-v="${value}" aria-pressed="${c[key] === value}">${label}</button>`).join('')}</div>`;
 
+/** Campo numérico com botões − e +. */
 const stepper = (c, key, min, max, step, format = x => x) => `<div class="step">
   <button data-step="${key}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Menos">−</button>
   <output>${format(c[key])}</output>
   <button data-step="${key}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="Mais">+</button></div>`;
 
-const toggle = (c, key, title, subtitle) => `<div class="tg"><div><b style="font-weight:600">${title}</b>${subtitle ? `<div class="sub">${subtitle}</div>` : ''}</div>
+/** Linha com título, descrição e um interruptor. */
+const toggle = (c, key, title, subtitle) => `<div class="tg"><div><b class="u-w6">${title}</b>${subtitle ? `<div class="sub">${subtitle}</div>` : ''}</div>
   <button class="sw" role="switch" aria-checked="${!!c[key]}" aria-label="${title}" data-sw="${key}"></button></div>`;
 
+/** Campo de nome (o texto de exemplo também serve de rótulo para leitores de tela). */
 const nameInput = (key, value, placeholder) =>
-  `<input class="in" data-in="${key}" maxlength="14" autocomplete="off" value="${escapeHtml(value)}" placeholder="${placeholder}">`;
+  `<input class="in" data-in="${key}" maxlength="14" autocomplete="off" value="${escapeHtml(value)}" placeholder="${placeholder}" aria-label="${placeholder}">`;
 
 /** Aplica o clique de um campo ao objeto de regras. Devolve true se era um campo. */
 function applyFormClick(c, data) {
@@ -743,6 +784,7 @@ function wordFields(c) {
 
 const HINT_OPTIONS = [[0, 'Nenhuma'], [1, '1'], [2, '2'], [3, '3']];
 
+/** Personalizar as partidas solo (tempo, tentativas, dicas). */
 function showSoloRules() {
   const c = { ...soloRules };
   const timerFields = () => {
@@ -761,13 +803,15 @@ function showSoloRules() {
   { go: () => { soloRules = c; store.set('solo', c); closeModal(); newGame(); } });
 }
 
+/** Campos das regras do jogar junto. */
 function coopFields(c) {
   return `${wordFields(c)}${toggle(c, 'custom', 'Personalizar', 'Padrão: sem tempo e 2 dicas')}
   ${c.custom ? `<h3>Tempo</h3>${segmented(c, 'timer', [['off', 'Sem tempo'], ['game', 'Por partida']])}
-    ${c.timer === 'game' ? `<div style="margin-top:10px">${stepper(c, 'tGame', 60, 600, 30, formatClock)}</div>` : ''}
+    ${c.timer === 'game' ? `<div class="u-mt10">${stepper(c, 'tGame', 60, 600, 30, formatClock)}</div>` : ''}
     <h3>Dicas por partida</h3>${segmented(c, 'max', HINT_OPTIONS)}` : ''}`;
 }
 
+/** Campos das regras do versus. */
 function versusFields(c) {
   const goal = c.fmt === 'points'
     ? segmented(c, 'target', [[10, 'até 10'], [20, 'até 20'], [30, 'até 30']])
@@ -782,7 +826,7 @@ function versusFields(c) {
     : `<h3>Tempo por jogada</h3>${stepper(c, 'tMove', 10, 120, 5, formatSeconds)}`;
   return `<h3>Tipo</h3>${segmented(c, 'dm', [[0, 'Normal'], [1, 'Deathmatch']])}
   <h3>Formato</h3>${segmented(c, 'fmt', [['points', 'Por pontos'], ['best', 'Melhor de']])}
-  <div style="margin-top:8px">${goal}</div>
+  <div class="u-mt8">${goal}</div>
   ${wordFields(c)}
   ${toggle(c, 'custom', 'Personalizar tempo', defaults)}
   ${c.custom ? timeFields : ''}`;
@@ -807,8 +851,10 @@ function saveMyName(name) {
   store.set('vs', versusRules);
 }
 
+/** Título da tela de regras conforme o tipo de partida. */
 const setupTitle = kind => (kind === 'versus' ? 'Versus' : 'Jogar junto');
 
+/** Regras do coop ou versus no mesmo aparelho. */
 function showLocalSetup(kind) {
   const c = editableRules(kind);
   bindForm(c, () => openModal(`${backButton(kind, setupTitle(kind))}<h2>Neste aparelho</h2>
@@ -831,6 +877,7 @@ function showLocalSetup(kind) {
   });
 }
 
+/** Criar ou entrar numa sala online. */
 function showOnlineSetup(kind) {
   if (isOnline()) {
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
@@ -843,7 +890,7 @@ function showOnlineSetup(kind) {
     const createdRoom = $('#croom')?.innerHTML;   // mantém o código da sala ao redesenhar
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
       <h3>Seu nome</h3>${nameInput('me', c.me, 'Seu nome')}
-      <p class="sub" id="cst" aria-live="polite" style="margin:8px 0 0;color:var(--ink)"></p>
+      <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
       <div class="box"><b>Criar uma sala</b><span class="sub">Você define as regras e passa o código</span>
         ${kind === 'versus' ? versusFields(c) : coopFields(c)}
         <div id="croom"></div><div class="btns"><button class="btn pri" data-host>Criar sala</button></div></div>
@@ -863,7 +910,7 @@ function showRoomCode(code, existingHtml) {
   const box = $('#croom');
   if (!box) return;
   box.innerHTML = existingHtml || `<div class="code">${code}</div>
-    <p class="sub" style="text-align:center;margin:0 0 10px">Aguardando o outro jogador entrar…</p>
+    <p class="sub u-center u-mb10">Aguardando o outro jogador entrar…</p>
     <button class="btn" data-copy="${code}">Copiar código</button>`;
   const createButton = $('[data-host]');
   if (createButton) createButton.parentNode.style.display = 'none';
@@ -876,9 +923,11 @@ function showRoomCode(code, existingHtml) {
 const CHEVRON = svgIcon('<path d="M9 6l6 6-6 6"/>', 'ch');
 const CHECKMARK = svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'ok');
 
+/** Item de menu com ícone, título, descrição e marcador à direita. */
 const menuItem = (attrs, icon, title, desc, trailing) =>
   `<button class="mi" ${attrs}><i>${svgIcon(icon)}</i><span><b>${title}</b><small>${desc}</small></span>${trailing}</button>`;
 
+/** Botão "voltar" para outra tela do menu. */
 const backButton = (view, label) =>
   `<button class="backb" data-view="${view}">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}${label}</button>`;
 
@@ -893,7 +942,8 @@ function showModesMenu(view = 'root') {
       ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
       ${menuItem('data-view="multi"', MODES.find(m => m.id === 'quadra').icon, 'Várias palavras', mode === 'dupla' || mode === 'quadra' ? `Jogando: ${modeName(mode)}` : 'Dupla e Quadra', CHEVRON)}
       ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
-      ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Disputa por pontos, melhor de 3 ou deathmatch', mode === 'versus' ? CHECKMARK : CHEVRON)}</div>`);
+      ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Disputa por pontos, melhor de 3 ou deathmatch', mode === 'versus' ? CHECKMARK : CHEVRON)}
+      ${menuItem('data-tour-list', ICONS.trophy, 'Torneios', 'Oficiais, chave entre amigos ou neste aparelho', mode === 'torneio' ? CHECKMARK : CHEVRON)}</div>`);
   } else if (view === 'themes') {
     const items = MODES.filter(m => m.theme && !m.off).map(m => menuItem(
       `data-pick="${m.id}"${m.lock ? ' aria-disabled="true"' : ''}`, m.icon, m.name, m.desc,
@@ -901,12 +951,12 @@ function showModesMenu(view = 'root') {
     openModal(`${backButton('root', 'Outros modos')}<h2>Temas</h2><div class="ml">${items.join('')}</div>`);
   } else if (view === 'multi') {
     const items = MODES.filter(m => m.words).map(m => menuItem(`data-pick="${m.id}"`, m.icon, m.name, m.desc, m.id === mode ? CHECKMARK : ''));
-    openModal(`${backButton('root', 'Outros modos')}<h2>Várias palavras</h2><p class="sub" style="margin-bottom:14px">Cada palpite vale para todas as palavras ao mesmo tempo. Há algumas tentativas a mais e nenhuma dica.</p><div class="ml">${items.join('')}</div>`);
+    openModal(`${backButton('root', 'Outros modos')}<h2>Várias palavras</h2><p class="sub u-mb14">Cada palpite vale para todas as palavras ao mesmo tempo. Há algumas tentativas a mais e nenhuma dica.</p><div class="ml">${items.join('')}</div>`);
   } else if (view === 'coop' || view === 'versus') {
     const intro = view === 'versus'
       ? 'Mesmo tabuleiro, palpites revezados. Cada palpite seu também ajuda o adversário.'
       : 'Vocês dividem o tabuleiro e revezam os palpites. As dicas também são do time.';
-    openModal(`${backButton('root', 'Outros modos')}<h2>${setupTitle(view)}</h2><p class="sub" style="margin-bottom:14px">${intro}</p><div class="ml">
+    openModal(`${backButton('root', 'Outros modos')}<h2>${setupTitle(view)}</h2><p class="sub u-mb14">${intro}</p><div class="ml">
       ${menuItem(`data-view="local-${view}"`, ICONS.device, 'Neste aparelho', 'Passem o celular a cada palpite', CHEVRON)}
       ${menuItem(`data-view="online-${view}"`, ICONS.link, 'Em aparelhos diferentes', 'Cada um no seu, com código de sala', isOnline() && mode === view ? CHECKMARK : CHEVRON)}</div>`);
   } else if (view.startsWith('local-')) {
@@ -937,6 +987,7 @@ const SKINS = [
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
+/** A pessoa pode usar este visual? (os exclusivos dependem de insígnia) */
 const lookAvailable = id => { const s = SKINS.find(x => x.id === id); return !!s && (!s.exclusive || unlockedLooks().includes(id)); };
 const ANIMS = [
   { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
@@ -971,7 +1022,8 @@ function startCodeRain() {
   canvas.setAttribute('aria-hidden', 'true');
   document.body.prepend(canvas);
   const ctx = canvas.getContext('2d'), glyphs = 'ABCDEFGHIJLMNOPQRSTUVXZÁÉÍÓÚÂÊÔÃÕÇ0123456789';
-  let drops = [], size = 16, last = 0, frame = 0;
+  const size = 16;
+  let drops = [], last = 0, frame = 0;
   const resize = () => {
     canvas.width = innerWidth; canvas.height = innerHeight;
     drops = Array.from({ length: Math.ceil(innerWidth / size) }, () => Math.random() * -40);
@@ -1053,7 +1105,7 @@ function showAppearance() {
     <h3>Tema</h3><div class="looks">${SKINS.map(skinCard).join('')}</div>
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
-    <div class="tg"><div><b style="font-weight:600">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
+    <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
       <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>`, true);
   $('#md').onclick = e => {
     const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-back]');
@@ -1070,6 +1122,7 @@ function showAppearance() {
 
 /** Prévia: digita LETRA e revela, com o estilo escolhido. */
 let demoTimers = [];
+/** Animação de exemplo na tela de aparência. */
 function playDemo() {
   demoTimers.forEach(clearTimeout); demoTimers = [];
   const row = $('#demoRow');
@@ -1089,6 +1142,7 @@ function playDemo() {
   }, 250 + word.length * 170 + 250));
 }
 
+/** Aplica o tema claro, escuro ou automático. */
 function applyTheme(choice) {
   const root = document.documentElement;
   if (choice === 'light' || choice === 'dark') root.dataset.mode = choice;
@@ -1116,7 +1170,7 @@ function showSettings(tab) {
   if (typeof tab === 'string' && SETTINGS_TABS.some(([id]) => id === tab)) settingsTab = tab;
   const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: store.get('skin', 'papel') };
   const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
-  const row = (title, sub, button) => `<div class="tg"><div><b style="font-weight:600">${title}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${button}</div>`;
+  const row = (title, sub, button) => `<div class="tg"><div><b class="u-w6">${title}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${button}</div>`;
   const replies = store.get('fbReplies', []).length;
   const tabs = {
     geral: () => `${accountHtml() ? `<h3 class="first">Conta</h3>${accountHtml()}` : ''}
@@ -1131,17 +1185,17 @@ function showSettings(tab) {
       ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
       ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
       <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>`,
-    dados: () => `${row('Guardar progresso', 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', '<button class="btn" style="flex:none;padding:0 16px" data-backup>Abrir</button>')}
-      ${row('Apagar estatísticas', 'Zera os números de todos os modos', '<button class="btn" style="flex:none;padding:0 16px" data-reset>Apagar</button>')}
+    dados: () => `${row('Guardar progresso', 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', '<button class="btn btn-tight" data-backup>Abrir</button>')}
+      ${row('Apagar estatísticas', 'Zera os números de todos os modos', '<button class="btn btn-tight" data-reset>Apagar</button>')}
       <p class="note">${signedIn() ? 'Com a conta conectada, o progresso também é guardado na nuvem no fim de cada partida.' : 'Sem conta, tudo fica só neste aparelho. Entrando com Google (aba Geral), o progresso vai junto para qualquer aparelho.'}</p>`,
-    sobre: () => `<div class="about">${LOGO_SVG}<div style="flex:1"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div></div>
-      ${latestNews() ? row('Novidades', 'O que mudou nas últimas versões', '<button class="btn" style="flex:none;padding:0 16px" data-news>Ver</button>') : ''}
+    sobre: () => `<div class="about">${LOGO_SVG}<div class="u-grow"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div></div>
+      ${latestNews() ? row('Novidades', 'O que mudou nas últimas versões', '<button class="btn btn-tight" data-news>Ver</button>') : ''}
       ${serverEnabled() ? `<h3>Fale com a gente</h3>
-      ${row('Enviar sugestão ou erro', 'Achou um problema ou teve uma ideia? Conta pra gente', '<button class="btn" style="flex:none;padding:0 16px" data-feedback>Escrever</button>')}
-      ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn" style="flex:none;padding:0 16px" data-replies>Ver</button>') : ''}` : ''}
+      ${row('Enviar sugestão ou erro', 'Achou um problema ou teve uma ideia? Conta pra gente', '<button class="btn btn-tight" data-feedback>Escrever</button>')}
+      ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn btn-tight" data-replies>Ver</button>') : ''}` : ''}
       <h3>Apoie o Letrada</h3>
       ${hasDonationMethods()
-        ? row('Gostou do jogo?', 'Pix ou outras plataformas', '<button class="btn pri" style="flex:none;padding:0 18px" data-donate>Apoiar</button>')
+        ? row('Gostou do jogo?', 'Pix ou outras plataformas', '<button class="btn pri btn-tight" data-donate>Apoiar</button>')
         : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
       <h3>Créditos</h3><p class="note credits">${credits()}</p>`,
   };
@@ -1205,18 +1259,356 @@ function shownBadgeIds() {
   return names.map(n => (profile.insignias.find(o => o.n === n) || {}).id).filter(Boolean);
 }
 
+/* =====================================================================
+   TORNEIOS: oficiais (servidor), chaveamento entre amigos (servidor)
+   e neste aparelho (sem internet). Os três jogam no modo 'torneio'.
+   ===================================================================== */
+
+const TOUR_TABS = [['oficiais', 'Oficiais'], ['amigos', 'Entre amigos'], ['aparelho', 'Neste aparelho']];
+const TOUR_ROUNDS = [3, 5, 10];
+const LOCAL_MAX_PLAYERS = 6;
+/** Data e hora curtas no horário de Brasília. */
+const tourDate = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+/** Número com a palavra no singular ou no plural. */
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const tourLoading = '<p class="note loading">Carregando…</p>';
+let tourTab = 'oficiais';
+let tournamentsCache = [];
+
+/** Tela "Torneios", com as três abas. */
+function showTournaments(tab) {
+  if (TOUR_TABS.some(([id]) => id === tab)) tourTab = tab;
+  openModal(`${backButton('root', 'Outros modos')}<h2>Torneios</h2>
+    <div class="stabs" role="tablist">${TOUR_TABS.map(([id, label]) =>
+      `<button role="tab" data-ttab="${id}" aria-selected="${tourTab === id}">${label}</button>`).join('')}</div>
+    <div class="stab-body" role="tabpanel" id="tourBody">${tourLoading}</div>`, true);
+  $('#md').onclick = onTournamentClick;
+  ({ oficiais: drawOfficialTab, amigos: drawFriendsTab, aparelho: drawLocalTab })[tourTab]();
+}
+
+/** Mostra o conteúdo da aba, se ela ainda estiver aberta (a resposta do servidor pode chegar depois). */
+function setTourBody(html, tab) {
+  const body = $('#tourBody');
+  if (body && tourTab === tab) body.innerHTML = html;
+}
+
+/** Cliques de todas as telas de torneio. */
+function onTournamentClick(event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  const findOfficial = id => tournamentsCache.find(t => t.id === +id);
+  if (data.ttab) return showTournaments(data.ttab);
+  if (data.tourPlay) return startTournament(findOfficial(data.tourPlay));
+  if (data.tourRank) return showTournamentRanking(findOfficial(data.tourRank));
+  if ('bracketNew' in data) return createBracket();
+  if ('bracketJoin' in data) return joinBracket();
+  if (data.bracketOpen) return showBracket(data.bracketOpen);
+  if ('localAdd' in data) return changeLocalPlayers(+1);
+  if ('localRemove' in data) return changeLocalPlayers(-1);
+  if (data.localRounds) { localSetup.rounds = +data.localRounds; return drawLocalTab(); }
+  if ('localStart' in data) return startLocalTournament(readLocalNames());
+  if ('localNext' in data) return startLocalTurn();
+  if ('localEnd' in data) { store.del('localTour'); return drawLocalTab(); }
+}
+
+/* ---------- oficiais ---------- */
+
+/** Aba "Oficiais": torneios criados pelo painel. */
+async function drawOfficialTab() {
+  try { tournamentsCache = await rpc('torneios'); } catch (e) { tournamentsCache = null; }
+  if (!tournamentsCache) return setTourBody('<p class="note">Sem conexão. Os torneios oficiais precisam de internet.</p>', 'oficiais');
+  const status = t => t.situacao === 'aberto' ? `<span class="tstat on">Aberto até ${tourDate(t.fim)}</span>`
+    : t.situacao === 'em_breve' ? `<span class="tstat">Começa ${tourDate(t.inicio)}</span>` : '<span class="tstat off">Encerrado</span>';
+  const card = t => {
+    const mine = t.eu, done = mine ? mine.jogadas : 0;
+    const canPlay = t.situacao === 'aberto' && done < t.quantidade;
+    const play = !canPlay ? '' : signedIn()
+      ? `<button class="btn pri sm" data-tour-play="${t.id}">${done ? 'Continuar' : 'Jogar'}</button>`
+      : '<button class="btn pri sm" data-login>Entrar para jogar</button>';
+    return `<div class="tcard">
+      <div class="trow"><b>${escapeHtml(t.nome)}</b>${status(t)}</div>
+      ${t.descricao ? `<div class="sub">${escapeHtml(t.descricao)}</div>` : ''}
+      <div class="sub">${plural(t.quantidade, 'palavra', 'palavras')} · ${plural(t.participantes, 'participante', 'participantes')}${t.premio ? ` · prêmio: ${escapeHtml(t.premio.i)} ${escapeHtml(t.premio.n)}` : ''}</div>
+      ${t.campeao ? `<div class="sub">🏆 Campeão: <b>${escapeHtml(t.campeao)}</b></div>` : ''}
+      ${mine ? `<div class="sub">Você: ${done} de ${t.quantidade} · ${plural(mine.pontos, 'ponto', 'pontos')} · ${mine.posicao}º lugar</div>` : ''}
+      <div class="trow">${play}${t.participantes ? `<button class="btn sm" data-tour-rank="${t.id}">Classificação</button>` : ''}</div>
+    </div>`;
+  };
+  setTourBody(`<p class="sub tour-intro">Todo mundo joga as mesmas palavras, uma de cada vez, dentro do prazo. Acertar na 1ª tentativa vale 6 pontos, na 6ª vale 1. Empate: vence quem gastou menos tempo.</p>
+    ${tournamentsCache.length ? tournamentsCache.map(card).join('') : '<p class="note dist-empty">Nenhum torneio oficial no momento. Fique de olho nas novidades!</p>'}
+    ${signedIn() ? '' : '<p class="note">É preciso entrar com a conta Google para participar.</p>'}`, 'oficiais');
+}
+
+/** Classificação de um torneio oficial (50 primeiros e a sua posição). */
+async function showTournamentRanking(t) {
+  openModal(`<h2>${escapeHtml(t.nome)}</h2>${tourLoading}`, true);
+  let rows;
+  try { rows = await rpc('ranking_torneio', { torneio: t.id }); } catch (e) { rows = null; }
+  const time = s => (s >= 60 ? `${Math.floor(s / 60)}min ${s % 60}s` : `${s}s`);
+  const medal = n => (n <= 3 ? ['🥇', '🥈', '🥉'][n - 1] : n + 'º');
+  const list = (rows || []).map(r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${medal(r.posicao)}</span>
+      <span class="nm"><button class="rk-name" data-card="${r.id}">${nameHtml(r.nome, r.selo)}</button>${r.eu ? ' <em>(você)</em>' : ''}</span>
+      <span class="sc">${r.pontos} pts · ${r.acertos}/${r.jogadas} · ${time(r.segundos)}</span></li>`).join('');
+  openModal(`<button class="backb" data-ttab="oficiais">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Torneios</button>
+    <h2>${escapeHtml(t.nome)}</h2>
+    ${rows === null ? '<p class="note">Sem conexão.</p>' : list ? `<ol class="rank">${list}</ol>` : '<p class="note dist-empty">Ninguém jogou ainda.</p>'}
+    <p class="note">Pontos · palavras acertadas/jogadas · tempo somado.</p>`, true);
+  $('#md').onclick = event => {
+    const card = event.target.closest('button[data-card]');
+    if (card) return showPlayerCard(+card.dataset.card, () => showTournamentRanking(t));
+    onTournamentClick(event);
+  };
+}
+
+/* ---------- chaveamento entre amigos ---------- */
+
+const BRACKET_SITUATION = {
+  inscricao: 'Esperando inscrições', jogar: 'Sua vez de jogar', aguardando: 'Esperando o adversário',
+  eliminado: 'Você foi eliminado', campeao: '🏆 Você foi campeão!',
+};
+const BRACKET_ERRORS = {
+  nao_existe: 'Código não encontrado (confira as letras)', nao_amigo: 'Só amigos de quem criou a chave podem entrar',
+  cheia: 'Essa chave já está completa', dados: 'Dê um nome de 3 a 30 letras', nome_bloqueado: 'Escolha outro nome para a chave',
+  limite: 'Você já criou 3 chaves nos últimos 30 dias', ja_comecou: 'A chave já começou', rede: 'Sem conexão. Tente de novo.',
+};
+/** Mensagem para um erro do chaveamento. */
+const bracketError = r => BRACKET_ERRORS[r && r.erro] || 'Não deu certo agora. Tente de novo.';
+/** Nome da rodada do mata-mata (Quartas, Semifinal, Final). */
+const roundName = (r, total) => (r === total ? 'Final' : r === total - 1 ? 'Semifinal' : 'Quartas');
+const newBracket = { nome: '', tamanho: 4 };
+
+/** Aba "Entre amigos": criar, entrar e listar chaves. */
+async function drawFriendsTab() {
+  const intro = `<p class="sub tour-intro">Mata-mata de 4 ou 8 amigos. Em cada confronto os dois jogam a mesma palavra, cada um quando puder (até 48 horas); passa quem acertar com menos tentativas. Empate: menos tempo.</p>`;
+  if (!signedIn()) return setTourBody(`${intro}<button class="btn pri" data-login>Entrar com Google para jogar</button>`, 'amigos');
+  let list;
+  try { list = await rpc('minhas_chaves'); } catch (e) { list = null; }
+  const card = c => `<div class="tcard">
+      <div class="trow"><b>${escapeHtml(c.nome)}</b><span class="tstat${c.situacao === 'jogar' ? ' on' : ''}">${BRACKET_SITUATION[c.situacao] || ''}</span></div>
+      <div class="sub">${c.comecou ? `${c.tamanho} jogadores` : `${c.inscritos} de ${c.tamanho} inscritos`} · código <b class="mono">${escapeHtml(c.codigo)}</b></div>
+      <div class="trow"><button class="btn sm${c.situacao === 'jogar' ? ' pri' : ''}" data-bracket-open="${escapeHtml(c.codigo)}">${c.situacao === 'jogar' ? 'Jogar' : 'Abrir'}</button></div>
+    </div>`;
+  setTourBody(`${intro}
+    <div class="tcard">
+      <b>Criar uma chave</b>
+      <input type="text" class="in" id="bkName" maxlength="30" placeholder="Nome (ex.: Turma da faculdade)" aria-label="Nome da chave" value="${escapeHtml(newBracket.nome)}">
+      <div class="seg" role="group" aria-label="Jogadores">${[4, 8].map(n => `<button data-bk-size="${n}" aria-pressed="${newBracket.tamanho === n}">${n} jogadores</button>`).join('')}</div>
+      <button class="btn pri sm" data-bracket-new>Criar e pegar o código</button>
+    </div>
+    <div class="tcard">
+      <b>Entrar com um código</b>
+      <div class="trow"><input type="text" class="in" id="bkCode" maxlength="6" placeholder="Ex.: K7Q2PX" aria-label="Código da chave" autocapitalize="characters" class="mono">
+        <button class="btn sm" data-bracket-join>Entrar</button></div>
+      <div class="sub">Só entra quem é amigo de quem criou a chave.</div>
+    </div>
+    ${list === null ? '<p class="note">Sem conexão.</p>' : list.length ? `<h3>Suas chaves</h3>${list.map(card).join('')}` : ''}`, 'amigos');
+  $('#tourBody').querySelectorAll('[data-bk-size]').forEach(b => b.addEventListener('click', () => {
+    newBracket.nome = $('#bkName').value;
+    newBracket.tamanho = +b.dataset.bkSize;
+    $('#tourBody').querySelectorAll('[data-bk-size]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+}
+
+/** Cria uma chave e abre a tela com o código para os amigos. */
+async function createBracket() {
+  newBracket.nome = $('#bkName').value.trim();
+  let r;
+  try { r = await rpc('criar_chave', { nome: newBracket.nome, tamanho: newBracket.tamanho }); } catch (e) { r = { erro: 'rede' }; }
+  if (!r || r.erro) return toast(bracketError(r), 2800);
+  newBracket.nome = '';
+  showBracket(r.codigo);
+}
+
+/** Entra numa chave pelo código. */
+async function joinBracket() {
+  const code = $('#bkCode').value.trim().toUpperCase();
+  if (!/^[A-Z2-9]{6}$/.test(code)) return toast('O código tem 6 letras e números', 2400);
+  let r;
+  try { r = await rpc('entrar_chave', { codigo: code }); } catch (e) { r = { erro: 'rede' }; }
+  if (!r || r.erro) return toast(bracketError(r), 2800);
+  showBracket(r.codigo);
+}
+
+/** Uma chave: inscritos (antes de começar) ou o chaveamento com os resultados. */
+async function showBracket(code) {
+  openModal(`<h2>Chave</h2>${tourLoading}`, true);
+  let k;
+  try { k = await rpc('ver_chave', { codigo: code }); } catch (e) { k = { erro: 'rede' }; }
+  const back = `<button class="backb" data-ttab="amigos">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Torneios</button>`;
+  if (!k || k.erro) return openModal(`${back}<h2>Chave</h2><p class="note">${bracketError(k)}</p>`, true);
+  const byId = Object.fromEntries(k.jogadores.map(j => [j.id, j]));
+  const who = id => (id && byId[id] ? nameHtml(byId[id].nome, byId[id].selo) : '<span class="tbd">a definir</span>');
+  const me = k.eu;
+  let body;
+  if (!k.comecou) {
+    body = `<p class="sub">Mande o código para os amigos (eles precisam ser seus amigos no Letrada). A chave começa sozinha quando lotar.</p>
+      <div class="bk-code"><b class="mono">${escapeHtml(k.codigo)}</b><button class="btn sm" data-bk-share>Compartilhar</button></div>
+      <h3>${k.jogadores.length} de ${k.tamanho} inscritos</h3>
+      <ol class="bk-players">${k.jogadores.map(j => `<li>${who(j.id)}</li>`).join('')}</ol>
+      <button class="btn sm danger" data-bk-leave>${k.dono ? 'Cancelar a chave' : 'Sair da chave'}</button>`;
+  } else {
+    const score = (m, id) => {
+      const p = m.placar && m.placar[id];
+      return p ? `<small>${p.g ? `${p.t}/6` : 'X/6'}</small>` : '';
+    };
+    const columns = [];
+    for (let r = 1; r <= k.rodadas; r++) {
+      const games = k.mesas.filter(m => m.r === r).map(m => `<div class="bk-match">
+          ${[m.a, m.b].map(id => `<div class="bk-slot${m.v && m.v === id ? ' win' : m.v ? ' lose' : ''}${id === me.id ? ' me' : ''}">${who(id)}${score(m, id)}</div>`).join('')}
+          ${!m.v && m.a && m.b ? `<div class="bk-due">até ${tourDate(m.prazo)}</div>` : ''}
+        </div>`).join('');
+      columns.push(`<div class="bk-col"><h4>${roundName(r, k.rodadas)}</h4><div class="bk-games">${games}</div></div>`);
+    }
+    body = `<div class="bk-status ${me.situacao}">${BRACKET_SITUATION[me.situacao] || ''}${me.situacao === 'jogar' ? ` · ${roundName(me.rodada, k.rodadas)}` : ''}</div>
+      ${me.situacao === 'jogar' ? `<button class="btn pri btn-block" data-bk-play>${me.palpites.length ? 'Continuar minha partida' : 'Jogar minha partida'}</button>` : ''}
+      <div class="bk-tree" style="--cols:${k.rodadas}">${columns.join('')}</div>
+      <p class="note">X/6 = não acertou. O placar de cada confronto aparece quando os dois terminam.</p>`;
+  }
+  openModal(`${back}<h2>${escapeHtml(k.nome)}</h2>${body}`, true);
+  $('#md').onclick = async event => {
+    if (event.target.closest('[data-bk-play]')) return startBracketMatch(k);
+    if (event.target.closest('[data-bk-share]')) return shareInvite(`Entra na minha chave "${k.nome}" no Letrada! Código: ${k.codigo}\nhttps://miusei.github.io/Letrada/`);
+    if (event.target.closest('[data-bk-leave]')) {
+      let r;
+      try { r = await rpc('sair_chave', { codigo: k.codigo }); } catch (e) { r = { erro: 'rede' }; }
+      if (!r || r.erro) return toast(bracketError(r), 2600);
+      return showTournaments('amigos');
+    }
+    const card = event.target.closest('button[data-card]');
+    if (card) return showPlayerCard(+card.dataset.card, () => showBracket(code));
+    onTournamentClick(event);
+  };
+}
+
+/** Convite para a chave: compartilha (ou copia, onde não há compartilhamento). */
+async function shareInvite(text) {
+  try {
+    if (navigator.share) return await navigator.share({ text });
+    await navigator.clipboard.writeText(text);
+    toast('Copiado! Cole na conversa com os amigos', 2400);
+  } catch (e) { /* a pessoa cancelou */ }
+}
+
+/* ---------- neste aparelho ---------- */
+
+const localSetup = { names: ['Jogador 1', 'Jogador 2'], rounds: 3 };
+
+/** Os nomes digitados (vazios viram "Jogador N"). */
+function readLocalNames() {
+  const inputs = [...document.querySelectorAll('#tourBody [data-local-name]')];
+  if (inputs.length) localSetup.names = inputs.map((input, i) => input.value.trim().slice(0, 16) || `Jogador ${i + 1}`);
+  return localSetup.names;
+}
+
+/** Põe ou tira um jogador no torneio neste aparelho. */
+function changeLocalPlayers(delta) {
+  const names = readLocalNames();
+  if (delta > 0 && names.length < LOCAL_MAX_PLAYERS) names.push(`Jogador ${names.length + 1}`);
+  if (delta < 0 && names.length > 2) names.pop();
+  drawLocalTab();
+}
+
+/** Placar do torneio local, do primeiro para o último. */
+function localStandingsHtml(t) {
+  const order = t.players.map((name, i) => ({ name, i, pts: t.scores[i] })).sort((a, b) => b.pts - a.pts);
+  return `<ol class="rank local-rank">${order.map((p, n) => `<li${n === 0 && p.pts > 0 ? ' class="me"' : ''}><span class="pos">${n + 1}º</span>
+      <span class="nm">${escapeHtml(p.name)}</span><span class="sc">${plural(p.pts, 'ponto', 'pontos')}</span></li>`).join('')}</ol>`;
+}
+
+/** Aba "Neste aparelho": montar o torneio ou continuar o que está em andamento. */
+function drawLocalTab() {
+  const saved = store.get('localTour', null);
+  if (saved && !saved.done) {
+    return setTourBody(`<p class="sub tour-intro">Torneio em andamento · rodada ${saved.round + 1} de ${saved.rounds}</p>
+      ${localStandingsHtml(saved)}
+      <div class="btns"><button class="btn danger" data-local-end>Encerrar</button>
+        <button class="btn pri" data-local-next>Continuar · vez de ${escapeHtml(saved.players[saved.turn])}</button></div>`, 'aparelho');
+  }
+  setTourBody(`<p class="sub tour-intro">De 2 a ${LOCAL_MAX_PLAYERS} pessoas passando o aparelho. Cada um joga uma palavra própria por rodada, sem dicas; acertar na 1ª vale 6 pontos, na 6ª vale 1. Não precisa de internet nem de conta.</p>
+    <h3>Jogadores</h3>
+    <div class="local-names">${localSetup.names.map((name, i) =>
+      `<input type="text" class="in" maxlength="16" data-local-name value="${escapeHtml(name)}" aria-label="Nome do jogador ${i + 1}">`).join('')}</div>
+    <div class="trow"><button class="btn sm" data-local-remove ${localSetup.names.length <= 2 ? 'disabled' : ''}>− Tirar</button>
+      <button class="btn sm" data-local-add ${localSetup.names.length >= LOCAL_MAX_PLAYERS ? 'disabled' : ''}>+ Jogador</button></div>
+    <h3>Rodadas</h3>
+    <div class="seg" role="group" aria-label="Rodadas">${TOUR_ROUNDS.map(n => `<button data-local-rounds="${n}" aria-pressed="${localSetup.rounds === n}">${n}</button>`).join('')}</div>
+    <button class="btn pri local-start" data-local-start>Começar o torneio</button>`, 'aparelho');
+}
+
+/** Tela entre as vezes do torneio local (passe o aparelho) e o pódio no fim. */
+function showLocalHandoff(t) {
+  if (!t) return showTournaments('aparelho');
+  if (t.done) {
+    const best = Math.max(...t.scores);
+    const champions = t.players.filter((_, i) => t.scores[i] === best);
+    openModal(`<h2>${champions.length > 1 ? 'Empate!' : `🏆 ${escapeHtml(champions[0])} venceu!`}</h2>
+      ${champions.length > 1 ? `<div class="sub">${champions.map(escapeHtml).join(' e ')} terminaram com ${plural(best, 'ponto', 'pontos')}</div>` : ''}
+      ${localStandingsHtml(t)}
+      <div class="btns end-btns"><button class="btn" data-local-again>Novo torneio</button><button class="btn pri" data-close>Fechar</button></div>`);
+    $('#md').onclick = event => { if (event.target.closest('[data-local-again]')) { store.del('localTour'); showTournaments('aparelho'); } };
+    return;
+  }
+  openModal(`<h2>Passe o aparelho</h2>
+    <div class="sub">Rodada ${t.round + 1} de ${t.rounds}</div>
+    <p class="handoff">Vez de <b>${escapeHtml(t.players[t.turn])}</b></p>
+    ${localStandingsHtml(t)}
+    <div class="btns end-btns"><button class="btn pri" data-local-next>Estou pronto</button></div>`);
+  $('#md').onclick = onTournamentClick;
+}
+
+/** Fim de cada palavra de torneio: resultado, pontos e o próximo passo. */
+function showTournamentStep() {
+  const t = game.tor;
+  if (t.kind === 'local') return showLocalWordEnd(t);
+  const title = game.won ? 'Você acertou!' : 'Não foi dessa vez';
+  if (t.kind === 'chave') {
+    openModal(`<h2>${title}</h2>
+      <div class="sub">${escapeHtml(t.nome)} · ${roundName(t.rodada, t.total)}</div>
+      ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
+      <p class="note tour-center">${game.won ? `Você acertou com ${plural(game.g.length, 'tentativa', 'tentativas')}.` : 'Você não acertou.'} O resultado do confronto sai quando o adversário jogar.</p>
+      <div class="btns end-btns"><button class="btn pri" data-bk-back>Ver a chave</button></div>`);
+    $('#md').onclick = event => { if (event.target.closest('[data-bk-back]')) showBracket(t.codigo); };
+    return;
+  }
+  const last = t.ordem >= t.total;
+  const meta = { id: t.id, nome: t.nome, quantidade: t.total };
+  openModal(`<h2>${title}</h2>
+    <div class="sub">${escapeHtml(t.nome)} · palavra ${t.ordem} de ${t.total}</div>
+    ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
+    <div class="stats"><div><b>+${t.ganhos}</b><span>Nesta palavra</span></div><div><b>${t.pontos}</b><span>No torneio</span></div></div>
+    <p class="note tour-center">${last ? 'Você terminou o torneio! Veja como ficou a classificação.' : 'Sua pontuação já está guardada: dá para continuar depois, até o fim do prazo.'}</p>
+    <div class="btns end-btns">${last ? '' : '<button class="btn" data-tour-rank-now>Classificação</button>'}
+      <button class="btn pri" data-tour-next>${last ? 'Ver a classificação' : `Próxima palavra (${t.ordem + 1} de ${t.total})`}</button></div>`);
+  $('#md').onclick = event => {
+    if (event.target.closest('[data-tour-next]')) return last ? showTournamentRanking(meta) : startTournament(meta);
+    if (event.target.closest('[data-tour-rank-now]')) showTournamentRanking(meta);
+  };
+}
+
+/** Fim da palavra de um jogador no torneio local. */
+function showLocalWordEnd(t) {
+  const state = store.get('localTour', null);
+  if (!state) return;
+  openModal(`<h2>${game.won ? 'Acertou!' : 'Não foi dessa vez'}</h2>
+    <div class="sub">${escapeHtml(t.nome)} · +${plural(t.ganhos, 'ponto', 'pontos')}</div>
+    ${answersHtml(!game.won)}${verbeteHtml(game.ans)}
+    <div class="btns end-btns"><button class="btn pri" data-local-handoff>${state.done ? 'Ver o resultado' : 'Continuar'}</button></div>`);
+  $('#md').onclick = event => { if (event.target.closest('[data-local-handoff]')) showLocalHandoff(state); };
+}
+
 /** Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia. */
 async function showPlayerCard(id, back) {
-  openModal('<h2>Jogador</h2><p class="note" style="text-align:center;margin:28px 0">Carregando…</p>', true);
+  openModal('<h2>Jogador</h2><p class="note loading">Carregando…</p>', true);
   let c = null;
   try { c = await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
   if (!c) { toast('Não deu para abrir o cartão.', 2200); return back(); }
   const first = c.insignias[0];
-  const badges = c.insignias.map(b => `<li style="--sc:${/^#[0-9a-fA-F]{6}$/.test(b.c) ? b.c : '#888888'}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
+  const badges = c.insignias.map(b => `<li style="--sc:${safeColor(b.c)}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
       <div><b>${escapeHtml(b.n)}</b>${b.d ? `<div class="sub">${escapeHtml(b.d)}</div>` : ''}</div></li>`).join('');
   const winRate = c.jogos ? Math.round(100 * c.vitorias / c.jogos) : 0;
   openModal(`<button class="backb" data-card-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} Ranking</button>
-    <div class="pcard"${first && /^#[0-9a-fA-F]{6}$/.test(first.c) ? ` style="--sc:${first.c}"` : ''}>
+    <div class="pcard"${first && isHexColor(first.c) ? ` style="--sc:${first.c}"` : ''}>
       <h2>${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</h2>
       <div class="sub">#${escapeHtml(c.codigo || '')}</div>
     </div>
@@ -1253,7 +1645,7 @@ function applyBadgePerks() {
   const looks = profile && profile.insignias ? [...new Set(profile.insignias.map(o => o.v).filter(Boolean))] : [];
   store.set('looks', looks);
   applySkin(store.get('skin', 'papel'));
-  const color = profile && profile.selo && /^#[0-9a-fA-F]{6}$/.test(profile.selo.c) ? profile.selo.c : null;
+  const color = profile && profile.selo && isHexColor(profile.selo.c) ? profile.selo.c : null;
   if (color) { root.style.setProperty('--selc', color); root.dataset.seloUi = ''; }
   else { root.style.removeProperty('--selc'); delete root.dataset.seloUi; }
 }
@@ -1282,6 +1674,7 @@ function renderAccountViews() {
   else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
 }
 
+/** Escolher ou trocar o apelido do ranking. */
 function showNickname(first) {
   const current = profile && profile.nome_escolhido ? profile.nome : '';
   // ainda no prazo entre trocas: explica em vez de abrir o campo
@@ -1328,6 +1721,7 @@ function showNickname(first) {
   };
 }
 
+/** Confirmação antes de apagar a conta. */
 function confirmDeleteAccount() {
   openModal(`<h2>Apagar sua conta?</h2>
     <p class="note">Isso apaga do servidor sua conta, seu apelido, suas partidas da Palavra do dia e o progresso salvo na nuvem. Não dá para desfazer.</p>
@@ -1341,25 +1735,27 @@ function confirmDeleteAccount() {
   };
 }
 
+/** Segundos em "45s", "3min 05s" ou "1h02". */
 const formatDuration = s => (s == null ? '' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`);
 
 /** Nome com a insígnia (ícone + cor do nome), quando a pessoa tem uma à mostra. */
 function nameHtml(name, selo) {
-  if (!selo || !/^#[0-9a-fA-F]{6}$/.test(selo.c || '')) return escapeHtml(name);
+  if (!selo || !isHexColor(selo.c)) return escapeHtml(name);
   const all = [selo, ...(selo.mais || [])];
   const icons = all.map(b => `<span class="selo-i" role="img" aria-label="${escapeHtml(b.n)}" title="${escapeHtml(b.n)}">${escapeHtml(b.i)}</span>`).join('');
-  return `<span class="selo${selo.o ? ' dono' : ''}" style="--sc:${selo.c}">${icons} <span class="selo-n">${escapeHtml(name)}</span></span>`;
+  return `<span class="selo${selo.o ? ' dono' : ''}" style="--sc:${safeColor(selo.c)}">${icons} <span class="selo-n">${escapeHtml(name)}</span></span>`;
 }
 
 /** Linha de quem tem insígnia: fundo e borda na cor dela (ranking e amigos). */
-const highlightAttrs = selo => (selo && /^#[0-9a-fA-F]{6}$/.test(selo.c || '') ? ` data-selo-row${selo.o ? ' data-dono' : ''} style="--sc:${selo.c}"` : '');
+const highlightAttrs = selo => (selo && isHexColor(selo.c) ? ` data-selo-row${selo.o ? ' data-dono' : ''} style="--sc:${selo.c}"` : '');
 
+/** Linhas de um ranking (posição, nome, insígnias e números). */
 function rankingRows(kind, rows, friendsOnly) {
   if (!rows.length) {
     const text = friendsOnly
       ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Configurações → Amigos.'
       : kind === 'dia' ? 'Ninguém acertou a palavra de hoje ainda. Seja o primeiro!' : 'Ainda não tem ninguém aqui.';
-    return `<p class="note" style="text-align:center;margin:28px 0">${text}</p>`;
+    return `<p class="note loading">${text}</p>`;
   }
   const detail = r => (kind === 'dia' ? `${r.tentativas}/6 · ${formatDuration(r.segundos)}`
     : kind === 'semana' || kind === 'mes' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
@@ -1374,6 +1770,7 @@ function rankingRows(kind, rows, friendsOnly) {
   return `${you}<ol class="rank">${top.map(row).join('')}${outside ? `<li class="gap" aria-hidden="true">⋯</li>${row(outside)}` : ''}</ol>`;
 }
 
+/** Confirmação antes de denunciar um apelido. */
 function confirmReport(id, name, kind) {
   openModal(`<h2>Denunciar apelido?</h2>
     <p>O apelido <b>${escapeHtml(name)}</b> é ofensivo ou impróprio?</p>
@@ -1396,7 +1793,7 @@ async function showFriends() {
     <div class="row-add"><input id="fid" class="inp" placeholder="ID do amigo" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn pri" data-fadd>Adicionar</button></div>
     <p class="note" id="fErr" role="alert">${escapeHtml(error)}</p>
     <div id="fBody">${body}</div>
-    <button class="btn" style="width:100%;margin-top:16px" data-settings-back>Voltar</button>`, true);
+    <button class="btn btn-block u-mt16" data-settings-back>Voltar</button>`, true);
   const refresh = async (error = '') => {
     let r;
     try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
@@ -1443,18 +1840,19 @@ const RANKING_NOTES = {
 
 let rankingFriends = false;
 
+/** Janela de rankings (dia, semana, mês e sequências). */
 async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedIn()) {
   rankingFriends = friendsOnly;
   const tabs = Object.entries(RANKINGS).map(([id, r]) => `<button data-rank="${id}" aria-pressed="${id === kind}">${r.label}</button>`).join('');
   const scope = signedIn()
     ? `<div class="seg rk-scope"><button data-scope="todos" aria-pressed="${!friendsOnly}">Todos</button><button data-scope="amigos" aria-pressed="${friendsOnly}">Amigos</button></div>` : '';
   const footer = serverEnabled() && !signedIn()
-    ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn" style="flex:none" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
+    ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn u-fixed" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
   const draw = body => openModal(`<h2>Ranking da Palavra do dia</h2>
     <div class="seg">${tabs}</div>${scope}
     <div id="rkBody">${body}</div>
     <p class="note">${RANKING_NOTES[kind]}</p>${footer}`, true);
-  draw('<p class="note" style="text-align:center;margin:28px 0">Carregando…</p>');
+  draw('<p class="note loading">Carregando…</p>');
   $('#md').onclick = event => {
     const button = event.target.closest('button[data-rank]');
     if (button) return showRanking(button.dataset.rank, friendsOnly);
@@ -1469,7 +1867,7 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
   try { rows = await loadRanking(kind, friendsOnly); } catch (e) { rows = null; }
   const body = $('#rkBody');
   if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`) || rankingFriends !== friendsOnly) return;   // trocou de aba ou fechou
-  body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="note" style="text-align:center;margin:28px 0">Sem conexão com o ranking agora.</p>';
+  body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="note loading">Sem conexão com o ranking agora.</p>';
 }
 
 /* =====================================================================
@@ -1484,6 +1882,7 @@ const BACKUP_KEYS = ['stats', 'daily', 'secrets', 'theme', 'skin', 'anim', 'soun
   'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
 const BACKUP_PREFIX = 'LETRADA1.';
 
+/** Tudo o que vai na cópia de segurança do progresso. */
 function backupData() {
   const dados = {};
   for (const key of BACKUP_KEYS) {
@@ -1493,6 +1892,7 @@ function backupData() {
   return { app: 'letrada', formato: 1, data: brasiliaDate(), versao: appVersion ? appVersion.versao : '', dados };
 }
 
+/** A cópia de segurança em forma de código para colar em outro aparelho. */
 function backupCode() {
   const bytes = new TextEncoder().encode(JSON.stringify(backupData()));
   let binary = '';
@@ -1529,6 +1929,7 @@ function backupSummary(data) {
   return { when: d ? `${d}/${m}/${y}` : 'data desconhecida', text: parts.join(' · ') };
 }
 
+/** Baixa a cópia de segurança como arquivo. */
 function downloadBackup() {
   const blob = new Blob([JSON.stringify(backupData(), null, 1)], { type: 'application/json' });
   const link = document.createElement('a');
@@ -1541,6 +1942,7 @@ function downloadBackup() {
   toast('Arquivo salvo');
 }
 
+/** Restaura uma cópia de segurança. */
 function applyBackup(data) {
   for (const key of BACKUP_KEYS) {
     try { localStorage.removeItem('palpite:' + key); } catch (e) { /* ignora */ }
@@ -1552,6 +1954,7 @@ function applyBackup(data) {
   location.reload();
 }
 
+/** Janela de exportar e importar o progresso. */
 function showBackup() {
   let pending = null;
   const draw = () => {
@@ -1560,19 +1963,19 @@ function showBackup() {
       openModal(`<h2>Importar progresso?</h2>
         <p class="note">Progresso salvo em <b>${escapeHtml(sum.when)}</b>: ${escapeHtml(sum.text)}.</p>
         <p class="note">Isso <b>substitui</b> as estatísticas e os ajustes deste aparelho. A partida em andamento é encerrada.</p>
-        <div class="row" style="display:flex;gap:10px;margin-top:16px"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
+        <div class="row u-row u-mt16"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
       return;
     }
     openModal(`<h2>Guardar progresso</h2>
       <p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
       <h3>Exportar deste aparelho</h3>
-      <div style="display:flex;gap:10px;margin-top:8px"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
+      <div class="u-row u-mt8"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
       <h3>Importar em outro aparelho</h3>
-      <button class="btn" style="width:100%;margin-top:8px" data-bk-pick>Escolher arquivo</button>
+      <button class="btn btn-block u-mt8" data-bk-pick>Escolher arquivo</button>
       <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
       <textarea id="bkCode" rows="3" placeholder="…ou cole aqui o código (começa com LETRADA1.)" spellcheck="false" autocomplete="off"></textarea>
-      <button class="btn pri" style="width:100%;margin-top:10px" data-bk-code>Importar código</button>
-      <button class="btn" style="width:100%;margin-top:18px" data-bk-settings>Voltar</button>`, true);
+      <button class="btn pri btn-block u-mt10" data-bk-code>Importar código</button>
+      <button class="btn btn-block u-mt16" data-bk-settings>Voltar</button>`, true);
     $('#bkFile').onchange = event => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
@@ -1616,6 +2019,7 @@ function showBackup() {
 let appVersion = null;          // { versao, data } com que este jogo abriu
 let newerVersion = null;        // versão nova encontrada, à espera de ser mostrada
 
+/** Lê o versao.json publicado (sem usar a cópia guardada). */
 async function fetchVersion() {
   try {
     const response = await fetch('versao.json', { cache: 'no-store' });
@@ -1654,6 +2058,7 @@ function applyUpdate() {
    NOVIDADES (lista em js/novidades.js)
    ===================================================================== */
 
+/** A novidade mais recente. */
 const latestNews = () => (typeof NOVIDADES !== 'undefined' && NOVIDADES[0]) || null;
 /** Há novidade que a pessoa ainda não viu? */
 const hasUnseenNews = () => !!latestNews() && store.get('newsSeen', '') < latestNews().data;
@@ -1671,12 +2076,13 @@ function newsDate(iso) {
   return `${d} de ${months[m - 1]}${y !== brasiliaNow().y ? ' de ' + y : ''}`;
 }
 
+/** Janela de novidades. */
 function showNews() {
   const seenBefore = store.get('newsSeen', '');
   const entry = (n, i) => `<section class="news${i === 0 ? ' top' : ''}">
     <div class="nh"><b>${escapeHtml(n.titulo)}</b>${n.data > seenBefore && seenBefore ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
     <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
-  const version = appVersion ? `<p class="sub" style="margin:-4px 0 6px">Você está na versão ${escapeHtml(appVersion.versao)}</p>` : '';
+  const version = appVersion ? `<p class="sub ver-line">Você está na versão ${escapeHtml(appVersion.versao)}</p>` : '';
   openModal(`<h2>Novidades</h2>${version}${NOVIDADES.map(entry).join('')}
     <div class="btns"><button class="btn pri" data-keep>Bora jogar</button></div>`);
   store.set('newsSeen', latestNews().data);
@@ -1718,9 +2124,10 @@ function letterRain(symbol, color) {
   setTimeout(() => layer.remove(), 3600);
 }
 
+/** Mensagem de quem faz o jogo. */
 function showDevMessage() {
   openModal(`<h2>Um recado 💌</h2>
-    <div class="about" style="margin:10px 0 6px">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
+    <div class="about u-my8">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
     <p>${escapeHtml(DEV_MESSAGE)}</p>
     <div class="btns"><button class="btn pri" data-keep>Valeu!</button></div>`);
 }
@@ -1731,6 +2138,7 @@ function showDevMessage() {
 
 let feedbackDraft = { tipo: 'sugestao', texto: '' };
 
+/** Janela "Enviar sugestão ou erro". */
 function showFeedback() {
   const f = feedbackDraft;
   const types = [['sugestao', 'Sugestão'], ['erro', 'Erro'], ['outro', 'Outro']];
@@ -1768,6 +2176,7 @@ function showFeedback() {
 }
 
 const FB_TYPES = { sugestao: 'Sua sugestão', erro: 'O erro que você avisou', outro: 'Sua mensagem' };
+/** Data curta (dd/mm) no horário de Brasília. */
 const shortDate = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 
 /** Mostra respostas; "fresh" = acabaram de chegar (senão é a releitura das Configurações). */
@@ -1799,8 +2208,11 @@ function showRepliesWhenFree(list, tries = 0) {
    do aviso "em breve" nas Configurações.
    ===================================================================== */
 
+/** Links de apoio válidos (só http e https). */
 const donationLinks = () => DONATION.links.filter(link => link.url && /^https?:\/\//.test(link.url));
+/** Há chave Pix configurada? */
 const hasPix = () => !!DONATION.pix.key.trim();
+/** Há alguma forma de apoio configurada? */
 const hasDonationMethods = () => hasPix() || donationLinks().length > 0;
 
 /** Mostra o botão de coração no topo quando há alguma forma de apoio configurada. */
@@ -1812,6 +2224,7 @@ function renderSupportButton() {
 const supportNudge = () => (hasDonationMethods()
   ? `<button class="nudge" data-donate>${svgIcon(ICONS.heart)}Curtiu? Apoie o Letrada</button>` : '');
 
+/** Janela de apoio ao jogo (Pix e links). */
 function showDonation() {
   if (!hasDonationMethods()) return toast('Em breve');
   const pixCode = hasPix() ? buildPixCode(DONATION.pix) : '';
@@ -1863,7 +2276,7 @@ function drawPixQr(code) {
  */
 function buildPixCode({ key, name, city }) {
   const field = (id, value) => id + String(value.length).padStart(2, '0') + value;
-  const clean = (text, max) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .\-]/g, '').trim().slice(0, max) || 'NA';
+  const clean = (text, max) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .-]/g, '').trim().slice(0, max) || 'NA';
   const account = field('00', 'br.gov.bcb.pix') + field('01', key.trim());
   const payload = field('00', '01')
     + field('26', account)

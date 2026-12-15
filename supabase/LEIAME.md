@@ -49,6 +49,14 @@ Para liberar o painel para a sua conta (uma vez, depois de entrar com Google no 
 insert into privado.admins select id from auth.users where email = 'SEU-EMAIL@gmail.com';
 ```
 
+## Torneios
+
+- **Oficiais:** só o dono cria, pela aba **Torneios** do painel (nome, período em horário de Brasília, de 1 a 10 palavras e, se quiser, uma insígnia de prêmio). As palavras são sorteadas na hora, longe das próximas 90 Palavras do dia. Acertar na 1ª tentativa vale 6 pontos, na 6ª vale 1; empate: menos tempo. Quando acaba, o campeão recebe a insígnia e um aviso no jogo.
+- **Chaveamento entre amigos:** qualquer pessoa com conta cria uma chave de 4 ou 8 e passa o código; só amigos de quem criou entram. Quando lota, o servidor sorteia as posições e uma palavra por rodada. Cada confronto tem 48 horas; quem não jogar no prazo perde para quem jogou.
+- **Neste aparelho:** não usa o servidor.
+
+Tudo é conferido no servidor (ninguém vê a palavra antes de terminar, nem o placar do adversário antes de jogar). A limpeza diária apaga torneios com mais de 1 ano e chaves velhas.
+
 ## Cópia de segurança
 
 O plano grátis do Supabase não guarda cópias. Há dois jeitos de ter uma:

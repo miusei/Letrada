@@ -78,6 +78,7 @@ $('#bSupport').addEventListener('click', showDonation);
 
 const MODAL_ACTIONS = {
   view: (button, data) => showModesMenu(data.view),
+  tourList: () => showTournaments(),
   pick: (button, data) => {
     if (button.getAttribute('aria-disabled')) {
       return toast(data.pick === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
@@ -178,6 +179,7 @@ function startApp(hotData) {
   maybeShowNews(firstVisit);
 }
 
+/** Liga o modo offline (não no visualizador do Claude). */
 function registerServiceWorker() {
   try {
     const isPreview = /claude\.ai|claudeusercontent/.test(location.hostname);
@@ -207,7 +209,10 @@ checkForUpdate();
 setInterval(checkForUpdate, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
-$('#lens').addEventListener('click', e => { if (e.target.closest('[data-go-classic]')) setMode('classic'); });
+$('#lens').addEventListener('click', e => {
+  if (e.target.closest('[data-go-classic]')) setMode('classic');
+  if (e.target.closest('[data-tour-list]')) showTournaments();
+});
 applyAccessibility();
 renderSupportButton();
 new ResizeObserver(fitBoard).observe($('#wrap'));

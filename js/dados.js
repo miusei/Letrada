@@ -66,6 +66,7 @@ Região do mundo: Saara, Sibéria, Alasca, Havaí, Caribe, Patagônia, Bálcãs,
 
 /* ---------- Listas prontas para o jogo ---------- */
 
+/** Separa uma lista escrita com espaços em palavras. */
 const splitWords = text => text.trim().split(/\s+/);
 
 const FOOD = uniquePlayable(Object.entries(FOOD_RAW).flatMap(([category, list]) =>
@@ -129,6 +130,7 @@ function conjugations(infinitive) {
   return out;
 }
 
+/** Palavras aceitas como palpite enquanto a lista completa não chega (formas flexionadas incluídas). */
 const FALLBACK_ACCEPTED = (() => {
   const set = new Set();
   const add = w => { if (w.length >= MIN_LETTERS && w.length <= MAX_LETTERS) set.add(w); };

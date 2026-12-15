@@ -16,6 +16,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 |---|---|
 | `index.html` | Estrutura da página |
 | `css/letrada.css` | Visual, temas claro/escuro, layouts e acessibilidade |
+| `css/painel.css`, `css/privacidade.css` | Visual do painel e da política de privacidade |
 | `js/config.js` | **Configurações editáveis: doações e regras (tentativas, tempos, pontos)** |
 | `js/util.js` | Funções de apoio (normalizar palavras, avisos, armazenamento) |
 | `js/dados.js` | Listas embutidas (usadas se os arquivos .json faltarem) e o tema Lugares |
@@ -28,6 +29,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `LICENSE`, `LICENCAS/` | Direitos do código próprio e licenças de terceiros |
 | `ferramentas/gera_palavras.py` | Gera o `palavras.json` a partir das listas de origem |
 | `manifest.webmanifest`, `sw.js`, `icones/` | Instalação como app e modo offline |
+| `BOAS-PRATICAS.md`, `eslint.config.mjs`, `.prettierrc.json` | Regras do código e as ferramentas que as conferem |
 
 Ao publicar uma versão nova, troque o número de `VERSAO` no `sw.js`.
 
@@ -109,7 +111,7 @@ python -m playwright install chromium
 python testes/rodar.py
 ```
 
-Detalhes em `testes/LEIAME.md`.
+Detalhes em `testes/LEIAME.md`. As regras de escrita do código estão em `BOAS-PRATICAS.md`.
 
 ## Licenças e créditos
 

@@ -1,0 +1,50 @@
+# Boas práticas do código do Letrada
+
+Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
+`testes/teste_qualidade.py` confere as que dá para conferir sozinho.
+
+## JavaScript
+
+- Rode `npx eslint js sw.js testes/mock_supabase.js` antes de publicar: tem que sair sem nenhum aviso.
+  As regras estão em `eslint.config.mjs` (`const`/`let` em vez de `var`, `===`, nada de variável sobrando,
+  nada de `eval`, nenhum nome declarado duas vezes).
+- Toda função de topo tem um comentário curto dizendo o que faz (`/** ... */`). Funções maiores dizem
+  também os parâmetros (`@param`).
+- Os scripts não são módulos: tudo que é declarado no topo de um arquivo é visto pelos outros.
+  Por isso, antes de criar um nome novo, procure se ele já existe (`grep -n "nome" js/*.js`).
+- Texto que vem do servidor ou de outra pessoa (apelidos, nomes de chave, mensagens) entra no HTML
+  sempre por `escapeHtml()` (no painel, `esc()`), e cores só por `safeColor()`/`isHexColor()`.
+- Erros de rede viram mensagem para a pessoa (nunca uma tela travada): `try { ... } catch (e) { ... }`
+  em toda chamada `rpc()`.
+- Números mágicos viram constantes com nome (`LOCAL_MAX_PLAYERS`, `DEFAULT_MAX_HINTS`...).
+
+## HTML
+
+- Nada de `<style>`, `style="..."`, `<script>` sem `src` ou `onclick=` nas páginas: estilos ficam
+  nos `.css`, scripts nos `.js` e eventos são ligados pelo JavaScript.
+- Todo campo tem rótulo (`<label>` ou `aria-label`); todo botão só com ícone tem `aria-label`.
+- Toda página tem `lang="pt-BR"`, `viewport` e a política de segurança (CSP) igual às outras.
+
+## CSS
+
+- Cores sempre pelas variáveis de `:root` (`var(--ok)`, `var(--mute)`...), para funcionar nos temas
+  claro, escuro e nos visuais.
+- No HTML montado pelo JavaScript, `style="..."` só para valores calculados (largura de barra,
+  cor de insígnia). O resto vira classe no CSS (há utilitários `.u-*` no fim de `css/letrada.css`).
+- Formatação pelo Prettier (`npx prettier --write css/*.css`), com `.prettierrc.json`.
+- Animações respeitam `prefers-reduced-motion`.
+
+## SQL (Supabase)
+
+- Tabelas no esquema `privado`, com RLS ligado. Funções que o jogo chama ficam em `public`,
+  com `security definer set search_path = ''`, e entram na lista de permissões no fim do
+  `estrutura.sql` (só o necessário para `anon` e `authenticated`).
+- `estrutura.sql` pode ser rodado de novo a qualquer hora sem perder dados.
+- O teste `supabase/teste/teste.sql` termina com uma auditoria de segurança que falha se alguma
+  tabela ficar sem RLS, alguma função privilegiada sem `search_path` ou alguma função nova aberta para quem não entrou.
+
+## Antes de publicar
+
+1. `python testes/rodar.py` (todos passando) e os testes do servidor (`supabase/teste/rodar.sh`).
+2. Versão nova em `sw.js` (`VERSAO`) e em `versao.json` (as duas iguais).
+3. Uma entrada em `js/novidades.js` quando algo muda para quem joga.

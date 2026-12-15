@@ -33,6 +33,7 @@ function uniquePlayable(entries) {
 const escapeHtml = value => String(value).replace(/[&<>"']/g, ch =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 
+/** Um item qualquer da lista. */
 const randomItem = list => list[Math.floor(Math.random() * list.length)];
 
 /** Segundos no formato de relógio: 75 → "1:15". */
@@ -61,7 +62,14 @@ const store = {
   set(key, value) {
     try { localStorage.setItem('palpite:' + key, JSON.stringify(value)); } catch (e) { /* sem espaço: ignora */ }
   },
+  del(key) {
+    try { localStorage.removeItem('palpite:' + key); } catch (e) { /* armazenamento bloqueado */ }
+  },
 };
+
+/** Cor vinda do servidor só entra num estilo se for #rrggbb (defesa extra contra injeção de CSS). */
+const isHexColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
+const safeColor = c => (isHexColor(c) ? c : '#888888');
 
 /** Mensagem curta que some sozinha no topo da tela. */
 function toast(message, duration = 1800) {

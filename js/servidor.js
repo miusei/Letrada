@@ -27,11 +27,16 @@ let account = null;       // { id, email } de quem entrou com Google
 let profile = null;       // resposta de meu_perfil
 let syncTimer = null;
 
+/** O servidor está configurado? */
 const serverEnabled = () => !!(SERVER && SERVER.url && SERVER.key);
+/** Há alguém conectado com a conta Google? */
 const signedIn = () => !!account;
+/** Há sessão salva no aparelho? */
 const hasSavedSession = () => { try { return !!localStorage.getItem(AUTH_STORAGE_KEY); } catch (e) { return false; } };
+/** A página abriu voltando do login do Google? */
 const returningFromLogin = () => /[?&#](code|error_description)=/.test(location.search + location.hash);
 
+/** Carrega um script, tentando cada endereço. */
 function loadScriptFrom(urls) {
   return urls.reduce((attempt, url) => attempt.catch(() => new Promise((resolve, reject) => {
     const script = document.createElement('script');
@@ -108,6 +113,7 @@ function initServer() {
   }
 }
 
+/** Entra com a conta Google. */
 async function signInWithGoogle() {
   try {
     await loadServer();
@@ -120,6 +126,7 @@ async function signInWithGoogle() {
   }
 }
 
+/** Sai da conta. */
 async function signOut() {
   try { if (sb) await sb.auth.signOut(); } catch (e) { /* sai mesmo assim */ }
   account = null; profile = null;
@@ -129,6 +136,7 @@ async function signOut() {
   toast('Você saiu da conta. O progresso continua neste aparelho.', 2800);
 }
 
+/** Apaga a conta e todos os dados no servidor. */
 async function deleteAccount() {
   try {
     await rpc('apagar_minha_conta');
@@ -144,6 +152,7 @@ async function deleteAccount() {
   toast('Conta apagada. Nada seu ficou no servidor.', 3000);
 }
 
+/** Entrou, saiu ou renovou a sessão: atualiza perfil, insígnias, avisos e progresso. */
 async function onAuthChange(event, session) {
   if (event === 'SIGNED_OUT' || !session) {
     if (account) { account = null; profile = null; applyBadgePerks(); renderAccountViews(); }
@@ -290,6 +299,7 @@ function rememberReplies(list) {
    (aparência, ajustes) fica como está neste aparelho.
    ===================================================================== */
 
+/** Junta o progresso do aparelho com o da nuvem (em cada modo, fica o que tem mais partidas). */
 function mergeProgress(local, cloud) {
   const merged = { ...cloud, ...local };
   const statsL = local.stats || {}, statsC = cloud.stats || {};
@@ -310,8 +320,10 @@ function mergeProgress(local, cloud) {
   return merged;
 }
 
+/** Dois objetos têm o mesmo conteúdo? */
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Sincroniza o progresso com a nuvem. */
 async function syncProgress(afterLogin) {
   if (!signedIn()) return;
   clearTimeout(syncTimer);
@@ -400,6 +412,44 @@ async function submitDailyGuess() {
   setTimeout(() => afterGuessRevealed(0, !!r.ganhou), flipDuration());
 }
 
+let tournamentPending = false;
+const TOURNAMENT_ERRORS = {
+  rede: 'Sem conexão: o torneio precisa de internet', encerrado: 'Este torneio já acabou', nao_comecou: 'O torneio ainda não começou',
+  partida_acabou: 'Essa palavra já terminou', fora_de_ordem: 'Termine a palavra anterior primeiro',
+  aguardando: 'Você já jogou este confronto', eliminado: 'Você já saiu desta chave', nao_existe: 'Torneio não encontrado',
+};
+
+/** Enter num torneio oficial ou numa chave: o servidor confere e devolve as cores (a palavra só no fim). */
+async function submitTournamentGuess() {
+  if (tournamentPending) return;
+  const guess = game.cur, tor = game.tor;
+  const call = tor.kind === 'chave'
+    ? ['jogar_chave', { codigo: tor.codigo, palpite: guess }]
+    : ['jogar_torneio', { torneio: tor.id, ordem: tor.ordem, palpite: guess }];
+  tournamentPending = true; animating = true;
+  $('#board').classList.add('wait');
+  let r;
+  try { r = await rpc(...call); } catch (e) { r = { erro: 'rede' }; }
+  tournamentPending = false; animating = false;
+  $('#board').classList.remove('wait');
+  if (!game || game.tor !== tor) return;                 // a pessoa saiu do torneio enquanto esperava
+  if (r.erro === 'palavra_invalida') return rejectGuess('Palavra fora da lista');
+  if (r.erro) return toast(TOURNAMENT_ERRORS[r.erro] || 'Não deu para conferir agora. Tente de novo.', 2800);
+  game.g.push(guess); game.who.push(0);
+  game.e.push([...r.cores]);
+  game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
+  if (r.fim) {
+    game.ans = { w: String(r.palavra || '').toLocaleLowerCase('pt-BR'), n: normalizeWord(r.palavra || '') };
+    game.over = true; game.won = !!r.ganhou;
+    tor.ganhos = tournamentPoints(game.won, game.g.length);
+    if ('pontos' in tor) tor.pontos += tor.ganhos;
+  }
+  playSound('enter');
+  animating = true;
+  renderBoard();
+  setTimeout(() => afterGuessRevealed(0, !!r.ganhou), flipDuration());
+}
+
 /** Com conta: a partida de hoje vem do servidor (para continuar em outro aparelho). */
 async function syncDailyWithServer() {
   if (!signedIn() || !game || game.mode !== 'daily') return;
@@ -448,6 +498,7 @@ async function loadRanking(kind, friendsOnly) {
 
 let friendRequests = 0;   // pedidos recebidos esperando resposta
 
+/** Lista de amigos e pedidos. */
 async function loadFriends() {
   const r = await rpc('meus_amigos');
   friendRequests = r.recebidos.length;
@@ -462,6 +513,7 @@ const FRIEND_ERRORS = {
   limite_pedidos: 'Muitos pedidos hoje. Tente amanhã.',
 };
 
+/** Manda um pedido de amizade pelo código. */
 async function addFriend(code) {
   try {
     const r = await rpc('adicionar_amigo', { codigo: code });
@@ -470,10 +522,12 @@ async function addFriend(code) {
   } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
 }
 
+/** Aceita ou recusa um pedido de amizade. */
 async function answerFriend(code, accept) {
   try { await rpc('responder_pedido', { codigo: code, aceitar: accept }); } catch (e) { toast('Sem conexão. Tente de novo.'); }
 }
 
+/** Desfaz uma amizade. */
 async function removeFriend(code) {
   try { await rpc('remover_amigo', { codigo: code }); } catch (e) { toast('Sem conexão. Tente de novo.'); }
 }
