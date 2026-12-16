@@ -63,8 +63,20 @@ const ACOES_AVISO = [['', 'Sem botão'], ['torneios', 'Abrir os torneios'], ['cl
 const SITUACAO_AVISO = { no_ar: '<b class="tag ok">no ar</b>', agendado: '<b class="tag">agendado</b>', encerrado: '<span class="tag off">encerrado</span>' };
 const ERROS_AVISO = {
   dados: 'Confira: título de 3 a 60 letras, texto de 3 a 400, fim depois do começo, e o botão com texto (e link começando com https://).',
+  enquete: 'Enquete: de 2 a 5 opções diferentes, com até 40 letras cada.',
   ja_acabou: 'A data de término já passou.', longo_demais: 'Um aviso pode ficar no ar por no máximo 60 dias.', sem_permissao: 'Sem permissão para avisos.',
 };
+
+const MAX_OPCOES = 5;
+
+/** Resultado de uma enquete: uma barra por opção, com votos e porcentagem. */
+function resultadoEnquete(a) {
+  const votos = Array.isArray(a.votos) ? a.votos : a.opcoes.map(() => 0);
+  const total = votos.reduce((x, y) => x + y, 0), maior = Math.max(...votos);
+  return `<div class="enq-res">${a.opcoes.map((op, i) => `<div class="enq-linha${total && votos[i] === maior ? ' lider' : ''}">
+      <span>${esc(op)}</span><i><b style="width:${total ? Math.round((100 * votos[i]) / total) : 0}%"></b></i><small>${plural(votos[i], 'voto', 'votos')}${total ? ' · ' + pct(votos[i], total) : ''}</small></div>`).join('')}
+    <p class="note">${plural(total, 'voto', 'votos')} no total · um por aparelho (e por conta, para quem entrou)${a.resultado_publico ? ' · quem vota vê o resultado' : ' · só a equipe vê o resultado'}.</p></div>`;
+}
 
 /**
  * Publica um aviso (também usado pelos torneios, para anunciar um torneio novo).
@@ -82,32 +94,43 @@ secao({
     const { data, error } = await chamar('admin_anuncios');
     if (error || !Array.isArray(data)) return falhou('os avisos', error);
     const linhas = data.map(a => `<tr><td><b>${esc(a.titulo)}</b><br><small>${esc(a.texto.slice(0, 90))}${a.texto.length > 90 ? '…' : ''}</small></td>
-        <td>${a.formato === 'faixa' ? 'Faixa' : 'Janela'}</td><td>${quando(a.inicio)} – ${quando(a.fim)}</td>
+        <td>${a.opcoes ? 'Enquete' : a.formato === 'faixa' ? 'Faixa' : 'Janela'}</td><td>${quando(a.inicio)} – ${quando(a.fim)}</td>
         <td>${SITUACAO_AVISO[a.situacao] || ''}</td><td>${esc(a.autor || '—')}</td>
-        <td>${a.situacao === 'encerrado' ? '' : `<button class="btn sm danger" data-encerrar-aviso="${a.id}">${a.situacao === 'agendado' ? 'Cancelar' : 'Tirar do ar'}</button>`}</td></tr>`).join('');
+        <td>${a.situacao === 'encerrado' ? '' : `<button class="btn sm danger" data-encerrar-aviso="${a.id}">${a.situacao === 'agendado' ? 'Cancelar' : a.opcoes ? 'Encerrar' : 'Tirar do ar'}</button>`}</td></tr>
+        ${a.opcoes ? `<tr class="enq-tr"><td colspan="6">${resultadoEnquete(a)}</td></tr>` : ''}`).join('');
     mostrar(`${cabecalho('Avisos para todos', 'Aparece no jogo para todo mundo, com ou sem conta. <b>Janela</b>: abre uma vez em cada aparelho. <b>Faixa</b>: fica no topo até a pessoa fechar. Todos ficam no quadro de avisos do jogo.')}
       <section class="blk" id="avisos">
         <div class="blk-h"><h2>Novo aviso</h2></div>
         <div class="form" id="novoAviso">
+          <div class="fld"><span>Tipo</span><div class="row">
+            <label class="chk"><input type="radio" name="avTipo" value="aviso" checked> Aviso</label>
+            <label class="chk"><input type="radio" name="avTipo" value="enquete"> Enquete <small>(os jogadores votam numa opção)</small></label></div></div>
           <label class="fld">Título<input type="text" maxlength="60" placeholder="Ex.: Torneio de Natal!" data-av-titulo></label>
-          <label class="fld">Texto<textarea maxlength="400" rows="3" placeholder="O que você quer avisar" data-av-texto></textarea></label>
-          <div class="fld"><span>Formato</span><div class="row">
+          <label class="fld">Texto<textarea maxlength="400" rows="3" placeholder="O que você quer avisar (na enquete, a pergunta)" data-av-texto></textarea></label>
+          <div class="fld so-enquete"><span>Opções <small>(de 2 a ${MAX_OPCOES}; deixe em branco as que não usar)</small></span>
+            <div class="enq-ops">${Array.from({ length: MAX_OPCOES }, (_, i) => `<input type="text" maxlength="40" placeholder="Opção ${i + 1}${i < 2 ? '' : ' (opcional)'}" aria-label="Opção ${i + 1}" data-av-opcao>`).join('')}</div>
+            <label class="chk"><input type="checkbox" data-av-publico> Mostrar o resultado para quem votar</label>
+            <p class="note">A enquete abre como janela (uma vez em cada aparelho) e fica no quadro de avisos. Cada aparelho vota uma vez e pode trocar o voto até ela acabar. O resultado aparece aqui embaixo.</p></div>
+          <div class="fld so-aviso"><span>Formato</span><div class="row">
             <label class="chk"><input type="radio" name="avFormato" value="janela" checked> Janela</label>
             <label class="chk"><input type="radio" name="avFormato" value="faixa"> Faixa no topo</label></div></div>
           <div class="cols">
             <label class="fld">Começa<input type="datetime-local" data-av-ini value="${agoraLocal()}"></label>
             <label class="fld">Termina<input type="datetime-local" data-av-fim value="${agoraLocal(72)}"></label>
           </div>
-          <div class="cols">
+          <div class="cols so-aviso">
             <label class="fld">Botão<select data-av-acao>${ACOES_AVISO.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select></label>
             <label class="fld">Texto do botão<input type="text" maxlength="24" placeholder="Ex.: Jogar agora" data-av-botao></label>
             <label class="fld">Link<input type="url" maxlength="300" placeholder="https://..." data-av-link></label>
           </div>
-          <div class="row"><button class="btn pri" data-publicar-aviso>Publicar aviso</button><span class="note">Horários de Brasília. No máximo 60 dias no ar.</span></div>
+          <div class="row"><button class="btn pri" data-publicar-aviso>Publicar</button><span class="note">Horários de Brasília. No máximo 60 dias no ar.</span></div>
         </div>
       </section>
       ${bloco('Avisos recentes', linhas ? `<div class="scroll"><table class="log"><thead><tr><th>Aviso</th><th>Formato</th><th>Período</th><th>Situação</th><th>Por</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
         : '<p class="note">Nenhum aviso nos últimos 30 dias.</p>')}`);
+  },
+  mudar(evento) {
+    if (evento.target.name === 'avTipo') $('#novoAviso').classList.toggle('is-enquete', evento.target.value === 'enquete');
   },
   async agir(evento) {
     const alvo = evento.target.closest('button');
@@ -115,12 +138,17 @@ secao({
     let r;
     if ('publicarAviso' in alvo.dataset) {
       const box = $('#novoAviso'), val = sel => box.querySelector(sel).value.trim();
-      const acao = val('[data-av-acao]') || null;
-      if (!confirm('Publicar este aviso para todos os jogadores?')) return;
+      const enquete = box.classList.contains('is-enquete');
+      const acao = enquete ? null : val('[data-av-acao]') || null;
+      const opcoes = [...box.querySelectorAll('[data-av-opcao]')].map(i => i.value.trim()).filter(Boolean);
+      if (enquete && opcoes.length < 2) return alert('Escreva pelo menos duas opções.');
+      if (!confirm(`Publicar ${enquete ? 'esta enquete' : 'este aviso'} para todos os jogadores?`)) return;
       r = await publicarAviso({
-        titulo: val('[data-av-titulo]'), texto: val('[data-av-texto]'), formato: box.querySelector('[name=avFormato]:checked').value,
+        titulo: val('[data-av-titulo]'), texto: val('[data-av-texto]'),
+        formato: enquete ? 'janela' : box.querySelector('[name=avFormato]:checked').value,
         inicio: paraIso(val('[data-av-ini]')), fim: paraIso(val('[data-av-fim]')),
         botao: acao ? val('[data-av-botao]') : null, acao, link: acao === 'link' ? val('[data-av-link]') : null,
+        opcoes: enquete ? opcoes : null, resultado_publico: enquete && box.querySelector('[data-av-publico]').checked,
       });
     } else if (alvo.dataset.encerrarAviso) {
       if (!confirm('Tirar este aviso do ar agora?')) return;

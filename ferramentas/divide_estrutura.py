@@ -11,7 +11,7 @@ import glob
 import os
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIMITE = 80_000          # folga em relação ao limite do editor
+LIMITE = 90_000          # folga em relação ao limite do editor (~100 mil caracteres)
 
 
 def dividir(texto, limite=LIMITE):

@@ -379,6 +379,22 @@ create table if not exists privado.anuncios (
   check ((acao = 'link') = (link is not null))
 );
 create index if not exists anuncios_fim on privado.anuncios (fim);
+-- enquete: de 2 a 5 opções curtas; só em aviso de janela e sem botão
+alter table privado.anuncios add column if not exists opcoes text[];
+alter table privado.anuncios add column if not exists resultado_publico boolean not null default false;
+alter table privado.anuncios drop constraint if exists anuncios_enquete_check;
+alter table privado.anuncios add constraint anuncios_enquete_check check (opcoes is null
+  or (cardinality(opcoes) between 2 and 5 and formato = 'janela' and botao is null));
+-- um voto por aparelho (e por conta, quem tem): votar de novo troca o voto
+create table if not exists privado.enquete_votos (
+  anuncio int not null references privado.anuncios (id) on delete cascade,
+  visitante uuid not null,
+  jogador int references privado.jogadores (id) on delete set null,
+  opcao smallint not null check (opcao between 0 and 4),
+  criado timestamptz not null default now(),
+  primary key (anuncio, visitante)
+);
+create unique index if not exists enquete_votos_conta on privado.enquete_votos (anuncio, jogador) where jogador is not null;
 
 -- CONFIGURAÇÃO E ESTADO DO SISTEMA (última limpeza, última cópia de segurança...)
 create table if not exists privado.config (
@@ -428,6 +444,7 @@ alter table privado.torneio_palavras enable row level security;
 alter table privado.torneio_partidas enable row level security;
 alter table privado.chaves enable row level security;
 alter table privado.anuncios enable row level security;
+alter table privado.enquete_votos enable row level security;
 alter table privado.config enable row level security;
 alter table privado.aparencias enable row level security;
 alter table privado.chave_jogadores enable row level security;
@@ -1309,6 +1326,7 @@ begin
     'chave_palavras', (select coalesce(jsonb_agg(c), '[]') from privado.chave_palavras c),
     'chave_partidas', (select coalesce(jsonb_agg(c), '[]') from privado.chave_partidas c),
     'anuncios', (select coalesce(jsonb_agg(a), '[]') from privado.anuncios a),
+    'enquete_votos', (select coalesce(jsonb_agg(v), '[]') from privado.enquete_votos v),
     'aparencias', (select coalesce(jsonb_agg(a), '[]') from privado.aparencias a)
   );
 end $$;

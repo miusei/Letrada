@@ -4487,6 +4487,64 @@ a.btn {
 .ann-card .btn {
   margin-top: 10px;
 }
+
+/* enquete dentro do aviso */
+.poll {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.poll-op {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surf);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.poll-op:hover:not(:disabled) {
+  border-color: var(--ok);
+}
+.poll-op.on {
+  border-color: var(--ok);
+  font-weight: 700;
+}
+.poll-op:disabled {
+  cursor: progress;
+}
+.poll-op span {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.poll-op b {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.poll-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  transition: width 0.4s ease;
+}
+.ann-card .poll-op {
+  margin: 0;
+}
+.poll-note {
+  margin: 4px 0 0;
+}
 .step button:disabled {
   opacity: 0.35;
   cursor: default;
@@ -4602,4 +4660,67 @@ a.btn {
 }
 .pc.p1 .lk {
   align-self: flex-end;
+}
+
+/* ---------- avisar erro: fim de partida, Como jogar e coluna do computador ---------- */
+.report-nudge {
+  margin-top: 4px;
+  font-weight: 500;
+}
+.report-nudge + .nudge {
+  margin-top: 0;
+}
+.help-fb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surf);
+}
+.help-fb div {
+  flex: 1;
+  min-width: 0;
+}
+.help-fb b,
+.help-fb span {
+  display: block;
+}
+.help-fb span {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.tip-report:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tip-report b {
+  color: var(--ok);
+}
+.tip-report:hover b {
+  text-decoration: underline;
+}
+.tip-report svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.report-nudge svg {
+  color: inherit;
 }

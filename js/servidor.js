@@ -118,6 +118,23 @@ async function loadAnnouncements() {
   if (Array.isArray(list)) showAnnouncements(list);
 }
 
+const VOTE_ERRORS = {
+  encerrada: 'Essa enquete já terminou.',
+  opcao: 'Essa opção não existe mais. Abra o aviso de novo.',
+  sem_aparelho: 'Não deu para votar neste aparelho.',
+};
+
+/** Voto numa enquete dos avisos. Devolve {ok, votos?} ou {erro} já em texto para mostrar. */
+async function sendVote(anuncio, opcao) {
+  try {
+    const r = await rpc('votar', { anuncio, opcao, visitante: visitorId() });
+    if (r && r.ok) return { ok: true, votos: Array.isArray(r.votos) ? r.votos : null };
+    return { erro: VOTE_ERRORS[r && r.erro] || 'Não deu para votar. Tente de novo.' };
+  } catch (e) {
+    return { erro: 'Sem conexão. Tente de novo.' };
+  }
+}
+
 /** Ao abrir o jogo: retoma a sessão salva ou termina o login que voltou do Google. */
 function initServer() {
   if (!serverEnabled()) return;

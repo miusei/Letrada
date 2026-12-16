@@ -518,6 +518,43 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.an1')::int) ->> 'ok' = 'true', 'tirar do ar');
 select pg_temp.ok(jsonb_array_length(public.anuncios()) = 0, 'aviso encerrado some do jogo');
+
+-- ===== enquetes nos avisos =====
+select pg_temp.ok(public.admin_anuncio_salvar('Qual modo?', 'Escolha um', 'faixa', now(), now() + interval '1 day', null, null, null, array['A', 'B']) ->> 'erro' = 'enquete', 'enquete só em janela');
+select pg_temp.ok(public.admin_anuncio_salvar('Qual modo?', 'Escolha um', 'janela', now(), now() + interval '1 day', null, null, null, array['Só uma']) ->> 'erro' = 'enquete', 'enquete precisa de 2 opções');
+select pg_temp.ok(public.admin_anuncio_salvar('Qual modo?', 'Escolha um', 'janela', now(), now() + interval '1 day', null, null, null, array['Dupla', 'dupla']) ->> 'erro' = 'enquete', 'enquete sem opções repetidas');
+select pg_temp.ok(public.admin_anuncio_salvar('Qual modo?', 'Escolha um', 'janela', now(), now() + interval '1 day', 'Abrir', 'torneios', null, array['A', 'B']) ->> 'erro' = 'enquete', 'enquete sem botão');
+select set_config('t.enq', public.admin_anuncio_salvar('Qual modo novo?', 'Escolha o próximo', 'janela', now() - interval '1 minute', now() + interval '1 day', null, null, null, array['Dupla', ' Sêxtupla ', ''], false) ->> 'id', false);
+select set_config('t.enqp', public.admin_anuncio_salvar('Cor preferida?', 'Vote', 'janela', now() - interval '1 minute', now() + interval '1 day', null, null, null, array['Verde', 'Azul'], true) ->> 'id', false);
+select pg_temp.ok(current_setting('t.enq') <> '' and current_setting('t.enqp') <> '', 'dono publica enquetes');
+reset role;
+select pg_temp.ok((select opcoes from privado.anuncios where id = current_setting('t.enq')::int) = array['Dupla', 'Sêxtupla'], 'opções aparadas e vazias ignoradas');
+select set_config('request.jwt.claim.sub', '', false);   -- sem conta de verdade
+set role anon;
+select pg_temp.ok((select x -> 'opcoes' from jsonb_array_elements(public.anuncios()) x where (x ->> 'id')::int = current_setting('t.enq')::int) = '["Dupla", "Sêxtupla"]', 'jogo recebe as opções');
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 5, '00000000-0000-0000-0000-00000000aa01') ->> 'erro' = 'opcao', 'opção inexistente recusada');
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 0, null) ->> 'erro' = 'sem_aparelho', 'voto precisa do aparelho');
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 0, '00000000-0000-0000-0000-00000000aa01') ->> 'ok' = 'true', 'sem conta vota');
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 0, '00000000-0000-0000-0000-00000000aa02') -> 'votos' = 'null', 'resultado escondido quando o aviso não mostra');
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 1, '00000000-0000-0000-0000-00000000aa01') ->> 'ok' = 'true', 'votar de novo troca o voto');
+select pg_temp.ok(public.votar(current_setting('t.enqp')::int, 1, '00000000-0000-0000-0000-00000000aa01') -> 'votos' = '[0, 1]', 'resultado aparece para quem votou');
+select pg_temp.ok(public.votar(current_setting('t.an1')::int, 0, '00000000-0000-0000-0000-00000000aa01') ->> 'erro' = 'encerrada', 'aviso sem enquete não recebe voto');
+reset role;
+select pg_temp.ok((select count(*) from privado.enquete_votos where anuncio = current_setting('t.enq')::int) = 2, 'um voto por aparelho');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 1, '00000000-0000-0000-0000-00000000aa03') ->> 'ok' = 'true', 'com conta vota');
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 0, '00000000-0000-0000-0000-00000000aa04') ->> 'ok' = 'true', 'mesma conta em outro aparelho');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok((select x -> 'votos' from jsonb_array_elements(public.admin_anuncios()) x where (x ->> 'id')::int = current_setting('t.enq')::int) = '[2, 1]', 'painel conta os votos (a mesma conta vale um)');
+select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.enq')::int) ->> 'ok' = 'true', 'encerrar enquete');
+select set_config('request.jwt.claim.sub', '', false);
+set role anon;
+select pg_temp.ok(public.votar(current_setting('t.enq')::int, 0, '00000000-0000-0000-0000-00000000aa05') ->> 'erro' = 'encerrada', 'enquete encerrada não recebe voto');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.enqp')::int) ->> 'ok' = 'true', 'encerrar a outra enquete');
 select pg_temp.ok(public.admin_anuncio_encerrar(current_setting('t.an2')::int) ->> 'ok' = 'true', 'cancelar o agendado');
 select pg_temp.ok(not exists (select 1 from jsonb_array_elements(public.admin_anuncios()) x where (x ->> 'id')::int = current_setting('t.an2')::int), 'agendado cancelado é apagado');
 reset role;
@@ -600,7 +637,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
                                    'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao',
-                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias')
+                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
 -- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated

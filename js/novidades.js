@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-16 1',
+    titulo: 'Enquetes e avisar erros',
+    itens: [
+      'Os avisos agora podem ser enquetes: toque numa opção para votar e dê sua opinião sobre o futuro do jogo.',
+      'Achou algo errado numa palavra? O fim da partida tem um atalho para avisar, já com a palavra preenchida.',
+      'O Como jogar e a coluna do computador também têm o atalho para mandar sugestões e erros.',
+    ],
+  },
+  {
     data: '2026-12-15 5',
     titulo: 'Aparências novas a caminho',
     itens: [

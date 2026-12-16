@@ -6,7 +6,7 @@ const ACOES = {
   ignorar: 'ignorou as denúncias', liberar_troca: 'liberou a troca de apelido', proibir_termo: 'proibiu o termo', liberar_termo: 'tirou o termo da lista',
   dar_insignia: 'deu a insígnia', tirar_insignia: 'tirou a insígnia', dar_cargo: 'deu o cargo', tirar_cargo: 'tirou da equipe',
   cargo_criar: 'criou o cargo', cargo_editar: 'editou o cargo', cargo_apagar: 'apagou o cargo', criar_insignia: 'criou a insígnia', apagar_insignia: 'apagou a insígnia',
-  anuncio: 'publicou o aviso', anuncio_encerrado: 'tirou o aviso do ar', criar_torneio: 'criou o torneio', editar_torneio: 'editou o torneio',
+  anuncio: 'publicou o aviso', enquete: 'publicou a enquete', anuncio_encerrado: 'tirou o aviso do ar', criar_torneio: 'criou o torneio', editar_torneio: 'editou o torneio',
   encerrar_torneio: 'encerrou o torneio', ver_palavras_torneio: 'viu as palavras do torneio', criar_aparencia: 'criou a aparência',
   editar_aparencia: 'editou a aparência', apagar_aparencia: 'apagou a aparência', limpeza: 'rodou a limpeza', ver_palavra_do_dia: 'viu a Palavra do dia',
 };

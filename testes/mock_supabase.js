@@ -455,15 +455,31 @@
       if (!pode('anuncios')) return { erro: 'sem_permissao' };
       const now = Date.now();
       return (st.anuncios || []).map(a => ({ ...a, autor: 'Dono',
-        situacao: now < new Date(a.inicio) ? 'agendado' : now <= new Date(a.fim) ? 'no_ar' : 'encerrado' }));
+        situacao: now < new Date(a.inicio) ? 'agendado' : now <= new Date(a.fim) ? 'no_ar' : 'encerrado',
+        votos: a.opcoes ? this._votos(a) : null }));
     },
-    admin_anuncio_salvar({ titulo, texto, formato, inicio, fim, botao, acao, link }) {
+    _votos(a) {
+      const v = Object.values((st.votos || {})[a.id] || {});
+      return a.opcoes.map((_, i) => v.filter(x => x === i).length);
+    },
+    votar({ anuncio, opcao, visitante }) {
+      const a = this.anuncios().find(x => x.id === anuncio && x.opcoes);
+      if (!a) return { erro: 'encerrada' };
+      if (!(opcao >= 0 && opcao < a.opcoes.length)) return { erro: 'opcao' };
+      if (!visitante) return { erro: 'sem_aparelho' };
+      st.votos = st.votos || {};
+      st.votos[a.id] = { ...(st.votos[a.id] || {}), [visitante]: opcao };
+      save(); return { ok: true, votos: a.resultado_publico ? this._votos(a) : null };
+    },
+    admin_anuncio_salvar({ titulo, texto, formato, inicio, fim, botao, acao, link, opcoes, resultado_publico }) {
       if (!pode('anuncios')) return { erro: 'sem_permissao' };
       if (!titulo || titulo.length < 3 || !texto || texto.length < 3 || !(new Date(fim) > new Date(inicio))) return { erro: 'dados' };
       if (acao === 'link' && !/^https:\/\/[^\s<>"']+$/.test(link || '')) return { erro: 'dados' };
       st.anuncios = st.anuncios || [];
       const id = st.anuncios.length + 1;
-      st.anuncios.unshift({ id, titulo, texto, formato, inicio, fim, botao: acao ? botao : null, acao: acao || null, link: acao === 'link' ? link : null });
+      if (opcoes && (opcoes.length < 2 || opcoes.length > 5 || formato !== 'janela' || acao)) return { erro: 'enquete' };
+      st.anuncios.unshift({ id, titulo, texto, formato, inicio, fim, botao: acao ? botao : null, acao: acao || null, link: acao === 'link' ? link : null,
+        opcoes: opcoes || null, resultado_publico: !!(opcoes && resultado_publico) });
       save(); return { ok: true, id };
     },
     admin_anuncio_encerrar({ id }) {

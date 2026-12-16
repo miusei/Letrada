@@ -92,7 +92,8 @@ const MODAL_ACTIONS = {
   exit: () => { closeModal(); setMode('classic'); },
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
-  feedback: () => showFeedback(),
+  feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? showHelp : showSettings),
+  reportWord: () => reportWordProblem(),
   selo: (button, data) => toggleBadge(Number(data.selo)),
   replies: () => showReplies(store.get('fbReplies', []), false),
   keep: () => closeModal(),
@@ -210,6 +211,8 @@ checkForUpdate();
 setInterval(checkForUpdate, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
+$('#bReport').hidden = !serverEnabled();   // sem servidor, a mensagem não teria para onde ir
+$('#bReport').addEventListener('click', () => showFeedback({ tipo: 'erro', texto: '' }, closeModal));
 $('#ann').addEventListener('click', e => {
   if (e.target.closest('[data-ann-close]')) return closeAnnouncementBar();
   const go = e.target.closest('[data-ann-go]');

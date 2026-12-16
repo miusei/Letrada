@@ -75,6 +75,10 @@ Aparece para todo mundo, com ou sem conta. "Tirar do ar" encerra na hora (o que 
 
 Tudo é conferido no servidor (ninguém vê a palavra antes de terminar, nem o placar do adversário antes de jogar). A limpeza diária apaga torneios com mais de 1 ano e chaves velhas.
 
+## Enquetes
+
+Na seção **Avisos** do painel, escolha o tipo **Enquete**: título, a pergunta no texto e de 2 a 5 opções. Ela abre como janela uma vez em cada aparelho e fica no quadro de avisos até acabar. Cada aparelho vota uma vez (quem tem conta vale um voto mesmo em vários aparelhos) e pode trocar o voto enquanto ela estiver no ar. O resultado aparece na lista de avisos recentes, com barras e porcentagens; marque **Mostrar o resultado para quem votar** se quiser que os jogadores vejam também. Quem não tem conta é contado pelo código aleatório do aparelho, então serve para medir opinião, não para decisões em que alguém ganharia algo trapaceando.
+
 ## Aparências
 
 Na seção **Aparências** do painel o dono cria temas novos sem publicar versão: nome, descrição, cor de identidade (o selo no online) e as 10 cores para o modo claro e o escuro, com prévia ao vivo e aviso quando o contraste fica fraco. Toda aparência criada é **exclusiva**: para liberar, escolha-a como visual de uma insígnia (seção Insígnias) e dê a insígnia. O jogo baixa a lista ao abrir e guarda para funcionar sem internet. Apagar uma aparência tira ela das insígnias; quem estava usando volta ao padrão.

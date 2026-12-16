@@ -14,6 +14,7 @@
    ===================================================================== */
 
 const ICONS = {
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8a5 5 0 0 1 0 8M7 15l1 5h3l-1-5"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
   themes: '<path d="M3 4v7.2a1 1 0 0 0 .3.7l9.4 9.4a1 1 0 0 0 1.4 0l6.6-6.6a1 1 0 0 0 0-1.4L11.3 3.9a1 1 0 0 0-.7-.3H3.4A.4.4 0 0 0 3 4z"/><circle cx="7.5" cy="8" r="1.5"/>',
@@ -583,9 +584,16 @@ function showGameEnd() {
     ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
     ${multi ? '' : verbeteHtml(game.ans)}
     ${details}
+    ${serverEnabled() ? `<button class="nudge report-nudge" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}? Avisar</button>` : ''}
     ${supportNudge()}
     <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
   updateCountdowns();
+}
+
+/** Abre "Avisar um erro" já com a palavra da partida que acabou; Voltar retorna ao resultado. */
+function reportWordProblem() {
+  const words = (isMulti() ? allAnswers().map(wordDisplay) : [answerDisplay()]).join(', ');
+  showFeedback({ tipo: 'erro', texto: `Palavra: ${words} (${modeName(game.mode)}). O problema: ` }, showGameEnd);
 }
 
 /** Janela de fim de rodada do versus. */
@@ -667,6 +675,8 @@ function showHelp() {
   <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
   <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
   <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>
+  ${serverEnabled() ? `<div class="help-fb"><div><b>Achou um erro ou teve uma ideia?</b><span>Uma palavra que não existe, um significado errado, algo que travou: conta pra gente.</span></div>
+    <button class="btn btn-tight" data-feedback="ajuda">Avisar</button></div>` : ''}
   <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`);
 }
 
@@ -1820,6 +1830,43 @@ function announcementButtonHtml(a) {
   return `<button class="btn pri ann-go" data-ann-go="${a.acao === 'torneios' ? 'torneios' : 'classico'}">${escapeHtml(a.botao)}</button>`;
 }
 
+/* ---------- enquetes ---------- */
+
+const pollVotes = () => store.get('votos', {});       // {id do aviso: opção escolhida} neste aparelho
+const pollResults = {};                                // contagens que o servidor devolveu (só nesta visita)
+
+/** Opções da enquete; depois do voto, marca a escolhida e mostra o resultado se o aviso permitir. */
+function pollHtml(a) {
+  if (!Array.isArray(a.opcoes) || !a.opcoes.length) return '';
+  const mine = pollVotes()[a.id];
+  const counts = pollResults[a.id];
+  const total = counts ? counts.reduce((x, y) => x + y, 0) : 0;
+  const options = a.opcoes.map((text, i) => {
+    const pct = counts && total ? Math.round((counts[i] / total) * 100) : 0;
+    return `<button class="poll-op${mine === i ? ' on' : ''}" data-vote="${a.id}:${i}" aria-pressed="${mine === i}">
+      ${counts ? `<i class="poll-bar" style="width:${pct}%"></i>` : ''}<span>${escapeHtml(text)}</span>${counts ? `<b>${pct}%</b>` : ''}</button>`;
+  }).join('');
+  const note = mine === undefined ? 'Toque numa opção para votar.'
+    : counts ? `${total === 1 ? '1 voto' : total + ' votos'} até agora · toque em outra opção para trocar.`
+      : 'Voto registrado. Para trocar, toque em outra opção.';
+  return `<div class="poll" role="group" aria-label="Enquete">${options}</div><p class="note poll-note" aria-live="polite">${note}</p>`;
+}
+
+/** Trata o toque numa opção de enquete; "redraw" redesenha a janela aberta. */
+async function handleVote(button, redraw) {
+  const [id, option] = button.dataset.vote.split(':').map(Number);
+  const group = button.closest('.poll');
+  group.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const r = await sendVote(id, option);
+  if (!r.ok) {
+    group.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    return toast(r.erro, 2600);
+  }
+  store.set('votos', { ...pollVotes(), [id]: option });
+  if (r.votos) pollResults[id] = r.votos;
+  redraw();
+}
+
 /** O que o botão do aviso faz (o link abre sozinho, é um <a>). */
 function runAnnouncementAction(action) {
   closeModal();
@@ -1865,11 +1912,22 @@ function showAnnouncementWhenFree(a, tries = 0) {
     return;
   }
   markAnnouncementSeen(a.id);
-  openModal(`<div class="ann-head"><span class="ann-ic" aria-hidden="true">${svgIcon(ICONS.megaphone)}</span><span class="sub">Aviso</span></div>
+  showAnnouncementWindow(a);
+}
+
+/** Desenha a janela do aviso (de novo também, depois de um voto na enquete). */
+function showAnnouncementWindow(a) {
+  const poll = Array.isArray(a.opcoes) && a.opcoes.length > 0;
+  const voted = pollVotes()[a.id] !== undefined;
+  openModal(`<div class="ann-head"><span class="ann-ic" aria-hidden="true">${svgIcon(ICONS.megaphone)}</span><span class="sub">${poll ? 'Enquete' : 'Aviso'}</span></div>
     <h2>${escapeHtml(a.titulo)}</h2>
     <p class="ann-body">${escapeHtml(a.texto)}</p>
-    <div class="btns">${a.botao ? '<button class="btn" data-close>Agora não</button>' : ''}${announcementButtonHtml(a) || '<button class="btn pri" data-close>Entendi</button>'}</div>`);
+    ${pollHtml(a)}
+    <div class="btns">${poll ? `<button class="btn${voted ? ' pri' : ''}" data-close>${voted ? 'Fechar' : 'Agora não'}</button>`
+      : `${a.botao ? '<button class="btn" data-close>Agora não</button>' : ''}${announcementButtonHtml(a) || '<button class="btn pri" data-close>Entendi</button>'}`}</div>`);
   $('#md').onclick = event => {
+    const vote = event.target.closest('[data-vote]');
+    if (vote) return handleVote(vote, () => showAnnouncementWindow(a));
     const go = event.target.closest('[data-ann-go]');
     if (go) runAnnouncementAction(go.dataset.annGo);
     if (event.target.closest('a.ann-go')) closeModal();
@@ -2375,6 +2433,7 @@ function noticeBoardHtml() {
   return activeAnnouncements.map(a => `<section class="news ann-card">
       <div class="nh"><b>${escapeHtml(a.titulo)}</b>${seenAnnouncements().includes(a.id) ? '' : '<span class="tag">novo</span>'}<small>até ${tourDate(a.fim)}</small></div>
       <p class="ann-body">${escapeHtml(a.texto)}</p>
+      ${pollHtml(a)}
       ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
     </section>`).join('');
 }
@@ -2403,6 +2462,8 @@ function showNews(tab) {
   $('#md').onclick = event => {
     const t = event.target.closest('[data-news-tab]');
     if (t) return showNews(t.dataset.newsTab);
+    const vote = event.target.closest('[data-vote]');
+    if (vote) return handleVote(vote, () => showNews('avisos'));
     const go = event.target.closest('[data-ann-go]');
     if (go) runAnnouncementAction(go.dataset.annGo);
   };
@@ -2459,9 +2520,15 @@ function showDevMessage() {
    ===================================================================== */
 
 let feedbackDraft = { tipo: 'sugestao', texto: '' };
+let feedbackBack = showSettings;   // para onde o "Voltar" leva (Configurações, Como jogar, resultado da partida…)
 
-/** Janela "Enviar sugestão ou erro". */
-function showFeedback() {
+/**
+ * Janela "Enviar sugestão ou erro".
+ * prefill: {tipo, texto} para começar preenchido (só se não houver rascunho); back: janela do "Voltar".
+ */
+function showFeedback(prefill, back) {
+  if (back) feedbackBack = back;
+  if (prefill && !feedbackDraft.texto.trim()) feedbackDraft = { tipo: prefill.tipo, texto: prefill.texto };
   const f = feedbackDraft;
   const types = [['sugestao', 'Sugestão'], ['erro', 'Erro'], ['outro', 'Outro']];
   const hint = { sugestao: 'Qual é a sua ideia?', erro: 'O que aconteceu? Se puder, conte o que você fez antes.', outro: 'Escreva sua mensagem' };
@@ -2471,14 +2538,15 @@ function showFeedback() {
     <textarea id="fbText" rows="6" maxlength="1000" placeholder="${hint[f.tipo]}" aria-label="Mensagem">${escapeHtml(f.texto)}</textarea>
     <div class="fb-count sub" id="fbCount">${f.texto.length}/1000</div>
     <p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Se houver resposta, ela aparece aqui no jogo${signedIn() ? '' : ', neste aparelho'}.</p>
-    <div class="btns"><button class="btn" data-settings-back>Voltar</button><button class="btn pri" data-fb-send>Enviar</button></div>`, true);
+    <div class="btns"><button class="btn" data-fb-back>Voltar</button><button class="btn pri" data-fb-send>Enviar</button></div>`, true);
   const area = $('#fbText');
+  if (prefill) { area.focus(); area.setSelectionRange(area.value.length, area.value.length); }
   area.oninput = () => { f.texto = area.value; $('#fbCount').textContent = `${area.value.length}/1000`; };
   $('#md').onclick = async event => {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.fbType) { f.texto = area.value; f.tipo = button.dataset.fbType; return showFeedback(); }
-    if ('settingsBack' in button.dataset) { f.texto = area.value; return showSettings(); }
+    if ('fbBack' in button.dataset) { f.texto = area.value; return feedbackBack(); }
     if (!('fbSend' in button.dataset)) return;
     const text = area.value.trim();
     if (text.length < 3) { toast('Escreva um pouco mais.', 2200); return area.focus(); }

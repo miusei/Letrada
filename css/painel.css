@@ -934,3 +934,64 @@ details summary {
   margin: 0;
   padding: 14px;
 }
+
+/* ---------- enquetes ---------- */
+#novoAviso .so-enquete,
+#novoAviso.is-enquete .so-aviso {
+  display: none;
+}
+#novoAviso.is-enquete .so-enquete {
+  display: grid;
+  gap: 8px;
+}
+.enq-ops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.enq-tr td {
+  padding-top: 0;
+}
+.enq-res {
+  display: grid;
+  gap: 6px;
+  max-width: 640px;
+}
+.enq-res .note {
+  margin: 2px 0 0;
+}
+.enq-linha {
+  display: grid;
+  grid-template-columns: minmax(90px, 180px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92em;
+}
+.enq-linha span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enq-linha i {
+  height: 10px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.enq-linha i b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mute);
+}
+.enq-linha.lider span {
+  font-weight: 700;
+}
+.enq-linha.lider i b {
+  background: var(--ok);
+}
+.enq-linha small {
+  color: var(--mute);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
