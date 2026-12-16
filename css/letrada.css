@@ -4936,6 +4936,35 @@ a.btn {
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+/* CAOS: tabuleiro e teclado tortos (fixo, sem animação), e as teclas que acabaram de trocar de lugar */
+:root[data-fx="caos"] #board .tile:nth-child(3n + 1) {
+  rotate: -4deg;
+}
+:root[data-fx="caos"] #board .tile:nth-child(3n + 2) {
+  rotate: 3deg;
+  translate: 0 2px;
+}
+:root[data-fx="caos"] #board .row:nth-child(even) {
+  translate: 6px 0;
+}
+:root[data-fx="caos"] #kb .k:nth-child(4n + 1) {
+  rotate: -3deg;
+}
+:root[data-fx="caos"] #kb .k:nth-child(4n + 3) {
+  rotate: 2deg;
+}
+#kb .k.fx-swap {
+  animation: fx-swap 0.7s ease;
+}
+@keyframes fx-swap {
+  40% {
+    transform: scale(1.18) rotate(-6deg);
+  }
+}
+:root[data-motion] #kb .k.fx-swap {
+  animation: none;
+  outline: 2px dashed var(--mid);
+}
 /* ESPELHO: as casas vão da direita para a esquerda */
 :root[data-fx="espelho"] #board .row {
   direction: rtl;

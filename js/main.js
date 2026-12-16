@@ -136,7 +136,7 @@ document.addEventListener('keydown', event => {
     case 'ArrowRight': moveCursor(1); break;
     default: {
       const letter = normalizeWord(event.key);
-      if (letter.length === 1 && event.key.length === 1) typeLetter(letter);
+      if (letter.length === 1 && event.key.length === 1) typeLetter(chaosPhysicalLetter(letter));
     }
   }
 });

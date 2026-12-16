@@ -6,7 +6,11 @@
  *
  * Modos temporários (só nos modos livres: nunca na Palavra do dia, em
  * torneios ou com outra pessoa):
- *   CAOS     as teclas do teclado trocam de lugar a cada palpite
+ *   CAOS     o teclado vira uma bagunça: as letras trocam de lugar a cada
+ *            palpite e, de tempos em tempos, duas teclas trocam entre si; o
+ *            teclado físico segue o mesmo embaralhamento (a tecla na posição
+ *            do Q escreve a letra que aparece ali); às vezes a letra digitada
+ *            "foge" para outra casa vazia; e o tabuleiro fica torto
  *   GLITCH   casas de palpites antigos "perdem o sinal" por uns segundos,
  *            e o tabuleiro treme ao enviar
  *   ESPELHO  o tabuleiro fica de trás para frente (escreve-se da direita)
@@ -25,7 +29,7 @@
  */
 
 const SECRET_MODES = {
-  caos: { name: 'CAOS', desc: 'as teclas trocam de lugar a cada palpite' },
+  caos: { name: 'CAOS', desc: 'o teclado está uma bagunça' },
   glitch: { name: 'GLITCH', desc: 'o tabuleiro está com defeito' },
   espelho: { name: 'ESPELHO', desc: 'o tabuleiro está de trás para frente' },
   neblina: { name: 'NEBLINA', desc: 'só o último palpite fica visível' },
@@ -33,9 +37,13 @@ const SECRET_MODES = {
 const SECRET_LOOKS = { neon: 'Neon', sepia: 'Sépia' };
 const GLITCH_EVERY_MS = 5200;
 const GLITCH_HOLD_MS = 2600;
+const CHAOS_SWAP_MS = 6500;           // a cada tanto, duas teclas trocam de lugar
+const CHAOS_ESCAPE_CHANCE = 0.3;      // chance de a letra digitada fugir para outra casa vazia
 
 let secretMode = null;        // efeito ligado agora (não é guardado: recarregar desliga)
 let glitchTimer = null;
+let chaosTimer = null;
+let chaosEscapeWarned = false;
 let chaosRows = null;         // teclado embaralhado do CAOS
 let chaosAt = -1;             // número de palpites quando o teclado foi embaralhado
 let fxRowsSeen = 0;           // palpites já vistos pelo GLITCH (para tremer só no novo)
@@ -54,6 +62,7 @@ function startSecretMode(id) {
   document.documentElement.dataset.fx = id;
   chaosRows = null; chaosAt = -1; fxRowsSeen = game.g.length;
   if (id === 'glitch') glitchTimer = setInterval(glitchTick, GLITCH_EVERY_MS);
+  if (id === 'caos') chaosTimer = setInterval(chaosSwapTick, CHAOS_SWAP_MS);
   renderFxChip();
   render();
   toast(`${SECRET_MODES[id].name} ativado: ${SECRET_MODES[id].desc}`, 2800);
@@ -63,7 +72,9 @@ function startSecretMode(id) {
 function stopSecretMode(silent = false) {
   if (!secretMode) return;
   clearInterval(glitchTimer);
+  clearInterval(chaosTimer);
   glitchTimer = null;
+  chaosTimer = null;
   secretMode = null;
   chaosRows = null;
   delete document.documentElement.dataset.fx;
@@ -99,6 +110,45 @@ function keyboardRows() {
     chaosAt = game.g.length;
   }
   return chaosRows;
+}
+
+/** CAOS: de tempos em tempos, duas letras do teclado trocam de lugar (com um aviso visual suave). */
+function chaosSwapTick() {
+  if (secretMode !== 'caos' || !game || game.over || isModalOpen() || !chaosRows) return;
+  const positions = [];
+  chaosRows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '<' && ch !== '>') positions.push([r, c]); }));
+  const [a, b] = [0, 1].map(() => positions.splice(Math.floor(Math.random() * positions.length), 1)[0]);
+  const rows = chaosRows.map(row => [...row]);
+  [rows[a[0]][a[1]], rows[b[0]][b[1]]] = [rows[b[0]][b[1]], rows[a[0]][a[1]]];
+  chaosRows = rows.map(r => r.join(''));
+  renderKeys();
+  for (const [r, c] of [a, b]) {
+    const key = document.querySelector(`#kb [data-k="${chaosRows[r][c]}"]`);
+    if (key) key.classList.add('fx-swap');
+  }
+}
+
+/**
+ * CAOS no teclado físico: a tecla na posição de uma letra (no QWERTY) escreve a
+ * letra que o teclado da tela mostra naquela posição. Fora do CAOS, devolve a mesma letra.
+ */
+function chaosPhysicalLetter(letter) {
+  if (secretMode !== 'caos' || !game) return letter;
+  const rows = keyboardRows();
+  for (let r = 0; r < KEYBOARD_ROWS.length; r++) {
+    const c = KEYBOARD_ROWS[r].indexOf(letter);
+    if (c >= 0) return rows[r][c];
+  }
+  return letter;
+}
+
+/** CAOS: às vezes a letra digitada foge para outra casa vazia da linha. */
+function chaosTypingSpot(cells, at) {
+  if (secretMode !== 'caos') return at;
+  const empty = cells.map((ch, i) => (ch === ' ' && i !== at ? i : -1)).filter(i => i >= 0);
+  if (!empty.length || Math.random() >= CHAOS_ESCAPE_CHANCE) return at;
+  if (!chaosEscapeWarned) { chaosEscapeWarned = true; toast('Opa, a letra fugiu! Toque na casa para corrigir', 2400); }
+  return empty[Math.floor(Math.random() * empty.length)];
 }
 
 /** Depois de desenhar o tabuleiro: neblina nos palpites antigos e o tremor do GLITCH. */

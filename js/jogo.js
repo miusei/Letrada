@@ -634,7 +634,7 @@ function typeLetter(letter) {
     }
   }
   if (!canEditRow()) return;
-  const cells = currentCells(), at = cursorIndex();
+  const cells = currentCells(), at = chaosTypingSpot(cells, cursorIndex());   // no CAOS, às vezes a letra foge
   cells[at] = letter;
   setCurrentCells(cells);
   let next = cells.findIndex((ch, i) => i > at && ch === ' ');   // próxima vazia à direita
