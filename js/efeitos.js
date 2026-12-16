@@ -29,11 +29,13 @@
  */
 
 const SECRET_MODES = {
-  caos: { name: 'CAOS', desc: 'o teclado está uma bagunça' },
-  glitch: { name: 'GLITCH', desc: 'o tabuleiro está com defeito' },
-  espelho: { name: 'ESPELHO', desc: 'o tabuleiro está de trás para frente' },
-  neblina: { name: 'NEBLINA', desc: 'só o último palpite fica visível' },
+  caos: { name: 'CAOS', icon: '🌀', desc: 'o teclado está uma bagunça' },
+  glitch: { name: 'GLITCH', icon: '📺', desc: 'o tabuleiro está com defeito' },
+  espelho: { name: 'ESPELHO', icon: '🪞', desc: 'o tabuleiro está de trás para frente' },
+  neblina: { name: 'NEBLINA', icon: '🌫️', desc: 'só o último palpite fica visível' },
 };
+const FX_ENTER_MS = 1100;            // duração da animação de entrada de cada modo
+const GLITCH_CHARS = 'ABCDEFGHIJLMNOPQRSTUVXZ#%&?!';
 const SECRET_LOOKS = { neon: 'Neon', sepia: 'Sépia' };
 const GLITCH_EVERY_MS = 5200;
 const GLITCH_HOLD_MS = 2600;
@@ -63,8 +65,10 @@ function startSecretMode(id) {
   chaosRows = null; chaosAt = -1; fxRowsSeen = game.g.length;
   if (id === 'glitch') glitchTimer = setInterval(glitchTick, GLITCH_EVERY_MS);
   if (id === 'caos') chaosTimer = setInterval(chaosSwapTick, CHAOS_SWAP_MS);
+  addFxLayer(id);
   renderFxChip();
   render();
+  playFxEntrance(id);
   toast(`${SECRET_MODES[id].name} ativado: ${SECRET_MODES[id].desc}`, 2800);
 }
 
@@ -78,6 +82,7 @@ function stopSecretMode(silent = false) {
   secretMode = null;
   chaosRows = null;
   delete document.documentElement.dataset.fx;
+  document.querySelectorAll('#wrap .fx-layer').forEach(el => el.remove());
   renderFxChip();
   if (!silent) render();
 }
@@ -87,7 +92,8 @@ function renderFxChip() {
   const chip = $('#fx');
   if (!chip) return;
   chip.hidden = !secretMode;
-  chip.textContent = secretMode ? `⚠ ${SECRET_MODES[secretMode].name} ativo` : '';
+  chip.dataset.fx = secretMode || '';
+  chip.innerHTML = secretMode ? `<span aria-hidden="true">${SECRET_MODES[secretMode].icon}</span>${SECRET_MODES[secretMode].name} ativo` : '';
   chip.title = secretMode ? `${SECRET_MODES[secretMode].desc}. Some ao começar outra partida.` : '';
 }
 
@@ -172,14 +178,72 @@ function applyBoardFx() {
   }
 }
 
-/** GLITCH: de tempos em tempos, uma casa já jogada perde a cor por uns segundos. */
+/**
+ * GLITCH: de tempos em tempos, uma casa já jogada perde a cor por uns segundos,
+ * com a letra trocando sozinha como um sinal ruim (devagar, sem piscar).
+ */
 function glitchTick() {
   if (secretMode !== 'glitch' || !game || game.over) return;
   const tiles = document.querySelectorAll('#board .tile.c, #board .tile.p, #board .tile.a');
   if (!tiles.length) return;
   const tile = tiles[Math.floor(Math.random() * tiles.length)];
+  const original = tile.textContent;
   tile.classList.add('glitch');
-  setTimeout(() => tile.classList.remove('glitch'), GLITCH_HOLD_MS);
+  const scramble = setInterval(() => {
+    tile.textContent = GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)];
+  }, 260);
+  setTimeout(() => { clearInterval(scramble); tile.textContent = original; tile.classList.remove('glitch'); }, GLITCH_HOLD_MS);
+}
+
+/** Camada de efeito por cima do tabuleiro (névoa, linhas de TV, brilho do espelho, redemoinho). */
+function addFxLayer(id) {
+  const wrap = $('#wrap');
+  if (!wrap) return;
+  const layer = document.createElement('div');
+  layer.className = `fx-layer fx-${id}`;
+  layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = '<i></i><i></i><i></i>';
+  wrap.appendChild(layer);
+}
+
+/** Entrada de cada modo: o CAOS explode o tabuleiro, o GLITCH liga como TV velha, o ESPELHO gira e a NEBLINA chega. */
+function playFxEntrance(id) {
+  if (reducedMotion()) return;
+  const board = $('#board');
+  if (id === 'caos') {
+    board.querySelectorAll('.tile').forEach(tile => {
+      tile.style.setProperty('--fx-x', `${Math.round(Math.random() * 160 - 80)}px`);
+      tile.style.setProperty('--fx-y', `${Math.round(Math.random() * 120 - 60)}px`);
+      tile.style.setProperty('--fx-r', `${Math.round(Math.random() * 360 - 180)}deg`);
+    });
+  }
+  board.classList.add('fx-enter');
+  document.documentElement.classList.add('fx-entering');
+  setTimeout(() => { board.classList.remove('fx-enter'); document.documentElement.classList.remove('fx-entering'); }, FX_ENTER_MS);
+}
+
+/** CAOS: guarda onde cada tecla estava antes de redesenhar o teclado. */
+function captureKeyPositions() {
+  if (secretMode !== 'caos' || reducedMotion()) return null;
+  const spots = new Map();
+  document.querySelectorAll('#kb [data-k]').forEach(key => spots.set(key.dataset.k, key.getBoundingClientRect()));
+  return spots.size ? spots : null;
+}
+
+/** CAOS: as teclas que mudaram de lugar voam da posição antiga para a nova. */
+function animateKeyMoves(before) {
+  if (!before) return;
+  document.querySelectorAll('#kb [data-k]').forEach(key => {
+    const old = before.get(key.dataset.k);
+    if (!old) return;
+    const now = key.getBoundingClientRect();
+    const dx = old.left - now.left, dy = old.top - now.top;
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+    key.animate([
+      { transform: `translate(${dx}px, ${dy}px) rotate(${dx > 0 ? -25 : 25}deg)`, zIndex: 2 },
+      { transform: 'translate(0, 0) rotate(0)' },
+    ], { duration: 520 + Math.random() * 260, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
+  });
 }
 
 /** Libera um tema secreto para sempre e oferece usar na hora. */

@@ -218,6 +218,7 @@ function renderBoard() {
   justTyped = -1;
   justErased = null;
   applyBoardFx();
+  playQueuedIntro();
   fitBoard();
   announceNewRows();
   $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
@@ -381,8 +382,9 @@ function flashKeys(letters) {
 
 /** Teclado na tela, com a cor de cada letra. */
 function renderKeys() {
+  const moves = captureKeyPositions();          // CAOS: as teclas voam até o lugar novo (efeitos.js)
   const boards = boardCount();
-  if (boards > 1) return renderMultiKeys(boards);
+  if (boards > 1) { renderMultiKeys(boards); return animateKeyMoves(moves); }
   const states = keyboardStates();
   const key = ch => {
     if (ch === '>') return `<button class="k w" data-k="Enter" aria-label="Enviar palpite" title="Enviar (Enter)">${svgIcon('<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>')}</button>`;
@@ -394,6 +396,7 @@ function renderKeys() {
     const pad = i === 1 ? '<span class="sp"></span>' : '';
     return `<div class="kr">${pad}${[...row].map(key).join('')}${pad}</div>`;
   }).join('');
+  animateKeyMoves(moves);
 }
 
 /** Teclado com várias palavras: cada tecla mostra a cor dela em cada tabuleiro. */
@@ -1291,7 +1294,12 @@ function showAppearance() {
     const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-back]');
     if (!el) return;
     if ('lookBack' in el.dataset) return showSettings();
-    if (el.dataset.lookSkin) { store.set('skin', el.dataset.lookSkin); applySkin(el.dataset.lookSkin); }
+    if (el.dataset.lookSkin) {
+      const chosen = el.dataset.lookSkin;
+      if (chosen === store.get('skin', 'papel')) return;
+      // o tema novo se espalha num círculo a partir do toque (animacoes.js)
+      return withThemeTransition(e, () => { store.set('skin', chosen); applySkin(chosen); showAppearance(); playDemo(); });
+    }
     if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
     if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
     showAppearance();
@@ -1393,9 +1401,11 @@ function showSettings(tab) {
       return;
     }
     if (!button || !applyFormClick(c, button.dataset)) return;
+    const themeChanged = c.theme !== store.get('theme', 'auto');
     store.set('theme', c.theme);
 
-    applyTheme(c.theme);
+    if (themeChanged) withThemeTransition(event, () => applyTheme(c.theme));
+    else applyTheme(c.theme);
     const { theme, skin, ...options } = c;
     a11y = { ...options, cb: !!options.cb };
     store.set('a11y', a11y);

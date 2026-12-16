@@ -328,6 +328,7 @@ function versusTimer(rules, L) {
  */
 function newGame(modeId = mode, players) {
   stopSecretMode(true);                         // efeito secreto vale só para a partida em que foi ligado
+  queueIntro('new');                            // as casas entram numa onda (animacoes.js)
   if (!isSoloMode(modeId) && isGuest() && !players) return sendMessage({ t: 'new' });
   if (modeId === 'daily') return newDailyGame();
   if (modeId === 'versus') return startMatch(players || game.coop);
@@ -700,9 +701,7 @@ function rejectGuess(message, fromRemote) {
   toast(message);
   playSound('error');
   vibrate([40, 40, 40]);
-  document.querySelectorAll('#board .row.edit').forEach(row => {
-    row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
-  });
+  playInvalidGuess();                           // a linha balança e fica vermelha por um instante
 }
 
 /** Tempo das peças girando antes de mostrar o resultado. */
@@ -865,6 +864,7 @@ function finishGame() {
     if (!isMulti()) $('#board').children[game.g.length - 1]?.classList.add('win');
     if (!game.vs) {
       stamped = showStamp();                        // carimbo sobre o tabuleiro
+      celebrateWin();                               // confete saindo da linha certa (animacoes.js)
       playSound('win');
       // comemoração na cor da insígnia (quem tem uma à mostra)
       if (typeof profile !== 'undefined' && profile && profile.selo) setTimeout(() => letterRain(profile.selo.i, profile.selo.c), 300);

@@ -23,7 +23,9 @@ $('#lens').addEventListener('click', event => {
   if (next < 0 || next >= options.length) return;
   lengthPref[mode] = options[next];
   store.set('lens', lengthPref);
+  queueIntro(next > at ? 'grow' : 'shrink');
   newGame();
+  bumpLengthLabel();
 });
 
 $('#board').addEventListener('click', event => {
@@ -158,6 +160,7 @@ function startApp(hotData) {
   const canResume = saved && saved.ans && saved.mode === mode && saved.mode !== 'daily' && !saved.over && WORD_SOURCES[saved.src]
     && !(saved.coop && saved.coop.type === 'online') && 'tm' in saved;
 
+  queueIntro('open');                     // o jogo abre com o tabuleiro caindo no lugar (animacoes.js)
   if (canResume) {
     game = { ...saved, anim: -1, used: -1 };
     render();

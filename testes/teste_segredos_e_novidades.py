@@ -128,3 +128,22 @@ def teste_temas_secretos(t):
     pg.wait_for_timeout(200)
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "neon", "tema Neon em uso")
     t.confere("s-neon" in pg.evaluate("store.get('conquistas', {})"), "conquista secreta do tema")
+
+
+def teste_animacoes_de_entrada_e_erro(t):
+    """Nova partida, troca de letras e palavra inválida animam; com Reduzir animações, nada anima."""
+    pg = t.pagina()
+    pg.evaluate("setMode('classic'); newGame('classic')")
+    t.confere(pg.evaluate("document.querySelector('#board').classList.contains('intro-new')"), "nova partida entra numa onda")
+    pg.wait_for_timeout(1000)
+    t.confere(not pg.evaluate("document.querySelector('#board').className.includes('intro')"), "a animação termina sozinha")
+    pg.click("#lens [data-l=next]")
+    t.confere(pg.evaluate("document.querySelector('#board').classList.contains('intro-grow')"), "mais letras: entram da esquerda")
+    pg.wait_for_timeout(1000)
+    pg.keyboard.type("XQZWK")
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.querySelector('#board .row.edit').classList.contains('bad')"), "palavra inválida: a linha fica vermelha e balança")
+    t.confere(pg.evaluate("document.querySelector('#kb [data-k=Enter]').classList.contains('bad')"), "a tecla de enviar também balança")
+    pg.evaluate("a11y.motion = true; applyAccessibility(); newGame('classic')")
+    t.confere(not pg.evaluate("document.querySelector('#board').className.includes('intro')"), "Reduzir animações: sem animação de entrada")

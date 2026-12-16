@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-16 5',
+    titulo: 'Mais vida nas partidas',
+    itens: [
+      'O jogo abre com o tabuleiro caindo no lugar, e cada partida nova começa numa onda de casas.',
+      'Mudar o número de letras, errar uma palavra e acertar ganharam animação, com confete na vitória.',
+      'Trocar de tema ou de claro/escuro agora espalha o visual novo a partir do toque.',
+      'Quem prefere sem movimento: Configurações → Acessibilidade → Reduzir animações desliga tudo.',
+    ],
+  },
+  {
     data: '2026-12-16 3',
     titulo: 'Conquistas',
     itens: [
