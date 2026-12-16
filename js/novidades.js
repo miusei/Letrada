@@ -15,6 +15,13 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-16 6',
+    titulo: 'Conquistas no seu cartão',
+    itens: [
+      'Com conta, suas 3 conquistas de nível mais alto aparecem no seu cartão, quando alguém toca no seu nome no ranking.',
+    ],
+  },
+  {
     data: '2026-12-16 5',
     titulo: 'Mais vida nas partidas',
     itens: [

@@ -214,6 +214,7 @@ async function onAuthChange(event, session) {
   checkReplies();
   if (profile && profile.avisos && profile.avisos.length) showNoticesWhenFree(profile.avisos);
   await syncProgress(true);
+  syncPublicAchievements();                  // as conquistas que aparecem no cartão (conquistas.js)
   if (game && game.mode === 'daily') syncDailyWithServer();
   if (profile && !profile.nome_escolhido && event === 'SIGNED_IN') showNickname(true);
 }

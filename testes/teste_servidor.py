@@ -899,3 +899,31 @@ def teste_avisar_erro_de_varios_lugares(t):
     pg.click("#md [data-fb-send]")
     pg.wait_for_timeout(500)
     t.confere("Mensagem enviada" in t.texto_modal(pg), "mensagem enviada pelo atalho")
+
+
+def teste_conquistas_no_cartao(t):
+    """Com conta, as 3 conquistas de nível mais alto vão para o cartão; as secretas não."""
+    ctx = t.contexto(data=DIA, armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:conquistas',JSON.stringify({colecao:[3,'2026-12-01'], vitorias:[2,'2026-12-01'], afiado:[1,'2026-12-01'], explorador:[1,'2026-12-01'], 's-letrada':[1,'2026-12-01']}));"))
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    pg.wait_for_timeout(2500)
+    meu = pg.evaluate("__mockSrv.state.players[Object.keys(__mockSrv.state.players).find(k => __mockSrv.state.players[k].codigo === profile.codigo)]")
+    t.igual(meu.get("conquistas"), {"t": 7, "l": [["colecao", 3], ["vitorias", 2], ["afiado", 1]]}, "manda as 3 de nível mais alto, sem as secretas")
+    pg.evaluate(f"closeModal(); showPlayerCard({meu['id']}, closeModal)")
+    pg.wait_for_timeout(500)
+    texto = t.texto_modal(pg)
+    t.confere("Colecionador" in texto and "OURO" in texto.upper() and "7 níveis" in texto, f"cartão com as conquistas: {texto[:200]!r}")
+    t.confere("Fã número um" not in texto, "a secreta não aparece no cartão")
+
+
+def teste_botoes_que_chamam_atencao(t):
+    """O botão de novidades anima enquanto há algo não visto, e para depois de ver."""
+    pg = t.pagina(armazenamento="localStorage.setItem('palpite:seen','true');")
+    pg.evaluate("closeModal(); store.set('newsSeen', '2000-01-01'); renderNewsButton()")
+    t.confere(pg.evaluate("document.querySelector('#bNews').classList.contains('has-new')"), "novidade não vista: o botão anima")
+    pg.click("#bNews")
+    pg.evaluate("closeModal()")
+    t.confere(not pg.evaluate("document.querySelector('#bNews').classList.contains('has-new')"), "depois de ver, para")

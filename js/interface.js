@@ -2049,6 +2049,7 @@ async function showPlayerCard(id, back) {
     <div class="stats"><div><b>${c.jogos}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>
       <div><b>${c.sequencia}</b><span>Sequência</span></div><div><b>${c.melhor}</b><span>Melhor</span></div></div>
     ${badges ? `<h3>Insígnias</h3><ul class="pc-list">${badges}</ul>` : ''}
+    ${cardAchievementsHtml(c.conquistas)}
     <p class="note">Números da Palavra do dia.</p>`, true);
   $('#md').onclick = event => { if (event.target.closest('[data-card-back]')) back(); };
 }
@@ -2522,6 +2523,7 @@ function renderNewsButton() {
   $('#bNews').hidden = !latestNews() && !activeAnnouncements.length;
   const unseenNotice = activeAnnouncements.some(a => !seenAnnouncements().includes(a.id));
   $('#bNews .dot').hidden = !hasUnseenNews() && !unseenNotice;
+  $('#bNews').classList.toggle('has-new', hasUnseenNews() || unseenNotice);   // anima para chamar a atenção
 }
 
 /** Quadro de avisos: todos os avisos no ar, para reler depois de fechar. */

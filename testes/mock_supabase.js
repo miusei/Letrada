@@ -221,6 +221,7 @@
       const p = byIdP(jogador); if (!p) return null;
       const s = seloOf(p), list = s ? [s, ...s.mais] : [];
       return { nome: p.nome || 'Jogador ' + p.id, codigo: p.codigo, jogos: p.jogos || 0, vitorias: p.vitorias || 0, sequencia: liveSeq(p), melhor: p.melhor || 0,
+        conquistas: p.conquistas || null,
         insignias: list.map(b => { const i = st.insignias.find(x => x.nome === b.n); return { n: i.nome, i: i.icone, c: i.cor, d: i.descricao || null }; }) };
     },
     admin_insignia_apagar({ id }) {
@@ -250,6 +251,11 @@
         logAction(jogador, 'tirar_insignia', i.nome, motivo, `A insígnia "${i.nome}" foi removida.`);
       }
       save(); return { ok: true };
+    },
+    mostrar_conquistas({ dados }) {
+      const p = player(); if (!p) return { erro: 'sem_conta' };
+      if (!dados || !Array.isArray(dados.l) || dados.l.length > 3) return { erro: 'dados' };
+      p.conquistas = dados; save(); return { ok: true };
     },
     escolher_selos({ selos }) {
       const p = player(), list = selos ? [...new Set(selos)] : null;

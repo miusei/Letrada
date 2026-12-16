@@ -249,6 +249,11 @@ select pg_temp.ok(public.admin_dar_insignia(current_setting('t.j2')::int, curren
 select pg_temp.ok(public.escolher_selos(array[current_setting('t.ins')::int]) ->> 'erro' = 'nao_e_sua', 'não escolhe insígnia que não tem');
 select pg_temp.ok(public.escolher_selos('{}') ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' = 'null', 'ocultar a insígnia');
 select pg_temp.ok(public.escolher_selos(null) ->> 'ok' = 'true' and public.meu_perfil() -> 'selo' ->> 'n' = 'Moderador', 'volta para a automática');
+select pg_temp.ok(public.mostrar_conquistas('{"t": 7, "l": [["colecao", 3], ["vitorias", 2]]}') ->> 'ok' = 'true', 'mostra conquistas no cartão');
+select pg_temp.ok(public.cartao(current_setting('t.j2')::int) -> 'conquistas' -> 'l' -> 0 ->> 0 = 'colecao', 'cartão traz as conquistas');
+select pg_temp.ok(public.mostrar_conquistas('{"t": 7, "l": [["a", 1], ["b", 1], ["c", 1], ["d", 1]]}') ->> 'erro' = 'dados', 'no máximo 3 conquistas');
+select pg_temp.ok(public.mostrar_conquistas('{"t": 7, "l": [["colecao", 9]]}') ->> 'erro' = 'dados', 'nível fora do limite recusado');
+select pg_temp.ok(public.mostrar_conquistas('{"t": 7, "l": [["<script>", 1]]}') ->> 'erro' = 'dados', 'identificador estranho recusado');
 select pg_temp.ok(jsonb_array_length(public.admin_buscar(current_setting('t.c3')) -> 'historico') >= 2, 'histórico do jogador');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);

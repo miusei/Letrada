@@ -211,6 +211,9 @@ alter table privado.jogadores
   add column if not exists cargo int references privado.cargos (id) on delete set null,
   add column if not exists selo int,      -- (antigo: uma insígnia só; trocado por "selos")
   add column if not exists selos int[];   -- insígnias que aparecem (até 3, na ordem): vazio = automática; {} = nenhuma
+-- conquistas que a pessoa mostra no cartão: {"t": total de níveis, "l": [[id, nível], …] até 3}.
+-- Vêm do aparelho (são calculadas lá), então servem só para enfeitar o cartão, nunca para prêmio.
+alter table privado.jogadores add column if not exists conquistas jsonb;
 update privado.jogadores set selos = case when selo = 0 then '{}' else array[selo] end where selo is not null and selos is null;
 create index if not exists jogadores_cargo on privado.jogadores (cargo) where cargo is not null;
 create table if not exists privado.jogador_insignias (
@@ -981,6 +984,7 @@ create or replace function public.cartao(jogador int) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('nome', coalesce(j.nome, 'Jogador ' || j.id), 'codigo', j.codigo,
     'jogos', j.jogos, 'vitorias', j.vitorias, 'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
+    'conquistas', j.conquistas,
     'insignias', (
       with o as (select * from privado.opcoes_de_selo(j.id, j.usuario, j.cargo)),
       e as (select o.*, coalesce(array_position(j.selos, o.id), 0) as ordem from o where j.selos is not null and o.id = any (j.selos)
@@ -990,6 +994,32 @@ language sql stable security definer set search_path = '' as $$
         from (select * from e order by e.ordem, e.do_cargo desc, e.id limit 3) e))
     from privado.jogadores j where j.id = cartao.jogador
 $$;
+
+-- Guarda as conquistas que aparecem no cartão (até 3, mais o total de níveis).
+-- Só aceita o formato certo e valores pequenos: é enfeite, não prova de nada.
+create or replace function public.mostrar_conquistas(dados jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador int := privado.jogador_atual();
+  v_lista jsonb := coalesce(dados -> 'l', '[]');
+  v_total int;
+begin
+  if v_jogador is null then return jsonb_build_object('erro', 'sem_conta'); end if;
+  if jsonb_typeof(dados) <> 'object' or jsonb_typeof(v_lista) <> 'array' or jsonb_array_length(v_lista) > 3
+     or jsonb_typeof(dados -> 't') <> 'number' then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  v_total := (dados ->> 't')::numeric::int;
+  if v_total not between 0 and 500 or exists (
+       select 1 from jsonb_array_elements(v_lista) e
+        where jsonb_typeof(e) <> 'array' or jsonb_array_length(e) <> 2
+           or coalesce(e ->> 0, '') !~ '^[a-z][a-z-]{2,20}$'
+           or jsonb_typeof(e -> 1) <> 'number' or (e ->> 1)::numeric not between 1 and 6) then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  update privado.jogadores set conquistas = jsonb_build_object('t', v_total, 'l', v_lista) where id = v_jogador;
+  return jsonb_build_object('ok', true);
+end $$;
 
 -- O jogador atual pode fazer isso? (o dono pode tudo)
 create or replace function privado.pode(permissao text) returns boolean
@@ -2747,7 +2777,7 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
@@ -2771,7 +2801,7 @@ do $$ begin
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
     public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),

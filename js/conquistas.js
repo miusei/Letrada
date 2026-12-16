@@ -143,11 +143,57 @@ function checkAchievements(quiet = false) {
   }
   if (!fresh.length) return;
   store.set('conquistas', saved);
+  syncPublicAchievements();
   if (quiet) return;
   // no máximo dois avisos; o resto vira "+N"
   fresh.slice(0, 2).forEach(([a, level], i) => setTimeout(() =>
     toast(`${a.icon} ${a.name}${a.goals.length > 1 ? ` · ${ACHIEVEMENT_TIERS[level - 1].name}` : ''}`, 2600), 400 + i * 2800));
   if (fresh.length > 2) setTimeout(() => toast(`+${fresh.length - 2} conquistas novas`, 2200), 6000);
+}
+
+/* ---------- no cartão do jogador (o que os outros veem) ---------- */
+
+const PUBLIC_ACHIEVEMENTS = 3;
+let publicSyncTimer = null;
+
+/**
+ * O que aparece no cartão: as 3 de nível mais alto e o total de níveis.
+ * As secretas ficam de fora, para o cartão não entregar os segredos.
+ */
+function publicAchievements() {
+  const saved = savedAchievements(), open = ACHIEVEMENTS.filter(a => !a.secret);
+  const order = id => open.findIndex(a => a.id === id);
+  const list = open.filter(a => savedLevel(saved, a.id)).map(a => [a.id, savedLevel(saved, a.id)])
+    .sort((x, y) => y[1] - x[1] || order(x[0]) - order(y[0])).slice(0, PUBLIC_ACHIEVEMENTS);
+  return { t: open.reduce((total, a) => total + savedLevel(saved, a.id), 0), l: list };
+}
+
+/** Manda para o servidor (só com conta, só se mudou, e espera um pouco para juntar mudanças). */
+function syncPublicAchievements() {
+  if (typeof signedIn !== 'function' || !signedIn() || !account) return;
+  const data = publicAchievements(), stamp = `${account.id}:${JSON.stringify(data)}`;
+  if (stamp === store.get('conqPub', '')) return;
+  clearTimeout(publicSyncTimer);
+  publicSyncTimer = setTimeout(async () => {
+    try {
+      const r = await rpc('mostrar_conquistas', { dados: data });
+      if (r && r.ok) store.set('conqPub', stamp);
+    } catch (e) { /* sem internet: tenta de novo na próxima conquista ou ao entrar */ }
+  }, 1500);
+}
+
+/** Bloco "Conquistas" do cartão de outro jogador. */
+function cardAchievementsHtml(data) {
+  if (!data || !Array.isArray(data.l) || !data.l.length) return '';
+  const items = data.l.map(([id, level]) => {
+    const a = ACHIEVEMENTS.find(x => x.id === id && !x.secret);
+    const tier = ACHIEVEMENT_TIERS[Math.min(Math.max(Number(level) || 1, 1), ACHIEVEMENT_TIERS.length) - 1];
+    if (!a) return '';
+    return `<li class="pc-ach" style="--tier:${tier.color}"><span class="ach-ic" aria-hidden="true">${a.icon}</span>
+      <div><b>${escapeHtml(a.name)}</b><span class="ach-tier">${a.goals.length > 1 ? tier.name : 'Conquistada'}</span></div></li>`;
+  }).join('');
+  if (!items) return '';
+  return `<h3>Conquistas <small class="sub">· ${Number(data.t) || 0} níveis</small></h3><ul class="pc-achs">${items}</ul>`;
 }
 
 /** Junta as conquistas do aparelho e da nuvem: fica o nível maior (e a data dele). */
@@ -189,5 +235,5 @@ function achievementsHtml() {
   const groups = [...new Set(ACHIEVEMENTS.map(a => a.group))];
   return `<p class="sub col-sum"><b>${reached}</b> de ${levels} níveis conquistados</p>
     ${groups.map(g => `<h3 class="ach-h">${g}</h3><div class="ach-list">${ACHIEVEMENTS.filter(a => a.group === g).map(card).join('')}</div>`).join('')}
-    <p class="note">As conquistas são só suas e ficam guardadas junto do seu progresso. Um nível conquistado não se perde.</p>`;
+    <p class="note">Ficam guardadas junto do seu progresso, e um nível conquistado não se perde. Com conta, as 3 de nível mais alto aparecem no seu cartão no ranking (as secretas, não).</p>`;
 }
