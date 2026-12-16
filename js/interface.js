@@ -1397,6 +1397,7 @@ function showSettings(tab) {
   draw();
   $('#md').onclick = event => {
     const button = event.target.closest('button');
+    if (button && 'onlineSw' in button.dataset) return toggleOnlineStatus(button);   // convites.js
     if (button && button.dataset.stab) {
       settingsTab = button.dataset.stab;
       draw();
@@ -1441,6 +1442,8 @@ function accountHtml() {
     <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-friends>Amigos${friendRequests ? ` <span class="badge">${friendRequests}</span>` : ''}</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
     ${profile && profile.equipe ? '<a class="btn staff-link" href="painel.html" target="_blank" rel="noopener">🛡️ Painel da equipe</a>' : ''}
     ${badgeChooserHtml()}
+    ${profile ? `<div class="tg u-mt10"><div><b class="u-w6">Mostrar quando estou online</b><div class="sub">Seus amigos veem a bolinha verde e podem te chamar para jogar. Desligando, você também não vê a deles.</div></div>
+      <button class="sw" role="switch" aria-checked="${profile.mostrar_online !== false}" aria-label="Mostrar quando estou online" data-online-sw></button></div>` : ''}
     <button class="linkish" data-delacct>Apagar minha conta</button>
   </div>`;
 }
@@ -2259,8 +2262,8 @@ async function showFriends() {
     const received = r.recebidos.length ? `<h3>Pedidos para você</h3><ul class="friends">${r.recebidos.map(p => person(p,
       `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
     const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length
-      ? `<ul class="friends">${r.amigos.map(p => person(p,
-        `<span class="dt">${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span>`
+      ? `<ul class="friends">${sortByOnline(r.amigos).map(p => person(p,
+        `<span class="dt">${friendStatusHtml(p.visto)}${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span>`
         + `<button class="btn sm pri" data-finvite="${escapeHtml(p.codigo)}" data-fname="${escapeHtml(p.nome)}" aria-label="Chamar ${escapeHtml(p.nome)} para jogar">Jogar</button>`
         + `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`)).join('')}</ul>`
       : '<p class="note">Nenhum ainda.</p>');

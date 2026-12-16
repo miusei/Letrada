@@ -225,6 +225,10 @@ alter table privado.jogadores
 -- conquistas que a pessoa mostra no cartão: {"t": total de níveis, "l": [[id, nível], …] até 3}.
 -- Vêm do aparelho (são calculadas lá), então servem só para enfeitar o cartão, nunca para prêmio.
 alter table privado.jogadores add column if not exists conquistas jsonb;
+-- "online agora" na lista de amigos: o jogo aberto anota a hora no máximo a cada 90 s;
+-- quem desliga a opção não aparece (e também não vê os amigos)
+alter table privado.jogadores add column if not exists online_em timestamptz;
+alter table privado.jogadores add column if not exists mostrar_online boolean not null default true;
 update privado.jogadores set selos = case when selo = 0 then '{}' else array[selo] end where selo is not null and selos is null;
 create index if not exists jogadores_cargo on privado.jogadores (cargo) where cargo is not null;
 create table if not exists privado.jogador_insignias (
@@ -724,7 +728,7 @@ begin
     'troca_em', case when j.nome is not null and not privado.e_fofo(j.nome)
                       and coalesce(j.correcao_ate, '-infinity') <= now() and j.troca_em > now() then j.troca_em end,
     'correcao_ate', case when j.correcao_ate > now() then j.correcao_ate end,
-    'jogos', j.jogos, 'vitorias', j.vitorias,
+    'jogos', j.jogos, 'vitorias', j.vitorias, 'mostrar_online', j.mostrar_online,
     'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
     'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
     'progresso', j.progresso, 'progresso_em', j.progresso_em,
@@ -1075,6 +1079,26 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- O jogo está aberto: anota "online agora" (no máximo uma escrita a cada 90 s).
+create or replace function public.estou_online() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update privado.jogadores j set online_em = now()
+   where j.usuario = auth.uid() and j.mostrar_online
+     and (j.online_em is null or j.online_em < now() - interval '90 seconds');
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Liga ou desliga o "online agora" (desligado: some na hora para os amigos).
+create or replace function public.mostrar_online(liga boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update privado.jogadores j set mostrar_online = coalesce(mostrar_online.liga, true),
+         online_em = case when coalesce(mostrar_online.liga, true) then j.online_em end
+   where j.id = privado.jogador_atual();
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- O jogador atual pode fazer isso? (o dono pode tudo)
 create or replace function privado.pode(permissao text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -1253,12 +1277,14 @@ create or replace function public.meus_amigos() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_eu int := privado.jogador_atual();
+  v_mostro boolean := (select j.mostrar_online from privado.jogadores j where j.id = v_eu);
 begin
   return jsonb_build_object(
     'amigos', (select coalesce(jsonb_agg(x order by x.nome), '[]') from (
         select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome,
                privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia,
-               (j.ultimo_dia = privado.hoje()) as jogou_hoje, privado.selo(j.id, j.usuario, j.cargo, j.selos) as selo
+               (j.ultimo_dia = privado.hoje()) as jogou_hoje, privado.selo(j.id, j.usuario, j.cargo, j.selos) as selo,
+               case when v_mostro and j.mostrar_online then j.online_em end as visto
           from privado.amizades a join privado.jogadores j on j.id = case when a.a = v_eu then a.b else a.a end
          where v_eu in (a.a, a.b)) x),
     'recebidos', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (
@@ -2832,7 +2858,7 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.estou_online(), public.mostrar_online(boolean), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
@@ -2856,7 +2882,7 @@ do $$ begin
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
     public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.estou_online(), public.mostrar_online(boolean), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),

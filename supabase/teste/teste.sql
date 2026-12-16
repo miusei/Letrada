@@ -327,6 +327,18 @@ update privado.convites set criado = now();
 set role authenticated;
 select pg_temp.ok(public.responder_convite(current_setting('t.conv')::bigint) ->> 'ok' = 'true', 'responder ao convite');
 select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 0, 'responder tira o convite');
+-- online agora (a3 está ativo; a4 vê)
+select pg_temp.ok(public.estou_online() ->> 'ok' = 'true', 'marcar online');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.ok((public.meus_amigos() -> 'amigos' -> 0 ->> 'visto') is not null, 'amigo aparece online');
+select pg_temp.ok(public.mostrar_online(false) ->> 'ok' = 'true', 'desligar o online');
+select pg_temp.ok((public.meus_amigos() -> 'amigos' -> 0 ->> 'visto') is null, 'quem desliga também não vê os amigos');
+select pg_temp.ok(public.meu_perfil() ->> 'mostrar_online' = 'false', 'perfil lembra a escolha');
+select pg_temp.ok(public.mostrar_online(true) ->> 'ok' = 'true', 'ligar de novo');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select public.mostrar_online(false);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.ok((public.meus_amigos() -> 'amigos' -> 0 ->> 'visto') is null, 'quem desligou some para os amigos');
 reset role;
 
 -- ===== posição fora do top 50 e ranking do mês =====

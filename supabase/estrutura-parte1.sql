@@ -229,6 +229,10 @@ alter table privado.jogadores
 -- conquistas que a pessoa mostra no cartão: {"t": total de níveis, "l": [[id, nível], …] até 3}.
 -- Vêm do aparelho (são calculadas lá), então servem só para enfeitar o cartão, nunca para prêmio.
 alter table privado.jogadores add column if not exists conquistas jsonb;
+-- "online agora" na lista de amigos: o jogo aberto anota a hora no máximo a cada 90 s;
+-- quem desliga a opção não aparece (e também não vê os amigos)
+alter table privado.jogadores add column if not exists online_em timestamptz;
+alter table privado.jogadores add column if not exists mostrar_online boolean not null default true;
 update privado.jogadores set selos = case when selo = 0 then '{}' else array[selo] end where selo is not null and selos is null;
 create index if not exists jogadores_cargo on privado.jogadores (cargo) where cargo is not null;
 create table if not exists privado.jogador_insignias (
@@ -728,7 +732,7 @@ begin
     'troca_em', case when j.nome is not null and not privado.e_fofo(j.nome)
                       and coalesce(j.correcao_ate, '-infinity') <= now() and j.troca_em > now() then j.troca_em end,
     'correcao_ate', case when j.correcao_ate > now() then j.correcao_ate end,
-    'jogos', j.jogos, 'vitorias', j.vitorias,
+    'jogos', j.jogos, 'vitorias', j.vitorias, 'mostrar_online', j.mostrar_online,
     'sequencia', privado.sequencia_viva(j.sequencia, j.ultimo_dia), 'melhor', j.melhor,
     'ultimo_dia', j.ultimo_dia, 'dist', to_jsonb(j.dist),
     'progresso', j.progresso, 'progresso_em', j.progresso_em,
@@ -1079,6 +1083,26 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- O jogo está aberto: anota "online agora" (no máximo uma escrita a cada 90 s).
+create or replace function public.estou_online() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update privado.jogadores j set online_em = now()
+   where j.usuario = auth.uid() and j.mostrar_online
+     and (j.online_em is null or j.online_em < now() - interval '90 seconds');
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Liga ou desliga o "online agora" (desligado: some na hora para os amigos).
+create or replace function public.mostrar_online(liga boolean) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update privado.jogadores j set mostrar_online = coalesce(mostrar_online.liga, true),
+         online_em = case when coalesce(mostrar_online.liga, true) then j.online_em end
+   where j.id = privado.jogador_atual();
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- O jogador atual pode fazer isso? (o dono pode tudo)
 create or replace function privado.pode(permissao text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -1257,12 +1281,14 @@ create or replace function public.meus_amigos() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_eu int := privado.jogador_atual();
+  v_mostro boolean := (select j.mostrar_online from privado.jogadores j where j.id = v_eu);
 begin
   return jsonb_build_object(
     'amigos', (select coalesce(jsonb_agg(x order by x.nome), '[]') from (
         select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome,
                privado.sequencia_viva(j.sequencia, j.ultimo_dia) as sequencia,
-               (j.ultimo_dia = privado.hoje()) as jogou_hoje, privado.selo(j.id, j.usuario, j.cargo, j.selos) as selo
+               (j.ultimo_dia = privado.hoje()) as jogou_hoje, privado.selo(j.id, j.usuario, j.cargo, j.selos) as selo,
+               case when v_mostro and j.mostrar_online then j.online_em end as visto
           from privado.amizades a join privado.jogadores j on j.id = case when a.a = v_eu then a.b else a.a end
          where v_eu in (a.a, a.b)) x),
     'recebidos', (select coalesce(jsonb_agg(x order by x.criado desc), '[]') from (

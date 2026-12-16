@@ -962,3 +962,31 @@ def teste_chamar_amigo_para_jogar(t):
     pg.wait_for_timeout(500)
     t.igual(pg.input_value("#jcode"), "ZX2CV", "entra na sala do convite")
     t.igual(pg.evaluate("__mockSrv.state.convites.length"), 0, "o convite respondido sai do servidor")
+
+
+def teste_amigos_online(t):
+    """Amigo com o jogo aberto aparece online (primeiro da lista); quem desliga a opção some e não vê os outros."""
+    pg = t.pagina(data=DIA)
+    _outro_jogador(pg)
+    _outro_jogador(pg, 61, "EST345", "Beto")
+    entrar(t, pg)
+    pg.evaluate("""(() => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
+      s.friends = [[me.id, 60], [me.id, 61]];
+      s.players.p60.online_em = new Date().toISOString();
+      s.players.p61.online_em = new Date(Date.now() - 2 * 3600e3).toISOString();
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.reload()
+    pg.wait_for_timeout(4500)
+    t.confere(pg.evaluate("Object.values(__mockSrv.state.players).find(p => p.codigo === profile.codigo).online_em") is not None, "o próprio jogo avisa que está online")
+    pg.evaluate("closeModal(); showFriends()")
+    pg.wait_for_timeout(600)
+    linhas = pg.eval_on_selector_all("#md ul.friends li", "els => els.map(e => e.innerText)")
+    t.confere("Amiga" in linhas[0] and "online" in linhas[0], f"quem está online aparece primeiro: {linhas}")
+    t.confere("visto há 2 h" in linhas[1], f"o outro mostra quando foi visto: {linhas}")
+    pg.evaluate("closeModal(); settingsTab = 'geral'; showSettings()")
+    pg.click("#md [data-online-sw]")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("profile.mostrar_online"), False, "desligou o online")
+    pg.evaluate("closeModal(); showFriends()")
+    pg.wait_for_timeout(600)
+    t.confere("online" not in pg.inner_text("#md ul.friends"), "desligado: também não vê os amigos")

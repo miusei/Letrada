@@ -5697,3 +5697,22 @@ a.btn {
     transform: rotate(10deg) scale(1.08);
   }
 }
+
+/* ---------- online agora (lista de amigos) ---------- */
+.on-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok);
+  font-weight: 700;
+}
+.on-now i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: dot-ping 2s ease-out infinite;
+}
+.seen {
+  color: var(--mute);
+}

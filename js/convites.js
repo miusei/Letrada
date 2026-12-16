@@ -15,6 +15,9 @@
 const INVITE_POLL_MS = 30000;
 const INVITE_LIFE_MS = 2 * 60 * 1000;      // igual ao servidor
 const INVITE_KINDS = { coop: 'Jogar junto', versus: 'Versus' };
+const ONLINE_PING_MS = 2 * 60 * 1000;      // "online agora": avisa o servidor no máximo a cada 2 minutos
+const ONLINE_WINDOW_MS = 3 * 60 * 1000;    // visto há menos que isso = online
+let lastOnlinePing = 0;
 
 let inviteTarget = null;       // amigo que vai ser chamado quando a sala ficar pronta: {codigo, nome, at}
 const INVITE_TARGET_MS = 3 * 60 * 1000;   // escolheu o amigo e desistiu: depois disso a escolha é esquecida
@@ -104,16 +107,63 @@ function startInvitePolling() {
   invitePollTimer = setInterval(checkInvites, INVITE_POLL_MS);
   setTimeout(checkInvites, 3000);
 }
+// voltou para a aba do jogo: confere na hora (convites e "online")
+document.addEventListener('visibilitychange', () => { if (!document.hidden && invitePollTimer) checkInvites(); });
 
-/** Procura convites, só quando faz sentido (economiza o servidor). */
+/** Procura convites e avisa que está online, só quando faz sentido (economiza o servidor). */
 async function checkInvites() {
   if (!signedIn()) { clearInterval(invitePollTimer); return; }
-  if (document.hidden || !friendCount || isOnline()) return;
+  if (document.hidden) return;
+  pingOnline();
+  if (!friendCount || isOnline()) return;
   let list;
   try { list = await rpc('meus_convites'); } catch (e) { return; }
   if (!Array.isArray(list)) return;
   const fresh = list.find(c => !seenInvites.has(c.id) && Date.now() - new Date(c.criado).getTime() < INVITE_LIFE_MS);
   if (fresh) { seenInvites.add(fresh.id); showInviteWhenFree(fresh); }
+}
+
+/* ---------- online agora ---------- */
+
+/** Avisa o servidor que o jogo está aberto (só com amigos e com a opção ligada). */
+function pingOnline() {
+  if (!friendCount || (profile && profile.mostrar_online === false)) return;
+  if (Date.now() - lastOnlinePing < ONLINE_PING_MS) return;
+  lastOnlinePing = Date.now();
+  rpc('estou_online').catch(() => { lastOnlinePing = 0; });
+}
+
+/** "🟢 online", "visto há 20 min", "visto há 3 h"… (nada depois de uma semana ou sem permissão). */
+function friendStatusHtml(seen) {
+  if (!seen) return '';
+  const ago = Date.now() - new Date(seen).getTime();
+  if (ago < ONLINE_WINDOW_MS) return '<b class="on-now"><i aria-hidden="true"></i>online</b> ';
+  const min = Math.round(ago / 60000), hours = Math.round(ago / 3600000), days = Math.round(ago / 86400000);
+  if (days > 7) return '';
+  const text = min < 60 ? `${min} min` : hours < 24 ? `${hours} h` : days === 1 ? '1 dia' : `${days} dias`;
+  return `<span class="seen">visto há ${text}</span> · `;
+}
+
+/** Quem está online aparece primeiro; o resto segue em ordem de nome. */
+const sortByOnline = list => [...list].sort((a, b) => {
+  const on = p => (p.visto && Date.now() - new Date(p.visto).getTime() < ONLINE_WINDOW_MS ? 1 : 0);
+  return on(b) - on(a);
+});
+
+/** Liga ou desliga o "Mostrar quando estou online" (Configurações). */
+async function toggleOnlineStatus(button) {
+  const on = button.getAttribute('aria-checked') !== 'true';
+  button.setAttribute('aria-checked', String(on));
+  try {
+    const r = await rpc('mostrar_online', { liga: on });
+    if (!r || !r.ok) throw new Error('falhou');
+    if (profile) profile.mostrar_online = on;
+    lastOnlinePing = 0;
+    toast(on ? 'Seus amigos veem quando você está online' : 'Você ficou invisível para os amigos', 2400);
+  } catch (e) {
+    button.setAttribute('aria-checked', String(!on));
+    toast('Sem conexão. Tente de novo.', 2200);
+  }
 }
 
 /** Mostra o convite assim que nenhuma outra janela estiver aberta (desiste quando ele vence). */

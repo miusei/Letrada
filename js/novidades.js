@@ -20,6 +20,7 @@ const NOVIDADES = [
     itens: [
       'Na lista de amigos, o botão Jogar cria a sala e chama o amigo na hora, se ele estiver com o jogo aberto.',
       'Ao criar uma sala, Enviar link manda um convite pelo WhatsApp ou onde quiser: quem toca no link já entra na sala.',
+      'Na lista de amigos, a bolinha verde mostra quem está online agora. Para ficar invisível, desligue em Configurações.',
     ],
   },
   {

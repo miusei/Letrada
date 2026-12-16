@@ -252,6 +252,14 @@
       }
       save(); return { ok: true };
     },
+    estou_online() {
+      const me = player(); if (me && me.mostrar_online !== false) { me.online_em = new Date().toISOString(); save(); }
+      return { ok: true };
+    },
+    mostrar_online({ liga }) {
+      const me = player(); if (!me) return { erro: 'sem_conta' };
+      me.mostrar_online = liga !== false; if (!me.mostrar_online) me.online_em = null; save(); return { ok: true };
+    },
     convidar({ codigo, sala, modo }) {
       const me = player(), other = Object.values(st.players).find(p => p.codigo === String(codigo || '').replace('#', '').toUpperCase());
       if (!me) return { erro: 'sem_conta' };
@@ -558,7 +566,7 @@
     meu_perfil() {
       const p = player();
       const espera = p.nome && !p.nome.startsWith('Sr(a) ') && !(p.correcao_ate > Date.now()) && p.troca_em > Date.now();
-      return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo,
+      return { nome: p.nome || 'Jogador ' + p.id, nome_escolhido: !!p.nome, codigo: p.codigo, mostrar_online: p.mostrar_online !== false,
         troca_em: espera ? new Date(p.troca_em).toISOString() : null, correcao_ate: p.correcao_ate > Date.now() ? new Date(p.correcao_ate).toISOString() : null, jogos: p.jogos, vitorias: p.vitorias,
         sequencia: liveSeq(p), melhor: p.melhor, ultimo_dia: p.ultimo_dia, dist: p.dist, progresso: p.progresso, progresso_em: p.progresso_em,
         insignias: optionsOf(p).map(o => ({ id: o.id, n: o.nome, i: o.icone, c: o.cor, cargo: o.cargo, d: o.descricao || null, v: o.visual || null })), selos_escolhidos: p.selos ?? null, selo: seloOf(p),
@@ -641,7 +649,9 @@
     },
     meus_amigos() {
       const me = player(), byId = id => Object.values(st.players).find(p => p.id === id);
-      const view = p => ({ codigo: p.codigo, nome: p.nome || 'Jogador ' + p.id, sequencia: liveSeq(p), jogou_hoje: p.ultimo_dia === today(), selo: seloOf(p) });
+      const mostro = me.mostrar_online !== false;
+      const view = p => ({ codigo: p.codigo, nome: p.nome || 'Jogador ' + p.id, sequencia: liveSeq(p), jogou_hoje: p.ultimo_dia === today(), selo: seloOf(p),
+        visto: mostro && p.mostrar_online !== false ? p.online_em || null : null });
       return {
         amigos: (st.friends || []).filter(f => f.includes(me.id)).map(f => view(byId(f[0] === me.id ? f[1] : f[0]))),
         recebidos: (st.requests || []).filter(r => r.para === me.id).map(r => view(byId(r.de))),
