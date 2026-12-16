@@ -1219,6 +1219,7 @@ begin
   perform privado.premiar_torneios();
   delete from privado.torneios where fim < now() - interval '1 year';
   delete from privado.anuncios where fim < now() - interval '90 days';
+  delete from privado.convites where criado < now() - interval '2 minutes';
   perform privado.marcar('ultima_limpeza', to_jsonb(now()));
   -- chaveamentos: os que não lotaram em 7 dias e os que começaram há mais de 60 dias
   delete from privado.chaves where (comecou is null and criado < now() - interval '7 days') or comecou < now() - interval '60 days';
@@ -1253,7 +1254,7 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
@@ -1277,7 +1278,7 @@ do $$ begin
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
     public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),

@@ -5626,3 +5626,74 @@ a.btn {
     box-shadow: 0 0 0 8px transparent;
   }
 }
+
+/* ---------- chamar amigos para jogar (convites.js) ---------- */
+.inv-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.inv-kind {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 16px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surf);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.inv-kind:hover {
+  border-color: var(--ok);
+  transform: translateY(-2px);
+}
+.inv-kind span {
+  font-size: 30px;
+}
+.inv-kind small {
+  color: var(--mute);
+  font-size: 12.5px;
+}
+.inv-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ok) 12%, var(--surf));
+  font-size: 14px;
+}
+.inv-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.inv-card h2 {
+  margin: 6px 0 2px;
+}
+.inv-card p {
+  margin: 4px 0;
+}
+.inv-ic {
+  font-size: 44px;
+  animation: inv-wave 1.6s ease-in-out infinite;
+}
+@keyframes inv-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15%,
+  45% {
+    transform: rotate(-12deg) scale(1.08);
+  }
+  30% {
+    transform: rotate(10deg) scale(1.08);
+  }
+}

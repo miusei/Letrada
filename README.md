@@ -26,6 +26,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/animacoes.js` | Animações de entrada (abrir, nova partida, trocar letras), erro, acerto e troca de tema |
 | `js/efeitos.js` | Efeitos das palavras secretas: modos temporários e temas escondidos (a lista fica só no código) |
 | `js/conquistas.js` | Conquistas: metas pessoais calculadas no aparelho (inclui as secretas) |
+| `js/convites.js` | Chamar amigos para jogar online: link da sala e convite pela lista de amigos (vale 2 minutos) |
 | `js/main.js` | Liga os eventos e inicia o jogo |
 | `js/painel/` | Painel de administração, um arquivo por seção (`base.js` tem o menu e as funções comuns) |
 | `js/vendor/qrcode.js` | Gerador de QR Code do Pix (Kazuhiko Arase, MIT) |

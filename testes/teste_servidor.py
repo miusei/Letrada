@@ -927,3 +927,38 @@ def teste_botoes_que_chamam_atencao(t):
     pg.click("#bNews")
     pg.evaluate("closeModal()")
     t.confere(not pg.evaluate("document.querySelector('#bNews').classList.contains('has-new')"), "depois de ver, para")
+
+
+def teste_chamar_amigo_para_jogar(t):
+    """Da lista de amigos: escolhe o modo, cria a sala e o convite vai; quem recebe vê a janela e entra."""
+    ctx = t.contexto(data=DIA, online=True)
+    pg = t.pagina(ctx)
+    _outro_jogador(pg)
+    entrar(t, pg)
+    pg.evaluate("""(() => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
+      s.friends = [[me.id, 60]]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.reload()
+    pg.wait_for_timeout(3000)
+    pg.evaluate("closeModal(); showFriends()")
+    pg.wait_for_timeout(600)
+    pg.click("#md [data-finvite='AMG234']")
+    pg.click("#md [data-inv-kind=versus]")
+    t.confere("Chamando Amiga" in t.texto_modal(pg), "a sala é criada já chamando a Amiga")
+    pg.click("#md [data-host]")
+    pg.wait_for_timeout(800)
+    convite = pg.evaluate("__mockSrv.state.convites[0]")
+    t.confere(convite["para"] == 60 and convite["modo"] == "versus" and convite["sala"] == pg.inner_text("#croom .code"), f"convite enviado: {convite}")
+    t.confere("foi chamado" in pg.inner_text("#cst"), "avisa que a Amiga foi chamada")
+
+    pg.evaluate("leaveOnline(true); closeModal()")
+    pg.evaluate("""(() => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
+      s.convites = [{ id: 7, de: 60, para: me.id, sala: 'ZX2CV', modo: 'coop', criado: new Date().toISOString() }];
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.reload()
+    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').innerText.includes('te chamou')", timeout=12000)
+    texto = t.texto_modal(pg)
+    t.confere("Amiga te chamou!" in texto and "Jogar junto" in texto, f"janela do convite: {texto[:120]!r}")
+    pg.click("#md [data-inv-yes]")
+    pg.wait_for_timeout(500)
+    t.igual(pg.input_value("#jcode"), "ZX2CV", "entra na sala do convite")
+    t.igual(pg.evaluate("__mockSrv.state.convites.length"), 0, "o convite respondido sai do servidor")

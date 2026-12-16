@@ -182,6 +182,7 @@ function startApp(hotData) {
   const firstVisit = !store.get('seen', false);
   if (firstVisit) { store.set('seen', true); showHelp(); }
   maybeShowNews(firstVisit);
+  openRoomFromLink();                     // abriu por um link de sala: entra direto (convites.js)
 }
 
 /** Liga o modo offline (não no visualizador do Claude). */

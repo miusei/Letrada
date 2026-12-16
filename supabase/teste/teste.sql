@@ -309,6 +309,24 @@ select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'amigos') = 0, 'ami
 select public.adicionar_amigo(current_setting('t.c4'));
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a4', false);
 select pg_temp.ok(public.adicionar_amigo(current_setting('t.c3')) ->> 'amigos' = 'true', 'pedido dos dois lados vira amizade');
+-- convite para jogar (a4 chama a3, que agora é amigo)
+select pg_temp.ok(public.convidar(current_setting('t.c3'), 'AB2CD', 'versus') ->> 'ok' = 'true', 'convidar amigo');
+select pg_temp.ok(public.convidar(current_setting('t.c3'), 'X<1', 'versus') ->> 'erro' = 'dados', 'código de sala estranho recusado');
+select pg_temp.ok(public.convidar(current_setting('t.c3'), 'AB2CD', 'xadrez') ->> 'erro' = 'dados', 'modo estranho recusado');
+select pg_temp.ok(public.convidar('ZZZZZZ', 'AB2CD', 'coop') ->> 'erro' = 'nao_e_amigo', 'só convida amigo');
+select pg_temp.ok(public.convidar(current_setting('t.c3'), 'EF3GH', 'coop') ->> 'ok' = 'true', 'convidar de novo troca o convite');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select set_config('t.conv', public.meus_convites() -> 0 ->> 'id', false);
+select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 1 and public.meus_convites() -> 0 ->> 'sala' = 'EF3GH', 'amigo recebe um convite só, o mais novo');
+reset role;
+update privado.convites set criado = now() - interval '3 minutes';
+set role authenticated;
+select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 0, 'convite vence em 2 minutos');
+reset role;
+update privado.convites set criado = now();
+set role authenticated;
+select pg_temp.ok(public.responder_convite(current_setting('t.conv')::bigint) ->> 'ok' = 'true', 'responder ao convite');
+select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 0, 'responder tira o convite');
 reset role;
 
 -- ===== posição fora do top 50 e ranking do mês =====

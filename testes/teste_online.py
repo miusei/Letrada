@@ -54,3 +54,25 @@ def teste_tema_de_cada_jogador_no_placar_online(t):
         t.igual(len(chips), 2, f"um selo de tema por jogador ({quem})")
         t.confere(all(c for c in chips), f"o selo diz o nome do tema ({quem}): {chips}")
     t.igual(a.evaluate("knownLook('tema-de-versao-futura')"), None, "tema que esta versão não conhece fica neutro")
+
+
+def teste_link_da_sala_entra_direto(t):
+    """Quem abre o link da sala (?sala=CODIGO) entra direto, sem digitar o código."""
+    ctx = t.contexto(online=True)
+    anfitriao = t.pagina(ctx)
+    anfitriao.click("[data-more]")
+    anfitriao.click("[data-view=coop]")
+    anfitriao.click("[data-view=online-coop]")
+    anfitriao.fill("[data-in=me]", "Ana")
+    anfitriao.click("[data-host]")
+    anfitriao.wait_for_timeout(500)
+    codigo = anfitriao.inner_text("#croom .code")
+    t.confere(anfitriao.is_visible("[data-share-room]"), "botão de enviar o link")
+    link = anfitriao.evaluate(f"roomLink('{codigo}', 'coop')")
+    t.confere(link.endswith(f"?sala={codigo}&modo=coop"), f"link da sala: {link}")
+    convidado = ctx.new_page()
+    convidado.goto(link)
+    convidado.wait_for_timeout(3500)
+    t.confere(convidado.evaluate("isOnline()"), "o link já entra na sala")
+    t.confere("sala=" not in convidado.url, "o código sai do endereço depois de usado")
+    t.confere(anfitriao.evaluate("isOnline() && game.mode === 'coop'"), "o anfitrião começa a partida com o amigo")

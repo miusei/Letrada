@@ -127,6 +127,17 @@ create table if not exists privado.amizades (
   check (a < b)
 );
 create index if not exists amizades_b on privado.amizades (b);
+-- convite para jogar online: vale 2 minutos e some (um por par de amigos; convidar de novo troca)
+create table if not exists privado.convites (
+  id bigint generated always as identity primary key,
+  de int not null references privado.jogadores (id) on delete cascade,
+  para int not null references privado.jogadores (id) on delete cascade,
+  sala text not null check (sala ~ '^[A-Z0-9]{5}$'),
+  modo text not null check (modo in ('coop', 'versus')),
+  criado timestamptz not null default now(),
+  unique (de, para)
+);
+create index if not exists convites_para on privado.convites (para, criado);
 create table if not exists privado.pedidos_amizade (
   de int not null references privado.jogadores (id) on delete cascade,
   para int not null references privado.jogadores (id) on delete cascade,
@@ -448,6 +459,7 @@ alter table privado.torneio_partidas enable row level security;
 alter table privado.chaves enable row level security;
 alter table privado.anuncios enable row level security;
 alter table privado.enquete_votos enable row level security;
+alter table privado.convites enable row level security;
 alter table privado.config enable row level security;
 alter table privado.aparencias enable row level security;
 alter table privado.chave_jogadores enable row level security;
@@ -1022,6 +1034,48 @@ begin
     return jsonb_build_object('erro', 'dados');
   end if;
   update privado.jogadores set conquistas = jsonb_build_object('t', v_total, 'l', v_lista) where id = v_jogador;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Convidar um amigo para a sala online que acabou de ser criada. O convite vale 2 minutos.
+create or replace function public.convidar(codigo text, sala text, modo text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+  v_amigo int;
+begin
+  if v_eu is null then return jsonb_build_object('erro', 'sem_conta'); end if;
+  if coalesce(convidar.sala, '') !~ '^[A-Z0-9]{5}$' or convidar.modo not in ('coop', 'versus') then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  select j.id into v_amigo from privado.jogadores j where j.codigo = upper(replace(coalesce(convidar.codigo, ''), '#', ''));
+  if v_amigo is null or not exists (select 1 from privado.amizades a where a.a = least(v_eu, v_amigo) and a.b = greatest(v_eu, v_amigo)) then
+    return jsonb_build_object('erro', 'nao_e_amigo');
+  end if;
+  if (select count(*) from privado.convites c where c.de = v_eu and c.criado > now() - interval '1 minute') >= 10 then
+    return jsonb_build_object('erro', 'limite');
+  end if;
+  delete from privado.convites c where c.criado < now() - interval '2 minutes';      -- os vencidos saem na hora
+  insert into privado.convites (de, para, sala, modo) values (v_eu, v_amigo, convidar.sala, convidar.modo)
+  on conflict (de, para) do update set sala = excluded.sala, modo = excluded.modo, criado = now();
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Convites para mim que ainda valem (dos últimos 2 minutos).
+create or replace function public.meus_convites() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', coalesce(j.nome, 'Jogador ' || j.id), 'sala', c.sala, 'modo', c.modo,
+                                               'criado', c.criado) order by c.criado desc), '[]')
+    from privado.convites c join privado.jogadores j on j.id = c.de
+   where c.para = (select x.id from privado.jogadores x where x.usuario = auth.uid())   -- leitura simples: sem escrita a cada consulta
+     and c.criado > now() - interval '2 minutes'
+$$;
+
+-- Aceitei ou recusei: o convite sai.
+create or replace function public.responder_convite(id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from privado.convites c where c.id = responder_convite.id and c.para = privado.jogador_atual();
   return jsonb_build_object('ok', true);
 end $$;
 

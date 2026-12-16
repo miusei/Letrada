@@ -252,6 +252,22 @@
       }
       save(); return { ok: true };
     },
+    convidar({ codigo, sala, modo }) {
+      const me = player(), other = Object.values(st.players).find(p => p.codigo === String(codigo || '').replace('#', '').toUpperCase());
+      if (!me) return { erro: 'sem_conta' };
+      if (!/^[A-Z0-9]{5}$/.test(sala || '') || !['coop', 'versus'].includes(modo)) return { erro: 'dados' };
+      if (!other) return { erro: 'nao_e_amigo' };
+      st.convites = (st.convites || []).filter(c => !(c.de === me.id && c.para === other.id));
+      st.convites.push({ id: Date.now(), de: me.id, para: other.id, sala, modo, criado: new Date().toISOString() });
+      save(); return { ok: true };
+    },
+    meus_convites() {
+      const me = player(); if (!me) return [];
+      return (st.convites || []).filter(c => c.para === me.id).map(c => ({ id: c.id, nome: (byIdP(c.de) || {}).nome || 'Amigo', sala: c.sala, modo: c.modo, criado: c.criado }));
+    },
+    responder_convite({ id }) {
+      st.convites = (st.convites || []).filter(c => c.id !== id); save(); return { ok: true };
+    },
     mostrar_conquistas({ dados }) {
       const p = player(); if (!p) return { erro: 'sem_conta' };
       if (!dados || !Array.isArray(dados.l) || dados.l.length > 3) return { erro: 'dados' };

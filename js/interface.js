@@ -1014,9 +1014,10 @@ function showOnlineSetup(kind) {
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
       <h3>Seu nome</h3>${nameInput('me', c.me, 'Seu nome')}
       <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
+      ${currentInviteTarget() ? `<p class="inv-note">Chamando <b>${escapeHtml(inviteTarget.nome)}</b>: crie a sala e o convite vai na hora.</p>` : ''}
       <div class="box"><b>Criar uma sala</b><span class="sub">Você define as regras e passa o código</span>
         ${kind === 'versus' ? versusFields(c) : coopFields(c)}
-        <div id="croom"></div><div class="btns"><button class="btn pri" data-host>Criar sala</button></div></div>
+        <div id="croom"></div><div class="btns"><button class="btn pri" data-host>${currentInviteTarget() ? `Criar sala e chamar ${escapeHtml(inviteTarget.nome)}` : 'Criar sala'}</button></div></div>
       <div class="box"><b>Entrar numa sala</b><span class="sub">Digite o código que te passaram</span>
         <div class="two"><input class="in code-in" id="jcode" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABC12"><button class="btn pri" data-join>Entrar</button></div></div>`, true);
     if (createdRoom) showRoomCode(null, createdRoom);
@@ -1025,6 +1026,7 @@ function showOnlineSetup(kind) {
     host: () => { saveRules(kind, c); saveMyName(c.me); hostRoom(kind); },
     join: () => { saveMyName(c.me); joinRoom($('#jcode').value); },
     copy: button => copyText(button.dataset.copy, 'Código copiado'),
+    shareRoom: button => shareRoomLink(button.dataset.shareRoom),
   });
 }
 
@@ -1034,9 +1036,10 @@ function showRoomCode(code, existingHtml) {
   if (!box) return;
   box.innerHTML = existingHtml || `<div class="code">${code}</div>
     <p class="sub u-center u-mb10">Aguardando o outro jogador entrar…</p>
-    <button class="btn" data-copy="${code}">Copiar código</button>`;
+    <div class="two"><button class="btn" data-copy="${code}">Copiar código</button><button class="btn pri" data-share-room="${code}">Enviar link</button></div>`;
   const createButton = $('[data-host]');
   if (createButton) createButton.parentNode.style.display = 'none';
+  if (code) sendPendingInvite(code);                 // chamando um amigo da lista (convites.js)
 }
 
 /* =====================================================================
@@ -2257,7 +2260,9 @@ async function showFriends() {
       `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
     const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length
       ? `<ul class="friends">${r.amigos.map(p => person(p,
-        `<span class="dt">${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span><button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`)).join('')}</ul>`
+        `<span class="dt">${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span>`
+        + `<button class="btn sm pri" data-finvite="${escapeHtml(p.codigo)}" data-fname="${escapeHtml(p.nome)}" aria-label="Chamar ${escapeHtml(p.nome)} para jogar">Jogar</button>`
+        + `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`)).join('')}</ul>`
       : '<p class="note">Nenhum ainda.</p>');
     const sent = r.enviados.length ? `<h3>Pedidos enviados</h3><ul class="friends">${r.enviados.map(p => person(p,
       `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}">Cancelar</button>`)).join('')}</ul>` : '';
@@ -2281,6 +2286,7 @@ async function showFriends() {
     else if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos!'); refresh(); }
     else if (data.fdecline) { await answerFriend(data.fdecline, false); refresh(); }
     else if (data.fremove) { await removeFriend(data.fremove); refresh(); }
+    else if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js
     else if ('settingsBack' in data) showSettings();
   };
   refresh();

@@ -215,6 +215,7 @@ async function onAuthChange(event, session) {
   if (profile && profile.avisos && profile.avisos.length) showNoticesWhenFree(profile.avisos);
   await syncProgress(true);
   syncPublicAchievements();                  // as conquistas que aparecem no cartão (conquistas.js)
+  startInvitePolling();                      // amigos podem chamar para jogar (convites.js)
   if (game && game.mode === 'daily') syncDailyWithServer();
   if (profile && !profile.nome_escolhido && event === 'SIGNED_IN') showNickname(true);
 }
@@ -539,11 +540,13 @@ async function loadRanking(kind, friendsOnly) {
    ===================================================================== */
 
 let friendRequests = 0;   // pedidos recebidos esperando resposta
+let friendCount = 0;      // amigos na lista (sem amigos, nem procura convites para jogar)
 
 /** Lista de amigos e pedidos. */
 async function loadFriends() {
   const r = await rpc('meus_amigos');
   friendRequests = r.recebidos.length;
+  friendCount = r.amigos.length;
   return r;
 }
 
