@@ -15,6 +15,7 @@
 
 const ICONS = {
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M9 7h6"/>',
   megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8a5 5 0 0 1 0 8M7 15l1 5h3l-1-5"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
   themes: '<path d="M3 4v7.2a1 1 0 0 0 .3.7l9.4 9.4a1 1 0 0 0 1.4 0l6.6-6.6a1 1 0 0 0 0-1.4L11.3 3.9a1 1 0 0 0-.7-.3H3.4A.4.4 0 0 0 3 4z"/><circle cx="7.5" cy="8" r="1.5"/>',
@@ -576,6 +577,7 @@ function showGameEnd() {
   if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note u-center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
   const mainButton = daily ? '<button class="btn pri" data-exit>Ir para o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
   if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>🏆 Ver o ranking de hoje</button>`;
+  if (daily) details += collectionNudge();
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
     ${answersHtml(!game.won)}
@@ -588,6 +590,16 @@ function showGameEnd() {
     ${supportNudge()}
     <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
   updateCountdowns();
+}
+
+/** No fim da Palavra do dia: a palavra entrou na coleção (e o lembrete de guardar, quando cabe). */
+function collectionNudge() {
+  const list = parseCollection();
+  const today = list.find(e => e.day === game.day);
+  if (!today) return '';
+  const won = list.filter(e => e.won).length;
+  const text = today.won ? `Nova na sua coleção · ${won} ${won === 1 ? 'palavra' : 'palavras'}` : `Registrada na coleção · ${won} ${won === 1 ? 'conquistada' : 'conquistadas'}`;
+  return `<button class="col-nudge" data-collection>${svgIcon(ICONS.book)}<span>${text}</span><b>Ver</b></button>${collectionSafetyNote(list.length)}`;
 }
 
 /** Abre "Avisar um erro" já com a palavra da partida que acabou; Voltar retorna ao resultado. */
@@ -722,8 +734,64 @@ const STATS_GROUPS = [
   ['Temas', m => m.theme],
 ];
 
-/** Janela de estatísticas, com um seletor de modo. */
-function showStats() {
+/* ---------- coleção de palavras ---------- */
+
+const COLLECTION_REMINDER_AT = 20;   // a partir daqui, quem não tem conta é lembrado de guardar
+
+/** Abas da janela de estatísticas. */
+const statsTabs = current => `<div class="stabs" role="tablist">${[['numeros', 'Números'], ['colecao', `Coleção (${parseCollection().filter(e => e.won).length})`]]
+  .map(([id, label]) => `<button role="tab" data-stats-tab="${id}" aria-selected="${current === id}">${label}</button>`).join('')}</div>`;
+
+/** Lembrete para quem não tem conta: a coleção mora só neste aparelho. */
+function collectionSafetyNote(count) {
+  if (signedIn() || count < COLLECTION_REMINDER_AT) return '';
+  return `<p class="note col-safe">Sua coleção fica só neste aparelho. ${serverEnabled() ? '<b>Entre com Google</b> (Configurações) ou ' : ''}use <b>Guardar progresso</b> para não perder.</p>`;
+}
+
+/** Corpo da aba Coleção: as palavras do dia, da mais nova para a mais antiga. */
+function collectionHtml() {
+  const list = parseCollection();
+  if (!list.length) {
+    return '<p class="note dist-empty">Cada Palavra do dia que você terminar entra aqui, com o significado. Acertou, fica sua; se escapar, aparece apagadinha.</p>';
+  }
+  const won = list.filter(e => e.won).length;
+  return `<p class="sub col-sum"><b>${won}</b> ${won === 1 ? 'palavra conquistada' : 'palavras conquistadas'}${list.length > won ? ` · ${list.length - won} ${list.length - won === 1 ? 'escapou' : 'escaparam'}` : ''}</p>
+    <div class="col-grid">${list.map(e => `<button class="col-w${e.won ? '' : ' miss'}" data-col-day="${e.day}">
+      <b>${escapeHtml(wordDisplay(e))}</b><small>nº ${e.day} · ${dayDate(e.day).slice(0, 5)}</small></button>`).join('')}</div>
+    ${collectionSafetyNote(list.length)}`;
+}
+
+/** Uma palavra da coleção: o verbete e quando foi. */
+function showCollectionWord(day) {
+  const e = parseCollection().find(x => x.day === day);
+  if (!e) return showStats('colecao');
+  if (meanings === null) {                       // abriu antes de os verbetes chegarem: espera e mostra
+    loadMeanings().then(() => { if (isModalOpen()) showCollectionWord(day); });
+  }
+  const answer = { w: e.w, n: normalizeWord(e.w) };
+  openModal(`<div class="sub">Palavra do dia nº ${e.day} · ${dayDate(e.day)}</div>
+    <h2 class="col-title">${escapeHtml(wordDisplay(answer))}</h2>
+    <p class="col-res ${e.won ? 'ok' : 'miss'}">${e.won ? '✓ Você acertou' : 'Essa escapou'}</p>
+    ${verbeteHtml(answer) || '<p class="note">Sem verbete para esta palavra.</p>'}
+    <div class="btns"><button class="btn" data-stats-tab="colecao">Voltar</button><button class="btn pri" data-close>Fechar</button></div>`);
+  $('#md').onclick = event => {
+    const tab = event.target.closest('[data-stats-tab]');
+    if (tab) showStats(tab.dataset.statsTab);
+  };
+}
+
+/** Janela de estatísticas: números por modo e a coleção de palavras. */
+function showStats(tab) {
+  if (tab === 'colecao') {
+    openModal(`<h2>Estatísticas</h2>${statsTabs('colecao')}<div class="stab-body">${collectionHtml()}</div>`);
+    $('#md').onclick = event => {
+      const t = event.target.closest('[data-stats-tab]');
+      if (t) return showStats(t.dataset.statsTab);
+      const word = event.target.closest('[data-col-day]');
+      if (word) showCollectionWord(Number(word.dataset.colDay));
+    };
+    return;
+  }
   const visible = MODES.filter(m => !m.lock && !m.hidden && !m.off);
   const selected = visible.some(m => m.id === mode) ? mode : 'classic';
   const played = id => ((store.get('stats', {})[id] || {}).played || 0);
@@ -732,12 +800,16 @@ function showStats() {
     const items = visible.filter(test);
     return items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
   }).join('');
-  openModal(`<h2>Estatísticas</h2>
+  openModal(`<h2>Estatísticas</h2>${statsTabs('numeros')}
     <label class="pick"><span>Modo</span><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></label>
     <div class="u-mt16" id="stBody">${statsHtml(selected)}</div>
     ${serverEnabled() ? '<button class="btn btn-block u-mt16" data-ranking>🏆 Ranking da Palavra do dia</button>' : ''}
     <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
   $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
+  $('#md').onclick = event => {
+    const t = event.target.closest('[data-stats-tab]');
+    if (t) showStats(t.dataset.statsTab);
+  };
 }
 
 /* =====================================================================
@@ -2235,7 +2307,7 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
    segredos, aparência, ajustes) vai junto e substitui o que houver.
    ===================================================================== */
 
-const BACKUP_KEYS = ['stats', 'daily', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
+const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
   'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
 const BACKUP_PREFIX = 'LETRADA1.';
 

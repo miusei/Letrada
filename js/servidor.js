@@ -347,6 +347,7 @@ function mergeProgress(local, cloud) {
     const a = local.secrets || {}, b = cloud.secrets || {};
     merged.secrets = { ...b, ...a, found: union(a.found, b.found), unlocked: union(a.unlocked, b.unlocked) };
   }
+  if (local.colecao || cloud.colecao) merged.colecao = mergeCollections(local.colecao, cloud.colecao);
   if (local.daily || cloud.daily) {
     const a = local.daily, b = cloud.daily;
     const score = d => (d ? d.day * 100 + (d.over ? 50 : 0) + (d.g ? d.g.length : 0) : -1);

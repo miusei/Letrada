@@ -127,3 +127,49 @@ def teste_no_meio_do_classico_continua_no_classico(t):
     pg.reload()
     pg.wait_for_timeout(2600)
     t.confere(pg.evaluate("game.mode === 'classic' && game.g.length === 1"), "quem estava no meio do Clássico continua nele")
+
+
+def teste_colecao_de_palavras(t):
+    """A Palavra do dia entra na coleção com o significado; um dia só conta uma vez e vai no backup."""
+    ctx = t.contexto(data="2026-12-10T08:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:colecao',JSON.stringify('1-sábio lixo 1+outra'));"))
+    pg = t.pagina(ctx)
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.resposta(pg), esperar=3500)
+    colecao = pg.evaluate("parseCollection()")
+    t.igual([(e["day"], e["won"]) for e in colecao], [(2, True), (1, False)], "dia novo entra no topo, e o texto estragado é ignorado")
+    t.igual(colecao[0]["w"], pg.evaluate("game.ans.w"), "guarda a palavra com acento")
+    t.confere("Nova na sua coleção" in t.texto_modal(pg), "o fim da partida avisa que entrou na coleção")
+    pg.click("#md [data-collection]")
+    pg.wait_for_timeout(300)
+    texto = t.texto_modal(pg)
+    t.confere("Coleção (1)" in texto and "1 palavra conquistada" in texto and "1 escapou" in texto, f"aba da coleção: {texto[:160]!r}")
+    t.confere("miss" in pg.get_attribute("#md [data-col-day='1']", "class"), "a que escapou aparece apagada")
+    pg.click("#md [data-col-day='2']")
+    pg.wait_for_timeout(300)
+    texto = t.texto_modal(pg)
+    t.confere("Palavra do dia nº 2" in texto and "Você acertou" in texto, f"detalhe da palavra: {texto[:120]!r}")
+    pg.click("#md [data-stats-tab=colecao]")
+    pg.wait_for_timeout(200)
+    t.confere("Coleção (1)" in t.texto_modal(pg), "Voltar retorna à coleção")
+
+    pg.evaluate("addToCollection(2, false, { w: 'outra' })")
+    t.igual(pg.evaluate("parseCollection()[0].won"), True, "o mesmo dia não é registrado de novo")
+    t.igual(pg.evaluate("mergeCollections('2-abc 5+dedo', '2+abc 3+gato')"), "5+dedo 3+gato 2+abc", "juntar aparelho e nuvem: acertar vence")
+    t.confere("colecao" in pg.evaluate("Object.keys(backupData().dados)"), "a coleção vai no Guardar progresso")
+
+
+def teste_colecao_lembra_de_guardar(t):
+    """Sem conta e com 20 palavras ou mais, a coleção lembra de guardar o progresso."""
+    muitas = " ".join(f"{d}+palavra" for d in range(1, 21))
+    ctx = t.contexto(data="2026-12-10T08:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        f"localStorage.setItem('palpite:colecao',JSON.stringify('{muitas}'));"))
+    pg = t.pagina(ctx)
+    pg.evaluate("showStats('colecao')")
+    pg.wait_for_timeout(200)
+    t.confere("fica só neste aparelho" in t.texto_modal(pg), "lembrete para quem não tem conta")

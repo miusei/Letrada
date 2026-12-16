@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-16 2',
+    titulo: 'Sua coleção de palavras',
+    itens: [
+      'Cada Palavra do dia que você termina entra na sua coleção, em Estatísticas → Coleção.',
+      'Toque numa palavra para ver o significado e o dia em que ela saiu. As que escaparam ficam apagadinhas.',
+      'Com conta Google a coleção vai junto para qualquer aparelho; sem conta, use Guardar progresso para não perder.',
+    ],
+  },
+  {
     data: '2026-12-16 1',
     titulo: 'Enquetes e avisar erros',
     itens: [

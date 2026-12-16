@@ -98,13 +98,17 @@ function specialDay(now = new Date()) {
    ===================================================================== */
 
 let meanings = null;
+let meaningsLoading = null;
 
-/** Carrega os verbetes em segundo plano (não atrasa o início do jogo). */
+/** Carrega os verbetes em segundo plano (não atrasa o início do jogo). Pode ser chamada de novo: baixa uma vez só. */
 function loadMeanings() {
-  fetch('significados.json')
-    .then(r => (r.ok ? r.json() : null))
-    .then(data => { meanings = (data && data.verbetes) || {}; })
-    .catch(() => { meanings = {}; });
+  if (!meaningsLoading) {
+    meaningsLoading = fetch('significados.json')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => { meanings = (data && data.verbetes) || {}; })
+      .catch(() => { meanings = {}; });
+  }
+  return meaningsLoading;
 }
 
 /*
@@ -866,6 +870,7 @@ function finishGame() {
     return setTimeout(showTournamentStep, delay);
   }
   recordStats();
+  if (game.mode === 'daily') addToCollection(game.day, game.won, game.ans);
   queueProgressSync();                              // com conta Google: guarda na nuvem
   if (game.mode === 'daily') { saveGame(); renderModes(); renderSide(); }   // tira o aviso de "ainda não jogou hoje"
   setTimeout(showGameEnd, delay);
@@ -1010,6 +1015,55 @@ function useHint(kind, fromRemote) {
   render(); syncState();
   game.used = -1;
   saveGame();
+}
+
+/* =====================================================================
+   COLEÇÃO DE PALAVRAS (só a Palavra do dia)
+   Cada Palavra do dia terminada entra na coleção, acertada ou não. Fica
+   guardada como um texto curto ('colecao'), por exemplo "312+amigo 313-sábio"
+   (dia, + acertou ou - escapou, palavra), para caber folgado no progresso da
+   nuvem: um ano inteiro dá uns 4 KB. Vai junto do "Guardar progresso".
+   ===================================================================== */
+
+const COLLECTION_ENTRY = /^(\d{1,5})([+-])(\p{L}{2,12})$/u;
+
+/** Entradas da coleção (texto guardado → lista), da mais nova para a mais antiga. */
+function parseCollection(text = store.get('colecao', '')) {
+  const byDay = new Map();
+  for (const part of String(text || '').split(' ')) {
+    const m = COLLECTION_ENTRY.exec(part);
+    if (m && !byDay.has(+m[1])) byDay.set(+m[1], { day: +m[1], won: m[2] === '+', w: m[3] });
+  }
+  return [...byDay.values()].sort((a, b) => b.day - a.day);
+}
+
+/** Lista → texto guardado. */
+const serializeCollection = list => list.map(e => `${e.day}${e.won ? '+' : '-'}${e.w}`).join(' ');
+
+/** Guarda o resultado de um dia (só a primeira vez que o dia termina, como nas estatísticas). */
+function addToCollection(day, won, answer) {
+  const word = answer && String(answer.w || '').toLocaleLowerCase('pt-BR');
+  if (!day || !word || !COLLECTION_ENTRY.test(`${day}+${word}`)) return;
+  const list = parseCollection();
+  if (list.some(e => e.day === day)) return;
+  store.set('colecao', serializeCollection([{ day, won: !!won, w: word }, ...list]));
+}
+
+/** Junta duas coleções (aparelho e nuvem): fica um registro por dia, e acertar vale mais que escapar. */
+function mergeCollections(a, b) {
+  const byDay = new Map();
+  for (const e of [...parseCollection(a), ...parseCollection(b)]) {
+    const old = byDay.get(e.day);
+    if (!old || (e.won && !old.won)) byDay.set(e.day, e);
+  }
+  return serializeCollection([...byDay.values()].sort((x, y) => y.day - x.day));
+}
+
+/** Data (dd/mm/aaaa) da Palavra do dia de número "day". */
+function dayDate(day) {
+  const [y, m, d] = DAILY.start;
+  return new Date(Date.UTC(y, m - 1, d) + (day - 1) * DAY_MS)
+    .toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 }
 
 /* =====================================================================

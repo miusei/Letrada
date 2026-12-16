@@ -20,7 +20,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/config.js` | **Configurações editáveis: doações e regras (tentativas, tempos, pontos)** |
 | `js/util.js` | Funções de apoio (normalizar palavras, avisos, armazenamento) |
 | `js/dados.js` | Listas embutidas (usadas se os arquivos .json faltarem) e o tema Lugares |
-| `js/jogo.js` | Regras: sorteio, avaliação, dicas, rodadas, relógios e estatísticas |
+| `js/jogo.js` | Regras: sorteio, avaliação, dicas, rodadas, relógios, estatísticas e coleção de palavras |
 | `js/online.js` | Multijogador online (PeerJS) com reconexão |
 | `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
 | `js/main.js` | Liga os eventos e inicia o jogo |
@@ -55,7 +55,7 @@ Em Configurações → Aparência, cada pessoa escolhe:
 
 ## Guardar progresso
 
-Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/interface.js`.
+Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, a coleção de palavras, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/interface.js`.
 
 ## Servidor (ranking e login Google)
 

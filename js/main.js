@@ -66,7 +66,7 @@ let pendingRestart = null;
 $('#bNew').addEventListener('click', startNewFromHeader);
 $('#bHelp').addEventListener('click', showHelp);
 $('#bNews').addEventListener('click', () => showNews());
-$('#bStats').addEventListener('click', showStats);
+$('#bStats').addEventListener('click', () => showStats());
 $('#bSet').addEventListener('click', showSettings);
 $('#bSupport').addEventListener('click', showDonation);
 
@@ -94,6 +94,7 @@ const MODAL_ACTIONS = {
   donate: () => showDonation(),
   feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? showHelp : showSettings),
   reportWord: () => reportWordProblem(),
+  collection: () => showStats('colecao'),
   selo: (button, data) => toggleBadge(Number(data.selo)),
   replies: () => showReplies(store.get('fbReplies', []), false),
   keep: () => closeModal(),
