@@ -608,6 +608,7 @@ function trackSecret(letter) {
   typedLetters = '';
   if (!secrets.found.includes(word)) secrets.found.push(word);
   store.set('secrets', secrets);
+  checkAchievements();
   vibrate([20, 40, 20]);
   return true;
 }
@@ -871,6 +872,7 @@ function finishGame() {
   }
   recordStats();
   if (game.mode === 'daily') addToCollection(game.day, game.won, game.ans);
+  checkAchievements();                              // conquistas novas aparecem num aviso
   queueProgressSync();                              // com conta Google: guarda na nuvem
   if (game.mode === 'daily') { saveGame(); renderModes(); renderSide(); }   // tira o aviso de "ainda não jogou hoje"
   setTimeout(showGameEnd, delay);

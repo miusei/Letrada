@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-16 3',
+    titulo: 'Conquistas',
+    itens: [
+      'Metas que você ganha jogando, em Estatísticas → Conquistas: coleção, sequência, vitórias, temas e mais.',
+      'Cada conquista sobe de nível, de Bronze a Lendário, e mostra quanto falta para o próximo.',
+      'O que você já tinha feito antes entra sozinho, e um nível conquistado não se perde.',
+    ],
+  },
+  {
     data: '2026-12-16 2',
     titulo: 'Sua coleção de palavras',
     itens: [

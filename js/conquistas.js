@@ -1,0 +1,170 @@
+/**
+ * Letrada — conquistas.
+ *
+ * Metas pessoais que o próprio jogo dá, sem a equipe e sem o servidor:
+ * tudo é calculado com o que já fica no aparelho (estatísticas, coleção
+ * de palavras e palavras secretas encontradas).
+ *
+ * Cada conquista tem níveis (ex.: Colecionador 5 → 10 → 25 → 50…): uma
+ * conquista só, que sobe de nível, em vez de várias quase iguais.
+ * As de um nível só (como as secretas) funcionam igual, com uma meta.
+ *
+ * O que fica guardado é mínimo: o nível de cada uma e o dia em que subiu
+ * ('conquistas' = {id: [nível, 'AAAA-MM-DD']}), umas poucas centenas de
+ * bytes, que vão junto do "Guardar progresso" e da nuvem (com conta).
+ *
+ * Diferente das insígnias (dadas pela equipe e vistas por todos), as
+ * conquistas são só da pessoa: não aparecem no ranking.
+ *
+ * Depende de: util.js, jogo.js (estatísticas, coleção, segredos, MODES), interface.js (shortDate)
+ */
+
+/** Nome e cor de cada nível (do 1º ao 6º). */
+const ACHIEVEMENT_TIERS = [
+  { name: 'Bronze', color: '#b87333' },
+  { name: 'Prata', color: '#9aa4ad' },
+  { name: 'Ouro', color: '#d4a017' },
+  { name: 'Platina', color: '#4fb3a9' },
+  { name: 'Diamante', color: '#5b8def' },
+  { name: 'Lendário', color: '#b45cd6' },
+];
+
+/** Soma de uma conta feita em cada modo das estatísticas. */
+const sumModes = (stats, fn) => Object.values(stats).reduce((total, s) => total + (s ? fn(s) || 0 : 0), 0);
+/** Acertos em até "n" tentativas num modo. */
+const winsUpTo = (s, n) => Object.entries(s.dist || {}).reduce((t, [k, v]) => t + (Number(k) <= n ? v : 0), 0);
+/** Modos de tema já abertos (os "em breve" não contam). */
+const openThemes = () => MODES.filter(m => m.theme && !m.lock && !m.off);
+/** Modos que dá para jogar sozinho e entram nas estatísticas. */
+const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off);
+
+/**
+ * Lista de conquistas.
+ *   value(c)  número que a pessoa já tem (ex.: palavras na coleção)
+ *   goals     meta de cada nível, em ordem; o nível é quantas metas já passou
+ *   desc(g)   o que fazer para chegar à meta g
+ *   secret    nome e descrição escondidos até sair o 1º nível
+ */
+const ACHIEVEMENTS = [
+  // ----- Palavra do dia
+  { id: 'colecao', group: 'Palavra do dia', icon: '📚', name: 'Colecionador', goals: [5, 10, 25, 50, 100, 200],
+    value: c => c.won, desc: g => `Junte ${g} palavras na coleção` },
+  { id: 'constancia', group: 'Palavra do dia', icon: '🔥', name: 'Constância', goals: [3, 7, 15, 30, 60, 100],
+    value: c => (c.stats.daily && c.stats.daily.best) || 0, desc: g => `Acerte ${g} Palavras do dia seguidas` },
+  { id: 'frequencia', group: 'Palavra do dia', icon: '📅', name: 'Frequentador', goals: [7, 30, 90, 180, 365],
+    value: c => (c.stats.daily && c.stats.daily.played) || 0, desc: g => `Jogue ${g} Palavras do dia` },
+  { id: 'mosca', group: 'Palavra do dia', icon: '🎯', name: 'Na mosca', goals: [1, 3, 10],
+    value: c => (c.stats.daily && c.stats.daily.dist && c.stats.daily.dist[1]) || 0,
+    desc: g => (g === 1 ? 'Acerte a Palavra do dia de primeira' : `Acerte ${g} Palavras do dia de primeira`) },
+  // ----- partidas (todos os modos que entram nas estatísticas)
+  { id: 'vitorias', group: 'Partidas', icon: '🏆', name: 'Vencedor', goals: [10, 50, 100, 250, 500, 1000],
+    value: c => sumModes(c.stats, s => s.wins), desc: g => `Vença ${g} partidas` },
+  { id: 'afiado', group: 'Partidas', icon: '🧠', name: 'Afiado', goals: [10, 50, 200],
+    value: c => sumModes(c.stats, s => winsUpTo(s, 3)), desc: g => `Acerte ${g} vezes em até 3 tentativas` },
+  { id: 'primeira', group: 'Partidas', icon: '⚡', name: 'De primeira', goals: [1, 5, 20],
+    value: c => sumModes(c.stats, s => winsUpTo(s, 1)),
+    desc: g => (g === 1 ? 'Acerte uma palavra na 1ª tentativa' : `Acerte ${g} palavras na 1ª tentativa`) },
+  { id: 'malabarista', group: 'Partidas', icon: '🧩', name: 'Malabarista', goals: [1, 10, 50],
+    value: c => ((c.stats.dupla || {}).wins || 0) + ((c.stats.quadra || {}).wins || 0),
+    desc: g => (g === 1 ? 'Vença uma partida na Dupla ou na Quadra' : `Vença ${g} partidas na Dupla ou na Quadra`) },
+  { id: 'tematico', group: 'Partidas', icon: '🗂️', name: 'Temático', goals: [5, 25, 100],
+    value: c => openThemes().reduce((t, m) => t + ((c.stats[m.id] || {}).wins || 0), 0), desc: g => `Acerte ${g} palavras nos temas` },
+  { id: 'explorador', group: 'Partidas', icon: '🧭', name: 'Explorador', goals: [3, 5],
+    value: c => statModes().filter(m => (c.stats[m.id] || {}).played).length, desc: g => `Jogue ${g} modos diferentes` },
+  // ----- secretas (uma por palavra secreta; o nome só aparece depois)
+  { id: 's-letrada', group: 'Secretas', secret: true, icon: '💚', name: 'Fã número um', goals: [1],
+    value: c => c.found('LETRADA'), desc: () => 'Digitou o nome do jogo' },
+  { id: 's-myusei', group: 'Secretas', secret: true, icon: '💌', name: 'Bilhete do autor', goals: [1],
+    value: c => c.found('MYUSEI'), desc: () => 'Encontrou o recado de quem fez o jogo' },
+  { id: 's-wordle', group: 'Secretas', secret: true, icon: '😉', name: 'Jogo errado', goals: [1],
+    value: c => c.found('WORDLE'), desc: () => 'Confundiu com o primo famoso de fora' },
+  { id: 's-termo', group: 'Secretas', secret: true, icon: '🔁', name: 'Primo distante', goals: [1],
+    value: c => c.found('TERMO'), desc: () => 'Confundiu com o primo brasileiro' },
+  { id: 's-raio', group: 'Secretas', secret: true, icon: '⚡', name: 'Choque', goals: [1],
+    value: c => c.found('POKEMON'), desc: () => 'Fez chover raios na tela' },
+  { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
+    value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
+];
+
+/** Tudo de que as conquistas precisam, lido uma vez por verificação. */
+function achievementContext() {
+  return {
+    stats: store.get('stats', {}),
+    won: parseCollection().filter(e => e.won).length,
+    found: word => (secrets.found.includes(word) ? 1 : 0),
+  };
+}
+
+/** Nível alcançado (0 = nenhum) de uma conquista com o valor atual. */
+const levelFor = (a, value) => a.goals.filter(g => value >= g).length;
+
+/** Níveis guardados: {id: [nível, 'AAAA-MM-DD']} (o dia em que subiu para esse nível). */
+function savedAchievements() {
+  const saved = store.get('conquistas', {});
+  return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+}
+const savedLevel = (saved, id) => (Array.isArray(saved[id]) ? Number(saved[id][0]) || 0 : 0);
+
+/**
+ * Confere o que subiu de nível e guarda. Com "quiet", não avisa
+ * (ao abrir o jogo, para quem já tinha feito antes de as conquistas existirem).
+ * Nível nunca desce: se as estatísticas forem apagadas, a conquista fica.
+ */
+function checkAchievements(quiet = false) {
+  const context = achievementContext(), saved = savedAchievements(), fresh = [];
+  for (const a of ACHIEVEMENTS) {
+    const level = levelFor(a, a.value(context));
+    if (level > savedLevel(saved, a.id)) {
+      saved[a.id] = [level, brasiliaDate()];
+      fresh.push([a, level]);
+    }
+  }
+  if (!fresh.length) return;
+  store.set('conquistas', saved);
+  if (quiet) return;
+  // no máximo dois avisos; o resto vira "+N"
+  fresh.slice(0, 2).forEach(([a, level], i) => setTimeout(() =>
+    toast(`${a.icon} ${a.name}${a.goals.length > 1 ? ` · ${ACHIEVEMENT_TIERS[level - 1].name}` : ''}`, 2600), 400 + i * 2800));
+  if (fresh.length > 2) setTimeout(() => toast(`+${fresh.length - 2} conquistas novas`, 2200), 6000);
+}
+
+/** Junta as conquistas do aparelho e da nuvem: fica o nível maior (e a data dele). */
+function mergeAchievements(a = {}, b = {}) {
+  const merged = { ...(b || {}) };
+  for (const [id, entry] of Object.entries(a || {})) {
+    if (!Array.isArray(entry)) continue;
+    const other = merged[id];
+    if (!Array.isArray(other) || entry[0] > other[0] || (entry[0] === other[0] && entry[1] < other[1])) merged[id] = entry;
+  }
+  return merged;
+}
+
+/** Medalhinha do nível (cor do nível e o número). */
+const tierBadge = level => `<span class="ach-tier" style="--tier:${ACHIEVEMENT_TIERS[level - 1].color}">${ACHIEVEMENT_TIERS[level - 1].name}</span>`;
+
+/** Corpo da aba Conquistas: agrupadas, com nível, próxima meta e barrinha. */
+function achievementsHtml() {
+  const context = achievementContext(), saved = savedAchievements();
+  const levels = ACHIEVEMENTS.reduce((t, a) => t + a.goals.length, 0);
+  const reached = ACHIEVEMENTS.reduce((t, a) => t + savedLevel(saved, a.id), 0);
+  const card = a => {
+    const level = savedLevel(saved, a.id), maxed = level >= a.goals.length;
+    if (a.secret && !level) {
+      return '<div class="ach locked secret"><span class="ach-ic" aria-hidden="true">❔</span><div><b>???</b><small>Conquista secreta</small></div></div>';
+    }
+    const value = a.value(context), next = a.goals[level];
+    const when = level ? ` · ${shortDate(saved[a.id][1] + 'T12:00:00-03:00')}` : '';
+    const text = maxed ? `${a.desc(a.goals[a.goals.length - 1])}${when}` : a.desc(next);
+    const bar = maxed ? '' : `<span class="ach-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${next}" aria-valuenow="${Math.min(value, next)}" aria-label="${escapeHtml(a.name)}"><i style="width:${Math.round((Math.min(value, next) / next) * 100)}%"></i></span>
+      <small class="ach-n">${Math.min(value, next)}/${next}${a.goals.length > 1 ? ` · nível ${level + 1} de ${a.goals.length}` : ''}</small>`;
+    const color = level ? ACHIEVEMENT_TIERS[Math.min(level, ACHIEVEMENT_TIERS.length) - 1].color : '';
+    return `<div class="ach${level ? ' got' : ' locked'}${maxed ? ' max' : ''}"${color ? ` style="--tier:${color}"` : ''}>
+      <span class="ach-ic" aria-hidden="true">${a.icon}</span>
+      <div><div class="ach-t"><b>${escapeHtml(a.name)}</b>${level && a.goals.length > 1 ? tierBadge(level) : ''}</div>
+      <small>${escapeHtml(text)}</small>${bar}</div></div>`;
+  };
+  const groups = [...new Set(ACHIEVEMENTS.map(a => a.group))];
+  return `<p class="sub col-sum"><b>${reached}</b> de ${levels} níveis conquistados</p>
+    ${groups.map(g => `<h3 class="ach-h">${g}</h3><div class="ach-list">${ACHIEVEMENTS.filter(a => a.group === g).map(card).join('')}</div>`).join('')}
+    <p class="note">As conquistas são só suas e ficam guardadas junto do seu progresso. Um nível conquistado não se perde.</p>`;
+}

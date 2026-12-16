@@ -739,7 +739,7 @@ const STATS_GROUPS = [
 const COLLECTION_REMINDER_AT = 20;   // a partir daqui, quem não tem conta é lembrado de guardar
 
 /** Abas da janela de estatísticas. */
-const statsTabs = current => `<div class="stabs" role="tablist">${[['numeros', 'Números'], ['colecao', `Coleção (${parseCollection().filter(e => e.won).length})`]]
+const statsTabs = current => `<div class="stabs" role="tablist">${[['numeros', 'Números'], ['colecao', `Coleção (${parseCollection().filter(e => e.won).length})`], ['conquistas', 'Conquistas']]
   .map(([id, label]) => `<button role="tab" data-stats-tab="${id}" aria-selected="${current === id}">${label}</button>`).join('')}</div>`;
 
 /** Lembrete para quem não tem conta: a coleção mora só neste aparelho. */
@@ -782,6 +782,14 @@ function showCollectionWord(day) {
 
 /** Janela de estatísticas: números por modo e a coleção de palavras. */
 function showStats(tab) {
+  if (tab === 'conquistas') {
+    openModal(`<h2>Estatísticas</h2>${statsTabs('conquistas')}<div class="stab-body">${achievementsHtml()}</div>`);
+    $('#md').onclick = event => {
+      const t = event.target.closest('[data-stats-tab]');
+      if (t) showStats(t.dataset.statsTab);
+    };
+    return;
+  }
   if (tab === 'colecao') {
     openModal(`<h2>Estatísticas</h2>${statsTabs('colecao')}<div class="stab-body">${collectionHtml()}</div>`);
     $('#md').onclick = event => {
@@ -2307,7 +2315,7 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
    segredos, aparência, ajustes) vai junto e substitui o que houver.
    ===================================================================== */
 
-const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
+const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'conquistas', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
   'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
 const BACKUP_PREFIX = 'LETRADA1.';
 

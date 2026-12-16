@@ -195,6 +195,7 @@ function registerServiceWorker() {
     vale a lista embutida, e um Enter na Palavra do dia ou no Clássico espera por ela. */
 function boot(hotData) {
   initServer();
+  checkAchievements(true);                 // quem já tinha feito algo antes das conquistas: entra sem aviso
   setTimeout(loadMeanings, 4000);          // verbetes (~150 KB) depois que o jogo já abriu
   wordsLoading = loadExternalData().catch(() => {}).then(onWordsLoaded);
   startApp(hotData);

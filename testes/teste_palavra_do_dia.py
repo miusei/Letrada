@@ -173,3 +173,45 @@ def teste_colecao_lembra_de_guardar(t):
     pg.evaluate("showStats('colecao')")
     pg.wait_for_timeout(200)
     t.confere("fica só neste aparelho" in t.texto_modal(pg), "lembrete para quem não tem conta")
+
+
+def teste_conquistas(t):
+    """Conquistas com níveis: as antigas entram sem aviso, as novas avisam, nível não desce e as secretas ficam escondidas."""
+    ctx = t.contexto(data="2026-12-10T08:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:stats',JSON.stringify({classic:{played:12,wins:10,streak:3,best:3,dist:{'3':10}}}));"))
+    pg = t.pagina(ctx)
+    pg.wait_for_timeout(500)
+    salvo = pg.evaluate("store.get('conquistas', {})")
+    t.igual(salvo.get("vitorias", [0])[0], 1, "10 vitórias de antes: Vencedor nível 1 ao abrir")
+    t.igual(salvo.get("afiado", [0])[0], 1, "10 acertos em até 3 tentativas: Afiado nível 1")
+    t.confere("Vencedor" not in pg.inner_text("#toasts"), "sem aviso para o que já tinha")
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.resposta(pg), esperar=3500)
+    salvo = pg.evaluate("store.get('conquistas', {})")
+    t.confere(salvo.get("mosca", [0])[0] == 1 and salvo.get("primeira", [0])[0] == 1, f"acertou de primeira: {salvo}")
+    pg.wait_for_timeout(600)
+    t.confere("Na mosca" in pg.inner_text("#toasts") or "De primeira" in pg.inner_text("#toasts"), "a conquista nova avisa")
+
+    pg.evaluate("closeModal(); showStats('conquistas')")
+    pg.wait_for_timeout(200)
+    texto = t.texto_modal(pg)
+    t.confere("Conquista secreta" in texto and "Fã número um" not in texto, "secretas escondidas até sair")
+    t.confere("11/50 · nível 2 de 6" in texto, f"próxima meta do Vencedor: {texto[texto.find('Vencedor'):][:120]!r}")
+    t.confere("BRONZE" in texto.upper(), "nível com nome")
+
+    pg.evaluate("store.set('stats', {}); checkAchievements()")
+    t.igual(pg.evaluate("store.get('conquistas').vitorias[0]"), 1, "apagar as estatísticas não tira o nível")
+    pg.evaluate("closeModal()")
+    pg.keyboard.type("letrada")
+    pg.wait_for_timeout(300)
+    t.confere("s-letrada" in pg.evaluate("store.get('conquistas', {})"), "palavra secreta libera a conquista")
+    pg.evaluate("showStats('conquistas')")
+    pg.wait_for_timeout(200)
+    t.confere("Fã número um" in t.texto_modal(pg), "secreta aparece depois de descoberta")
+    t.igual(pg.evaluate("mergeAchievements({a: [2, '2026-12-10'], b: [1, '2026-12-01']}, {a: [1, '2026-12-05'], b: [1, '2026-11-30']})"),
+            {"a": [2, "2026-12-10"], "b": [1, "2026-11-30"]}, "juntar aparelhos: fica o nível maior")
+    t.confere("conquistas" in pg.evaluate("Object.keys(backupData().dados)"), "as conquistas vão no Guardar progresso")
+    t.confere(len(pg.evaluate("JSON.stringify(store.get('conquistas'))")) < 600, "guardado ocupa pouco")
