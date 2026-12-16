@@ -191,15 +191,17 @@ def teste_conquistas(t):
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     salvo = pg.evaluate("store.get('conquistas', {})")
-    t.confere(salvo.get("mosca", [0])[0] == 1 and salvo.get("primeira", [0])[0] == 1, f"acertou de primeira: {salvo}")
+    t.confere(salvo.get("mosca", [0])[0] == 1, f"acertou a do dia de primeira: {salvo}")
+    t.confere("primeira" not in salvo, "a Palavra do dia não conta nas conquistas dos outros modos")
     pg.wait_for_timeout(600)
-    t.confere("Na mosca" in pg.inner_text("#toasts") or "De primeira" in pg.inner_text("#toasts"), "a conquista nova avisa")
+    t.confere("Na mosca" in pg.inner_text("#toasts"), "a conquista nova avisa")
 
     pg.evaluate("closeModal(); showStats('conquistas')")
     pg.wait_for_timeout(200)
     texto = t.texto_modal(pg)
     t.confere("Conquista secreta" in texto and "Fã número um" not in texto, "secretas escondidas até sair")
-    t.confere("11/50 · nível 2 de 6" in texto, f"próxima meta do Vencedor: {texto[texto.find('Vencedor'):][:120]!r}")
+    t.confere("10/50 · nível 2 de 6" in texto, f"próxima meta do Vencedor (sem a do dia): {texto[texto.find('Vencedor'):][:120]!r}")
+    t.confere("Com amigos" in texto and "Parceria" in texto, "grupo das partidas com amigos")
     t.confere("BRONZE" in texto.upper(), "nível com nome")
 
     pg.evaluate("store.set('stats', {}); checkAchievements()")
@@ -215,3 +217,19 @@ def teste_conquistas(t):
             {"a": [2, "2026-12-10"], "b": [1, "2026-11-30"]}, "juntar aparelhos: fica o nível maior")
     t.confere("conquistas" in pg.evaluate("Object.keys(backupData().dados)"), "as conquistas vão no Guardar progresso")
     t.confere(len(pg.evaluate("JSON.stringify(store.get('conquistas'))")) < 600, "guardado ocupa pouco")
+
+
+def teste_conquistas_com_amigos(t):
+    """Coop e versus contam a partida inteira; vitória de versus só vale online."""
+    pg = t.pagina(data="2026-12-10T08:00:00-03:00")
+    pg.evaluate("""(() => {
+      const keep = game;
+      game = { coop: { type: 'local' }, won: true };                       recordSocial();   // coop acertado
+      game = { coop: { type: 'local' }, vs: { matchOver: false } };        recordSocial();   // rodada do meio: não conta
+      game = { coop: { type: 'local' }, vs: { matchOver: true, champ: 0 } }; recordSocial(); // versus no mesmo aparelho
+      game = keep;
+      checkAchievements(true);
+    })()""")
+    t.igual(pg.evaluate("store.get('social')"), {"jogos": 2, "versus": 0, "coop": 1}, "contadores das partidas com amigos")
+    ganhas = pg.evaluate("store.get('conquistas')")
+    t.confere("parceria" in ganhas and "equipe" in ganhas and "duelista" not in ganhas, f"conquistas com amigos: {list(ganhas)}")

@@ -2315,7 +2315,7 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
    segredos, aparência, ajustes) vai junto e substitui o que houver.
    ===================================================================== */
 
-const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'conquistas', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
+const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'conquistas', 'social', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
   'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
 const BACKUP_PREFIX = 'LETRADA1.';
 

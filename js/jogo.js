@@ -849,6 +849,7 @@ function onMoveTimeout() {
 
 /** Efeitos de fim: vibração, comemoração, estatísticas e janela de resultado. */
 function finishGame() {
+  recordSocial();
   vibrate(game.won ? [30, 60, 30, 60, 120] : 250);
   let stamped = false;
   if (game.won) {
@@ -1093,6 +1094,22 @@ function recordStats() {
   }
   all[game.mode] = s;
   store.set('stats', all);
+}
+
+/**
+ * Contadores das partidas com amigos (coop e versus, online ou no mesmo aparelho),
+ * usados só pelas conquistas. O versus conta a partida inteira, não cada rodada.
+ * Vitória de versus só vale online: no mesmo aparelho os dois lados são da mesma pessoa.
+ */
+function recordSocial() {
+  if (!game.coop || game.custom) return;
+  const vs = game.vs;
+  if (vs && !vs.matchOver) return;
+  const s = { jogos: 0, versus: 0, coop: 0, ...store.get('social', {}) };
+  s.jogos++;
+  if (vs) { if (isOnline() && vs.champ === myIndex) s.versus++; }
+  else if (game.won) s.coop++;
+  store.set('social', s);
 }
 
 /* =====================================================================

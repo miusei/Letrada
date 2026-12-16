@@ -21,6 +21,7 @@ const NOVIDADES = [
       'Metas que você ganha jogando, em Estatísticas → Conquistas: coleção, sequência, vitórias, temas e mais.',
       'Cada conquista sobe de nível, de Bronze a Lendário, e mostra quanto falta para o próximo.',
       'O que você já tinha feito antes entra sozinho, e um nível conquistado não se perde.',
+      'Três grupos: Palavra do dia, outros modos e partidas com amigos (coop e versus).',
     ],
   },
   {

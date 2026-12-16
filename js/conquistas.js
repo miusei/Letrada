@@ -29,14 +29,14 @@ const ACHIEVEMENT_TIERS = [
   { name: 'Lendário', color: '#b45cd6' },
 ];
 
-/** Soma de uma conta feita em cada modo das estatísticas. */
-const sumModes = (stats, fn) => Object.values(stats).reduce((total, s) => total + (s ? fn(s) || 0 : 0), 0);
+/** Soma de uma conta feita em cada modo das estatísticas, menos a Palavra do dia (que tem as próprias conquistas). */
+const sumModes = (stats, fn) => Object.entries(stats).reduce((total, [id, s]) => total + (s && id !== 'daily' ? fn(s) || 0 : 0), 0);
 /** Acertos em até "n" tentativas num modo. */
 const winsUpTo = (s, n) => Object.entries(s.dist || {}).reduce((t, [k, v]) => t + (Number(k) <= n ? v : 0), 0);
 /** Modos de tema já abertos (os "em breve" não contam). */
 const openThemes = () => MODES.filter(m => m.theme && !m.lock && !m.off);
-/** Modos que dá para jogar sozinho e entram nas estatísticas. */
-const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off);
+/** Modos que dá para jogar sozinho e entram nas estatísticas (fora a Palavra do dia). */
+const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off && m.id !== 'daily');
 
 /**
  * Lista de conquistas.
@@ -56,21 +56,28 @@ const ACHIEVEMENTS = [
   { id: 'mosca', group: 'Palavra do dia', icon: '🎯', name: 'Na mosca', goals: [1, 3, 10],
     value: c => (c.stats.daily && c.stats.daily.dist && c.stats.daily.dist[1]) || 0,
     desc: g => (g === 1 ? 'Acerte a Palavra do dia de primeira' : `Acerte ${g} Palavras do dia de primeira`) },
-  // ----- partidas (todos os modos que entram nas estatísticas)
-  { id: 'vitorias', group: 'Partidas', icon: '🏆', name: 'Vencedor', goals: [10, 50, 100, 250, 500, 1000],
+  // ----- outros modos (sem a Palavra do dia: cada acerto conta num lugar só)
+  { id: 'vitorias', group: 'Outros modos', icon: '🏆', name: 'Vencedor', goals: [10, 50, 100, 250, 500, 1000],
     value: c => sumModes(c.stats, s => s.wins), desc: g => `Vença ${g} partidas` },
-  { id: 'afiado', group: 'Partidas', icon: '🧠', name: 'Afiado', goals: [10, 50, 200],
+  { id: 'afiado', group: 'Outros modos', icon: '🧠', name: 'Afiado', goals: [10, 50, 200],
     value: c => sumModes(c.stats, s => winsUpTo(s, 3)), desc: g => `Acerte ${g} vezes em até 3 tentativas` },
-  { id: 'primeira', group: 'Partidas', icon: '⚡', name: 'De primeira', goals: [1, 5, 20],
+  { id: 'primeira', group: 'Outros modos', icon: '⚡', name: 'De primeira', goals: [1, 5, 20],
     value: c => sumModes(c.stats, s => winsUpTo(s, 1)),
     desc: g => (g === 1 ? 'Acerte uma palavra na 1ª tentativa' : `Acerte ${g} palavras na 1ª tentativa`) },
-  { id: 'malabarista', group: 'Partidas', icon: '🧩', name: 'Malabarista', goals: [1, 10, 50],
+  { id: 'malabarista', group: 'Outros modos', icon: '🧩', name: 'Malabarista', goals: [1, 10, 50],
     value: c => ((c.stats.dupla || {}).wins || 0) + ((c.stats.quadra || {}).wins || 0),
     desc: g => (g === 1 ? 'Vença uma partida na Dupla ou na Quadra' : `Vença ${g} partidas na Dupla ou na Quadra`) },
-  { id: 'tematico', group: 'Partidas', icon: '🗂️', name: 'Temático', goals: [5, 25, 100],
+  { id: 'tematico', group: 'Outros modos', icon: '🗂️', name: 'Temático', goals: [5, 25, 100],
     value: c => openThemes().reduce((t, m) => t + ((c.stats[m.id] || {}).wins || 0), 0), desc: g => `Acerte ${g} palavras nos temas` },
-  { id: 'explorador', group: 'Partidas', icon: '🧭', name: 'Explorador', goals: [3, 5],
+  { id: 'explorador', group: 'Outros modos', icon: '🧭', name: 'Explorador', goals: [3, 5],
     value: c => statModes().filter(m => (c.stats[m.id] || {}).played).length, desc: g => `Jogue ${g} modos diferentes` },
+  // ----- com amigos (coop e versus, online ou no mesmo aparelho)
+  { id: 'parceria', group: 'Com amigos', icon: '🤝', name: 'Parceria', goals: [1, 10, 50, 100],
+    value: c => c.social.jogos || 0, desc: g => (g === 1 ? 'Jogue uma partida de coop ou versus' : `Jogue ${g} partidas de coop ou versus`) },
+  { id: 'duelista', group: 'Com amigos', icon: '⚔️', name: 'Duelista', goals: [1, 10, 50],
+    value: c => c.social.versus || 0, desc: g => (g === 1 ? 'Vença um versus online' : `Vença ${g} versus online`) },
+  { id: 'equipe', group: 'Com amigos', icon: '🧑‍🤝‍🧑', name: 'Trabalho em equipe', goals: [1, 10, 50],
+    value: c => c.social.coop || 0, desc: g => (g === 1 ? 'Acerte uma palavra no coop' : `Acerte ${g} palavras no coop`) },
   // ----- secretas (uma por palavra secreta; o nome só aparece depois)
   { id: 's-letrada', group: 'Secretas', secret: true, icon: '💚', name: 'Fã número um', goals: [1],
     value: c => c.found('LETRADA'), desc: () => 'Digitou o nome do jogo' },
@@ -90,6 +97,7 @@ const ACHIEVEMENTS = [
 function achievementContext() {
   return {
     stats: store.get('stats', {}),
+    social: store.get('social', {}),
     won: parseCollection().filter(e => e.won).length,
     found: word => (secrets.found.includes(word) ? 1 : 0),
   };
