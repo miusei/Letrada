@@ -4922,3 +4922,103 @@ a.btn {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- efeitos secretos (efeitos.js) ---------- */
+.fx-chip:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  margin: 6px 0 0;
+  padding: 3px 10px;
+  border: 1px dashed var(--mid);
+  border-radius: 99px;
+  color: var(--mid);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+/* ESPELHO: as casas vão da direita para a esquerda */
+:root[data-fx="espelho"] #board .row {
+  direction: rtl;
+}
+/* NEBLINA: palpites antigos somem na névoa (o último continua visível) */
+#board .row.fog .tile {
+  border-color: var(--line) !important;
+  background: color-mix(in srgb, var(--surf) 70%, var(--bg)) !important;
+  color: transparent !important;
+  box-shadow: none !important;
+  transition:
+    background 0.6s,
+    color 0.6s;
+}
+/* GLITCH: a casa perde o sinal por uns segundos (sem piscar rápido) */
+#board .tile.glitch {
+  border-color: var(--line) !important;
+  background: repeating-linear-gradient(0deg, var(--key) 0 3px, var(--surf) 3px 6px) !important;
+  color: var(--mute) !important;
+  animation: fx-jitter 0.9s steps(3) infinite;
+}
+@keyframes fx-jitter {
+  50% {
+    transform: translateX(2px) skewX(-4deg);
+  }
+}
+#board.fx-shake {
+  animation: fx-shake 0.38s ease;
+}
+@keyframes fx-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #board .tile.glitch,
+  #board.fx-shake {
+    animation: none;
+  }
+}
+:root[data-motion] #board .tile.glitch {
+  animation: none;
+}
+.ach-hint {
+  font-style: italic;
+}
+
+/* ---------- temas secretos ---------- */
+:root[data-skin="neon"] {
+  --bg: light-dark(#f7f2ff, #0e0a1c);
+  --ink: light-dark(#1e1238, #f4ecff);
+  --mute: light-dark(#6b5b8c, #a796c9);
+  --line: light-dark(#e0d3f5, #2b2148);
+  --surf: light-dark(#efe6fd, #171030);
+  --key: light-dark(#e6dafb, #241a42);
+  --ok: light-dark(#0fa89c, #19d3c5);
+  --mid: light-dark(#d98a00, #ffb21a);
+  --no: light-dark(#8a7ba8, #4a3f6b);
+  --face: light-dark(#fdfbff, #1b1336);
+  --shade: light-dark(rgba(30, 18, 56, 0.45), rgba(0, 0, 0, 0.65));
+}
+:root[data-skin="neon"] .brand {
+  color: light-dark(#c4147d, #ff2fa3);
+  text-shadow: light-dark(none, 0 0 12px rgba(255, 47, 163, 0.55));
+}
+:root[data-skin="sepia"] {
+  --bg: light-dark(#f1e6d2, #1d1710);
+  --ink: light-dark(#3b2a1a, #efe2cb);
+  --mute: light-dark(#7d6750, #b4a088);
+  --line: light-dark(#ddcbab, #3a2f22);
+  --surf: light-dark(#e9dbc1, #261e15);
+  --key: light-dark(#e2d1b2, #32281c);
+  --ok: light-dark(#6f8a3c, #8aa653);
+  --mid: light-dark(#c08a2e, #cf9c45);
+  --no: light-dark(#9e958a, #4a4239);
+  --face: light-dark(#f8f0e1, #2a2117);
+  --shade: light-dark(rgba(59, 42, 26, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="sepia"] .brand {
+  color: light-dark(#7a5230, #d9b38a);
+}

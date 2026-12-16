@@ -327,6 +327,7 @@ function versusTimer(rules, L) {
  * @param {object} [players] jogadores do coop/versus ({type, names, turn, room}); sem ele, reaproveita os atuais.
  */
 function newGame(modeId = mode, players) {
+  stopSecretMode(true);                         // efeito secreto vale só para a partida em que foi ligado
   if (!isSoloMode(modeId) && isGuest() && !players) return sendMessage({ t: 'new' });
   if (modeId === 'daily') return newDailyGame();
   if (modeId === 'versus') return startMatch(players || game.coop);
@@ -593,6 +594,14 @@ const SECRETS = {
   MYUSEI: () => { showDevMessage(); return true; },
   WORDLE: () => { toast('Aqui é Letrada! 😉'); return true; },
   TERMO: () => { toast('Aqui é Letrada! 😉'); return true; },
+  // modos temporários (efeitos.js): valem até a próxima partida
+  CAOS: () => { startSecretMode('caos'); return true; },
+  GLITCH: () => { startSecretMode('glitch'); return true; },
+  ESPELHO: () => { startSecretMode('espelho'); return true; },
+  NEBLINA: () => { startSecretMode('neblina'); return true; },
+  // temas liberados para sempre
+  NEON: () => { unlockSecretLook('neon'); return true; },
+  SEPIA: () => { unlockSecretLook('sepia'); return true; },
 };
 let typedLetters = '';
 /** Casa que acabou de receber uma letra (para animar só ela). */
@@ -1078,7 +1087,7 @@ const emptyStats = () => ({ played: 0, wins: 0, streak: 0, best: 0, dist: {} });
 
 /** Guarda o resultado da partida nas estatísticas. */
 function recordStats() {
-  if (game.coop || game.vs || game.custom) return;
+  if (game.coop || game.vs || game.custom || game.fx) return;   // efeito secreto: fora das estatísticas
   const all = store.get('stats', {}), s = all[game.mode] || emptyStats();
   if (game.mode === 'daily') {
     if (s.last === game.day) return;                         // cada dia conta uma vez só
@@ -1140,6 +1149,7 @@ function setMode(modeId, confirmed = false) {
   if (target.lock) return toast(modeId === 'names' ? 'O tema Nomes chega em breve' : 'Novos temas chegando em breve');
   if (modeId === 'daily' && !dailyAvailable()) return toast('A Palavra do dia precisa de internet. Verifique a conexão e tente de novo');
   if (isOnline()) leaveOnline();
+  stopSecretMode(true);
   pauseCurrentGame();
   mode = modeId;
   store.set('mode', modeId);

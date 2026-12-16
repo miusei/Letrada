@@ -44,6 +44,7 @@ const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off && m.id
  *   goals     meta de cada nível, em ordem; o nível é quantas metas já passou
  *   desc(g)   o que fazer para chegar à meta g
  *   secret    nome e descrição escondidos até sair o 1º nível
+ *   hint      pista enigmática mostrada no lugar do "???" (só algumas têm)
  */
 const ACHIEVEMENTS = [
   // ----- Palavra do dia
@@ -89,6 +90,19 @@ const ACHIEVEMENTS = [
     value: c => c.found('TERMO'), desc: () => 'Confundiu com o primo brasileiro' },
   { id: 's-raio', group: 'Secretas', secret: true, icon: '⚡', name: 'Choque', goals: [1],
     value: c => c.found('POKEMON'), desc: () => 'Fez chover raios na tela' },
+  { id: 's-caos', group: 'Secretas', secret: true, icon: '🌀', name: 'Caótico', goals: [1],
+    hint: 'Quando tudo sai do lugar, diga o nome disso.',
+    value: c => c.found('CAOS'), desc: () => 'Bagunçou o teclado inteiro' },
+  { id: 's-glitch', group: 'Secretas', secret: true, icon: '📺', name: 'Defeito de fábrica', goals: [1],
+    value: c => c.found('GLITCH'), desc: () => 'Fez o jogo dar defeito de propósito' },
+  { id: 's-espelho', group: 'Secretas', secret: true, icon: '🪞', name: 'Do outro lado', goals: [1],
+    value: c => c.found('ESPELHO'), desc: () => 'Virou o tabuleiro de trás para frente' },
+  { id: 's-neblina', group: 'Secretas', secret: true, icon: '🌫️', name: 'Na névoa', goals: [1],
+    value: c => c.found('NEBLINA'), desc: () => 'Jogou sem enxergar o passado' },
+  { id: 's-neon', group: 'Secretas', secret: true, icon: '🌃', name: 'Luz de madrugada', goals: [1],
+    value: c => c.found('NEON'), desc: () => 'Acendeu o tema Neon' },
+  { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
+    value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
 ];
@@ -158,7 +172,8 @@ function achievementsHtml() {
   const card = a => {
     const level = savedLevel(saved, a.id), maxed = level >= a.goals.length;
     if (a.secret && !level) {
-      return '<div class="ach locked secret"><span class="ach-ic" aria-hidden="true">❔</span><div><b>???</b><small>Conquista secreta</small></div></div>';
+      return `<div class="ach locked secret"><span class="ach-ic" aria-hidden="true">❔</span><div><b>???</b>
+        <small>${a.hint ? `<i class="ach-hint">“${escapeHtml(a.hint)}”</i>` : 'Conquista secreta'}</small></div></div>`;
     }
     const value = a.value(context), next = a.goals[level];
     const when = level ? ` · ${shortDate(saved[a.id][1] + 'T12:00:00-03:00')}` : '';

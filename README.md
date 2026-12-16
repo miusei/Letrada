@@ -23,6 +23,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/jogo.js` | Regras: sorteio, avaliação, dicas, rodadas, relógios, estatísticas e coleção de palavras |
 | `js/online.js` | Multijogador online (PeerJS) com reconexão |
 | `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
+| `js/efeitos.js` | Efeitos das palavras secretas: modos temporários e temas escondidos (a lista fica só no código) |
 | `js/conquistas.js` | Conquistas: metas pessoais calculadas no aparelho (inclui as secretas) |
 | `js/main.js` | Liga os eventos e inicia o jogo |
 | `js/painel/` | Painel de administração, um arquivo por seção (`base.js` tem o menu e as funções comuns) |

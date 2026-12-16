@@ -217,6 +217,7 @@ function renderBoard() {
   }
   justTyped = -1;
   justErased = null;
+  applyBoardFx();
   fitBoard();
   announceNewRows();
   $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
@@ -389,7 +390,7 @@ function renderKeys() {
     const s = states[ch] || '';
     return `<button class="k ${s}" data-k="${ch}" aria-label="${ch}${s ? ', ' + STATE_LABEL[s] : ''}">${ch}</button>`;
   };
-  $('#kb').innerHTML = KEYBOARD_ROWS.map((row, i) => {
+  $('#kb').innerHTML = keyboardRows().map((row, i) => {
     const pad = i === 1 ? '<span class="sp"></span>' : '';
     return `<div class="kr">${pad}${[...row].map(key).join('')}${pad}</div>`;
   }).join('');
@@ -415,7 +416,7 @@ function renderMultiKeys(boards) {
     const light = parts.some(s => s === '');
     return `<button class="k mix${light ? ' lt' : ''}" style="${multiKeyStyle(parts)}" data-k="${ch}" aria-label="${ch}, ${label}">${ch}</button>`;
   };
-  $('#kb').innerHTML = KEYBOARD_ROWS.map((row, i) => {
+  $('#kb').innerHTML = keyboardRows().map((row, i) => {
     const pad = i === 1 ? '<span class="sp"></span>' : '';
     return `<div class="kr">${pad}${[...row].map(key).join('')}${pad}</div>`;
   }).join('');
@@ -568,8 +569,8 @@ function showGameEnd() {
   if (coop) {
     details = `<div class="team">${[0, 1].map(i =>
       `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>`;
-  } else if (game.custom) {
-    details = '<p class="note">Partida personalizada: não entra nas estatísticas.</p>';
+  } else if (game.custom || game.fx) {
+    details = `<p class="note">${game.fx ? 'Partida com efeito secreto' : 'Partida personalizada'}: não entra nas estatísticas.</p>`;
   } else {
     details = `<h3>${escapeHtml(modeName(game.mode))}</h3>${statsHtml(game.mode, game.won ? game.g.length : 0)}`;
   }
@@ -1109,6 +1110,9 @@ const SKINS = [
   // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
   { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
   { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
+  // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
+  { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true },
+  { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
@@ -1159,7 +1163,10 @@ function lookChipHtml(i) {
   return `<span class="lk" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}" title="Tema ${escapeHtml(skin.name)}"><i></i><span>${escapeHtml(skin.name)}</span></span>`;
 }
 /** A pessoa pode usar este visual? (os exclusivos dependem de insígnia) */
-const lookAvailable = id => { const s = SKINS.find(x => x.id === id); return !!s && (!s.exclusive || unlockedLooks().includes(id)); };
+const lookAvailable = id => {
+  const s = SKINS.find(x => x.id === id);
+  return !!s && (!s.exclusive || unlockedLooks().includes(id) || (s.secret && secrets.unlocked.includes(id)));
+};
 const ANIMS = [
   { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
   { id: 'maquina', name: 'Máquina de escrever', desc: 'O tipo bate no papel e o carro volta' },
