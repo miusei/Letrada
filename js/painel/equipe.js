@@ -86,6 +86,57 @@ function insigniaHtml(i) {
   </div>`;
 }
 
+/* Lista de insígnias: compacta, com busca e filtro, e o editor abre só na que você escolher. */
+const insLista = { todas: [], busca: '', filtro: 'todas', aberta: null };   // aberta: id, 'nova' ou null
+
+const FILTROS_INS = [
+  ['todas', 'Todas'],
+  ['avulsas', 'Dadas pelo painel'],
+  ['cargo', 'De cargo'],
+  ['aparencia', 'Liberam aparência'],
+  ['ninguem', 'Ninguém tem'],
+];
+
+/** Insígnias que passam pela busca (nome, descrição ou emoji) e pelo filtro escolhido. */
+function insigniasFiltradas() {
+  const termo = insLista.busca.trim().toLowerCase();
+  return insLista.todas
+    .filter(i => !termo || `${i.nome} ${i.descricao || ''} ${i.icone}`.toLowerCase().includes(termo))
+    .filter(i => ({
+      todas: true,
+      avulsas: !i.do_cargo,
+      cargo: !!i.do_cargo,
+      aparencia: !!i.visual,
+      ninguem: !i.do_cargo && !i.jogadores,
+    })[insLista.filtro])
+    .sort((a, b) => (!!a.do_cargo - !!b.do_cargo) || b.id - a.id);   // cargos no fim; as mais novas primeiro
+}
+
+/** Uma linha da lista; se for a aberta, o editor aparece logo abaixo dela. */
+function insigniaLinha(i) {
+  const achado = i.visual && visuais.find(([id]) => id === i.visual);
+  const visual = achado ? achado[1] : (i.visual || '');
+  const quem = i.do_cargo ? `cargo ${esc(i.do_cargo)}` : plural(i.jogadores, 'jogador', 'jogadores');
+  const aberta = insLista.aberta === i.id;
+  return `<div class="ins-linha${aberta ? ' on' : ''}" style="--sc:${esc(i.cor)}">
+      <span class="ins-chip"><span aria-hidden="true">${esc(i.icone)}</span>${esc(i.nome)}</span>
+      <small class="ins-desc">${esc(i.descricao || 'sem descrição')}</small>
+      <span class="ins-meta">${quem}${visual ? ` · <span class="tag">${esc(visual)}</span>` : ''}</span>
+      <button class="btn sm" data-ins-editar="${i.id}" aria-expanded="${aberta}">${aberta ? 'Fechar' : 'Editar'}</button>
+    </div>${aberta ? insigniaHtml(i) : ''}`;
+}
+
+/** Redesenha só a lista (a busca continua com o foco enquanto a pessoa digita). */
+function desenharInsignias() {
+  const lista = insigniasFiltradas();
+  $('#insLista').innerHTML = lista.length
+    ? lista.map(insigniaLinha).join('')
+    : '<p class="note ins-vazio">Nenhuma insígnia com esse filtro.</p>';
+  $('#insTotal').textContent = lista.length === insLista.todas.length
+    ? plural(insLista.todas.length, 'insígnia', 'insígnias')
+    : `${lista.length} de ${insLista.todas.length}`;
+}
+
 secao({
   id: 'insignias', grupo: 'Jogo', nome: 'Insígnias', icone: '<circle cx="12" cy="9" r="6"/><path d="M8.5 13.5L7 21l5-3 5 3-1.5-7.5"/>',
   ver: dono,
@@ -93,16 +144,40 @@ secao({
     const [{ data, error }, { data: temas }] = await Promise.all([chamar('admin_equipe'), chamar('aparencias')]);
     if (error || !data || data.erro) return falhou('as insígnias', error);
     visuais = [...VISUAIS_EMBUTIDOS, ...(Array.isArray(temas) ? temas.map(t => [t.id, `${t.nome} (do painel)`]) : [])];
+    insLista.todas = data.insignias;
     mostrar(`${cabecalho('Insígnias', 'Aparecem ao lado do nome no ranking. A descrição sai no cartão do jogador; a aparência é um tema exclusivo para quem tem a insígnia. Para dar a alguém, abra a ficha da pessoa em Moderação.')}
-      ${bloco('Insígnias', `<div class="items">${data.insignias.map(i => insigniaHtml(i)).join('')}</div>`)}
-      ${bloco('Nova insígnia', insigniaHtml(null))}`);
+      ${insLista.aberta === 'nova' ? bloco('Nova insígnia', insigniaHtml(null)) : ''}
+      ${bloco('', `<div class="row ins-barra">
+          <input type="search" value="${esc(insLista.busca)}" placeholder="Buscar por nome, descrição ou emoji" aria-label="Buscar insígnia" data-ins-busca autocomplete="off">
+          <select data-ins-filtro aria-label="Filtrar insígnias">${FILTROS_INS.map(([v, n]) => `<option value="${v}"${insLista.filtro === v ? ' selected' : ''}>${n}</option>`).join('')}</select>
+          <small id="insTotal"></small>
+          <button class="btn sm pri" data-ins-nova>${insLista.aberta === 'nova' ? 'Fechar nova' : '+ Nova insígnia'}</button>
+        </div>
+        <div class="ins-lista" id="insLista"></div>`)}`);
+    desenharInsignias();
+  },
+  digitar(evento) {
+    if (!evento.target.matches('[data-ins-busca]')) return;
+    insLista.busca = evento.target.value;
+    desenharInsignias();
+  },
+  mudar(evento) {
+    if (!evento.target.matches('[data-ins-filtro]')) return;
+    insLista.filtro = evento.target.value;
+    desenharInsignias();
   },
   async agir(evento) {
     const alvo = evento.target.closest('button');
     if (!alvo) return;
     const d = alvo.dataset;
     let r;
-    if ('salvarIns' in d) {
+    if ('insNova' in d) {
+      insLista.aberta = insLista.aberta === 'nova' ? null : 'nova';
+      return this.carregar();
+    } else if (d.insEditar) {
+      insLista.aberta = insLista.aberta === +d.insEditar ? null : +d.insEditar;
+      return desenharInsignias();
+    } else if ('salvarIns' in d) {
       const box = alvo.closest('[data-ins-id]'), val = sel => box.querySelector(sel).value.trim();
       ({ data: r } = await chamar('admin_insignia_salvar', { id: +box.dataset.insId || null, nome: val('[data-i-nome]'), icone: val('[data-i-icone]'),
         cor: val('[data-i-cor]'), descricao: val('[data-i-desc]') || null, visual: val('[data-i-visual]') || null }));
@@ -113,6 +188,7 @@ secao({
     todasInsignias = null;
     todosCargos = null;
     if (!r || r.erro) return avisarErro(r, { dados: 'Confira o nome (2 a 24 letras), o emoji e a cor.' });
+    insLista.aberta = null;
     this.carregar();
   },
 });

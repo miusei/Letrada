@@ -400,6 +400,8 @@ def teste_equipe_insignias_e_avisos(t):
     t.confere("Amiga" in painel.inner_text("#conteudo"), "Amiga entrou na equipe")
     painel.click("[data-aba=insignias]")
     painel.wait_for_timeout(500)
+    painel.click("[data-ins-nova]")
+    painel.wait_for_timeout(300)
     nova = "[data-ins-id=''] "
     painel.fill(nova + "[data-i-nome]", "Campeão")
     painel.fill(nova + "[data-i-icone]", "🏆")
@@ -407,7 +409,11 @@ def teste_equipe_insignias_e_avisos(t):
     painel.select_option(nova + "[data-i-visual]", "dourado")
     painel.click(nova + "[data-salvar-ins]")
     painel.wait_for_timeout(500)
-    t.confere("Campeão" in painel.evaluate("[...document.querySelectorAll('#conteudo input')].map(i => i.value).join(' ')"), "insígnia criada")
+    t.confere("Campeão" in painel.inner_text("#insLista"), "insígnia criada")
+    painel.fill("[data-ins-busca]", "dezembro")
+    t.igual(painel.locator(".ins-linha").count(), 1, "a busca acha pela descrição")
+    painel.click("[data-ins-editar]")
+    t.igual(painel.input_value("#insLista [data-i-nome]"), "Campeão", "editar abre só esta insígnia")
 
     painel.click("[data-aba=moderacao]")
     painel.wait_for_timeout(500)
@@ -730,6 +736,8 @@ def teste_aparencia_criada_no_painel_chega_ao_jogo(t):
     t.confere("Natal Neve" in painel.inner_text("#conteudo"), "aparência criada")
     painel.click("[data-aba=insignias]")
     painel.wait_for_timeout(500)
+    painel.click("[data-ins-nova]")
+    painel.wait_for_timeout(300)
     nova = "[data-ins-id=''] "
     painel.fill(nova + "[data-i-nome]", "Natalino")
     painel.fill(nova + "[data-i-icone]", "🎄")

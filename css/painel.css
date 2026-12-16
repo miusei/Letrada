@@ -496,6 +496,7 @@ td small {
   }
 }
 input[type="text"],
+input[type="search"],
 input[type="url"],
 input[type="number"],
 input[type="datetime-local"],
@@ -859,4 +860,77 @@ details summary {
   width: 12px;
   height: 12px;
   border-radius: 4px;
+}
+
+/* ---------- lista de insígnias ---------- */
+.ins-barra input[type="search"] {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.ins-barra small {
+  color: var(--mute);
+  white-space: nowrap;
+}
+.ins-lista {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ins-linha {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 var(--sc);
+}
+.ins-linha:first-child {
+  border-top: 0;
+}
+.ins-linha.on {
+  background: var(--surf);
+}
+.ins-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-desc,
+.ins-meta {
+  color: var(--mute);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ins-meta {
+  font-size: 0.85em;
+}
+.ins-lista > .ins-form {
+  margin: 0;
+  border-radius: 0;
+  border-top: 1px dashed var(--line);
+}
+@media (max-width: 640px) {
+  .ins-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ins-desc {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .ins-meta {
+    order: 2;
+  }
+}
+.ins-vazio {
+  margin: 0;
+  padding: 14px;
 }
