@@ -54,18 +54,19 @@
 <div class="ov" id="ov"><div class="md" role="dialog" aria-modal="true" id="md"></div></div>
 
 <!-- Ordem importa: cada arquivo usa o que os anteriores definem. -->
-<script src="js/util.js"></script>
-<script src="js/config.js"></script>
-<script src="js/novidades.js"></script>
-<script src="js/dados.js"></script>
-<script src="js/jogo.js"></script>
-<script src="js/online.js"></script>
-<script src="js/servidor.js"></script>
-<script src="js/interface.js"></script>
-<script src="js/animacoes.js"></script>
-<script src="js/efeitos.js"></script>
-<script src="js/conquistas.js"></script>
-<script src="js/convites.js"></script>
-<script src="js/main.js"></script>
+<!-- "defer": os scripts baixam todos juntos enquanto a página é lida e rodam na ordem abaixo (no celular, abre bem mais rápido) -->
+<script src="js/util.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/novidades.js" defer></script>
+<script src="js/dados.js" defer></script>
+<script src="js/jogo.js" defer></script>
+<script src="js/online.js" defer></script>
+<script src="js/servidor.js" defer></script>
+<script src="js/interface.js" defer></script>
+<script src="js/animacoes.js" defer></script>
+<script src="js/efeitos.js" defer></script>
+<script src="js/conquistas.js" defer></script>
+<script src="js/convites.js" defer></script>
+<script src="js/main.js" defer></script>
 </body>
 </html>

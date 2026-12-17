@@ -9,8 +9,10 @@ const URLS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
   'https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
 ];
-// o painel nunca abre dentro de outro site (evita clique enganado por cima de uma página falsa)
-if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('painel dentro de outra página'); }
+// o painel nunca abre dentro de outro site (evita clique enganado por cima de uma página falsa):
+// apaga a página e não liga nada (os outros scripts do painel ainda rodam, mas iniciar.js para aqui)
+const EMOLDURADO = window.top !== window.self;
+if (EMOLDURADO) document.documentElement.innerHTML = '';
 
 const $ = s => document.querySelector(s);
 /** Escapa texto para colocar no HTML. */

@@ -54,7 +54,7 @@ THEME_FX.dourado = {
   start(layer) {
     const depths = [['far', 9, 5, 9], ['mid', 8, 9, 15], ['near', 5, 15, 24]];   // camada, quantas, tamanho mín. e máx.
     const leaves = depths.map(([depth, count, min, max]) => Array.from({ length: count }, () =>
-      `<i class="leaf ${depth}" style="--x:${rand(0, 100)}%;--y:${rand(4, 94)}%;--s:${rand(min, max)}px;--d:${depth === 'far' ? rand(30, 42) : depth === 'mid' ? rand(22, 30) : rand(15, 21)}s;--dl:-${rand(0, 40)}s;--r:${rand(0, 360, 0)}deg;--g:${rand(2.5, 5)}s;--shape:${randomItem(GOLD_LEAF_SHAPES)}"></i>`).join('')).join('');
+      `<i class="leaf ${depth}" style="--x:${rand(0, 100)}%;--y:${rand(4, 94)}%;--s:${rand(min, max)}px;--d:${depth === 'far' ? rand(30, 42) : depth === 'mid' ? rand(22, 30) : rand(15, 21)}s;--dl:-${rand(0, 40)}s;--r:${rand(0, 360, 0)}deg;--g:${rand(90, 160, 0)}deg;--shape:${randomItem(GOLD_LEAF_SHAPES)}"></i>`).join('')).join('');
     const rays = Array.from({ length: 5 }, (_, i) => `<span class="ray" style="--a:${-26 + i * 13}deg;--w:${rand(6, 12)}vw;--d:${rand(9, 14)}s;--dl:-${rand(0, 10)}s"></span>`).join('');
     const corners = ['tl', 'tr', 'bl', 'br'].map(c => `<span class="deco ${c}">${decoCornerSvg()}</span>`).join('');
     layer.innerHTML = `<span class="sheen"></span>${rays}${corners}

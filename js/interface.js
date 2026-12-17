@@ -45,7 +45,47 @@ function render() {
   renderKeys();
   renderTimer();
   renderSide();
+  syncTurnLook();
   if (newerVersion && $('#upd').hidden) showUpdateBar();
+}
+
+/**
+ * Online: o cenário e a moldura do tabuleiro mudam para o tema de quem está na vez.
+ * As casas e o teclado ficam sempre nas cores da própria pessoa (fáceis de ler).
+ * Pode desligar em Aparência ("turnLook").
+ */
+let turnLookKey = '';
+function syncTurnLook() {
+  const online = game && game.coop && game.coop.type === 'online' && game.coop.looks && !game.over;
+  const skin = online && store.get('turnLook', true) ? onlineLook(game.coop.turn) : null;
+  const key = skin ? `${skin.id}:${game.coop.turn}` : '';
+  if (key === turnLookKey) return;
+  const changedPlayer = turnLookKey && key && turnLookKey.split(':')[1] !== key.split(':')[1];
+  turnLookKey = key;
+  const board = $('#board');
+  if (!skin) {
+    delete board.dataset.turnLook;
+    board.style.removeProperty('--tlc');
+    const own = SKINS.find(s => s.id === currentSkin());
+    setSkinDecor(own && own.fx);
+    return;
+  }
+  board.dataset.turnLook = skin.id;
+  board.style.setProperty('--tlc', safeColor(skin.mark));
+  setSkinDecor(skin.fx);
+  if (changedPlayer || !board.querySelector('.turn-look-tag')) showTurnLookTag(skin);
+}
+
+/** Por um instante, em cima do tabuleiro: "Vez de Ana · ✦ Dourado". */
+function showTurnLookTag(skin) {
+  const board = $('#board');
+  board.querySelectorAll('.turn-look-tag').forEach(el => el.remove());
+  const tag = document.createElement('div');
+  tag.className = 'turn-look-tag';
+  tag.setAttribute('aria-hidden', 'true');
+  tag.innerHTML = `Vez de <b>${escapeHtml(playerName(game.coop.turn))}</b> · ${rareLook(skin) ? '✦ ' : ''}${escapeHtml(skin.name)}`;
+  board.append(tag);
+  setTimeout(() => tag.remove(), 1800);
 }
 
 const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 5 5.8 5 11a5 5 0 0 1-10 0c0-2.4 1.1-3.9 2.3-5 .3 1.6 1 2.6 2 3 0-3.4-.4-6.3.7-9z"/></svg>';
@@ -1289,6 +1329,7 @@ function applySkin(choice) {
   if (choice !== 'papel') root.dataset.skin = custom ? 'custom' : choice;
   else delete root.dataset.skin;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+  if (turnLookKey) { turnLookKey = '-'; syncTurnLook(); return; }   // online: o cenário é o de quem está na vez
   const skin = SKINS.find(s => s.id === choice);
   setSkinDecor(skin && skin.fx);
 }
@@ -1382,11 +1423,14 @@ function showAppearance() {
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
-      <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>`, true);
+      <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>
+    <h3>Online</h3>
+    <div class="tg"><div><b class="u-w6">Tema de quem está na vez</b><div class="sub">O cenário e a moldura do tabuleiro mudam para o tema de cada jogador. As casas continuam nas suas cores</div></div>
+      <button class="sw-btn${store.get('turnLook', true) ? ' on' : ''}" data-look-turn role="switch" aria-checked="${store.get('turnLook', true)}" aria-label="Tema de quem está na vez"><i></i></button></div>`, true);
   bindLookPreview();
   $('#md').onclick = e => {
     if (lookPreview.swallowClick) { lookPreview.swallowClick = false; return; }   // soltou o dedo depois de espiar
-    const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-back]');
+    const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-turn],[data-look-back]');
     if (!el) return;
     if ('lookBack' in el.dataset) return showSettings();
     if (el.dataset.lookSkin) {
@@ -1403,6 +1447,7 @@ function showAppearance() {
     }
     if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
     if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
+    if ('lookTurn' in el.dataset) { store.set('turnLook', !store.get('turnLook', true)); turnLookKey = '-'; syncTurnLook(); }
     showAppearance();
     playDemo();
   };
@@ -2664,23 +2709,51 @@ async function checkForUpdate() {
   if (latest.versao !== appVersion.versao) { newerVersion = latest; showUpdateBar(); }
 }
 
+/**
+ * O jogo abre pela cópia guardada, então o código que está rodando pode ser mais antigo que o
+ * versao.json. Quando o service worker da versão nova termina de guardar tudo e assume esta
+ * página, avisa (só se já havia um antes: na primeira visita não há nada para atualizar).
+ */
+function watchServiceWorkerUpdates() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+  navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    newerVersion = (await fetchVersion()) || { versao: '' };
+    showUpdateBar();
+  });
+}
+
 /** Mostra o aviso, a menos que haja uma partida online em andamento. */
 function showUpdateBar() {
   const bar = $('#upd');
   if (!newerVersion || !bar) return;
   if (isOnline() && game && !game.over) return;            // não interrompe a partida online
-  bar.innerHTML = `<span>Nova versão ${escapeHtml(newerVersion.versao)} disponível</span>
+  bar.innerHTML = `<span>Nova versão${newerVersion.versao ? ' ' + escapeHtml(newerVersion.versao) : ''} disponível</span>
     <button class="ub" data-update>Atualizar</button><button class="ux" data-update-later aria-label="Agora não">✕</button>`;
   bar.hidden = false;
 }
 
-/** Recarrega o jogo com a versão nova (a partida em andamento fica salva). */
-function applyUpdate() {
+/**
+ * Recarrega o jogo com a versão nova (a partida em andamento fica salva). O jogo abre
+ * pela cópia guardada, então antes de recarregar espera o service worker novo guardar
+ * a versão nova e assumir (no máximo 10 s; sem service worker, recarrega na hora).
+ */
+async function applyUpdate() {
   saveGame();
-  const reload = () => location.reload();
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistration().then(r => (r ? r.update() : null)).catch(() => {}).finally(reload);
-  } else reload();
+  const bar = $('#upd span');
+  if (bar) bar.textContent = 'Baixando a versão nova…';
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) {
+      await reg.update();
+      if (reg.installing || reg.waiting) {
+        await new Promise(resolve => {
+          navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+          setTimeout(resolve, 10000);
+        });
+      }
+    }
+  } catch (e) { /* sem conexão ou sem suporte: recarrega assim mesmo */ }
+  location.reload();
 }
 
 /* =====================================================================

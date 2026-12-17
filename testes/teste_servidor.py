@@ -660,8 +660,8 @@ def teste_seguranca_paginas_tem_politica_e_painel_nao_abre_em_moldura(t):
     pg.wait_for_timeout(1500)
     conteudo = pg.evaluate("document.getElementById('fr').contentDocument?.getElementById('conteudo')?.innerText || ''")
     t.confere("Entrar" not in conteudo and "Números" not in conteudo, f"painel não roda numa moldura: {conteudo[:80]!r}")
-    t.confere(any("painel dentro de outra página" in e for e in t.erros), "o painel se recusou a rodar")
-    t.erros = [e for e in t.erros if "painel dentro de outra página" not in e]   # esse erro é o esperado
+    t.confere(pg.evaluate("document.getElementById('fr').contentDocument.readyState === 'complete' && !document.getElementById('fr').contentDocument.querySelector('#abas, #conteudo')"),
+              "o painel se recusou a rodar (página apagada, nada ligado)")
 
 
 def teste_avisos_para_todos(t):

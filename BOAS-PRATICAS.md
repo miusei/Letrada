@@ -44,10 +44,16 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
   (ex.: os flocos do Natal ficam espalhados, os fogos do Ano Novo viram um desenho). Nunca esconder o
   cenário inteiro; e nada pode piscar rápido (sensibilidade à luz). Exemplos: Natal, Ano Novo, Terminal,
   Prancheta e Dourado.
+- **Toda publicação troca a VERSAO do `sw.js`** (e o `versao.json`, iguais). O jogo abre pela cópia
+  guardada; sem trocar a VERSAO, os jogadores continuam com os arquivos antigos.
+- Scripts no HTML com `defer`, na ordem em que dependem um do outro: baixam juntos e rodam em ordem.
 - **Efeito de tema mora em arquivo próprio**: `js/temas/<id>.js` (registra `THEME_FX.<id>`) e
   `css/temas/<id>.css`, ligados pelo campo `fx` em SKINS. Só baixam quando alguém usa o tema, então
   temas novos (eventos de cada ano, insígnias) não pesam para os outros. As cores do tema continuam em
   `css/letrada.css` (aparecem na hora). Não entram na lista do `sw.js`: ficam guardadas no primeiro uso.
+- Animação que fica rodando (cenário de tema, brilhos) usa só `transform` e `opacity`: o celular move
+  sem redesenhar a tela. `top`, `left`, `box-shadow` e `background-position` a cada quadro travam o jogo
+  (o teste de qualidade confere os `@keyframes` de `css/temas`).
 - `light-dark()` só serve para cores. Para opacidade e números que mudam entre claro e escuro, use
   `calc(CLARO + (ESCURO - CLARO) * var(--is-dark))` (a variável `--is-dark` fica em `css/letrada.css`).
 

@@ -77,13 +77,8 @@
     0 0 / 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
+  background-position: 40% 0;
   opacity: 0.09;
-  animation: year-shine 7s linear infinite;
-}
-@keyframes year-shine {
-  to {
-    background-position: -300% 0;
-  }
 }
 
 /* parado */

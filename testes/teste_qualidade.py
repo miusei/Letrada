@@ -91,3 +91,18 @@ def teste_light_dark_so_em_cores(t):
                 if re.match(r"\s*(opacity|filter|width|height|top|left|right|bottom|transform|font-size)\s*:\s*light-dark\(", linha):
                     ruins.append(f"{nome}:{n}")
     t.igual(ruins, [], "light-dark() fora de cor")
+
+
+def teste_animacoes_dos_temas_nao_redesenham_a_tela(t):
+    """Nos efeitos dos temas, animação contínua só com transform e opacity (o celular move sem redesenhar).
+    Mexer em top/left/box-shadow/background-position a cada quadro deixa o jogo travado (o Dourado chegou a 32 qps)."""
+    proibidas = re.compile(r"^\s*(top|left|right|bottom|width|height|margin|box-shadow|background-position|background)\s*:")
+    ruins = []
+    pasta = os.path.join(RAIZ, "css", "temas")
+    for nome in sorted(os.listdir(pasta)):
+        css = open(os.path.join(pasta, nome), encoding="utf-8").read()
+        for m in re.finditer(r"@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}", css):
+            for linha in m.group(2).splitlines():
+                if proibidas.match(linha):
+                    ruins.append(f"{nome} › {m.group(1)}: {linha.strip()}")
+    t.igual(ruins, [], "propriedades que redesenham a tela dentro de @keyframes")

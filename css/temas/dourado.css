@@ -41,11 +41,10 @@
   width: var(--s);
   height: calc(var(--s) * 0.8);
   clip-path: var(--shape);
-  background: linear-gradient(120deg, #a8740f 0%, #e3b23c 30%, #fff6d0 46%, #e3b23c 60%, #a8740f 100%) 0 0 / 300% 100%;
+  background: linear-gradient(var(--g), #a8740f 0%, #e3b23c 32%, #fff6d0 48%, #e3b23c 62%, #a8740f 100%);
   transform: rotate(var(--r));
-  animation:
-    gold-float var(--d) linear var(--dl) infinite,
-    gold-glint var(--g) ease-in-out var(--dl) infinite alternate;
+  will-change: transform;
+  animation: gold-float var(--d) linear var(--dl) infinite;
 }
 .decor-dourado .leaf.far {
   opacity: 0.35;
@@ -55,30 +54,23 @@
 }
 .decor-dourado .leaf.near {
   opacity: 0.85;
-  filter: drop-shadow(0 2px 3px rgba(120, 80, 10, 0.3));
 }
+/* sobe a tela inteira só com transform: o navegador move a folha sem redesenhar nada */
 @keyframes gold-float {
   0% {
-    top: 104%;
-    transform: translateX(0) rotate(var(--r)) rotateY(0deg);
+    transform: translate3d(0, 0, 0) rotate(var(--r)) rotateY(0deg);
   }
   25% {
-    transform: translateX(26px) rotate(calc(var(--r) + 90deg)) rotateY(140deg);
+    transform: translate3d(26px, -28vh, 0) rotate(calc(var(--r) + 90deg)) rotateY(140deg);
   }
   50% {
-    transform: translateX(-8px) rotate(calc(var(--r) + 170deg)) rotateY(200deg);
+    transform: translate3d(-8px, -56vh, 0) rotate(calc(var(--r) + 170deg)) rotateY(200deg);
   }
   75% {
-    transform: translateX(22px) rotate(calc(var(--r) + 250deg)) rotateY(320deg);
+    transform: translate3d(22px, -84vh, 0) rotate(calc(var(--r) + 250deg)) rotateY(320deg);
   }
   100% {
-    top: -6%;
-    transform: translateX(0) rotate(calc(var(--r) + 340deg)) rotateY(360deg);
-  }
-}
-@keyframes gold-glint {
-  to {
-    background-position: 100% 0;
+    transform: translate3d(0, -112vh, 0) rotate(calc(var(--r) + 340deg)) rotateY(360deg);
   }
 }
 
@@ -212,25 +204,33 @@
 /* brilho que passa pelas casas certas, uma de cada vez (só nas linhas já reveladas,
    para não atrapalhar o virar das casas nem o pulo da vitória) */
 :root[data-skin="dourado"] .row.used:not(.flip):not(.win) .tile.c {
-  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 244, 200, 0.65) 50%, transparent 65%);
-  background-size: 300% 100%;
-  background-repeat: no-repeat;
-  background-position: 150% 0;
+  position: relative;
+  overflow: hidden;
+}
+/* o reflexo é uma faixa que atravessa a casa só com transform (não redesenha a casa) */
+:root[data-skin="dourado"] .row.used:not(.flip):not(.win) .tile.c::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 244, 200, 0.65) 50%, transparent 70%);
+  transform: translateX(-120%);
   animation: gold-shine 6s ease-in-out calc(var(--i, 0) * 0.25s) infinite;
+  pointer-events: none;
 }
 @keyframes gold-shine {
   0%,
   70% {
-    background-position: 150% 0;
+    transform: translateX(-120%);
   }
   100% {
-    background-position: -50% 0;
+    transform: translateX(120%);
   }
 }
 
 /* parado: cantoneiras e agradecimento já desenhados, folhas espalhadas, reflexo fixo */
 :root[data-motion] .decor-dourado .leaf {
   top: var(--y);
+  transform: rotate(var(--r));
 }
 :root[data-motion] .decor-dourado .deco path {
   stroke-dashoffset: 0;
@@ -244,9 +244,13 @@
   background-repeat: no-repeat;
   background-position: 30% 0;
 }
+:root[data-motion][data-skin="dourado"] .row.used .tile.c::after {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .decor-dourado .leaf {
     top: var(--y);
+    transform: rotate(var(--r));
   }
   .decor-dourado .deco path {
     stroke-dashoffset: 0;
@@ -255,7 +259,12 @@
     clip-path: none;
   }
   :root[data-skin="dourado"] .row.used .tile.c {
+    background-image: linear-gradient(110deg, transparent 35%, rgba(255, 244, 200, 0.55) 50%, transparent 65%);
+    background-size: 300% 100%;
+    background-repeat: no-repeat;
     background-position: 30% 0;
-    animation: none;
+  }
+  :root[data-skin="dourado"] .row.used .tile.c::after {
+    display: none;
   }
 }

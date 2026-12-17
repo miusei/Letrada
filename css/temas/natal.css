@@ -61,12 +61,10 @@
 }
 @keyframes bulb-glow {
   from {
-    opacity: 0.5;
-    box-shadow: 0 0 3px 0 color-mix(in srgb, var(--c) 40%, transparent);
+    opacity: 0.45;
   }
   to {
     opacity: 1;
-    box-shadow: 0 0 14px 3px color-mix(in srgb, var(--c) 75%, transparent);
   }
 }
 /* pinheiros nos cantos (só em telas largas, para não ficar atrás do teclado) */
@@ -195,7 +193,7 @@
     linear-gradient(to left, rgba(255, 226, 140, 0.75), transparent 2px) center / 100% 2px no-repeat;
   -webkit-mask: linear-gradient(to left, #000, transparent);
   mask: linear-gradient(to left, #000, transparent);
-  animation: trail-twinkle 0.9s steps(3) infinite;
+  animation: trail-twinkle 0.6s ease-in-out infinite alternate;
 }
 @keyframes sleigh-fly {
   0% {
@@ -223,10 +221,7 @@
 }
 @keyframes trail-twinkle {
   to {
-    background-position:
-      -17px 3px,
-      -15px 0,
-      center;
+    opacity: 0.55;
   }
 }
 

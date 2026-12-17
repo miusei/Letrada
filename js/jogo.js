@@ -379,7 +379,7 @@ function nextRound() {
 
 /** Depois de trocar a partida inteira: libera ações, salva, redesenha e avisa o outro aparelho. */
 function afterStateChange() {
-  if (game && game.L >= 7 && !loadedLengths.has(game.L)) loadExtraLength(game.L);
+  if (game && extraLengths.has(game.L)) loadExtraLength(game.L);   // 7 ou 8 letras: baixa a lista agora
   animating = false;
   saveGame();
   render();
@@ -488,6 +488,8 @@ function onWordsLoaded() {
 }
 /** Tamanhos cuja lista completa já chegou (7 e 8 letras vêm em arquivos à parte). */
 const loadedLengths = new Set();
+/** Tamanhos que têm arquivo à parte (palavras-7.json, palavras-8.json), baixados só quando usados. */
+const extraLengths = new Set();
 
 /** Baixa a lista de palpites de um tamanho que veio separada (palavras-7.json, palavras-8.json). */
 async function loadExtraLength(L) {
@@ -507,6 +509,7 @@ async function loadExtraLength(L) {
 function isAcceptedGuess(src, word) {
   if (src === 'classic') {
     if (fullDictionary && fullDictionary.has(word)) return true;
+    if (extraLengths.has(word.length)) loadExtraLength(word.length);      // partida que chegou de outro aparelho
     // lista completa ausente, ou deste tamanho ainda baixando: vale a lista embutida
     return (!fullDictionary || !loadedLengths.has(word.length)) && FALLBACK_ACCEPTED.has(word);
   }
@@ -536,8 +539,10 @@ async function loadExternalData() {
       answers.forEach(x => accepted.add(x.n));
       fullDictionary = accepted;
       WORD_SOURCES.classic.items = answers;
-      // 7 e 8 letras: baixa em segundo plano, um pouco depois de o jogo abrir
-      (data.extras || []).forEach(L => setTimeout(() => loadExtraLength(L), 2500));
+      // 7 e 8 letras ficam em arquivos à parte e só baixam quando alguém joga com esse tamanho
+      // (quase metade do que o jogo baixaria ao abrir); se a partida aberta já é desse tamanho, baixa agora
+      (data.extras || []).forEach(L => extraLengths.add(L));
+      if (game && extraLengths.has(game.L)) loadExtraLength(game.L);
     }
   } catch (e) { /* sem o arquivo: usa as listas embutidas */ }
 }

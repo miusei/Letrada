@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-17 4',
+    titulo: 'Mais rápido, mais leve e o tema da vez no online',
+    itens: [
+      'Na primeira vez, o jogo abre até 3 vezes mais rápido no celular.',
+      'Depois disso, abre quase na hora, mesmo com internet fraca.',
+      'As listas de 7 e 8 letras só são baixadas quando você joga com esses tamanhos.',
+      'As animações dos temas ficaram mais leves e fluidas.',
+      'No online, o cenário e a moldura do tabuleiro mudam para o tema de quem está na vez. Dá para desligar em Aparência.',
+    ],
+  },
+  {
     data: '2026-12-17 3',
     titulo: 'Todos os temas ganharam vida',
     itens: [

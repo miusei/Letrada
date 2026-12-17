@@ -81,3 +81,23 @@ def teste_link_da_sala_entra_direto(t):
     t.confere(convidado.evaluate("isOnline()"), "o link já entra na sala")
     t.confere("sala=" not in convidado.url, "o código sai do endereço depois de usado")
     t.confere(anfitriao.evaluate("isOnline() && game.mode === 'coop'"), "o anfitrião começa a partida com o amigo")
+
+
+def teste_cenario_muda_com_a_vez_no_online(t):
+    """No online, o cenário e a moldura do tabuleiro seguem o tema de quem está na vez; as casas não mudam de cor."""
+    a, b = montar_sala(t, "versus")
+    a.evaluate("game.coop.looks = ['dourado', 'prancheta']; render()")
+    vez = a.evaluate("game.coop.turn")
+    esperado = ["dourado", "prancheta"][vez]
+    a.wait_for_selector(f".decor-{esperado}", state="attached")
+    t.igual(a.evaluate("document.getElementById('board').dataset.turnLook"), esperado, "moldura do tema de quem está na vez")
+    t.confere(a.evaluate("document.documentElement.dataset.skin !== 'dourado' && document.documentElement.dataset.skin !== 'prancheta'"),
+              "as cores do jogo continuam as da própria pessoa")
+    a.evaluate("game.coop.turn ^= 1; render()")
+    outro = ["dourado", "prancheta"][vez ^ 1]
+    a.wait_for_selector(f".decor-{outro}", state="attached")
+    t.igual(a.evaluate("document.getElementById('board').dataset.turnLook"), outro, "trocou a vez: troca o cenário")
+    t.confere(a.locator("#board .turn-look-tag").count() == 1, "mostra de quem é a vez")
+    a.evaluate("store.set('turnLook', false); turnLookKey = '-'; syncTurnLook()")
+    t.confere(a.evaluate("!document.getElementById('board').dataset.turnLook && !document.querySelector('.decor-dourado, .decor-prancheta')"),
+              "desligado em Aparência: volta ao próprio tema")

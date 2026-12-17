@@ -1,13 +1,19 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.19.0';
-const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'palavras-7.json', 'palavras-8.json', 'manifest.webmanifest', 'css/letrada.css', 'css/privacidade.css',
+const VERSAO = 'letrada-1.20.0';
+const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/letrada.css', 'css/privacidade.css',
   'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/online.js', 'js/servidor.js', 'js/interface.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];
 
+// Cópia guardada vem primeiro: abrir o jogo de novo é quase instantâneo, até no 3G.
+// Cada versão tem a sua caixa (VERSAO). Quando sai versão nova, o navegador baixa este arquivo
+// mudado, o service worker novo guarda tudo de novo (direto da internet, sem cache do navegador)
+// e apaga a caixa antiga; a partir daí o jogo abre na versão nova.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSAO)
+    .then(c => c.addAll(ARQUIVOS.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -16,16 +22,31 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-// Arquivos do próprio site: usa a internet quando há, e a cópia guardada quando não há.
-// Os efeitos dos temas (js/temas, css/temas) não estão na lista acima: são guardados aqui
-// na primeira vez que o tema é usado, e depois funcionam offline também.
-// Fontes e a biblioteca do modo online vêm de outros sites e não passam por aqui.
+/** Baixa da internet e guarda na caixa desta versão. */
+function buscarEGuardar(req) {
+  return fetch(req).then(r => {
+    if (r.ok) { const copia = r.clone(); caches.open(VERSAO).then(c => c.put(req, copia)); }
+    return r;
+  });
+}
+
+// Arquivos do próprio site: a cópia guardada desta versão; o que ainda não foi guardado
+// (efeitos dos temas, listas de 7 e 8 letras, verbetes) vem da internet e fica guardado.
+// O versao.json sempre vai à internet: é ele que avisa que saiu versão nova. O painel também.
+// Fontes e as bibliotecas de outros sites não passam por aqui.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // versao.json e o painel (que só funciona com internet) vêm sempre da internet; a cópia é só reserva
+  if (url.pathname.endsWith('versao.json') || /\/(painel\.html|js\/painel\/|css\/painel\.css)/.test(url.pathname)) {
+    e.respondWith(buscarEGuardar(e.request).catch(() => caches.match(e.request)));
+    return;
+  }
+  const pagina = e.request.mode === 'navigate';      // index.html, também com ?sala=...
   e.respondWith(
-    fetch(e.request)
-      .then(r => { if (r.ok) { const copia = r.clone(); caches.open(VERSAO).then(c => c.put(e.request, copia)); } return r; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
+    caches.match(e.request, { ignoreSearch: pagina })
+      .then(guardada => guardada || buscarEGuardar(e.request))
+      .catch(() => caches.match('index.html'))
+      .then(r => r || caches.match('index.html'))
   );
 });

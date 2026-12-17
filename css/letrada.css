@@ -5889,6 +5889,70 @@ a.btn {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  animation: decor-in 0.6s ease both; /* troca de cenário suave (vez no online, troca de tema) */
+}
+@keyframes decor-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* online: moldura do tabuleiro no tema de quem está na vez (as casas ficam nas cores de cada um) */
+#board[data-turn-look] {
+  position: relative;
+  border-radius: 14px;
+  outline: 2px solid color-mix(in srgb, var(--tlc) 70%, transparent);
+  outline-offset: 7px;
+  box-shadow: 0 0 30px -6px color-mix(in srgb, var(--tlc) 55%, transparent);
+  transition:
+    outline-color 0.4s,
+    box-shadow 0.4s;
+}
+#board[data-turn-look="prancheta"] {
+  outline-style: dashed;
+  box-shadow: none;
+}
+#board[data-turn-look="dourado"] {
+  outline: 3px double #d9a63a;
+  box-shadow: 0 0 34px -4px rgba(227, 178, 60, 0.55);
+}
+#board[data-turn-look="natal"] {
+  outline: 3px dotted color-mix(in srgb, #c0392b 75%, transparent);
+}
+#board[data-turn-look="sepia"] {
+  outline-style: double;
+  outline-width: 4px;
+  box-shadow: none;
+}
+.turn-look-tag {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  z-index: 3;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--tlc);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  translate: -50% 0;
+  pointer-events: none;
+  animation: turn-tag 1.8s ease both;
+}
+@keyframes turn-tag {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  15%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .skin-decor i,
 .skin-decor b,
