@@ -84,15 +84,15 @@ def teste_link_da_sala_entra_direto(t):
 
 
 def teste_cenario_muda_com_a_vez_no_online(t):
-    """No online, o cenário e a moldura do tabuleiro seguem o tema de quem está na vez; as casas não mudam de cor."""
+    """No online, a tela segue o tema de quem está na vez; as cores das letras jogadas são sempre as da própria pessoa."""
     a, b = montar_sala(t, "versus")
     a.evaluate("game.coop.looks = ['dourado', 'prancheta']; render()")
     vez = a.evaluate("game.coop.turn")
     esperado = ["dourado", "prancheta"][vez]
     a.wait_for_selector(f".decor-{esperado}", state="attached")
     t.igual(a.evaluate("document.getElementById('board').dataset.turnLook"), esperado, "moldura do tema de quem está na vez")
-    t.confere(a.evaluate("document.documentElement.dataset.skin !== 'dourado' && document.documentElement.dataset.skin !== 'prancheta'"),
-              "as cores do jogo continuam as da própria pessoa")
+    t.igual(a.evaluate("document.documentElement.dataset.skin"), esperado, "a tela inteira fica no tema de quem está na vez")
+    t.confere(a.evaluate("document.documentElement.style.getPropertyValue('--ok') !== ''"), "mas as cores das letras jogadas são as da própria pessoa")
     a.evaluate("game.coop.turn ^= 1; render()")
     outro = ["dourado", "prancheta"][vez ^ 1]
     a.wait_for_selector(f".decor-{outro}", state="attached")
@@ -101,3 +101,5 @@ def teste_cenario_muda_com_a_vez_no_online(t):
     a.evaluate("store.set('turnLook', false); turnLookKey = '-'; syncTurnLook()")
     t.confere(a.evaluate("!document.getElementById('board').dataset.turnLook && !document.querySelector('.decor-dourado, .decor-prancheta')"),
               "desligado em Aparência: volta ao próprio tema")
+    t.confere(a.evaluate("!['dourado', 'prancheta'].includes(document.documentElement.dataset.skin) && document.documentElement.style.getPropertyValue('--ok') === ''"),
+              "com as próprias cores")

@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-17 5',
+    titulo: 'No online, a tela fica com o tema de quem joga',
+    itens: [
+      'Na vez de cada jogador, a tela inteira muda para o tema dele: fundo, botões, efeitos e a moldura do tabuleiro.',
+      'As cores das letras jogadas continuam as suas, para a partida ficar fácil de ler.',
+      'Com Alto contraste ligado, só o cenário e a moldura mudam. Dá para desligar tudo em Aparência.',
+    ],
+  },
+  {
     data: '2026-12-17 4',
     titulo: 'Mais rápido, mais leve e o tema da vez no online',
     itens: [

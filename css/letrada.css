@@ -2674,14 +2674,15 @@ textarea {
 :root[data-skin="terminal"] {
   background: var(--bg);
 }
-:root[data-skin="terminal"] body,
-:root[data-skin="terminal"] .tile,
-:root[data-skin="terminal"] .k,
-:root[data-skin="terminal"] .btn,
-:root[data-skin="terminal"] .chip,
-:root[data-skin="terminal"] .md h2,
-:root[data-skin="terminal"] .lv b,
-:root[data-skin="terminal"] .stamp b {
+/* no online com o tema da vez (.turn-theme), a fonte não troca: o tabuleiro e o placar não pulam */
+:root[data-skin="terminal"]:not(.turn-theme) body,
+:root[data-skin="terminal"]:not(.turn-theme) .tile,
+:root[data-skin="terminal"]:not(.turn-theme) .k,
+:root[data-skin="terminal"]:not(.turn-theme) .btn,
+:root[data-skin="terminal"]:not(.turn-theme) .chip,
+:root[data-skin="terminal"]:not(.turn-theme) .md h2,
+:root[data-skin="terminal"]:not(.turn-theme) .lv b,
+:root[data-skin="terminal"]:not(.turn-theme) .stamp b {
   font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 :root[data-skin="terminal"] .brand {
@@ -5897,7 +5898,13 @@ a.btn {
   }
 }
 
-/* online: moldura do tabuleiro no tema de quem está na vez (as casas ficam nas cores de cada um) */
+/* online: a tela troca de tema na vez de cada um; a cor do fundo muda devagar */
+:root.turn-theme body {
+  transition:
+    background-color 0.5s,
+    color 0.5s;
+}
+/* online: moldura do tabuleiro no tema de quem está na vez (as letras ficam nas cores de cada um) */
 #board[data-turn-look] {
   position: relative;
   border-radius: 14px;

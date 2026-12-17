@@ -203,12 +203,12 @@
 
 /* brilho que passa pelas casas certas, uma de cada vez (só nas linhas já reveladas,
    para não atrapalhar o virar das casas nem o pulo da vitória) */
-:root[data-skin="dourado"] .row.used:not(.flip):not(.win) .tile.c {
+:root[data-skin="dourado"]:not([data-sym]) .row.used:not(.flip):not(.win) .tile.c {
   position: relative;
   overflow: hidden;
 }
 /* o reflexo é uma faixa que atravessa a casa só com transform (não redesenha a casa) */
-:root[data-skin="dourado"] .row.used:not(.flip):not(.win) .tile.c::after {
+:root[data-skin="dourado"]:not([data-sym]) .row.used:not(.flip):not(.win) .tile.c::after {
   content: "";
   position: absolute;
   inset: 0;

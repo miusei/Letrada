@@ -50,10 +50,23 @@ function render() {
 }
 
 /**
- * Online: o cenário e a moldura do tabuleiro mudam para o tema de quem está na vez.
- * As casas e o teclado ficam sempre nas cores da própria pessoa (fáceis de ler).
- * Pode desligar em Aparência ("turnLook").
+ * Online: a tela inteira (fundo, botões, cenário e moldura do tabuleiro) muda para o tema
+ * de quem está na vez. As cores das letras jogadas (no tabuleiro e no teclado) ficam sempre
+ * as da própria pessoa, para a partida continuar fácil de ler. Com "Alto contraste" ligado,
+ * as cores não mudam (só o cenário e a moldura). Pode desligar em Aparência ("turnLook").
  */
+const PINNED_COLORS = ['--ok', '--mid', '--no', '--kno'];
+function paintTurnColors(skin) {
+  const root = document.documentElement;
+  PINNED_COLORS.forEach(v => root.style.removeProperty(v));
+  setSkinColors(currentSkin());
+  root.classList.toggle('turn-theme', Boolean(skin));   // durante a partida, as letras não trocam de fonte (o tabuleiro não pula)
+  if (!skin || a11y.cb) return;
+  const cs = getComputedStyle(root);
+  const own = PINNED_COLORS.map(v => [v, cs.getPropertyValue(v).trim()]);
+  setSkinColors(skin.id);
+  own.forEach(([v, value]) => { if (value) root.style.setProperty(v, value); });
+}
 let turnLookKey = '';
 function syncTurnLook() {
   const online = game && game.coop && game.coop.type === 'online' && game.coop.looks && !game.over;
@@ -66,10 +79,12 @@ function syncTurnLook() {
   if (!skin) {
     delete board.dataset.turnLook;
     board.style.removeProperty('--tlc');
+    paintTurnColors(null);
     const own = SKINS.find(s => s.id === currentSkin());
     setSkinDecor(own && own.fx);
     return;
   }
+  paintTurnColors(skin);
   board.dataset.turnLook = skin.id;
   board.style.setProperty('--tlc', safeColor(skin.mark));
   setSkinDecor(skin.fx);
@@ -1322,16 +1337,21 @@ function loadThemeFx(id) {
 
 /** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */
 function applySkin(choice) {
-  const root = document.documentElement;
   if (!lookAvailable(choice)) choice = 'papel';          // exclusiva sem a insígnia: volta ao padrão
-  const custom = SKINS.find(s => s.id === choice && s.custom);
-  applyCustomColors(custom);
-  if (choice !== 'papel') root.dataset.skin = custom ? 'custom' : choice;
-  else delete root.dataset.skin;
-  $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+  setSkinColors(choice);
   if (turnLookKey) { turnLookKey = '-'; syncTurnLook(); return; }   // online: o cenário é o de quem está na vez
   const skin = SKINS.find(s => s.id === choice);
   setSkinDecor(skin && skin.fx);
+}
+
+/** Liga as cores de um tema na página (sem guardar nem checar se a pessoa tem o tema). */
+function setSkinColors(id) {
+  const root = document.documentElement;
+  const custom = SKINS.find(s => s.id === id && s.custom);
+  applyCustomColors(custom);
+  if (id !== 'papel') root.dataset.skin = custom ? 'custom' : id;
+  else delete root.dataset.skin;
+  $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
 }
 
 /**
@@ -1425,7 +1445,7 @@ function showAppearance() {
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
       <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>
     <h3>Online</h3>
-    <div class="tg"><div><b class="u-w6">Tema de quem está na vez</b><div class="sub">O cenário e a moldura do tabuleiro mudam para o tema de cada jogador. As casas continuam nas suas cores</div></div>
+    <div class="tg"><div><b class="u-w6">Tema de quem está na vez</b><div class="sub">Na vez de cada um, a tela fica com o tema dele. As cores das letras jogadas continuam as suas</div></div>
       <button class="sw-btn${store.get('turnLook', true) ? ' on' : ''}" data-look-turn role="switch" aria-checked="${store.get('turnLook', true)}" aria-label="Tema de quem está na vez"><i></i></button></div>`, true);
   bindLookPreview();
   $('#md').onclick = e => {
@@ -1466,10 +1486,7 @@ function previewLook(id) {
   const skin = SKINS.find(s => s.id === id);
   if (!skin || lookPreview.id === id) return;
   lookPreview.id = id;
-  const root = document.documentElement;
-  applyCustomColors(skin.custom ? skin : null);
-  if (id !== 'papel') root.dataset.skin = skin.custom ? 'custom' : id;
-  else delete root.dataset.skin;
+  setSkinColors(id);
   setSkinDecor(skin.fx);
 }
 
