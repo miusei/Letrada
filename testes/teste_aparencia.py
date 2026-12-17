@@ -28,8 +28,12 @@ def teste_cada_animacao_joga_uma_partida(t):
         pg.evaluate("closeModal()")
 
 
-def teste_reduzir_animacoes_desliga_a_chuva(t):
+def teste_reduzir_animacoes_deixa_a_chuva_parada(t):
+    """Tema animado sempre tem versão parada: no Terminal, a chuva de letras é desenhada uma vez e fica imóvel."""
     ctx = t.contexto(reduced_motion="reduce")
     pg = t.pagina(ctx)
     pg.evaluate("store.set('skin', 'terminal'); applySkin('terminal')")
-    t.igual(pg.locator("canvas.coderain").count(), 0, "com Reduzir animações não pode haver chuva de letras")
+    t.igual(pg.locator("canvas.coderain").count(), 1, "a chuva continua de enfeite, parada")
+    antes = pg.evaluate("document.querySelector('canvas.coderain').toDataURL()")
+    pg.wait_for_timeout(600)
+    t.igual(pg.evaluate("document.querySelector('canvas.coderain').toDataURL()"), antes, "sem movimento")

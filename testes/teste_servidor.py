@@ -990,3 +990,41 @@ def teste_amigos_online(t):
     pg.evaluate("closeModal(); showFriends()")
     pg.wait_for_timeout(600)
     t.confere("online" not in pg.inner_text("#md ul.friends"), "desligado: também não vê os amigos")
+
+
+def teste_insignia_de_data_entregue_sozinha(t):
+    """Quem termina a Palavra do dia dentro das datas da insígnia ganha sozinho, e o tema dela é liberado na hora."""
+    pg = t.pagina(data=DIA)
+    entrar(t, pg)
+    pg.evaluate("""(() => { const s = __mockSrv.state, hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+      const natal = s.insignias.find(i => i.nome === 'Natal'); natal.entrega_de = hoje; natal.entrega_ate = hoje;
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.reload()
+    pg.wait_for_timeout(2500)
+    pg.evaluate("closeModal(); setMode('daily')")
+    pg.wait_for_timeout(400)
+    t.palpitar(pg, t.resposta(pg), esperar=4000)
+    pg.wait_for_timeout(1500)
+    t.confere("insígnia Natal" in pg.inner_text("#toasts"), "avisa a insígnia nova")
+    t.confere(pg.evaluate("lookAvailable('natal')"), "o tema de Natal fica liberado na hora")
+    t.confere(not pg.evaluate("lookAvailable('anonovo')"), "o de Ano Novo continua trancado fora da data")
+
+
+def teste_temas_animados_tem_versao_parada(t):
+    """Natal e Ano Novo: cenário animado; com Reduzir animações, o mesmo cenário parado."""
+    pg = t.pagina(armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:looks',JSON.stringify(['natal','anonovo']));"))
+    pg.evaluate("store.set('skin', 'natal'); applySkin('natal')")
+    t.confere(pg.evaluate("document.querySelectorAll('.decor-natal .flake').length") > 20, "neve no Natal")
+    t.confere(pg.evaluate("document.querySelectorAll('.decor-natal .lights b').length") > 10, "pisca-pisca no Natal")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .flake')).animationName") == "snow-fall", "a neve cai")
+    pg.evaluate("a11y.motion = true; applyAccessibility()")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .flake')).animationName"), "none", "parada com Reduzir animações")
+    t.confere(pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.decor-natal .flake')).top)") > 0, "e os flocos ficam espalhados, não somem")
+    pg.evaluate("a11y.motion = false; applyAccessibility(); store.set('skin', 'anonovo'); applySkin('anonovo')")
+    t.igual(pg.evaluate("document.querySelectorAll('.decor-natal').length"), 0, "trocar de tema tira o cenário anterior")
+    t.confere(pg.evaluate("document.querySelectorAll('.decor-anonovo .burst').length") == 5, "fogos no Ano Novo")
+    pg.evaluate("store.set('skin', 'papel'); applySkin('papel')")
+    t.igual(pg.evaluate("document.querySelectorAll('.skin-decor').length"), 0, "tema comum: sem cenário")

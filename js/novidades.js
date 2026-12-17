@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-17 1',
+    titulo: 'Natal e Ano Novo no Letrada',
+    itens: [
+      'Jogue a Palavra do dia com sua conta em 24 ou 25/12 e ganhe a insígnia 🎄 Natal, com um tema animado de neve e pisca-pisca.',
+      'Em 31/12 ou 1º/1, a insígnia 🎆 Ano Novo libera um tema com céu estrelado e fogos.',
+      'Nesses dias, os temas ligam sozinhos para todo mundo. Prefere outro? É só escolher em Aparência.',
+      'Com Reduzir animações ligado, os temas ficam parados, mas continuam enfeitados.',
+    ],
+  },
+  {
     data: '2026-12-16 7',
     titulo: 'Chame os amigos para jogar',
     itens: [

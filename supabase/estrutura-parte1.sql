@@ -209,7 +209,13 @@ create table if not exists privado.insignias (
 );
 alter table privado.insignias
   add column if not exists descricao text check (char_length(descricao) <= 120),   -- aparece no cartão do jogador
-  add column if not exists visual text;   -- aparência exclusiva que ela libera
+  add column if not exists visual text,   -- aparência exclusiva que ela libera
+  -- entrega automática: quem terminar a Palavra do dia (com conta) entre estas datas (horário de Brasília) ganha
+  add column if not exists entrega_de date,
+  add column if not exists entrega_ate date;
+alter table privado.insignias drop constraint if exists insignias_entrega_check;
+alter table privado.insignias add constraint insignias_entrega_check check ((entrega_de is null) = (entrega_ate is null)
+  and (entrega_ate is null or entrega_ate between entrega_de and entrega_de + 31));
 -- a aparência pode ser uma das embutidas ou uma criada no painel: conferida em admin_insignia_salvar, não aqui
 alter table privado.insignias drop constraint if exists insignias_visual_check;
 -- Permissões possíveis: apelidos (apelidos e denúncias), insignias (dar e tirar),
@@ -267,6 +273,11 @@ create index if not exists avisos_pendentes on privado.avisos (jogador) where no
 -- Insígnias e cargos de partida (rodar de novo não duplica).
 insert into privado.insignias (nome, icone, cor) values
   ('Dono', '👑', '#b7791f'), ('Moderador', '🛡️', '#2b6cb0'), ('Testador', '🧪', '#6b46c1'), ('Apoiador', '💛', '#c05621')
+on conflict (nome) do nothing;
+-- Datas comemorativas: entregues sozinhas a quem jogar a Palavra do dia no dia (e liberam um tema animado).
+insert into privado.insignias (nome, icone, cor, descricao, visual, entrega_de, entrega_ate) values
+  ('Natal', '🎄', '#c0392b', 'Jogou o Letrada no Natal', 'natal', date '2026-12-24', date '2026-12-25'),
+  ('Ano Novo', '🎆', '#b8860b', 'Virou o ano jogando o Letrada', 'anonovo', date '2026-12-31', date '2027-01-01')
 on conflict (nome) do nothing;
 -- Beta tester: quem jogou antes do lançamento. Libera a aparência Prancheta.
 insert into privado.insignias (nome, icone, cor, descricao, visual)
@@ -644,6 +655,7 @@ declare
   v_seg int;
   v_seq int;
   v_ultimo int;
+  v_novas jsonb;
   j privado.jogadores;
 begin
   if not privado.valida(v_palpite) then
@@ -682,6 +694,14 @@ begin
            ultimo_dia = v_dia,
            dist = case when v_ganhou then dist[1:v_n - 1] || (dist[v_n] + 1)::smallint || dist[v_n + 1:6] else dist end
      where id = v_jogador;
+    -- insígnias de data comemorativa (ex.: Natal): quem terminou a do dia na data ganha, uma vez
+    with novas as (
+      insert into privado.jogador_insignias (jogador, insignia)
+      select v_jogador, i.id from privado.insignias i
+       where (now() at time zone 'America/Sao_Paulo')::date between i.entrega_de and i.entrega_ate
+      on conflict do nothing returning insignia)
+    select jsonb_agg(jsonb_build_object('nome', i.nome, 'icone', i.icone, 'visual', i.visual))
+      into v_novas from novas n join privado.insignias i on i.id = n.insignia;
   end if;
 
   return jsonb_build_object('dia', v_dia, 'cores', v_cores, 'tentativa', v_n,
@@ -689,6 +709,7 @@ begin
       || case when v_ganhou is not null
               then jsonb_build_object('palavra', v_palavra.w, 'emoji', v_palavra.emoji,
                                       'segundos', v_seg, 'sequencia', v_seq)
+                   || case when v_novas is not null then jsonb_build_object('insignias_novas', v_novas) else '{}'::jsonb end
               else '{}'::jsonb end;
 end $$;
 

@@ -39,6 +39,10 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
   cor de insígnia). O resto vira classe no CSS (há utilitários `.u-*` no fim de `css/letrada.css`).
 - Formatação pelo Prettier (`npx prettier --write css/*.css`), com `.prettierrc.json`.
 - Animações respeitam `prefers-reduced-motion`.
+- **Tema animado sempre tem versão parada.** Com "Reduzir animações" (`:root[data-motion]`) ou
+  `prefers-reduced-motion`, o cenário continua bonito, só sem movimento: cada peça tem posição própria
+  (ex.: os flocos do Natal ficam espalhados, os fogos do Ano Novo viram um desenho). Nunca esconder o
+  cenário inteiro; e nada pode piscar rápido (sensibilidade à luz). Exemplos: Natal, Ano Novo e Terminal.
 
 ## SQL (Supabase)
 

@@ -147,3 +147,38 @@ def teste_animacoes_de_entrada_e_erro(t):
     t.confere(pg.evaluate("document.querySelector('#kb [data-k=Enter]').classList.contains('bad')"), "a tecla de enviar também balança")
     pg.evaluate("a11y.motion = true; applyAccessibility(); newGame('classic')")
     t.confere(not pg.evaluate("document.querySelector('#board').className.includes('intro')"), "Reduzir animações: sem animação de entrada")
+
+
+def teste_tema_da_epoca_liga_sozinho(t):
+    """No Natal o tema liga para todos; quem escolhe outro fica com a escolha; passada a data, volta o de antes."""
+    natal = t.contexto(data="2026-12-24T10:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:skin',JSON.stringify('classico'));"))
+    pg = t.pagina(natal)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "natal", "no Natal o tema liga sozinho")
+    t.confere(pg.evaluate("document.querySelectorAll('.decor-natal').length") == 1, "com o cenário de neve")
+    pg.evaluate("closeModal(); showAppearance()")
+    t.confere("liberado para todos" in t.texto_modal(pg), "Aparência explica o tema da época")
+    pg.click("#md [data-look-skin='classico']")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "classico", "escolheu outro: respeita")
+    pg.reload()
+    pg.wait_for_timeout(1500)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "classico", "e continua com a escolha depois de recarregar")
+
+    virada = t.contexto(data="2027-01-01T10:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:skin',JSON.stringify('classico'));"))
+    pg2 = t.pagina(virada)
+    t.igual(pg2.evaluate("seasonalSkin().key"), "anonovo-2026", "1º de janeiro ainda é a festa de Ano Novo de 2026")
+    t.igual(pg2.evaluate("document.documentElement.dataset.skin"), "anonovo", "na virada, o tema de Ano Novo")
+
+    depois = t.contexto(data="2027-01-05T10:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:skin',JSON.stringify('classico'));"))
+    pg3 = t.pagina(depois)
+    t.igual(pg3.evaluate("document.documentElement.dataset.skin"), "classico", "passada a data, volta o tema de antes")
+    t.confere(not pg3.evaluate("lookAvailable('natal')"), "sem a insígnia, o tema da festa volta a ser trancado")

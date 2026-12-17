@@ -54,11 +54,23 @@ do $$ begin
 exception when invalid_authorization_specification then null; end $$;
 
 -- ===== G1 ganha na 2ª =====
+-- a insígnia de Natal "vale hoje" só neste teste (para conferir a entrega automática)
+reset role;
+update privado.insignias set entrega_de = (now() at time zone 'America/Sao_Paulo')::date,
+                              entrega_ate = (now() at time zone 'America/Sao_Paulo')::date where nome = 'Natal';
+set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select pg_temp.ok(public.jogar_dia('xxxxx') ->> 'erro' = 'palavra_invalida', 'inventada não conta');
 select pg_temp.ok((public.jogar_dia(lower(current_setting('t.erra'))) ->> 'tentativa')::int = 1, '1º palpite');
 select pg_temp.ok(not (public.partida_de_hoje() ? 'palavra'), 'partida_de_hoje não vaza');
-select pg_temp.ok(public.jogar_dia(current_setting('t.resp')) ->> 'ganhou' = 'true', 'acertou');
+select set_config('t.fim', public.jogar_dia(current_setting('t.resp'))::text, false);
+select pg_temp.ok(current_setting('t.fim')::jsonb ->> 'ganhou' = 'true', 'acertou');
+select pg_temp.ok(current_setting('t.fim')::jsonb -> 'insignias_novas' -> 0 ->> 'nome' = 'Natal', 'insígnia da data entregue sozinha');
+select pg_temp.ok(current_setting('t.fim')::jsonb -> 'insignias_novas' -> 0 ->> 'visual' = 'natal', 'e libera o tema de Natal');
+reset role;
+select pg_temp.ok((select count(*) from privado.jogador_insignias ji join privado.insignias i on i.id = ji.insignia where i.nome = 'Natal') = 1, 'uma insígnia só');
+update privado.insignias set entrega_de = date '2026-12-24', entrega_ate = date '2026-12-25' where nome = 'Natal';
+set role authenticated;
 select pg_temp.ok(public.jogar_dia(current_setting('t.resp')) ->> 'erro' = 'partida_acabou', 'não joga de novo');
 select pg_temp.ok(jsonb_array_length(public.partida_de_hoje() -> 'palpites') = 2, 'partida de hoje tem 2 palpites');
 select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 1 and public.meu_perfil() -> 'dist' = '[0,1,0,0,0,0]', 'estatísticas do servidor');
@@ -606,17 +618,17 @@ select pg_temp.ok((public.admin_historico() ->> 'total')::int > 0 and public.adm
 -- aparências
 select set_config('t.cores', '{"bg":"#f0f4ff","ink":"#101828","mute":"#5b6478","line":"#d5dcef","surf":"#e7ecfa","key":"#dde4f6","ok":"#2e9a6e","mid":"#d4a32a","no":"#7d88a6","face":"#ffffff"}', false);
 select pg_temp.ok(public.admin_aparencia_salvar('papel', 'Papel 2', null, current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'nome_em_uso', 'não usa o id de uma embutida');
-select pg_temp.ok(public.admin_aparencia_salvar('natal', 'Natal', null, '{"bg":"red"}'::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'dados', 'cores precisam ser #rrggbb');
-select pg_temp.ok(public.admin_aparencia_salvar('natal', 'Natal', 'Vermelho e verde', current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#B22222') ->> 'ok' = 'true', 'cria aparência');
-select pg_temp.ok(public.admin_insignia_salvar(null, 'Natalino', '🎄', '#b22222', 'Jogou no Natal', 'natal') ->> 'ok' = 'true', 'insígnia libera aparência do painel');
+select pg_temp.ok(public.admin_aparencia_salvar('festa-junina', 'Junina', null, '{"bg":"red"}'::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'dados', 'cores precisam ser #rrggbb');
+select pg_temp.ok(public.admin_aparencia_salvar('festa-junina', 'Junina', 'Vermelho e verde', current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#B22222') ->> 'ok' = 'true', 'cria aparência');
+select pg_temp.ok(public.admin_insignia_salvar(null, 'Arraiá', '🎄', '#b22222', 'Foi ao arraiá', 'festa-junina') ->> 'ok' = 'true', 'insígnia libera aparência do painel');
 select pg_temp.ok(public.admin_insignia_salvar(null, 'Fantasma', '👻', '#333333', null, 'nao-existe') ->> 'erro' = 'dados', 'aparência inexistente recusada');
 reset role; set role anon;
-select pg_temp.ok(public.aparencias() @> '[{"id": "natal", "marca": "#b22222"}]', 'jogo recebe as aparências sem conta');
+select pg_temp.ok(public.aparencias() @> '[{"id": "festa-junina", "marca": "#b22222"}]', 'jogo recebe as aparências sem conta');
 reset role; set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
-select pg_temp.ok(public.admin_aparencia_apagar('natal') ->> 'ok' = 'true', 'apaga aparência');
+select pg_temp.ok(public.admin_aparencia_apagar('festa-junina') ->> 'ok' = 'true', 'apaga aparência');
 reset role;
-select pg_temp.ok((select visual from privado.insignias where nome = 'Natalino') is null, 'insígnia perde a aparência apagada');
+select pg_temp.ok((select visual from privado.insignias where nome = 'Arraiá') is null, 'insígnia perde a aparência apagada');
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select pg_temp.ok(public.admin_aparencia_salvar('xyz', 'Xyz', null, current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'sem_permissao', 'só o dono cria aparência');

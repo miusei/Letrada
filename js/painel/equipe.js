@@ -64,7 +64,8 @@ secao({
 
 /* ---------- insígnias ---------- */
 
-const VISUAIS_EMBUTIDOS = [['dourado', 'Dourado'], ['aurora', 'Aurora'], ['prancheta', 'Prancheta'], ['equipe', 'Equipe'], ['realeza', 'Realeza']];
+const VISUAIS_EMBUTIDOS = [['dourado', 'Dourado'], ['aurora', 'Aurora'], ['prancheta', 'Prancheta'], ['equipe', 'Equipe'], ['realeza', 'Realeza'],
+  ['natal', 'Natal (animado)'], ['anonovo', 'Ano Novo (animado)']];
 let visuais = [];
 
 /** Formulário de uma insígnia (vazio = nova). */
@@ -81,6 +82,9 @@ function insigniaHtml(i) {
       <label class="fld">Descrição <small>(aparece no cartão do jogador)</small><input type="text" value="${esc(v.descricao || '')}" placeholder="Ex.: Venceu um torneio" maxlength="120" data-i-desc></label>
       <label class="fld">Libera a aparência<select data-i-visual><option value="">nenhuma</option>${visuais.map(([id, nome]) => `<option value="${esc(id)}"${(v.visual || '') === id ? ' selected' : ''}>${esc(nome)}</option>`).join('')}</select></label>
     </div>
+    <div class="fld"><span>Entregar sozinha <small>(quem terminar a Palavra do dia, com conta, entre estas datas, em Brasília; até 31 dias)</small></span>
+      <div class="cols"><label class="fld">De<input type="date" value="${esc(v.entrega_de || '')}" data-i-de></label>
+        <label class="fld">Até<input type="date" value="${esc(v.entrega_ate || '')}" data-i-ate></label></div></div>
     <div class="row"><button class="btn sm pri" data-salvar-ins>${i ? 'Salvar' : 'Criar insígnia'}</button>
       ${i && !i.do_cargo ? '<button class="btn sm danger" data-apagar-ins="' + i.id + '">Apagar</button>' : ''}</div>
   </div>`;
@@ -95,6 +99,7 @@ const FILTROS_INS = [
   ['cargo', 'De cargo'],
   ['aparencia', 'Liberam aparência'],
   ['ninguem', 'Ninguém tem'],
+  ['automaticas', 'Entregues sozinhas'],
 ];
 
 /** Insígnias que passam pela busca (nome, descrição ou emoji) e pelo filtro escolhido. */
@@ -108,9 +113,13 @@ function insigniasFiltradas() {
       cargo: !!i.do_cargo,
       aparencia: !!i.visual,
       ninguem: !i.do_cargo && !i.jogadores,
+      automaticas: !!i.entrega_de,
     })[insLista.filtro])
     .sort((a, b) => (!!a.do_cargo - !!b.do_cargo) || b.id - a.id);   // cargos no fim; as mais novas primeiro
 }
+
+/** 2026-12-24 → 24/12 */
+const dataCurta = iso => String(iso || '').slice(8, 10) + '/' + String(iso || '').slice(5, 7);
 
 /** Uma linha da lista; se for a aberta, o editor aparece logo abaixo dela. */
 function insigniaLinha(i) {
@@ -121,7 +130,7 @@ function insigniaLinha(i) {
   return `<div class="ins-linha${aberta ? ' on' : ''}" style="--sc:${esc(i.cor)}">
       <span class="ins-chip"><span aria-hidden="true">${esc(i.icone)}</span>${esc(i.nome)}</span>
       <small class="ins-desc">${esc(i.descricao || 'sem descrição')}</small>
-      <span class="ins-meta">${quem}${visual ? ` · <span class="tag">${esc(visual)}</span>` : ''}</span>
+      <span class="ins-meta">${quem}${visual ? ` · <span class="tag">${esc(visual)}</span>` : ''}${i.entrega_de ? ` · <span class="tag">automática ${dataCurta(i.entrega_de)}–${dataCurta(i.entrega_ate)}</span>` : ''}</span>
       <button class="btn sm" data-ins-editar="${i.id}" aria-expanded="${aberta}">${aberta ? 'Fechar' : 'Editar'}</button>
     </div>${aberta ? insigniaHtml(i) : ''}`;
 }
@@ -180,6 +189,7 @@ secao({
     } else if ('salvarIns' in d) {
       const box = alvo.closest('[data-ins-id]'), val = sel => box.querySelector(sel).value.trim();
       ({ data: r } = await chamar('admin_insignia_salvar', { id: +box.dataset.insId || null, nome: val('[data-i-nome]'), icone: val('[data-i-icone]'),
+        entrega_de: val('[data-i-de]') || null, entrega_ate: val('[data-i-ate]') || null,
         cor: val('[data-i-cor]'), descricao: val('[data-i-desc]') || null, visual: val('[data-i-visual]') || null }));
     } else if (d.apagarIns) {
       if (!confirm('Apagar esta insígnia? Ela some de todos que a têm.')) return;
@@ -187,7 +197,7 @@ secao({
     } else return;
     todasInsignias = null;
     todosCargos = null;
-    if (!r || r.erro) return avisarErro(r, { dados: 'Confira o nome (2 a 24 letras), o emoji e a cor.' });
+    if (!r || r.erro) return avisarErro(r, { dados: 'Confira o nome (2 a 24 letras), o emoji e a cor.', datas: 'Preencha as duas datas (o fim depois do início, até 31 dias) ou deixe as duas vazias.' });
     insLista.aberta = null;
     this.carregar();
   },

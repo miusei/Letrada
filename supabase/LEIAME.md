@@ -79,6 +79,15 @@ Tudo é conferido no servidor (ninguém vê a palavra antes de terminar, nem o p
 
 Na seção **Avisos** do painel, escolha o tipo **Enquete**: título, a pergunta no texto e de 2 a 5 opções. Ela abre como janela uma vez em cada aparelho e fica no quadro de avisos até acabar. Cada aparelho vota uma vez (quem tem conta vale um voto mesmo em vários aparelhos) e pode trocar o voto enquanto ela estiver no ar. O resultado aparece na lista de avisos recentes, com barras e porcentagens; marque **Mostrar o resultado para quem votar** se quiser que os jogadores vejam também. Quem não tem conta é contado pelo código aleatório do aparelho, então serve para medir opinião, não para decisões em que alguém ganharia algo trapaceando.
 
+## Insígnias de data (entregues sozinhas)
+
+Uma insígnia pode ter **datas de entrega** (seção Insígnias do painel, "Entregar sozinha"): quem terminar a Palavra do dia com conta entre essas datas (horário de Brasília, até 31 dias) ganha na hora e recebe um aviso. Já vêm prontas:
+
+- **🎄 Natal** — 24 e 25/12/2026, libera o tema animado **Natal** (neve, pisca-pisca e pinheiros).
+- **🎆 Ano Novo** — 31/12/2026 e 01/01/2027, libera o tema animado **Ano Novo** (céu estrelado, fogos e o ano que chega).
+
+No ano seguinte, basta editar as datas da mesma insígnia (quem ganhou antes continua com ela). Os dois temas também podem ser escolhidos como "aparência que a insígnia libera" em qualquer outra insígnia.
+
 ## Aparências
 
 Na seção **Aparências** do painel o dono cria temas novos sem publicar versão: nome, descrição, cor de identidade (o selo no online) e as 10 cores para o modo claro e o escuro, com prévia ao vivo e aviso quando o contraste fica fraco. Toda aparência criada é **exclusiva**: para liberar, escolha-a como visual de uma insígnia (seção Insígnias) e dê a insígnia. O jogo baixa a lista ao abrir e guarda para funcionar sem internet. Apagar uma aparência tira ela das insígnias; quem estava usando volta ao padrão.

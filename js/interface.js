@@ -1117,6 +1117,9 @@ const SKINS = [
   { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
   { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
   // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
+  // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
+  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', decor: 'natal' },
+  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', decor: 'anonovo' },
   { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true },
   { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true },
 ];
@@ -1154,7 +1157,38 @@ function applyCustomColors(skin) {
 }
 
 /** O tema que esta pessoa está usando (só um que ela tem de verdade). */
-const myLook = () => { const id = store.get('skin', 'papel'); return lookAvailable(id) ? id : 'papel'; };
+const myLook = () => { const id = currentSkin(); return lookAvailable(id) ? id : 'papel'; };
+
+/* ---------- temas da época (ligados para todos nas datas comemorativas) ---------- */
+
+/**
+ * Nestas datas (horário de Brasília), o tema da festa liga sozinho para todo mundo, mesmo sem a
+ * insígnia. Quem escolher outro tema durante a festa fica com a escolha até a próxima festa.
+ * Passada a data, volta o tema de antes (quem ganhou a insígnia pode continuar usando).
+ * As datas batem com as das insígnias Natal e Ano Novo no servidor.
+ */
+const SEASONAL_SKINS = [
+  { id: 'natal', name: 'Natal', icon: '🎄', from: '12-24', to: '12-25' },
+  { id: 'anonovo', name: 'Ano Novo', icon: '🎆', from: '12-31', to: '01-01' },
+];
+
+/** O tema da época de hoje, com uma chave por festa e ano (ex.: "natal-2026"), ou null. */
+function seasonalSkin() {
+  const today = brasiliaDate(), md = today.slice(5), year = Number(today.slice(0, 4));
+  for (const s of SEASONAL_SKINS) {
+    const wraps = s.from > s.to;                                   // passa da virada do ano (31/12 → 1/1)
+    const inside = wraps ? md >= s.from || md <= s.to : md >= s.from && md <= s.to;
+    if (inside) return { ...s, key: `${s.id}-${wraps && md <= s.to ? year - 1 : year}` };
+  }
+  return null;
+}
+
+/** O tema que vale agora: o da época (se a pessoa não escolheu outro nesta festa) ou o escolhido. */
+function currentSkin() {
+  const season = seasonalSkin();
+  if (season && store.get('seasonOff', '') !== season.key) return season.id;
+  return store.get('skin', 'papel');
+}
 /** Tema vindo do outro aparelho: só se este jogo conhecer (versão mais antiga = visual neutro, sem nada). */
 const knownLook = id => (SKINS.some(s => s.id === id) ? id : null);
 
@@ -1171,7 +1205,8 @@ function lookChipHtml(i) {
 /** A pessoa pode usar este visual? (os exclusivos dependem de insígnia) */
 const lookAvailable = id => {
   const s = SKINS.find(x => x.id === id);
-  return !!s && (!s.exclusive || unlockedLooks().includes(id) || (s.secret && secrets.unlocked.includes(id)));
+  const season = seasonalSkin();
+  return !!s && (!s.exclusive || unlockedLooks().includes(id) || (s.secret && secrets.unlocked.includes(id)) || (season && season.id === id));
 };
 const ANIMS = [
   { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
@@ -1193,6 +1228,58 @@ function applySkin(choice) {
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
   if (rainStop) { rainStop(); rainStop = null; }
   if (choice === 'terminal') rainStop = startCodeRain();
+  const skin = SKINS.find(s => s.id === choice);
+  setSkinDecor(skin && skin.decor);
+}
+
+/**
+ * Cenário dos temas animados (Natal, Ano Novo…), atrás do jogo. As peças têm
+ * posição própria, então com "Reduzir animações" o CSS só para o movimento e o
+ * cenário continua bonito, parado (regra para todo tema animado).
+ */
+function setSkinDecor(kind) {
+  const old = document.querySelector('.skin-decor');
+  if (old && old.dataset.kind === kind) return;
+  if (old) old.remove();
+  if (!kind) return;
+  const layer = document.createElement('div');
+  layer.className = `skin-decor decor-${kind}`;
+  layer.dataset.kind = kind;
+  layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = kind === 'natal' ? christmasDecorHtml() : newYearDecorHtml();
+  document.body.prepend(layer);
+}
+
+/** Número sorteado entre min e max, com casas decimais fixas (para variáveis do CSS). */
+const rand = (min, max, digits = 2) => (min + Math.random() * (max - min)).toFixed(digits);
+
+/** Natal: flocos de neve em camadas, pisca-pisca no alto e pinheiros nos cantos (telas largas). */
+function christmasDecorHtml() {
+  const flakes = Array.from({ length: 34 }, (_, i) => {
+    const near = i % 3 === 0;              // um terço mais perto: maiores e mais rápidos
+    return `<i class="flake" style="--x:${rand(0, 100)}%;--y:${rand(2, 96)}%;--s:${near ? rand(6, 10) : rand(3, 6)}px;--d:${near ? rand(9, 13) : rand(14, 22)}s;--dl:-${rand(0, 22)}s;--sw:${rand(10, 34, 0)}px;--o:${near ? rand(0.7, 0.95) : rand(0.35, 0.65)}"></i>`;
+  }).join('');
+  const colors = ['#e74c3c', '#f1c40f', '#2ecc71', '#5dade2'];
+  const bulbs = Array.from({ length: 22 }, (_, i) => {
+    const x = (i + 0.5) * (100 / 22);
+    const sag = Math.sin(((i % 11) / 11) * Math.PI) * 7;         // o fio faz duas "barrigas" rasas, acima do topo do jogo
+    return `<b style="--x:${x.toFixed(2)}%;--y:${(1 + sag).toFixed(1)}px;--c:${colors[i % colors.length]};--dl:${((i % 4) * 0.6).toFixed(1)}s"></b>`;
+  }).join('');
+  return `<div class="lights"><svg viewBox="0 0 100 16" preserveAspectRatio="none"><path d="M0 1 Q 25 17 50 1 T 100 1"/></svg>${bulbs}</div>
+    ${flakes}<span class="tree tree-l"></span><span class="tree tree-r"></span>`;
+}
+
+/** Ano Novo: céu de estrelas que piscam devagar, fogos estourando e o ano que chega ao fundo. */
+function newYearDecorHtml() {
+  const stars = Array.from({ length: 46 }, () =>
+    `<i class="star" style="--x:${rand(0, 100)}%;--y:${rand(0, 70)}%;--s:${rand(1.5, 3.2)}px;--d:${rand(2.8, 5.5)}s;--dl:-${rand(0, 5)}s"></i>`).join('');
+  // nas bordas, para os fogos não ficarem atrás do tabuleiro
+  const spots = [[8, 14, '#f6c945'], [92, 10, '#ff7aa8'], [6, 56, '#7fe3d0'], [94, 46, '#c6a8ff'], [50, 2, '#f6c945']];
+  const bursts = spots.map(([x, y, c], n) => `<span class="burst" style="--x:${x}%;--y:${y}%;--c:${c};--dl:${(n * 1.3).toFixed(1)}s">${
+    Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360 / 14).toFixed(1)}deg"></i>`).join('')}</span>`).join('');
+  const now = new Date();
+  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();   // em dezembro, o ano que vem
+  return `${stars}${bursts}<span class="year">${year}</span>`;
 }
 
 /** Estilo de animação ao digitar e revelar. */
@@ -1200,15 +1287,33 @@ function applyAnim(choice) {
   document.documentElement.dataset.anim = ANIMS.some(a => a.id === choice) ? choice : 'padrao';
 }
 
-/** Chuva de letras ao fundo do tema Terminal (pausa com "Reduzir animações" ou aba escondida). */
+/**
+ * Chuva de letras ao fundo do tema Terminal (pausa com a aba escondida).
+ * Com "Reduzir animações", desenha a chuva uma vez só, parada: continua bonito, sem movimento.
+ */
 function startCodeRain() {
-  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const canvas = document.createElement('canvas');
   canvas.className = 'coderain';
   canvas.setAttribute('aria-hidden', 'true');
   document.body.prepend(canvas);
   const ctx = canvas.getContext('2d'), glyphs = 'ABCDEFGHIJLMNOPQRSTUVXZÁÉÍÓÚÂÊÔÃÕÇ0123456789';
   const size = 16;
+  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const still = () => {
+      canvas.width = innerWidth; canvas.height = innerHeight;
+      ctx.font = `600 ${size - 2}px "JetBrains Mono", monospace`;
+      for (let x = 0; x < canvas.width; x += size) {
+        const length = 4 + Math.floor(Math.random() * 14), end = Math.floor(Math.random() * (canvas.height / size + length));
+        for (let k = 0; k < length; k++) {
+          ctx.fillStyle = k === 0 ? 'rgba(201, 255, 216, 0.9)' : `rgba(31, 191, 85, ${(1 - k / length) * 0.8})`;   // rastro que some
+          ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], x, (end - k) * size);
+        }
+      }
+    };
+    still();
+    addEventListener('resize', still);
+    return () => { removeEventListener('resize', still); canvas.remove(); };
+  }
   let drops = [], last = 0, frame = 0;
   const resize = () => {
     canvas.width = innerWidth; canvas.height = innerHeight;
@@ -1277,7 +1382,7 @@ function playSound(kind) {
 
 /** Menu de Aparência: escolhe tema, animação e sons, com prévia ao vivo. */
 function showAppearance() {
-  const skin = store.get('skin', 'papel'), anim = store.get('anim', 'padrao');
+  const skin = currentSkin(), anim = store.get('anim', 'padrao'), season = seasonalSkin();
   const skinCard = s => {
     const open = lookAvailable(s.id), on = open && s.id === skin;
     return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" ${open ? `data-look-skin="${s.id}"` : 'disabled'} aria-pressed="${on}">
@@ -1288,7 +1393,7 @@ function showAppearance() {
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
     <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
-    <h3>Tema</h3><div class="looks">${SKINS.filter(s => !s.hidden || lookAvailable(s.id)).map(skinCard).join('')}</div>
+    <h3>Tema</h3>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}<div class="looks">${SKINS.filter(s => !s.hidden || lookAvailable(s.id)).map(skinCard).join('')}</div>
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
@@ -1299,9 +1404,14 @@ function showAppearance() {
     if ('lookBack' in el.dataset) return showSettings();
     if (el.dataset.lookSkin) {
       const chosen = el.dataset.lookSkin;
-      if (chosen === store.get('skin', 'papel')) return;
+      if (chosen === currentSkin()) return;
+      const season = seasonalSkin();
       // o tema novo se espalha num círculo a partir do toque (animacoes.js)
-      return withThemeTransition(e, () => { store.set('skin', chosen); applySkin(chosen); showAppearance(); playDemo(); });
+      return withThemeTransition(e, () => {
+        if (season) store.set('seasonOff', chosen === season.id ? '' : season.key);   // escolheu outro na festa: respeita
+        if (!season || chosen !== season.id) store.set('skin', chosen);
+        applySkin(chosen); showAppearance(); playDemo();
+      });
     }
     if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
     if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
@@ -1359,7 +1469,7 @@ let settingsTab = 'geral';
 /** Configurações em abas. Sem argumento, volta para a última aba aberta. */
 function showSettings(tab) {
   if (typeof tab === 'string' && SETTINGS_TABS.some(([id]) => id === tab)) settingsTab = tab;
-  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: store.get('skin', 'papel') };
+  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: currentSkin() };
   const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
   const row = (title, sub, button) => `<div class="tg"><div><b class="u-w6">${title}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${button}</div>`;
   const replies = store.get('fbReplies', []).length;
@@ -1411,9 +1521,11 @@ function showSettings(tab) {
     if (themeChanged) withThemeTransition(event, () => applyTheme(c.theme));
     else applyTheme(c.theme);
     const { theme, skin, ...options } = c;
+    const motionChanged = !!a11y.motion !== !!options.motion;
     a11y = { ...options, cb: !!options.cb };
     store.set('a11y', a11y);
     applyAccessibility();
+    if (motionChanged && rainStop) { rainStop(); rainStop = null; applySkin(currentSkin()); }   // Terminal: chuva parada ↔ animada
     if (button.dataset.sw === 'vib' && c.vib) vibrate(40);
     if (game) renderKeys();
     draw();
@@ -2085,7 +2197,7 @@ function applyBadgePerks() {
   const root = document.documentElement;
   const looks = profile && profile.insignias ? [...new Set(profile.insignias.map(o => o.v).filter(Boolean))] : [];
   store.set('looks', looks);
-  applySkin(store.get('skin', 'papel'));
+  applySkin(currentSkin());
   const color = profile && profile.selo && isHexColor(profile.selo.c) ? profile.selo.c : null;
   if (color) { root.style.setProperty('--selc', color); root.dataset.seloUi = ''; }
   else { root.style.removeProperty('--selc'); delete root.dataset.seloUi; }

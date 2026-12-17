@@ -31,7 +31,7 @@ begin
         select j.codigo, coalesce(j.nome, 'Jogador ' || j.id) as nome, c.nome as cargo, c.id as cargo_id
           from privado.jogadores j join privado.cargos c on c.id = j.cargo) x),
     'insignias', (select coalesce(jsonb_agg(x order by x.id), '[]') from (
-        select i.id, i.nome, i.icone, i.cor, i.descricao, i.visual,
+        select i.id, i.nome, i.icone, i.cor, i.descricao, i.visual, i.entrega_de, i.entrega_ate,
                (select count(*) from privado.jogador_insignias ji where ji.insignia = i.id) as jogadores,
                (select c.nome from privado.cargos c where c.insignia = i.id limit 1) as do_cargo
           from privado.insignias i) x)
@@ -110,8 +110,10 @@ end $$;
 -- Cria (id vazio) ou edita uma insígnia: nome, emoji, cor, descrição (cartão do
 -- jogador) e a aparência exclusiva que ela libera (dourado, aurora, equipe ou nenhuma).
 drop function if exists public.admin_insignia_salvar(int, text, text, text, text, text);
+-- entrega_de/entrega_ate: entrega automática a quem terminar a Palavra do dia nessas datas (até 31 dias)
 create or replace function public.admin_insignia_salvar(id int, nome text, icone text, cor text,
-                                                        descricao text default null, visual text default null) returns jsonb
+                                                        descricao text default null, visual text default null,
+                                                        entrega_de date default null, entrega_ate date default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_id int;
@@ -125,15 +127,21 @@ begin
                                        or exists (select 1 from privado.aparencias a where a.id = v_visual))) then
     return jsonb_build_object('erro', 'dados');
   end if;
+  if (entrega_de is null) <> (entrega_ate is null)
+     or (entrega_ate is not null and entrega_ate not between entrega_de and entrega_de + 31) then
+    return jsonb_build_object('erro', 'datas');
+  end if;
   if admin_insignia_salvar.id is null then
-    insert into privado.insignias (nome, icone, cor, descricao, visual) values (btrim(nome), btrim(icone), lower(cor), v_desc, v_visual)
+    insert into privado.insignias (nome, icone, cor, descricao, visual, entrega_de, entrega_ate)
+      values (btrim(nome), btrim(icone), lower(cor), v_desc, v_visual, admin_insignia_salvar.entrega_de, admin_insignia_salvar.entrega_ate)
       on conflict do nothing returning insignias.id into v_id;
     if v_id is null then return jsonb_build_object('erro', 'nome_em_uso'); end if;
     perform privado.registrar(null, 'criar_insignia', btrim(icone) || ' ' || btrim(nome), null);
   else
     begin
       update privado.insignias i set nome = btrim(admin_insignia_salvar.nome), icone = btrim(admin_insignia_salvar.icone),
-             cor = lower(admin_insignia_salvar.cor), descricao = v_desc, visual = v_visual
+             cor = lower(admin_insignia_salvar.cor), descricao = v_desc, visual = v_visual,
+             entrega_de = admin_insignia_salvar.entrega_de, entrega_ate = admin_insignia_salvar.entrega_ate
        where i.id = admin_insignia_salvar.id returning i.id into v_id;
     exception when unique_violation then return jsonb_build_object('erro', 'nome_em_uso');
     end;
@@ -795,7 +803,7 @@ end $$;
 -- Aparências embutidas no jogo (as do painel não podem usar estes nomes).
 create or replace function privado.aparencias_embutidas() returns text[]
 language sql immutable set search_path = '' as $$
-  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta']
+  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta', 'natal', 'anonovo']
 $$;
 
 -- Guarda um valor de estado do sistema (ex.: hora da última limpeza).
@@ -1259,7 +1267,7 @@ do $$ begin
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
-    public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),
+    public.admin_insignia_salvar(int, text, text, text, text, text, date, date), public.admin_insignia_apagar(int),
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]),
@@ -1283,7 +1291,7 @@ do $$ begin
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
-    public.admin_insignia_salvar(int, text, text, text, text, text), public.admin_insignia_apagar(int),
+    public.admin_insignia_salvar(int, text, text, text, text, text, date, date), public.admin_insignia_apagar(int),
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text) to authenticated';
 end $$;

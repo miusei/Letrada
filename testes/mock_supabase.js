@@ -33,7 +33,9 @@
   // equipe: cargos, insígnias, histórico e avisos (como em estrutura.sql)
   st.insignias = st.insignias || [{ id: 1, nome: 'Dono', icone: '👑', cor: '#b7791f' }, { id: 2, nome: 'Moderador', icone: '🛡️', cor: '#2b6cb0' },
     { id: 3, nome: 'Testador', icone: '🧪', cor: '#6b46c1' }, { id: 4, nome: 'Apoiador', icone: '💛', cor: '#c05621' },
-    { id: 5, nome: 'Beta tester', icone: 'β', cor: '#1b6fa8', descricao: 'Testou o Letrada antes do lançamento', visual: 'prancheta' }];
+    { id: 5, nome: 'Beta tester', icone: 'β', cor: '#1b6fa8', descricao: 'Testou o Letrada antes do lançamento', visual: 'prancheta' },
+    { id: 6, nome: 'Natal', icone: '🎄', cor: '#c0392b', descricao: 'Jogou o Letrada no Natal', visual: 'natal', entrega_de: '2026-12-24', entrega_ate: '2026-12-25' },
+    { id: 7, nome: 'Ano Novo', icone: '🎆', cor: '#b8860b', descricao: 'Virou o ano jogando o Letrada', visual: 'anonovo', entrega_de: '2026-12-31', entrega_ate: '2027-01-01' }];
   st.cargos = st.cargos || [{ id: 1, nome: 'Dono', insignia: 1, permissoes: ['apelidos', 'insignias', 'mensagens', 'numeros'], dono: true },
     { id: 2, nome: 'Moderador', insignia: 2, permissoes: ['apelidos', 'insignias'], dono: false }];
   st.registro = st.registro || [];
@@ -209,12 +211,13 @@
       logAction(p.id, cargo ? 'dar_cargo' : 'tirar_cargo', cargo ? cargoOf(p).nome : antes && antes.nome, motivo, !cargo && antes ? `Você saiu da equipe (${antes.nome}).` : null);
       save(); return { ok: true };
     },
-    admin_insignia_salvar({ id, nome, icone, cor, descricao, visual }) {
+    admin_insignia_salvar({ id, nome, icone, cor, descricao, visual, entrega_de, entrega_ate }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
-      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe', 'realeza', 'prancheta'].includes(visual) && !(st.aparencias || []).some(a => a.id === visual))) return { erro: 'dados' };
+      if (!nome || nome.length < 2 || !icone || !/^#[0-9a-f]{6}$/i.test(cor || '') || (visual && !['dourado', 'aurora', 'equipe', 'realeza', 'prancheta', 'natal', 'anonovo'].includes(visual) && !(st.aparencias || []).some(a => a.id === visual))) return { erro: 'dados' };
+      if (!entrega_de !== !entrega_ate || (entrega_de && entrega_ate < entrega_de)) return { erro: 'datas' };
       let i = id ? insig(id) : null;
       if (!i) { i = { id: Math.max(...st.insignias.map(x => x.id)) + 1 }; st.insignias.push(i); }
-      Object.assign(i, { nome, icone, cor: cor.toLowerCase(), descricao: descricao || null, visual: visual || null });
+      Object.assign(i, { nome, icone, cor: cor.toLowerCase(), descricao: descricao || null, visual: visual || null, entrega_de: entrega_de || null, entrega_ate: entrega_ate || null });
       save(); return { ok: true, id: i.id };
     },
     cartao({ jogador }) {
@@ -553,9 +556,17 @@
         p.jogos++; p.vitorias += won ? 1 : 0; p.sequencia = seq; p.melhor = Math.max(p.melhor, seq); p.ultimo_dia = day;
         if (won) p.dist[n - 1]++;
       }
+      // insígnias de data (como no servidor): quem termina a do dia dentro das datas ganha
+      let novas = [];
+      if (won !== null) {
+        const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+        novas = st.insignias.filter(i => i.entrega_de && i.entrega_de <= hoje && hoje <= i.entrega_ate && !(p.ins || []).includes(i.id));
+        p.ins = [...(p.ins || []), ...novas.map(i => i.id)];
+      }
       save();
       return { dia: day, cores: colors(g, a.n), tentativa: n, fim: won !== null, ganhou: !!won,
-        ...(won !== null ? { palavra: a.n, emoji: a.emoji, segundos: game.segundos, sequencia: seq } : {}) };
+        ...(won !== null ? { palavra: a.n, emoji: a.emoji, segundos: game.segundos, sequencia: seq } : {}),
+        ...(novas.length ? { insignias_novas: novas.map(i => ({ nome: i.nome, icone: i.icone, visual: i.visual })) } : {}) };
     },
     partida_de_hoje() {
       const p = player(), day = today(), a = answerFor(day), game = st.games[p.id + ':' + day];

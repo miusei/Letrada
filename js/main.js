@@ -206,7 +206,7 @@ function boot(hotData) {
 }
 
 setCustomLooks(store.get('customLooks', []));     // aparências do painel guardadas da última vez (funciona sem internet)
-applySkin(store.get('skin', 'papel'));
+applySkin(currentSkin());                 // nas datas comemorativas, o tema da festa (interface.js)
 applyAnim(store.get('anim', 'padrao'));
 applyTheme(store.get('theme', 'auto'));
 $('#upd').addEventListener('click', e => {

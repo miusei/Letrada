@@ -108,7 +108,7 @@ async function loadCustomLooks() {
   try { list = await rpc('aparencias'); } catch (e) { return; }
   if (!Array.isArray(list)) return;
   setCustomLooks(list);
-  applySkin(store.get('skin', 'papel'));
+  applySkin(currentSkin());
 }
 
 /** Avisos para todos que estão no ar (escritos no painel). Sem internet, simplesmente não aparecem. */
@@ -407,10 +407,23 @@ function queueProgressSync() {
 async function checkDailyGuess(guess, allGuesses) {
   if (signedIn()) {
     const r = await rpc('jogar_dia', { palpite: guess });
+    if (Array.isArray(r.insignias_novas) && r.insignias_novas.length) celebrateNewBadges(r.insignias_novas);
     return r.erro ? r : { ...r, cores: r.cores };
   }
   const r = await rpc('conferir_dia', { palpites: allGuesses, visitante: visitorId() });
   return r.erro ? r : { ...r, cores: r.cores[r.cores.length - 1] };
+}
+
+/**
+ * Ganhou insígnia de data comemorativa (ex.: Natal) ao terminar a Palavra do dia:
+ * atualiza o perfil (o tema da insígnia fica liberado na hora) e avisa depois do resultado.
+ */
+async function celebrateNewBadges(list) {
+  try { profile = await rpc('meu_perfil'); applyBadgePerks(); } catch (e) { /* aparece ao abrir de novo */ }
+  list.forEach((b, i) => setTimeout(() => {
+    const skin = b.visual && SKINS.find(s => s.id === b.visual);
+    toast(`${b.icone} Você ganhou a insígnia ${b.nome}!${skin ? ` O tema ${skin.name} foi liberado em Aparência.` : ''}`, 4200);
+  }, 3800 + i * 4400));
 }
 
 /** Partida do dia já respondida pelo servidor: aplica a palavra e o fim. */
