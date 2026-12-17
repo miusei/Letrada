@@ -80,6 +80,11 @@
 :root[data-mode="dark"] {
   --is-dark: 1;
 }
+/* tema que nasceu escuro (Neon, Terminal, Ano Novo…): sempre escuro, vence a escolha de claro */
+:root[data-always-dark] {
+  color-scheme: dark;
+  --is-dark: 1;
+}
 * {
   box-sizing: border-box;
   min-width: 0;

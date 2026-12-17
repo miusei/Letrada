@@ -66,3 +66,15 @@ def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
     pg.wait_for_timeout(200)
     t.confere(pg.evaluate("!document.documentElement.classList.contains('look-peek')"), "soltou: a janela volta")
     t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), antes, "e o tema escolhido também")
+
+
+def teste_tema_que_nasceu_escuro_e_sempre_escuro(t):
+    """Neon, Terminal e Ano Novo ficam escuros mesmo no modo claro; os outros seguem o modo escolhido."""
+    pg = t.pagina()
+    pg.evaluate("store.set('theme', 'light'); applyTheme('light')")
+    escuro = "getComputedStyle(document.documentElement).colorScheme"
+    for tema in ("terminal", "neon", "anonovo"):
+        pg.evaluate(f"setSkinColors('{tema}')")
+        t.igual(pg.evaluate(escuro), "dark", f"{tema} sempre escuro")
+    pg.evaluate("setSkinColors('prancheta')")
+    t.igual(pg.evaluate(escuro), "light", "Prancheta segue o modo claro escolhido")

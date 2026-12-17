@@ -47,6 +47,8 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 - **Toda publicação troca a VERSAO do `sw.js`** (e o `versao.json`, iguais). O jogo abre pela cópia
   guardada; sem trocar a VERSAO, os jogadores continuam com os arquivos antigos.
 - Scripts no HTML com `defer`, na ordem em que dependem um do outro: baixam juntos e rodam em ordem.
+- **Tema que nasceu escuro é sempre escuro**: marque `dark: true` em SKINS (Neon, Terminal, Ano Novo).
+  Ele ignora o modo claro do aparelho e do jogo; os demais têm as duas versões (`light-dark()`).
 - **Efeito de tema mora em arquivo próprio**: `js/temas/<id>.js` (registra `THEME_FX.<id>`) e
   `css/temas/<id>.css`, ligados pelo campo `fx` em SKINS. Só baixam quando alguém usa o tema, então
   temas novos (eventos de cada ano, insígnias) não pesam para os outros. As cores do tema continuam em

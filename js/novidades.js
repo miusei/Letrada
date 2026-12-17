@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-17 6',
+    titulo: 'Temas da noite ficam sempre escuros',
+    itens: [
+      'Neon, Terminal e Ano Novo agora ficam sempre no modo escuro, do jeito que foram pensados.',
+      'Os outros temas continuam seguindo o modo claro ou escuro que você escolheu.',
+    ],
+  },
+  {
     data: '2026-12-17 5',
     titulo: 'No online, a tela fica com o tema de quem joga',
     itens: [

@@ -1160,13 +1160,15 @@ function showModesMenu(view = 'root') {
    ===================================================================== */
 
 /*
- * Temas. Todo tema precisa de `mark`: a cor que o identifica no selo do placar online
+ * Temas. `dark: true`: tema que nasceu escuro (a ideia dele é a noite, como Neon, Terminal e
+ * Ano Novo) fica sempre escuro, mesmo com o aparelho ou o jogo no modo claro. Os outros seguem
+ * o modo escolhido. Todo tema precisa de `mark`: a cor que o identifica no selo do placar online
  * (o teste de qualidade falha se faltar). `sample` são as cores da prévia: certo, outra posição, fora, fundo.
  */
 const SKINS = [
   { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'], fx: 'papel' },
   { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
-  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal' },
+  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal', dark: true },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
   { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Salão de gala: folhas de ouro, luz e medalhão', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
   { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Aurora boreal ondulando no céu, lilás e verde-água', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador', fx: 'aurora' },
@@ -1177,8 +1179,8 @@ const SKINS = [
   // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
   // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
   { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal' },
-  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo' },
-  { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon' },
+  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo', dark: true },
+  { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon', dark: true },
   { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
@@ -1351,6 +1353,9 @@ function setSkinColors(id) {
   applyCustomColors(custom);
   if (id !== 'papel') root.dataset.skin = custom ? 'custom' : id;
   else delete root.dataset.skin;
+  const skin = SKINS.find(s => s.id === id);
+  if (skin && skin.dark) root.dataset.alwaysDark = '';     // tema que nasceu escuro: sempre escuro
+  else delete root.dataset.alwaysDark;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
 }
 
@@ -1590,7 +1595,7 @@ function showSettings(tab) {
   const replies = store.get('fbReplies', []).length;
   const tabs = {
     geral: () => `${accountHtml() ? `<h3 class="first">Conta</h3>${accountHtml()}` : ''}
-      <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}
+      <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}${(SKINS.find(s => s.id === c.skin) || {}).dark ? `<p class="note">O tema ${escapeHtml(SKINS.find(s => s.id === c.skin).name)} é sempre escuro.</p>` : ''}
       <h3>Aparência</h3>
       <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`,
     acesso: () => `<h3 class="first">Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
