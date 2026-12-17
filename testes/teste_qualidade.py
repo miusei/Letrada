@@ -62,3 +62,19 @@ def teste_todo_tema_tem_cor_de_identidade(t):
     sem = [linha.split("'")[1] for linha in re.findall(r"\{ id: '[a-z]+'[^\n]*", bloco) if not re.search(r"mark: '#[0-9a-fA-F]{6}'", linha)]
     t.confere(len(temas) >= 8, f"temas encontrados: {temas}")
     t.igual(sem, [], "temas sem cor de identidade (mark)")
+
+
+def teste_nomes_do_topo_nao_se_repetem_entre_scripts(t):
+    """Os scripts dividem o mesmo espaço de nomes: o mesmo const/let/function em dois arquivos quebra o jogo."""
+    vistos, repetidos = {}, []
+    pastas = [os.path.join(RAIZ, "js"), os.path.join(RAIZ, "js", "temas")]
+    for pasta in pastas:
+        for nome in sorted(os.listdir(pasta)):
+            if not nome.endswith(".js"):
+                continue
+            codigo = open(os.path.join(pasta, nome), encoding="utf-8").read()
+            for m in re.finditer(r"^(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)", codigo, re.M):
+                if m.group(1) in vistos and vistos[m.group(1)] != nome:
+                    repetidos.append(f"{m.group(1)} ({vistos[m.group(1)]} e {nome})")
+                vistos.setdefault(m.group(1), nome)
+    t.igual(repetidos, [], "nomes declarados em mais de um script")

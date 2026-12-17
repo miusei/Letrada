@@ -157,6 +157,7 @@ def teste_tema_da_epoca_liga_sozinho(t):
         "localStorage.setItem('palpite:skin',JSON.stringify('classico'));"))
     pg = t.pagina(natal)
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "natal", "no Natal o tema liga sozinho")
+    pg.wait_for_selector(".decor-natal .flake", state="attached")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-natal').length") == 1, "com o cenário de neve")
     pg.evaluate("closeModal(); showAppearance()")
     t.confere("liberado para todos" in t.texto_modal(pg), "Aparência explica o tema da época")

@@ -12,6 +12,7 @@ def teste_menu_troca_tema_animacao_e_som(t):
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("[document.documentElement.dataset.skin, document.documentElement.dataset.anim, soundOn]"),
             ["terminal", "maquina", True], "escolhas aplicadas")
+    pg.wait_for_selector("canvas.coderain", state="attached")
     t.confere(pg.locator("canvas.coderain").count() == 1, "o tema Terminal deveria ter a chuva de letras")
     pg.reload()
     pg.wait_for_timeout(2600)
@@ -33,6 +34,7 @@ def teste_reduzir_animacoes_deixa_a_chuva_parada(t):
     ctx = t.contexto(reduced_motion="reduce")
     pg = t.pagina(ctx)
     pg.evaluate("store.set('skin', 'terminal'); applySkin('terminal')")
+    pg.wait_for_selector("canvas.coderain", state="attached")
     t.igual(pg.locator("canvas.coderain").count(), 1, "a chuva continua de enfeite, parada")
     antes = pg.evaluate("document.querySelector('canvas.coderain').toDataURL()")
     pg.wait_for_timeout(600)

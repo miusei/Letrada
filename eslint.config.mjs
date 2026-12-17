@@ -64,6 +64,11 @@ export default [
     rules,
   },
   {
+    files: ['js/temas/*.js'],         // efeitos dos temas: baixados depois, enxergam o que o jogo declara
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, ...sharedGlobals() } },
+    rules,
+  },
+  {
     files: ['js/painel/*.js'],        // o painel é uma página à parte: enxerga o config.js e os próprios arquivos
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly', ...sharedGlobals('js/painel') } },
     rules,

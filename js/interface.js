@@ -118,12 +118,14 @@ function renderBar() {
 /** Placar do versus (pontos ou rodadas de cada jogador). */
 function renderScoreboard() {
   const v = game.vs, turn = game.coop.turn, byPoints = v.cfg.fmt === 'points';
+  queueLookIntro();
   const card = i => {
     const value = byPoints ? v.score[i] + (v.roundOver ? 0 : v.rp[i]) : v.wins[i];
     const caption = game.tm && game.tm.kind === 'dm'
       ? `Banco <span id="bank${i}">${formatClock(game.tm.bank[i])}</span>`
       : byPoints ? 'pontos' : v.wins[i] === 1 ? 'rodada' : 'rodadas';
-    return `<div class="pc p${i}${!game.over && turn === i ? ' on' : ''}">
+    const frame = lookFrameAttrs(i);
+    return `<div class="pc p${i}${!game.over && turn === i ? ' on' : ''}${frame.cls}"${frame.attrs}>
       <span class="nm">${escapeHtml(playerName(i))}${isOnline() && i === myIndex ? ' · você' : ''}</span>
       <b>${value}</b><small>${caption}</small>${lookChipHtml(i)}</div>`;
   };
@@ -162,7 +164,7 @@ function renderLengthOrTurn() {
   if (game.coop) {
     const turn = game.coop.turn, mine = !isOnline() || turn === myIndex;
     const text = game.over ? 'Partida encerrada' : mine && isOnline() ? '<b>Sua vez</b>' : `Vez de <b>${escapeHtml(playerName(turn))}</b>`;
-    el.innerHTML = `<div class="turn p${turn}"><i></i><span>${text}</span>${lookChipHtml(turn)}</div>`;
+    el.innerHTML = `<div class="turn p${turn}${queueLookIntro() ? ' intro' : ''}"><i></i><span>${text}</span>${lookChipHtml(turn)}</div>`;
     return;
   }
   // seletor compacto: ‹ 5 letras › e, ao lado, o botão de personalizar
@@ -1108,18 +1110,18 @@ function showModesMenu(view = 'root') {
 const SKINS = [
   { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'] },
   { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
-  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'] },
+  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal' },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
-  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Papel de luxo com folha de ouro', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador' },
+  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Papel de luxo com folhas de ouro flutuando', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
   { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador' },
-  { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Papel quadriculado de projeto, azul e branco', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester' },
+  { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Mesa de projeto: réguas, linhas-guia e notas a lápis', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester', fx: 'prancheta' },
   // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
   { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
   { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
   // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
   // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
-  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', decor: 'natal' },
-  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', decor: 'anonovo' },
+  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal' },
+  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo' },
   { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true },
   { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true },
 ];
@@ -1192,16 +1194,51 @@ function currentSkin() {
 /** Tema vindo do outro aparelho: só se este jogo conhecer (versão mais antiga = visual neutro, sem nada). */
 const knownLook = id => (SKINS.some(s => s.id === id) ? id : null);
 
+/** Tema de um jogador no online (null fora do online ou se esta versão não conhece o tema). */
+function onlineLook(i) {
+  const id = game && game.coop && game.coop.type === 'online' && game.coop.looks ? knownLook(game.coop.looks[i]) : null;
+  return (id && SKINS.find(s => s.id === id)) || null;
+}
+
+/** Tema raro: de insígnia, secreto ou de data. Ganha selo e moldura especiais no online. */
+const rareLook = skin => Boolean(skin && (skin.exclusive || skin.secret || skin.hidden));
+
 /**
- * Selo com o tema de um jogador no online: três bolinhas com as cores do tema e o nome.
+ * Selo com o tema de um jogador no online: bolinha com as cores do tema e o nome.
  * Mostra quem é quem sem mudar as cores do tabuleiro e do teclado de ninguém.
  */
 function lookChipHtml(i) {
-  const id = game && game.coop && game.coop.type === 'online' && game.coop.looks ? knownLook(game.coop.looks[i]) : null;
-  const skin = id && SKINS.find(s => s.id === id);
+  const skin = onlineLook(i);
   if (!skin) return '';
-  return `<span class="lk" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}" title="Tema ${escapeHtml(skin.name)}"><i></i><span>${escapeHtml(skin.name)}</span></span>`;
+  return `<span class="lk${rareLook(skin) ? ' rare' : ''}" data-look="${skin.id}" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}" title="Tema ${escapeHtml(skin.name)}"><i></i><span>${escapeHtml(skin.name)}</span></span>`;
 }
+
+/**
+ * Moldura do cartão de um jogador no placar online, com a cor e um detalhe do tema dele
+ * (estilos pequenos em letrada.css: o outro aparelho não precisa baixar o tema).
+ * Na primeira vez que o placar de uma sala aparece, os cartões entram com o efeito do tema.
+ */
+let lookIntroRoom = null;
+function lookFrameAttrs(i) {
+  const skin = onlineLook(i);
+  if (!skin) return { cls: '', attrs: '' };
+  const intro = lookIntroRoom === lookRoom();
+  return {
+    cls: ` framed${rareLook(skin) ? ' rare' : ''}${intro ? ' intro' : ''}`,
+    attrs: ` data-look="${skin.id}" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}"`,
+  };
+}
+const lookRoom = () => (game.coop && (game.coop.room || roomCode)) || '';
+/** Marca a sala atual para a entrada com efeito (uma vez por sala). Diz se a entrada está acontecendo. */
+function queueLookIntro() {
+  const room = lookRoom();
+  if (!game.coop || game.coop.type !== 'online' || !room || lookIntroRoom === `done:${room}`) return false;
+  if (lookIntroRoom === room) return true;
+  lookIntroRoom = room;
+  setTimeout(() => { if (lookIntroRoom === room) lookIntroRoom = `done:${room}`; }, 1600);
+  return true;
+}
+
 /** A pessoa pode usar este visual? (os exclusivos dependem de insígnia) */
 const lookAvailable = id => {
   const s = SKINS.find(x => x.id === id);
@@ -1215,7 +1252,32 @@ const ANIMS = [
   { id: 'caligrafia', name: 'Caligrafia', desc: 'Escrita à mão e marca-texto' },
 ];
 let soundOn = store.get('sound', false);
-let rainStop = null;
+/**
+ * Efeitos dos temas animados. Cada um mora em js/temas/<id>.js e css/temas/<id>.css
+ * e só é baixado quando alguém usa o tema: tema novo (eventos do ano, insígnias)
+ * não pesa para quem não usa. O arquivo do tema se registra aqui:
+ *   THEME_FX.<id> = { start(layer) { ...; return stop } }
+ * "layer" é a camada de cenário atrás do jogo; "stop" (opcional) desliga o que ficou rodando.
+ * Regra: todo tema animado tem versão parada e bonita para "Reduzir animações" (motionReduced, em animacoes.js).
+ */
+const THEME_FX = {};
+const themeFxFiles = {};
+let themeFxStop = null;
+
+/** Baixa (uma vez) o estilo e o código do efeito de um tema. */
+function loadThemeFx(id) {
+  if (!themeFxFiles[id]) {
+    const file = (tag, attrs) => new Promise((resolve, reject) => {
+      const el = Object.assign(document.createElement(tag), attrs, { onload: resolve, onerror: reject });
+      document.head.append(el);
+    });
+    themeFxFiles[id] = Promise.all([
+      file('link', { rel: 'stylesheet', href: `css/temas/${id}.css` }),
+      file('script', { src: `js/temas/${id}.js` }),
+    ]).catch(err => { delete themeFxFiles[id]; throw err; });   // sem internet: tenta de novo na próxima vez
+  }
+  return themeFxFiles[id];
+}
 
 /** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */
 function applySkin(choice) {
@@ -1226,116 +1288,38 @@ function applySkin(choice) {
   if (choice !== 'papel') root.dataset.skin = custom ? 'custom' : choice;
   else delete root.dataset.skin;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
-  if (rainStop) { rainStop(); rainStop = null; }
-  if (choice === 'terminal') rainStop = startCodeRain();
   const skin = SKINS.find(s => s.id === choice);
-  setSkinDecor(skin && skin.decor);
+  setSkinDecor(skin && skin.fx);
 }
 
 /**
- * Cenário dos temas animados (Natal, Ano Novo…), atrás do jogo. As peças têm
- * posição própria, então com "Reduzir animações" o CSS só para o movimento e o
- * cenário continua bonito, parado (regra para todo tema animado).
+ * Cenário do tema atual, atrás do jogo. Baixa o efeito na primeira vez; se o jogador
+ * trocar de tema enquanto baixa, o cenário antigo não aparece. force: recomeça o mesmo
+ * cenário (por exemplo, quando "Reduzir animações" muda).
  */
-function setSkinDecor(kind) {
+async function setSkinDecor(kind, force = false) {
   const old = document.querySelector('.skin-decor');
-  if (old && old.dataset.kind === kind) return;
+  if (old && old.dataset.kind === kind && !force) return;
+  if (themeFxStop) { themeFxStop(); themeFxStop = null; }
   if (old) old.remove();
   if (!kind) return;
   const layer = document.createElement('div');
   layer.className = `skin-decor decor-${kind}`;
   layer.dataset.kind = kind;
   layer.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = kind === 'natal' ? christmasDecorHtml() : newYearDecorHtml();
   document.body.prepend(layer);
-}
-
-/** Número sorteado entre min e max, com casas decimais fixas (para variáveis do CSS). */
-const rand = (min, max, digits = 2) => (min + Math.random() * (max - min)).toFixed(digits);
-
-/** Natal: flocos de neve em camadas, pisca-pisca no alto e pinheiros nos cantos (telas largas). */
-function christmasDecorHtml() {
-  const flakes = Array.from({ length: 34 }, (_, i) => {
-    const near = i % 3 === 0;              // um terço mais perto: maiores e mais rápidos
-    return `<i class="flake" style="--x:${rand(0, 100)}%;--y:${rand(2, 96)}%;--s:${near ? rand(6, 10) : rand(3, 6)}px;--d:${near ? rand(9, 13) : rand(14, 22)}s;--dl:-${rand(0, 22)}s;--sw:${rand(10, 34, 0)}px;--o:${near ? rand(0.7, 0.95) : rand(0.35, 0.65)}"></i>`;
-  }).join('');
-  const colors = ['#e74c3c', '#f1c40f', '#2ecc71', '#5dade2'];
-  const bulbs = Array.from({ length: 22 }, (_, i) => {
-    const x = (i + 0.5) * (100 / 22);
-    const sag = Math.sin(((i % 11) / 11) * Math.PI) * 7;         // o fio faz duas "barrigas" rasas, acima do topo do jogo
-    return `<b style="--x:${x.toFixed(2)}%;--y:${(1 + sag).toFixed(1)}px;--c:${colors[i % colors.length]};--dl:${((i % 4) * 0.6).toFixed(1)}s"></b>`;
-  }).join('');
-  return `<div class="lights"><svg viewBox="0 0 100 16" preserveAspectRatio="none"><path d="M0 1 Q 25 17 50 1 T 100 1"/></svg>${bulbs}</div>
-    ${flakes}<span class="tree tree-l"></span><span class="tree tree-r"></span>`;
-}
-
-/** Ano Novo: céu de estrelas que piscam devagar, fogos estourando e o ano que chega ao fundo. */
-function newYearDecorHtml() {
-  const stars = Array.from({ length: 46 }, () =>
-    `<i class="star" style="--x:${rand(0, 100)}%;--y:${rand(0, 70)}%;--s:${rand(1.5, 3.2)}px;--d:${rand(2.8, 5.5)}s;--dl:-${rand(0, 5)}s"></i>`).join('');
-  // nas bordas, para os fogos não ficarem atrás do tabuleiro
-  const spots = [[8, 14, '#f6c945'], [92, 10, '#ff7aa8'], [6, 56, '#7fe3d0'], [94, 46, '#c6a8ff'], [50, 2, '#f6c945']];
-  const bursts = spots.map(([x, y, c], n) => `<span class="burst" style="--x:${x}%;--y:${y}%;--c:${c};--dl:${(n * 1.3).toFixed(1)}s">${
-    Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360 / 14).toFixed(1)}deg"></i>`).join('')}</span>`).join('');
-  const now = new Date();
-  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();   // em dezembro, o ano que vem
-  return `${stars}${bursts}<span class="year">${year}</span>`;
+  try {
+    await loadThemeFx(kind);
+  } catch {
+    return;                                    // sem o arquivo (offline na primeira vez): fica só com as cores
+  }
+  if (!layer.isConnected || !THEME_FX[kind]) return;   // trocou de tema enquanto baixava
+  themeFxStop = THEME_FX[kind].start(layer) || null;
 }
 
 /** Estilo de animação ao digitar e revelar. */
 function applyAnim(choice) {
   document.documentElement.dataset.anim = ANIMS.some(a => a.id === choice) ? choice : 'padrao';
-}
-
-/**
- * Chuva de letras ao fundo do tema Terminal (pausa com a aba escondida).
- * Com "Reduzir animações", desenha a chuva uma vez só, parada: continua bonito, sem movimento.
- */
-function startCodeRain() {
-  const canvas = document.createElement('canvas');
-  canvas.className = 'coderain';
-  canvas.setAttribute('aria-hidden', 'true');
-  document.body.prepend(canvas);
-  const ctx = canvas.getContext('2d'), glyphs = 'ABCDEFGHIJLMNOPQRSTUVXZÁÉÍÓÚÂÊÔÃÕÇ0123456789';
-  const size = 16;
-  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const still = () => {
-      canvas.width = innerWidth; canvas.height = innerHeight;
-      ctx.font = `600 ${size - 2}px "JetBrains Mono", monospace`;
-      for (let x = 0; x < canvas.width; x += size) {
-        const length = 4 + Math.floor(Math.random() * 14), end = Math.floor(Math.random() * (canvas.height / size + length));
-        for (let k = 0; k < length; k++) {
-          ctx.fillStyle = k === 0 ? 'rgba(201, 255, 216, 0.9)' : `rgba(31, 191, 85, ${(1 - k / length) * 0.8})`;   // rastro que some
-          ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], x, (end - k) * size);
-        }
-      }
-    };
-    still();
-    addEventListener('resize', still);
-    return () => { removeEventListener('resize', still); canvas.remove(); };
-  }
-  let drops = [], last = 0, frame = 0;
-  const resize = () => {
-    canvas.width = innerWidth; canvas.height = innerHeight;
-    drops = Array.from({ length: Math.ceil(innerWidth / size) }, () => Math.random() * -40);
-  };
-  const draw = now => {
-    frame = requestAnimationFrame(draw);
-    if (now - last < 60 || document.hidden) return;            // ~16 quadros por segundo bastam
-    last = now;
-    ctx.fillStyle = 'rgba(2, 6, 4, 0.16)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.font = `600 ${size - 2}px "JetBrains Mono", monospace`;
-    drops.forEach((y, i) => {
-      ctx.fillStyle = Math.random() < 0.04 ? '#c9ffd8' : '#1fbf55';
-      ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], i * size, y * size);
-      drops[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
-    });
-  };
-  resize();
-  addEventListener('resize', resize);
-  frame = requestAnimationFrame(draw);
-  return () => { cancelAnimationFrame(frame); removeEventListener('resize', resize); canvas.remove(); };
 }
 
 /* ---------- sons sintetizados (sem arquivos de áudio) ---------- */
@@ -1525,7 +1509,7 @@ function showSettings(tab) {
     a11y = { ...options, cb: !!options.cb };
     store.set('a11y', a11y);
     applyAccessibility();
-    if (motionChanged && rainStop) { rainStop(); rainStop = null; applySkin(currentSkin()); }   // Terminal: chuva parada ↔ animada
+    if (motionChanged) { const fx = document.querySelector('.skin-decor'); if (fx) setSkinDecor(fx.dataset.kind, true); }   // efeitos: parado ↔ animado
     if (button.dataset.sw === 'vib' && c.vib) vibrate(40);
     if (game) renderKeys();
     draw();
@@ -2839,6 +2823,18 @@ function renderSupportButton() {
 const supportNudge = () => (hasDonationMethods()
   ? `<button class="nudge" data-donate>${svgIcon(ICONS.heart)}Curtiu? Apoie o Letrada</button>` : '');
 
+/**
+ * Como ganhar a insígnia de Apoiador: o ID do jogador no comentário do Pix (só o ID,
+ * sem nome). A insígnia é dada à mão, pela ficha do jogador no painel.
+ */
+function supporterBadgeNote() {
+  const code = profile && profile.codigo;
+  return `<div class="pixbadge">
+    <p><b>Insígnia de Apoiador:</b> ${code ? 'escreva seu ID do Letrada no comentário do Pix.' : 'entre com sua conta e escreva seu ID do Letrada no comentário do Pix.'}</p>
+    ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="ib" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}</button></div>` : ''}
+  </div>`;
+}
+
 /** Janela de apoio ao jogo (Pix e links). */
 function showDonation() {
   if (!hasDonationMethods()) return toast('Em breve');
@@ -2853,6 +2849,7 @@ function showDonation() {
       <p class="sub">Aponte a câmera do app do banco ou use o código abaixo.</p>
       <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button>
       <div class="pixkey"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b><button class="ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div>
+      ${supporterBadgeNote()}
     </div>` : ''}
     ${links ? `<h3>${pixCode ? 'Outras formas' : 'Formas de apoio'}</h3><div class="links">${links}</div>` : ''}
     <p class="foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>`);
@@ -2861,6 +2858,7 @@ function showDonation() {
     if (!button) return;
     if ('copyPix' in button.dataset) copyText(pixCode, 'Código Pix copiado');
     if ('copyKey' in button.dataset) copyText(DONATION.pix.key, 'Chave Pix copiada');
+    if ('copyPlayerId' in button.dataset) copyText(`#${profile.codigo}`, 'ID copiado');
   };
   if (pixCode) drawPixQr(pixCode);
 }

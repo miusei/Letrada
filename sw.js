@@ -1,7 +1,7 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.17.0';
+const VERSAO = 'letrada-1.18.0';
 const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'palavras-7.json', 'palavras-8.json', 'manifest.webmanifest', 'css/letrada.css', 'css/privacidade.css',
   'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/online.js', 'js/servidor.js', 'js/interface.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];
@@ -17,6 +17,8 @@ self.addEventListener('activate', e => {
 });
 
 // Arquivos do próprio site: usa a internet quando há, e a cópia guardada quando não há.
+// Os efeitos dos temas (js/temas, css/temas) não estão na lista acima: são guardados aqui
+// na primeira vez que o tema é usado, e depois funcionam offline também.
 // Fontes e a biblioteca do modo online vêm de outros sites e não passam por aqui.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);

@@ -1,0 +1,261 @@
+/* Cenário do tema Natal: baixado só por quem usa o tema (js/temas e THEME_FX em interface.js).
+   Regra: a versão parada ("Reduzir animações" ou pedido do aparelho) continua bonita. */
+
+/* flocos: caem balançando de lado; parados, ficam espalhados pela tela */
+.decor-natal .flake {
+  left: var(--x);
+  top: -14px;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle, light-dark(#9fb4ca, #fff) 40%, transparent 74%);
+  opacity: var(--o);
+  animation: snow-fall var(--d) linear var(--dl) infinite;
+}
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(0, -4vh, 0);
+  }
+  50% {
+    transform: translate3d(var(--sw), 50vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 106vh, 0);
+  }
+}
+/* pisca-pisca: o fio com duas "barrigas" e lâmpadas que acendem devagar, em ondas */
+.decor-natal .lights {
+  inset: 0 0 auto;
+  height: 26px;
+}
+.decor-natal .lights svg {
+  width: 100%;
+  height: 16px;
+}
+.decor-natal .lights path {
+  fill: none;
+  stroke: light-dark(#4a5d4f, #2f4a3b);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.decor-natal .lights b {
+  left: var(--x);
+  top: var(--y);
+  width: 7px;
+  height: 10px;
+  margin-left: -3.5px;
+  border-radius: 45% 45% 50% 50%;
+  background: var(--c);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--c) 70%, transparent);
+  animation: bulb-glow 2.6s ease-in-out var(--dl) infinite alternate;
+}
+.decor-natal .lights b::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 5px;
+  height: 4px;
+  border-radius: 1px;
+  background: light-dark(#5b6b5f, #3d5446);
+}
+@keyframes bulb-glow {
+  from {
+    opacity: 0.5;
+    box-shadow: 0 0 3px 0 color-mix(in srgb, var(--c) 40%, transparent);
+  }
+  to {
+    opacity: 1;
+    box-shadow: 0 0 14px 3px color-mix(in srgb, var(--c) 75%, transparent);
+  }
+}
+/* pinheiros nos cantos (só em telas largas, para não ficar atrás do teclado) */
+.decor-natal .tree {
+  bottom: 0;
+  display: none;
+  width: 150px;
+  height: 230px;
+  background:
+    radial-gradient(circle at 38% 46%, #e74c3c 0 4px, transparent 5px),
+    radial-gradient(circle at 62% 64%, #f1c40f 0 4px, transparent 5px),
+    radial-gradient(circle at 44% 80%, #5dade2 0 4px, transparent 5px),
+    radial-gradient(circle at 58% 30%, #f1c40f 0 3px, transparent 4px),
+    linear-gradient(light-dark(#2f7d4f, #2a6b46), light-dark(#245f3c, #1d4d33));
+  clip-path: polygon(
+    50% 0,
+    66% 24%,
+    58% 24%,
+    78% 50%,
+    66% 50%,
+    92% 84%,
+    56% 84%,
+    56% 100%,
+    44% 100%,
+    44% 84%,
+    8% 84%,
+    34% 50%,
+    22% 50%,
+    42% 24%,
+    34% 24%
+  );
+  opacity: 0.85;
+}
+.decor-natal .tree-l {
+  left: 18px;
+}
+.decor-natal .tree-r {
+  right: 18px;
+  transform: scale(0.82);
+  transform-origin: bottom right;
+}
+@media (min-width: 1000px) {
+  .decor-natal .tree-l {
+    display: block;
+  }
+}
+@media (min-width: 1500px) {
+  .decor-natal .tree-r {
+    display: block;
+  }
+}
+
+/* lua e trenó do Papai Noel: cruza o céu a cada 40 s, passando na frente da lua */
+.decor-natal {
+  /* celular: lua pequena na direita, no vão entre os botões e o tabuleiro */
+  --moon-top: 134px;
+  --moon-x: calc(100vw - 44px);
+  --moon-size: 50px;
+  --sleigh-w: 124px;
+}
+/* telas largas: lua grande na margem esquerda, que fica livre */
+@media (min-width: 1000px) {
+  .decor-natal {
+    --moon-top: 104px;
+    --moon-x: max(90px, 9vw);
+    --moon-size: clamp(80px, 7.5vw, 112px);
+    --sleigh-w: clamp(170px, 15vw, 220px);
+  }
+}
+.decor-natal .moon {
+  top: var(--moon-top);
+  left: calc(var(--moon-x) - var(--moon-size) / 2);
+  width: var(--moon-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 64% 62%, rgba(196, 178, 128, 0.45) 0 9%, transparent 10%),
+    radial-gradient(circle at 36% 70%, rgba(196, 178, 128, 0.35) 0 6%, transparent 7%),
+    radial-gradient(circle at 40% 34%, #fffdf0, #f6ecc8 55%, #e6d6a2);
+  box-shadow:
+    0 0 28px 6px rgba(255, 243, 196, 0.45),
+    0 0 90px 30px rgba(255, 243, 196, 0.18);
+}
+.decor-natal .sleigh {
+  top: calc(var(--moon-top) + var(--moon-size) / 2 - var(--sleigh-w) * 0.2);
+  left: 0;
+  width: var(--sleigh-w);
+  color: light-dark(#3a2a23, #050b08);
+  opacity: 0;
+  /* no céu escuro, um contorno de luar deixa a silhueta à vista fora da lua */
+  filter: drop-shadow(0 0 1.5px light-dark(transparent, rgba(255, 240, 200, 0.6)));
+  animation: sleigh-fly 40s linear 4s infinite;
+}
+.decor-natal .sleigh svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: currentColor;
+}
+.decor-natal .sleigh .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.decor-natal .sleigh .thin {
+  stroke-width: 0.8;
+}
+.decor-natal .sleigh .nose {
+  fill: #ff3b30;
+}
+.decor-natal .sleigh .nose-glow {
+  fill: #ff6b4a;
+  opacity: 0.45;
+  animation: nose-glow 1.4s ease-in-out infinite alternate;
+}
+/* rastro de brilho atrás do trenó */
+.decor-natal .sleigh .trail {
+  top: 78%;
+  right: 96%;
+  width: min(48vw, 560px);
+  height: 14px;
+  background:
+    radial-gradient(circle, #fff6c8 0 1.3px, transparent 1.8px) 0 0 / 17px 7px,
+    radial-gradient(circle, #ffe08a 0 1px, transparent 1.5px) 8px 4px / 23px 9px,
+    linear-gradient(to left, rgba(255, 226, 140, 0.75), transparent 2px) center / 100% 2px no-repeat;
+  -webkit-mask: linear-gradient(to left, #000, transparent);
+  mask: linear-gradient(to left, #000, transparent);
+  animation: trail-twinkle 0.9s steps(3) infinite;
+}
+@keyframes sleigh-fly {
+  0% {
+    opacity: 1;
+    transform: translate(calc(-1 * var(--sleigh-w)), 24px) rotate(-5deg);
+  }
+  8% {
+    opacity: 1;
+    transform: translate(48vw, 0) rotate(-3deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(102vw, -22px) rotate(-5deg);
+  }
+  16.01%,
+  100% {
+    opacity: 0;
+    transform: translate(102vw, -22px);
+  }
+}
+@keyframes nose-glow {
+  to {
+    opacity: 0.15;
+  }
+}
+@keyframes trail-twinkle {
+  to {
+    background-position:
+      -17px 3px,
+      -15px 0,
+      center;
+  }
+}
+
+/* parado: o trenó estacionado na frente da lua, com um rastro curto */
+:root[data-motion] .decor-natal .sleigh {
+  opacity: 1;
+  transform: translateX(max(10px, var(--moon-x) - var(--sleigh-w) * 0.55)) rotate(-4deg);
+}
+:root[data-motion] .decor-natal .sleigh .trail {
+  width: min(22vw, 200px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-natal .sleigh {
+    opacity: 1;
+    transform: translateX(max(10px, var(--moon-x) - var(--sleigh-w) * 0.55)) rotate(-4deg);
+  }
+  .decor-natal .sleigh .trail {
+    width: min(22vw, 200px);
+  }
+}
+
+/* parado */
+:root[data-motion] .decor-natal .flake {
+  top: var(--y);
+  transform: translateX(calc(var(--sw) / 2));
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-natal .flake {
+    top: var(--y);
+    transform: translateX(calc(var(--sw) / 2));
+  }
+}

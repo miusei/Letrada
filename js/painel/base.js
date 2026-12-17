@@ -139,9 +139,24 @@ function desenharMenu() {
 /** Marca no menu a seção aberta. */
 function marcarMenu() {
   document.querySelectorAll('#abas [data-aba]').forEach(b => b.setAttribute('aria-current', b.dataset.aba === aba ? 'page' : 'false'));
-  // no celular o menu vira uma faixa que rola de lado: traz a seção aberta para a vista
-  const atual = document.querySelector(`#abas [data-aba="${aba}"]`);
-  if (atual && atual.scrollIntoView) atual.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  desenharBotaoSecoes();
+}
+
+/** Celular: botão com o nome da seção aberta (e um ponto se algo precisa de atenção). */
+function desenharBotaoSecoes() {
+  const botao = $('#menuSecoes'), s = SECOES.find(x => x.id === aba);
+  if (!botao || !s) return;
+  const pendentes = [...document.querySelectorAll('#abas .badge')].some(b => !b.hidden);
+  botao.innerHTML = `${icone(s.icone)}<span><small>${s.grupo}</small>${s.nome}</span>${pendentes ? '<i class="ponto" aria-label="há pendências"></i>' : ''}
+    <span class="secao-mais">Seções ${icone('<path d="M6 9l6 6 6-6"/>')}</span>`;
+}
+
+/** Celular: abre ou fecha o menu de seções (por cima da página). */
+function menuSecoes(abrirMenu) {
+  const aberto = abrirMenu ?? !document.body.classList.contains('menu-aberto');
+  document.body.classList.toggle('menu-aberto', aberto);
+  if (aberto) window.scrollTo(0, 0);
+  $('#menuSecoes').setAttribute('aria-expanded', String(aberto));
 }
 
 /** Atualiza um contador do menu (mensagens novas, denúncias...). */
@@ -150,6 +165,7 @@ function contador(id, n) {
   if (!b) return;
   b.hidden = !n;
   b.textContent = n > 99 ? '99+' : n || '';
+  desenharBotaoSecoes();
 }
 
 /** Confere o acesso (uma vez) e abre a seção atual. */
@@ -175,6 +191,8 @@ async function atualizar() {
   $('#backup').hidden = !dono();
   $('#acoes').hidden = false;
   $('#abas').hidden = false;
+  $('#menuSecoes').hidden = false;          // só aparece no celular (o CSS esconde no computador)
+  desenharBotaoSecoes();
   document.body.classList.add('logado');
   atualizarContadores();
   const s = secaoAtual();
@@ -192,6 +210,7 @@ async function atualizarContadores() {
 /** Abre uma seção pelo id. */
 function abrir(id) {
   aba = id;
+  menuSecoes(false);
   marcarMenu();
   window.scrollTo(0, 0);
   const s = secaoAtual();
@@ -229,6 +248,8 @@ function ligarPainel() {
     const s = secaoAtual();
     if (s && s.enter) s.enter(e);
   });
+  $('#menuSecoes').onclick = () => menuSecoes();
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') menuSecoes(false); });
   $('#backup').onclick = baixarBackup;
   $('#sair').onclick = () => { acesso = null; sb.auth.signOut(); };
   iniciar();

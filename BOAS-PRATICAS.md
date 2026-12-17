@@ -42,7 +42,12 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 - **Tema animado sempre tem versão parada.** Com "Reduzir animações" (`:root[data-motion]`) ou
   `prefers-reduced-motion`, o cenário continua bonito, só sem movimento: cada peça tem posição própria
   (ex.: os flocos do Natal ficam espalhados, os fogos do Ano Novo viram um desenho). Nunca esconder o
-  cenário inteiro; e nada pode piscar rápido (sensibilidade à luz). Exemplos: Natal, Ano Novo e Terminal.
+  cenário inteiro; e nada pode piscar rápido (sensibilidade à luz). Exemplos: Natal, Ano Novo, Terminal,
+  Prancheta e Dourado.
+- **Efeito de tema mora em arquivo próprio**: `js/temas/<id>.js` (registra `THEME_FX.<id>`) e
+  `css/temas/<id>.css`, ligados pelo campo `fx` em SKINS. Só baixam quando alguém usa o tema, então
+  temas novos (eventos de cada ano, insígnias) não pesam para os outros. As cores do tema continuam em
+  `css/letrada.css` (aparecem na hora). Não entram na lista do `sw.js`: ficam guardadas no primeiro uso.
 
 ## SQL (Supabase)
 

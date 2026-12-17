@@ -151,7 +151,7 @@ def teste_painel(t):
     t.confere("Visão geral" in texto and "PRECISA DE ATENÇÃO" in texto.upper(), f"o painel abre na visão geral: {texto[:200]!r}")
     for secao in ("Visão geral", "Números", "Moderação", "Jogadores", "Mensagens", "Avisos", "Torneios", "Aparências", "Insígnias", "Membros e cargos", "Histórico", "Sistema"):
         t.confere(secao in painel.inner_text("#abas"), f"o dono vê a seção {secao} no menu")
-    painel.click("[data-aba=numeros]")
+    _ir_para(painel, "numeros")
     painel.wait_for_timeout(500)
     texto = painel.inner_text("body")
     t.confere("pessoas abriram o jogo" in texto and "dia a dia" in texto.lower(), f"painel com os números: {texto[:200]!r}")
@@ -174,7 +174,7 @@ def teste_moderacao_pelo_painel(t):
     painel.wait_for_timeout(400)
     painel.evaluate("__mockSrv.admin = true; atualizar()")
     painel.wait_for_timeout(400)
-    painel.click("[data-aba=moderacao]")
+    _ir_para(painel, "moderacao")
     painel.wait_for_timeout(500)
     texto = painel.inner_text("#conteudo")
     t.confere("Nome Feio" in texto and "2 denúncias" in texto, f"denúncia aparece: {texto[:200]!r}")
@@ -312,6 +312,13 @@ def teste_amigos(t):
     t.confere("Estranho" in t.texto_modal(pg), "aba Todos com todo mundo")
 
 
+def _ir_para(painel, aba):
+    """Troca de seção pelo menu, como no celular: abre "Seções" se ele estiver à vista."""
+    if painel.is_visible("#menuSecoes"):
+        painel.click("#menuSecoes")
+    painel.click(f"[data-aba={aba}]")
+
+
 def _abrir_painel(t, ctx, aba=""):
     painel = ctx.new_page()
     painel.on("dialog", lambda d: d.accept())
@@ -349,7 +356,7 @@ def teste_sugestao_resposta_e_painel(t):
 
     painel = _abrir_painel(t, ctx)
     t.igual(painel.inner_text("#nMsg"), "1", "contador de novas na aba")
-    painel.click("[data-aba=mensagens]")
+    _ir_para(painel, "mensagens")
     painel.wait_for_timeout(500)
     t.confere("A tela piscou quando acertei" in painel.inner_text("#conteudo"), "mensagem aparece no painel")
     painel.click("[data-msg=responder]")
@@ -398,7 +405,7 @@ def teste_equipe_insignias_e_avisos(t):
     painel.click("[data-add-membro]")                    # cargo padrão: Moderador
     painel.wait_for_timeout(500)
     t.confere("Amiga" in painel.inner_text("#conteudo"), "Amiga entrou na equipe")
-    painel.click("[data-aba=insignias]")
+    _ir_para(painel, "insignias")
     painel.wait_for_timeout(500)
     painel.click("[data-ins-nova]")
     painel.wait_for_timeout(300)
@@ -415,7 +422,7 @@ def teste_equipe_insignias_e_avisos(t):
     painel.click("[data-ins-editar]")
     t.igual(painel.input_value("#insLista [data-i-nome]"), "Campeão", "editar abre só esta insígnia")
 
-    painel.click("[data-aba=moderacao]")
+    _ir_para(painel, "moderacao")
     painel.wait_for_timeout(500)
     painel.fill("#busca input", meu)
     painel.click("[data-buscar]")
@@ -734,7 +741,7 @@ def teste_aparencia_criada_no_painel_chega_ao_jogo(t):
     painel.click("[data-tema-salvar]")
     painel.wait_for_timeout(500)
     t.confere("Natal Neve" in painel.inner_text("#conteudo"), "aparência criada")
-    painel.click("[data-aba=insignias]")
+    _ir_para(painel, "insignias")
     painel.wait_for_timeout(500)
     painel.click("[data-ins-nova]")
     painel.wait_for_timeout(300)
@@ -744,7 +751,7 @@ def teste_aparencia_criada_no_painel_chega_ao_jogo(t):
     painel.select_option(nova + "[data-i-visual]", "natal-neve")
     painel.click(nova + "[data-salvar-ins]")
     painel.wait_for_timeout(500)
-    painel.click("[data-aba=moderacao]")
+    _ir_para(painel, "moderacao")
     painel.wait_for_timeout(500)
     painel.fill("#busca input", meu)
     painel.click("[data-buscar]")
@@ -793,12 +800,12 @@ def teste_painel_torneio_com_palavras_escolhidas_e_sistema(t):
     painel.wait_for_timeout(300)
     t.confere("cópia" in painel.input_value("[data-t-nome]").lower(), "duplicar sugere outro nome")
 
-    painel.click("[data-aba=sistema]")
+    _ir_para(painel, "sistema")
     painel.wait_for_timeout(600)
     t.confere("MB" in painel.inner_text("#conteudo"), "mostra o tamanho do banco")
     painel.click("[data-ver-palavra='0']")
     painel.wait_for_timeout(400)
-    painel.click("[data-aba=historico]")
+    _ir_para(painel, "historico")
     painel.wait_for_timeout(600)
     t.confere(len(painel.inner_text("#conteudo")) > 40, "histórico lista as ações")
 
@@ -1016,15 +1023,79 @@ def teste_temas_animados_tem_versao_parada(t):
         "localStorage.setItem('palpite:seen','true');"
         "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
         "localStorage.setItem('palpite:looks',JSON.stringify(['natal','anonovo']));"))
+    t.igual(pg.evaluate("document.querySelectorAll('link[href*=\"css/temas/\"], script[src*=\"js/temas/\"]').length"), 0,
+            "efeitos de tema só baixam quando o tema é usado")
     pg.evaluate("store.set('skin', 'natal'); applySkin('natal')")
+    pg.wait_for_selector(".decor-natal .flake", state="attached")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-natal .flake').length") > 20, "neve no Natal")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-natal .lights b').length") > 10, "pisca-pisca no Natal")
     t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .flake')).animationName") == "snow-fall", "a neve cai")
+    t.igual(pg.evaluate("document.querySelectorAll('.decor-natal .moon, .decor-natal .sleigh .nose').length"), 2, "lua e trenó com a rena do nariz vermelho")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .sleigh')).animationName"), "sleigh-fly", "o trenó cruza o céu")
     pg.evaluate("a11y.motion = true; applyAccessibility()")
+    pg.wait_for_selector(".decor-natal .flake", state="attached")
     t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .flake')).animationName"), "none", "parada com Reduzir animações")
     t.confere(pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.decor-natal .flake')).top)") > 0, "e os flocos ficam espalhados, não somem")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .sleigh')).opacity"), "1", "parado, o trenó fica estacionado na frente da lua")
     pg.evaluate("a11y.motion = false; applyAccessibility(); store.set('skin', 'anonovo'); applySkin('anonovo')")
+    pg.wait_for_selector(".decor-anonovo .burst", state="attached")
     t.igual(pg.evaluate("document.querySelectorAll('.decor-natal').length"), 0, "trocar de tema tira o cenário anterior")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-anonovo .burst').length") == 5, "fogos no Ano Novo")
     pg.evaluate("store.set('skin', 'papel'); applySkin('papel')")
     t.igual(pg.evaluate("document.querySelectorAll('.skin-decor').length"), 0, "tema comum: sem cenário")
+
+
+def teste_painel_no_celular_tem_menu_de_secoes(t):
+    """No celular, um botão mostra a seção aberta e abre a lista de seções no lugar da página."""
+    ctx = t.contexto(data=DIA)
+    pg = ctx.new_page(); pg.goto(t.url); pg.wait_for_timeout(1500)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx)
+    t.confere(painel.is_visible("#menuSecoes"), "botão de seções à vista")
+    t.confere(not painel.is_visible("[data-aba=sistema]"), "lista fechada no começo")
+    painel.click("#menuSecoes")
+    t.confere(painel.is_visible("[data-aba=sistema]") and not painel.is_visible("#conteudo"), "lista no lugar da página")
+    painel.click("[data-aba=sistema]")
+    painel.wait_for_timeout(400)
+    t.confere(painel.is_visible("#conteudo") and "Sistema" in painel.inner_text("#menuSecoes"), "abre a seção e mostra o nome no botão")
+
+
+def teste_prancheta_e_dourado_tem_efeito_e_versao_parada(t):
+    """Prancheta (Beta tester) e Dourado (Apoiador): efeito baixado só ao usar, com versão parada."""
+    pg = t.pagina(armazenamento=(
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:looks',JSON.stringify(['prancheta','dourado']));"))
+    pg.set_viewport_size({"width": 1280, "height": 800})
+    pg.evaluate("store.set('skin', 'prancheta'); applySkin('prancheta')")
+    pg.wait_for_selector(".decor-prancheta .ruler-x small", state="attached")
+    t.confere(pg.evaluate("document.querySelectorAll('.decor-prancheta .note').length") == 4, "notas a lápis nas margens")
+    pg.mouse.move(300, 200)
+    pg.wait_for_timeout(200)
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-prancheta')).getPropertyValue('--px')"), "300px", "a régua acompanha o mouse")
+    pg.evaluate("a11y.motion = true; applyAccessibility()")
+    pg.wait_for_selector(".decor-prancheta .note", state="attached")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-prancheta .note')).clipPath"), "none", "parado: notas já escritas")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-prancheta .guide')).strokeDashoffset"), "0px", "e linhas já desenhadas")
+    pg.evaluate("store.set('skin', 'dourado'); applySkin('dourado')")
+    pg.wait_for_selector(".decor-dourado .leaf", state="attached")
+    t.igual(pg.evaluate("document.querySelectorAll('.decor-prancheta').length"), 0, "trocar de tema tira a prancheta")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-dourado .leaf')).top") != "", "folhas de ouro espalhadas")
+    pg.evaluate("a11y.motion = false; applyAccessibility()")
+    pg.wait_for_selector(".decor-dourado .leaf", state="attached")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-dourado .leaf')).animationName"), "gold-float", "animado: as folhas flutuam")
+
+
+def teste_apoio_pede_o_id_no_comentario_do_pix(t):
+    """A janela de apoio explica a insígnia de Apoiador: só o ID do jogador no comentário do Pix."""
+    ctx = t.contexto(data=DIA)
+    pg = ctx.new_page(); pg.goto(t.url); pg.wait_for_timeout(1500)
+    pg.evaluate("closeModal(); showDonation()")
+    texto = t.texto_modal(pg)
+    t.confere("entre com sua conta" in texto and "comentário do Pix" in texto, "sem conta: pede para entrar")
+    pg.evaluate("closeModal()")
+    entrar(t, pg)
+    pg.evaluate("closeModal(); showDonation()")
+    codigo = pg.evaluate("profile.codigo")
+    t.confere(f"#{codigo}" in t.texto_modal(pg) and "nome" not in t.texto_modal(pg).split("Insígnia de Apoiador")[1], "com conta: mostra o ID, sem pedir nome")
+    t.confere(pg.locator("#md [data-copy-player-id]").count() == 1, "com botão de copiar o ID")

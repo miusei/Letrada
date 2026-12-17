@@ -1,0 +1,11 @@
+/* Cenário do tema Terminal: baixado só por quem usa o tema (js/temas e THEME_FX em interface.js).
+   Regra: a versão parada ("Reduzir animações" ou pedido do aparelho) continua bonita. */
+
+/* chuva de letras (canvas desenhado por js/temas/terminal.js) */
+.coderain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.22;
+  pointer-events: none;
+}

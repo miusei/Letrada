@@ -122,3 +122,7 @@ function brasiliaDate(now = new Date()) {
   const { y, m, d } = brasiliaNow(now);
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
+
+/** Número sorteado entre min e max, com casas decimais fixas (para variáveis do CSS). */
+const rand = (min, max, digits = 2) => (min + Math.random() * (max - min)).toFixed(digits);
+

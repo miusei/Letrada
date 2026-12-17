@@ -1,0 +1,75 @@
+/* Cenário do tema Dourado (insígnia Apoiador): baixado só por quem usa o tema.
+   Regra: a versão parada ("Reduzir animações" ou pedido do aparelho) continua bonita:
+   as folhas ficam espalhadas e as casas certas, com um reflexo fixo. */
+
+/* folhas de ouro: sobem devagar, girando e balançando */
+.decor-dourado .leaf {
+  top: 104%;
+  left: var(--x);
+  width: var(--s);
+  height: calc(var(--s) * 0.72);
+  border-radius: 40% 60% 45% 55% / 55% 45% 60% 40%;
+  background: linear-gradient(135deg, #fff2bf, #e3b23c 45%, #a8740f 80%, #f5d77a);
+  opacity: var(--o);
+  box-shadow: 0 0 6px rgba(240, 200, 90, 0.35);
+  transform: rotate(var(--r));
+  animation: gold-float var(--d) linear var(--dl) infinite;
+}
+.decor-dourado .glow {
+  inset: auto -10% -30% -10%;
+  height: 60%;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    light-dark(rgba(230, 180, 60, 0.16), rgba(226, 181, 74, 0.14)),
+    transparent 70%
+  );
+}
+@keyframes gold-float {
+  0% {
+    top: 104%;
+    transform: translateX(0) rotate(var(--r)) rotateX(0deg);
+  }
+  50% {
+    transform: translateX(28px) rotate(calc(var(--r) + 160deg)) rotateX(55deg);
+  }
+  100% {
+    top: -6%;
+    transform: translateX(-12px) rotate(calc(var(--r) + 320deg)) rotateX(0deg);
+  }
+}
+
+/* brilho que passa pelas casas certas, uma de cada vez (só nas linhas já reveladas,
+   para não atrapalhar o virar das casas nem o pulo da vitória) */
+:root[data-skin="dourado"] .row.used:not(.flip):not(.win) .tile.c {
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 244, 200, 0.6) 50%, transparent 65%);
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  background-position: 150% 0;
+  animation: gold-shine 6s ease-in-out calc(var(--i, 0) * 0.25s) infinite;
+}
+@keyframes gold-shine {
+  0%,
+  70% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+/* parado: folhas espalhadas pela tela e um reflexo fixo nas casas certas */
+:root[data-motion] .decor-dourado .leaf {
+  top: var(--y);
+}
+:root[data-motion][data-skin="dourado"] .row.used .tile.c {
+  background-position: 30% 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-dourado .leaf {
+    top: var(--y);
+  }
+  :root[data-skin="dourado"] .row.used .tile.c {
+    background-position: 30% 0;
+    animation: none;
+  }
+}

@@ -53,6 +53,11 @@ def teste_tema_de_cada_jogador_no_placar_online(t):
         chips = pagina.evaluate("[...document.querySelectorAll('#sb .lk')].map(e => e.textContent)")
         t.igual(len(chips), 2, f"um selo de tema por jogador ({quem})")
         t.confere(all(c for c in chips), f"o selo diz o nome do tema ({quem}): {chips}")
+    t.igual(a.evaluate("document.querySelectorAll('#sb .pc.framed[data-look]').length"), 2, "cada cartão com a moldura do tema do dono")
+    a.wait_for_timeout(1800)
+    a.evaluate("game.coop.looks = ['prancheta', 'papel']; renderScoreboard()")
+    t.igual(a.evaluate("[...document.querySelectorAll('#sb .pc')].map(e => e.classList.contains('rare'))"), [True, False], "tema de insígnia ganha moldura especial")
+    t.confere(a.evaluate("!document.querySelector('#sb .pc.intro')"), "a entrada com efeito acontece só uma vez por sala")
     t.igual(a.evaluate("knownLook('tema-de-versao-futura')"), None, "tema que esta versão não conhece fica neutro")
 
 

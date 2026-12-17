@@ -1,0 +1,113 @@
+/* Cenário do tema Ano Novo: baixado só por quem usa o tema (js/temas e THEME_FX em interface.js).
+   Regra: a versão parada ("Reduzir animações" ou pedido do aparelho) continua bonita. */
+
+/* estrelas: piscam devagar; paradas, ficam acesas */
+.decor-anonovo .star {
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: light-dark(#c9a227, #fff);
+  opacity: 0.7;
+  animation: star-twinkle var(--d) ease-in-out var(--dl) infinite alternate;
+}
+@keyframes star-twinkle {
+  from {
+    opacity: 0.15;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+}
+/* fogos: os raios crescem a partir do centro e se apagam; parados, viram um desenho de fogos */
+.decor-anonovo .burst {
+  left: var(--x);
+  top: var(--y);
+  width: 0;
+  height: 0;
+}
+.decor-anonovo .burst i {
+  left: -1px;
+  bottom: 0;
+  width: 2px;
+  height: clamp(24px, 4vw, 44px);
+  border-radius: 2px;
+  background: linear-gradient(to top, transparent, var(--c));
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: burst-ray 6.5s ease-out var(--dl) infinite;
+}
+@keyframes burst-ray {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(0) scaleY(0.1);
+  }
+  6% {
+    opacity: 1;
+  }
+  26% {
+    opacity: 0.9;
+    transform: rotate(var(--a)) translateY(-16px) scaleY(1);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-26px) scaleY(0.6);
+  }
+}
+/* o ano que chega, grande e discreto ao fundo, com um brilho que passa */
+.decor-anonovo .year {
+  left: 3vw;
+  bottom: 2vh;
+  font:
+    800 min(26vw, 230px) / 1 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  color: transparent;
+  background: linear-gradient(
+      110deg,
+      light-dark(#c9a227, #f1cf5a) 30%,
+      light-dark(#fff3c4, #fff) 50%,
+      light-dark(#c9a227, #f1cf5a) 70%
+    )
+    0 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0.09;
+  animation: year-shine 7s linear infinite;
+}
+@keyframes year-shine {
+  to {
+    background-position: -300% 0;
+  }
+}
+
+/* parado */
+:root[data-motion] .decor-anonovo .burst i {
+  opacity: 0.55;
+  transform: rotate(var(--a)) translateY(-14px) scaleY(0.9);
+}
+:root[data-motion] .decor-anonovo .burst:nth-of-type(even) i {
+  opacity: 0.35;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-anonovo .burst i {
+    opacity: 0.55;
+    transform: rotate(var(--a)) translateY(-14px) scaleY(0.9);
+  }
+}
+/* no computador o ano fica de pé, na margem esquerda livre (longe do teclado e do painel) */
+@media (min-width: 1000px) {
+  .decor-anonovo .year {
+    top: 50%;
+    bottom: auto;
+    left: 1.5vw;
+    font-size: min(13vw, 170px);
+    writing-mode: vertical-rl;
+    transform: translateY(-50%) rotate(180deg);
+  }
+}

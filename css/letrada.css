@@ -1830,6 +1830,22 @@ textarea {
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+/* aviso da insígnia de Apoiador, logo abaixo da chave */
+.pixbadge {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px dashed color-mix(in srgb, var(--mid) 60%, var(--line));
+  border-radius: 12px;
+  text-align: left;
+}
+.pixbadge p {
+  margin: 0;
+  font-size: 14px;
+}
+.pixbadge .pixkey {
+  margin-top: 8px;
+  background: var(--bg);
+}
 .links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -2635,13 +2651,6 @@ textarea {
 }
 :root[data-skin="terminal"] {
   background: var(--bg);
-}
-.coderain {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  opacity: 0.22;
-  pointer-events: none;
 }
 :root[data-skin="terminal"] body,
 :root[data-skin="terminal"] .tile,
@@ -4658,6 +4667,122 @@ a.btn {
 .pc .lk {
   align-self: flex-start;
 }
+
+/* ---------- tema de cada jogador no online: selo e moldura com a cara do tema ----------
+   Estilos pequenos aqui mesmo (o outro aparelho não precisa baixar o tema). */
+.pc.framed {
+  border-color: color-mix(in srgb, var(--lkc) 55%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lkc) 10%, transparent), transparent 60%);
+}
+.pc.framed.on {
+  border-color: var(--lkc);
+}
+.lk.rare i {
+  box-shadow:
+    0 0 0 2px var(--lkb),
+    0 0 0 3px var(--lkc),
+    0 0 8px 2px color-mix(in srgb, var(--lkc) 55%, transparent);
+}
+.lk.rare span::before {
+  content: "✦ ";
+  color: var(--lkc);
+}
+/* Prancheta (Beta tester): papel quadriculado, borda tracejada e o selo β */
+.pc[data-look="prancheta"] {
+  border-style: dashed;
+  background:
+    linear-gradient(color-mix(in srgb, var(--lkc) 14%, transparent) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(90deg, color-mix(in srgb, var(--lkc) 14%, transparent) 1px, transparent 1px) 0 0 / 10px 10px;
+}
+.lk[data-look="prancheta"] span::before {
+  content: "β ";
+  font-weight: 800;
+}
+/* Dourado (Apoiador): borda de folha de ouro com brilho */
+.pc[data-look="dourado"],
+.lk[data-look="dourado"] {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--bg), var(--bg)) padding-box,
+    linear-gradient(120deg, #a8740f, #f5d77a 35%, #c9930f 55%, #fff2bf 75%, #a8740f) border-box;
+}
+.lk[data-look="dourado"] span {
+  color: light-dark(#8a5a0b, #e2b54a);
+}
+/* Natal: faixa listrada vermelho e verde no alto */
+.pc[data-look="natal"] {
+  background:
+    repeating-linear-gradient(-45deg, #c0392b 0 6px, #f3ede2 6px 9px, #2f7d4f 9px 15px, #f3ede2 15px 18px) top / 100%
+      4px no-repeat,
+    linear-gradient(135deg, color-mix(in srgb, var(--lkc) 10%, transparent), transparent 60%);
+}
+/* Ano Novo e Neon: brilho de festa / de letreiro */
+.pc[data-look="anonovo"],
+.pc[data-look="neon"] {
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--lkc) 70%, transparent);
+}
+/* Terminal: letras de fósforo */
+.pc[data-look="terminal"] .nm,
+.lk[data-look="terminal"] span {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+/* Sépia: cantos de foto antiga */
+.pc[data-look="sepia"] {
+  border-style: double;
+  border-width: 3px;
+}
+
+/* entrada: na primeira vez que o placar da sala aparece, cada cartão chega com o tema do dono */
+.pc.framed.intro {
+  animation: look-intro 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.pc.framed.p1.intro {
+  animation-delay: 0.15s;
+}
+.pc.framed.rare.intro::after,
+.turn.intro .lk.rare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--lkc) 45%, white) 50%, transparent 70%)
+    no-repeat;
+  background-size: 250% 100%;
+  pointer-events: none;
+  animation: look-sweep 1.2s ease 0.4s both;
+}
+.pc.framed,
+.turn .lk {
+  position: relative;
+  overflow: hidden;
+}
+.turn.intro .lk {
+  animation: look-intro 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes look-intro {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--lkc) 60%, transparent);
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--lkc) 0%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes look-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
 .pc.p1 .lk {
   align-self: flex-end;
 }
@@ -5757,121 +5882,13 @@ a.btn {
 :root[data-skin="natal"] .tile.c {
   box-shadow: inset 0 4px 0 -1px rgba(255, 255, 255, 0.55);
 }
-/* flocos: caem balançando de lado; parados, ficam espalhados pela tela */
-.decor-natal .flake {
-  left: var(--x);
-  top: -14px;
-  width: var(--s);
-  height: var(--s);
-  border-radius: 50%;
-  background: radial-gradient(circle, light-dark(#9fb4ca, #fff) 40%, transparent 74%);
-  opacity: var(--o);
-  animation: snow-fall var(--d) linear var(--dl) infinite;
-}
-@keyframes snow-fall {
-  0% {
-    transform: translate3d(0, -4vh, 0);
-  }
-  50% {
-    transform: translate3d(var(--sw), 50vh, 0);
-  }
-  100% {
-    transform: translate3d(0, 106vh, 0);
-  }
-}
-/* pisca-pisca: o fio com duas "barrigas" e lâmpadas que acendem devagar, em ondas */
-.decor-natal .lights {
-  inset: 0 0 auto;
-  height: 26px;
-}
-.decor-natal .lights svg {
-  width: 100%;
-  height: 16px;
-}
-.decor-natal .lights path {
-  fill: none;
-  stroke: light-dark(#4a5d4f, #2f4a3b);
-  stroke-width: 1.4;
-  vector-effect: non-scaling-stroke;
-}
-.decor-natal .lights b {
-  left: var(--x);
-  top: var(--y);
-  width: 7px;
-  height: 10px;
-  margin-left: -3.5px;
-  border-radius: 45% 45% 50% 50%;
-  background: var(--c);
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--c) 70%, transparent);
-  animation: bulb-glow 2.6s ease-in-out var(--dl) infinite alternate;
-}
-.decor-natal .lights b::before {
-  content: "";
-  position: absolute;
-  top: -3px;
-  left: 2px;
-  width: 5px;
-  height: 4px;
-  border-radius: 1px;
-  background: light-dark(#5b6b5f, #3d5446);
-}
-@keyframes bulb-glow {
-  from {
-    opacity: 0.5;
-    box-shadow: 0 0 3px 0 color-mix(in srgb, var(--c) 40%, transparent);
-  }
-  to {
-    opacity: 1;
-    box-shadow: 0 0 14px 3px color-mix(in srgb, var(--c) 75%, transparent);
-  }
-}
-/* pinheiros nos cantos (só em telas largas, para não ficar atrás do teclado) */
-.decor-natal .tree {
-  bottom: 0;
-  display: none;
-  width: 150px;
-  height: 230px;
-  background:
-    radial-gradient(circle at 38% 46%, #e74c3c 0 4px, transparent 5px),
-    radial-gradient(circle at 62% 64%, #f1c40f 0 4px, transparent 5px),
-    radial-gradient(circle at 44% 80%, #5dade2 0 4px, transparent 5px),
-    radial-gradient(circle at 58% 30%, #f1c40f 0 3px, transparent 4px),
-    linear-gradient(light-dark(#2f7d4f, #2a6b46), light-dark(#245f3c, #1d4d33));
-  clip-path: polygon(
-    50% 0,
-    66% 24%,
-    58% 24%,
-    78% 50%,
-    66% 50%,
-    92% 84%,
-    56% 84%,
-    56% 100%,
-    44% 100%,
-    44% 84%,
-    8% 84%,
-    34% 50%,
-    22% 50%,
-    42% 24%,
-    34% 24%
-  );
-  opacity: 0.85;
-}
-.decor-natal .tree-l {
-  left: 18px;
-}
-.decor-natal .tree-r {
-  right: 18px;
-  transform: scale(0.82);
-  transform-origin: bottom right;
-}
-@media (min-width: 1000px) {
-  .decor-natal .tree-l {
-    display: block;
-  }
-}
-@media (min-width: 1500px) {
-  .decor-natal .tree-r {
-    display: block;
+/* todo cenário para de se mexer quando o aparelho pede menos movimento
+   (a versão parada de cada tema fica no arquivo dele, em css/temas) */
+@media (prefers-reduced-motion: reduce) {
+  .skin-decor *,
+  .skin-decor *::before,
+  .skin-decor *::after {
+    animation: none !important;
   }
 }
 
@@ -5897,128 +5914,6 @@ a.btn {
 :root[data-skin="anonovo"] .tile.c,
 :root[data-skin="anonovo"] .tile.p {
   background-image: linear-gradient(125deg, rgba(255, 255, 255, 0.28), transparent 42%);
-}
-/* estrelas: piscam devagar; paradas, ficam acesas */
-.decor-anonovo .star {
-  left: var(--x);
-  top: var(--y);
-  width: var(--s);
-  height: var(--s);
-  border-radius: 50%;
-  background: light-dark(#c9a227, #fff);
-  opacity: 0.7;
-  animation: star-twinkle var(--d) ease-in-out var(--dl) infinite alternate;
-}
-@keyframes star-twinkle {
-  from {
-    opacity: 0.15;
-    transform: scale(0.7);
-  }
-  to {
-    opacity: 0.95;
-    transform: scale(1.1);
-  }
-}
-/* fogos: os raios crescem a partir do centro e se apagam; parados, viram um desenho de fogos */
-.decor-anonovo .burst {
-  left: var(--x);
-  top: var(--y);
-  width: 0;
-  height: 0;
-}
-.decor-anonovo .burst i {
-  left: -1px;
-  bottom: 0;
-  width: 2px;
-  height: clamp(24px, 4vw, 44px);
-  border-radius: 2px;
-  background: linear-gradient(to top, transparent, var(--c));
-  transform-origin: 50% 100%;
-  opacity: 0;
-  animation: burst-ray 6.5s ease-out var(--dl) infinite;
-}
-@keyframes burst-ray {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateY(0) scaleY(0.1);
-  }
-  6% {
-    opacity: 1;
-  }
-  26% {
-    opacity: 0.9;
-    transform: rotate(var(--a)) translateY(-16px) scaleY(1);
-  }
-  46%,
-  100% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateY(-26px) scaleY(0.6);
-  }
-}
-/* o ano que chega, grande e discreto ao fundo, com um brilho que passa */
-.decor-anonovo .year {
-  left: 3vw;
-  bottom: 2vh;
-  font:
-    800 min(26vw, 230px) / 1 Fraunces,
-    Georgia,
-    serif;
-  letter-spacing: -0.04em;
-  color: transparent;
-  background: linear-gradient(
-      110deg,
-      light-dark(#c9a227, #f1cf5a) 30%,
-      light-dark(#fff3c4, #fff) 50%,
-      light-dark(#c9a227, #f1cf5a) 70%
-    )
-    0 0 / 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  opacity: 0.09;
-  animation: year-shine 7s linear infinite;
-}
-@keyframes year-shine {
-  to {
-    background-position: -300% 0;
-  }
-}
-
-/* ---------- versões paradas ("Reduzir animações" ou pedido do aparelho) ---------- */
-:root[data-motion] .decor-natal .flake {
-  top: var(--y);
-  transform: translateX(calc(var(--sw) / 2));
-}
-:root[data-motion] .decor-anonovo .burst i {
-  opacity: 0.55;
-  transform: rotate(var(--a)) translateY(-14px) scaleY(0.9);
-}
-:root[data-motion] .decor-anonovo .burst:nth-of-type(even) i {
-  opacity: 0.35;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skin-decor *,
-  .skin-decor *::before {
-    animation: none !important;
-  }
-  .decor-natal .flake {
-    top: var(--y);
-    transform: translateX(calc(var(--sw) / 2));
-  }
-  .decor-anonovo .burst i {
-    opacity: 0.55;
-    transform: rotate(var(--a)) translateY(-14px) scaleY(0.9);
-  }
-}
-/* no computador o ano fica de pé, na margem esquerda livre (longe do teclado e do painel) */
-@media (min-width: 1000px) {
-  .decor-anonovo .year {
-    top: 50%;
-    bottom: auto;
-    left: 1.5vw;
-    font-size: min(13vw, 170px);
-    writing-mode: vertical-rl;
-    transform: translateY(-50%) rotate(180deg);
-  }
 }
 .season-note {
   margin: 0 0 10px;

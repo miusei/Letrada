@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-17 2',
+    titulo: 'Papai Noel, temas com efeitos e seu tema no online',
+    itens: [
+      'No tema de Natal, o trenó do Papai Noel cruza o céu na frente da lua de vez em quando.',
+      'Os temas Prancheta (Beta tester) e Dourado (Apoiador) ganharam efeitos: réguas, linhas-guia e notas a lápis em um, folhas de ouro e brilho nas casas certas no outro.',
+      'Nas partidas online, o cartão de cada jogador aparece com a cara do tema que ele usa.',
+      'Quer a insígnia de Apoiador? Na janela de apoio, copie seu ID e escreva no comentário do Pix.',
+      'Os efeitos dos temas só são baixados por quem usa: o jogo continua leve.',
+    ],
+  },
+  {
     data: '2026-12-17 1',
     titulo: 'Natal e Ano Novo no Letrada',
     itens: [
