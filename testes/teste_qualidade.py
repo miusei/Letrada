@@ -78,3 +78,16 @@ def teste_nomes_do_topo_nao_se_repetem_entre_scripts(t):
                     repetidos.append(f"{m.group(1)} ({vistos[m.group(1)]} e {nome})")
                 vistos.setdefault(m.group(1), nome)
     t.igual(repetidos, [], "nomes declarados em mais de um script")
+
+
+def teste_light_dark_so_em_cores(t):
+    """light-dark() só funciona com cores: em opacidade, filtro ou tamanho, o navegador ignora a regra inteira."""
+    ruins = []
+    for pasta in ("css", os.path.join("css", "temas")):
+        for nome in sorted(os.listdir(os.path.join(RAIZ, pasta))):
+            if not nome.endswith(".css"):
+                continue
+            for n, linha in enumerate(open(os.path.join(RAIZ, pasta, nome), encoding="utf-8"), 1):
+                if re.match(r"\s*(opacity|filter|width|height|top|left|right|bottom|transform|font-size)\s*:\s*light-dark\(", linha):
+                    ruins.append(f"{nome}:{n}")
+    t.igual(ruins, [], "light-dark() fora de cor")

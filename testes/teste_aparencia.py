@@ -39,3 +39,30 @@ def teste_reduzir_animacoes_deixa_a_chuva_parada(t):
     antes = pg.evaluate("document.querySelector('canvas.coderain').toDataURL()")
     pg.wait_for_timeout(600)
     t.igual(pg.evaluate("document.querySelector('canvas.coderain').toDataURL()"), antes, "sem movimento")
+
+
+def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
+    """Passar o mouse mostra o tema (até um trancado) sem escolher; segurar o dedo esconde a janela para ver tudo."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); showAppearance()")
+    antes = pg.evaluate("document.documentElement.dataset.skin || 'papel'")
+    pg.hover("#md [data-look-preview=prancheta]")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "prévia do tema trancado ao passar o mouse")
+    pg.wait_for_selector(".decor-prancheta", state="attached")
+    pg.mouse.move(5, 5)
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), antes, "tirou o mouse: volta ao tema escolhido")
+    t.igual(pg.evaluate("store.get('skin', 'papel')"), antes, "a prévia não guarda nada")
+    # toque: segurar o dedo (eventos de ponteiro do tipo toque)
+    pg.evaluate("""(() => {
+      const c = document.querySelector('#md [data-look-preview=dourado]');
+      c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+    })()""")
+    pg.wait_for_timeout(600)
+    t.confere(pg.evaluate("document.documentElement.classList.contains('look-peek') && document.documentElement.dataset.skin === 'dourado'"),
+              "segurando: a janela some e o jogo aparece com o tema")
+    pg.evaluate("document.querySelector('#md [data-look-preview=dourado]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }))")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("!document.documentElement.classList.contains('look-peek')"), "soltou: a janela volta")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), antes, "e o tema escolhido também")

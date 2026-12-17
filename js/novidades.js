@@ -15,6 +15,16 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-17 3',
+    titulo: 'Todos os temas ganharam vida',
+    itens: [
+      'Papel e tinta, Aurora, Equipe e Realeza agora têm efeitos próprios: manchas de nanquim, aurora boreal, escudo com radar, coroa e arabescos de ouro.',
+      'O tema Dourado virou um salão de gala: feixes de luz, folhas de ouro que pegam a luz, medalhão de Apoiador e faíscas que seguem o mouse ou o dedo.',
+      'Em Aparência, passe o mouse ou segure o dedo sobre um tema para ver como fica, até os trancados.',
+      'O Clássico continua limpo, sem efeitos, para quem prefere assim.',
+    ],
+  },
+  {
     data: '2026-12-17 2',
     titulo: 'Papai Noel, temas com efeitos e seu tema no online',
     itens: [

@@ -58,6 +58,28 @@
 :root[data-mode="dark"] {
   color-scheme: dark;
 }
+/* --is-dark: 0 no claro, 1 no escuro. Para o que light-dark() não alcança (opacidade, tamanhos):
+   opacity: calc(CLARO + (ESCURO - CLARO) * var(--is-dark)). Segue a mesma ordem de prioridade acima. */
+:root {
+  --is-dark: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --is-dark: 1;
+  }
+}
+:root[data-theme="light"] {
+  --is-dark: 0;
+}
+:root[data-theme="dark"] {
+  --is-dark: 1;
+}
+:root[data-mode="light"] {
+  --is-dark: 0;
+}
+:root[data-mode="dark"] {
+  --is-dark: 1;
+}
 * {
   box-sizing: border-box;
   min-width: 0;
@@ -2929,6 +2951,20 @@ textarea {
 }
 .looks.two {
   grid-template-columns: repeat(2, 1fr);
+}
+/* prévia de tema: no toque, segurar esconde a janela para ver a tela inteira com o tema */
+.look-hint {
+  margin: -4px 0 10px;
+}
+[data-look-preview] {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+#ov {
+  transition: opacity 0.25s;
+}
+:root.look-peek #ov {
+  opacity: 0;
 }
 .look {
   display: flex;

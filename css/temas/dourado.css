@@ -1,47 +1,218 @@
 /* Cenário do tema Dourado (insígnia Apoiador): baixado só por quem usa o tema.
    Regra: a versão parada ("Reduzir animações" ou pedido do aparelho) continua bonita:
-   as folhas ficam espalhadas e as casas certas, com um reflexo fixo. */
+   cantoneiras e agradecimento já desenhados, feixes de luz fixos, folhas espalhadas
+   e um reflexo fixo nas casas certas (as faíscas do ponteiro não aparecem). */
 
-/* folhas de ouro: sobem devagar, girando e balançando */
+.decor-dourado {
+  --gold: light-dark(#b8860b, #e2b54a);
+  --gold-soft: light-dark(rgba(214, 160, 30, 0.16), rgba(226, 181, 74, 0.12));
+}
+/* luz quente vindo do alto e cantos dourados */
+.decor-dourado .sheen {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -8%, var(--gold-soft), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 108%, var(--gold-soft), transparent 70%);
+}
+/* feixes de luz: saem do alto e balançam bem devagar, como num salão */
+.decor-dourado .ray {
+  top: -10%;
+  left: 50%;
+  width: var(--w);
+  height: 120%;
+  margin-left: calc(var(--w) / -2);
+  background: linear-gradient(180deg, light-dark(rgba(240, 196, 80, 0.22), rgba(240, 200, 100, 0.13)), transparent 75%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  transform: rotate(var(--a));
+  animation: gold-ray var(--d) ease-in-out var(--dl) infinite alternate;
+}
+@keyframes gold-ray {
+  to {
+    transform: rotate(calc(var(--a) + 5deg));
+    opacity: 0.55;
+  }
+}
+
+/* folhas de ouro em três profundidades; cada uma pega a luz ao girar */
 .decor-dourado .leaf {
   top: 104%;
   left: var(--x);
   width: var(--s);
-  height: calc(var(--s) * 0.72);
-  border-radius: 40% 60% 45% 55% / 55% 45% 60% 40%;
-  background: linear-gradient(135deg, #fff2bf, #e3b23c 45%, #a8740f 80%, #f5d77a);
-  opacity: var(--o);
-  box-shadow: 0 0 6px rgba(240, 200, 90, 0.35);
+  height: calc(var(--s) * 0.8);
+  clip-path: var(--shape);
+  background: linear-gradient(120deg, #a8740f 0%, #e3b23c 30%, #fff6d0 46%, #e3b23c 60%, #a8740f 100%) 0 0 / 300% 100%;
   transform: rotate(var(--r));
-  animation: gold-float var(--d) linear var(--dl) infinite;
+  animation:
+    gold-float var(--d) linear var(--dl) infinite,
+    gold-glint var(--g) ease-in-out var(--dl) infinite alternate;
 }
-.decor-dourado .glow {
-  inset: auto -10% -30% -10%;
-  height: 60%;
-  background: radial-gradient(
-    ellipse at 50% 100%,
-    light-dark(rgba(230, 180, 60, 0.16), rgba(226, 181, 74, 0.14)),
-    transparent 70%
-  );
+.decor-dourado .leaf.far {
+  opacity: 0.35;
+}
+.decor-dourado .leaf.mid {
+  opacity: 0.6;
+}
+.decor-dourado .leaf.near {
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 3px rgba(120, 80, 10, 0.3));
 }
 @keyframes gold-float {
   0% {
     top: 104%;
-    transform: translateX(0) rotate(var(--r)) rotateX(0deg);
+    transform: translateX(0) rotate(var(--r)) rotateY(0deg);
+  }
+  25% {
+    transform: translateX(26px) rotate(calc(var(--r) + 90deg)) rotateY(140deg);
   }
   50% {
-    transform: translateX(28px) rotate(calc(var(--r) + 160deg)) rotateX(55deg);
+    transform: translateX(-8px) rotate(calc(var(--r) + 170deg)) rotateY(200deg);
+  }
+  75% {
+    transform: translateX(22px) rotate(calc(var(--r) + 250deg)) rotateY(320deg);
   }
   100% {
     top: -6%;
-    transform: translateX(-12px) rotate(calc(var(--r) + 320deg)) rotateX(0deg);
+    transform: translateX(0) rotate(calc(var(--r) + 340deg)) rotateY(360deg);
+  }
+}
+@keyframes gold-glint {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/* cantoneiras art déco: desenham-se ao abrir (telas largas) */
+.decor-dourado .deco {
+  display: none;
+}
+.decor-dourado .deco svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+.decor-dourado .deco path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: gold-draw 2.6s cubic-bezier(0.55, 0, 0.35, 1) 0.2s forwards;
+}
+.decor-dourado .deco.tl {
+  top: 64px;
+  left: 1vw;
+}
+.decor-dourado .deco.tr {
+  top: 64px;
+  right: 1vw;
+  transform: scaleX(-1);
+}
+.decor-dourado .deco.bl {
+  bottom: 1vh;
+  left: 1vw;
+  transform: scaleY(-1);
+}
+.decor-dourado .deco.br {
+  bottom: 1vh;
+  right: 1vw;
+  transform: scale(-1);
+}
+
+/* medalhão de Apoiador, com o agradecimento escrito à mão (telas largas) */
+.decor-dourado .medal {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .decor-dourado .deco {
+    display: block;
+    width: clamp(100px, 10vw, 150px);
+  }
+  .decor-dourado .medal {
+    display: block;
+    top: 34%;
+    left: max(3vw, 30px);
+    width: clamp(110px, 10vw, 150px);
+    text-align: center;
+    animation: medal-in 1.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) 1s both;
+  }
+}
+.decor-dourado .medal svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 6px 14px rgba(120, 80, 10, 0.35));
+  animation: medal-turn 7s ease-in-out 2.4s infinite;
+}
+.decor-dourado .medal em {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: max-content;
+  translate: -50% 0;
+  color: var(--gold);
+  font:
+    700 clamp(18px, 1.6vw, 24px)/1 Caveat,
+    cursive;
+  font-style: normal;
+  white-space: nowrap;
+  clip-path: inset(0 100% 0 0);
+  animation: gold-write 1.6s steps(20) 2.4s forwards;
+}
+@keyframes medal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
+}
+/* o medalhão vira devagar e pega a luz */
+@keyframes medal-turn {
+  0%,
+  70%,
+  100% {
+    transform: rotateY(0deg);
+  }
+  85% {
+    transform: rotateY(180deg);
+  }
+}
+@keyframes gold-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes gold-write {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* faíscas que seguem o mouse ou o dedo */
+.decor-dourado .spark {
+  position: fixed;
+  top: var(--y);
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  background: radial-gradient(circle, #fff6d0, #e3b23c 55%, transparent 70%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: gold-spark 0.9s ease-out forwards;
+}
+@keyframes gold-spark {
+  from {
+    opacity: 1;
+    transform: scale(1.4) rotate(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.3) rotate(120deg);
   }
 }
 
 /* brilho que passa pelas casas certas, uma de cada vez (só nas linhas já reveladas,
    para não atrapalhar o virar das casas nem o pulo da vitória) */
 :root[data-skin="dourado"] .row.used:not(.flip):not(.win) .tile.c {
-  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 244, 200, 0.6) 50%, transparent 65%);
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 244, 200, 0.65) 50%, transparent 65%);
   background-size: 300% 100%;
   background-repeat: no-repeat;
   background-position: 150% 0;
@@ -57,16 +228,31 @@
   }
 }
 
-/* parado: folhas espalhadas pela tela e um reflexo fixo nas casas certas */
+/* parado: cantoneiras e agradecimento já desenhados, folhas espalhadas, reflexo fixo */
 :root[data-motion] .decor-dourado .leaf {
   top: var(--y);
 }
+:root[data-motion] .decor-dourado .deco path {
+  stroke-dashoffset: 0;
+}
+:root[data-motion] .decor-dourado .medal em {
+  clip-path: none;
+}
 :root[data-motion][data-skin="dourado"] .row.used .tile.c {
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 244, 200, 0.55) 50%, transparent 65%);
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
   background-position: 30% 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .decor-dourado .leaf {
     top: var(--y);
+  }
+  .decor-dourado .deco path {
+    stroke-dashoffset: 0;
+  }
+  .decor-dourado .medal em {
+    clip-path: none;
   }
   :root[data-skin="dourado"] .row.used .tile.c {
     background-position: 30% 0;

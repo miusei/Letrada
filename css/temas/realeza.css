@@ -1,0 +1,120 @@
+/* Cenário do tema Realeza: baixado só por quem usa o tema.
+   Parado: arabescos já desenhados e o pó de ouro espalhado, aceso. */
+
+.decor-realeza {
+  --gold: light-dark(#b8860b, #e2b54a);
+}
+/* veludo nas bordas da tela */
+.decor-realeza .velvet {
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    transparent 55%,
+    light-dark(rgba(122, 31, 61, 0.12), rgba(122, 31, 61, 0.4)) 100%
+  );
+}
+.decor-realeza .crown {
+  left: 50%;
+  top: 46%;
+  width: min(60vw, 340px);
+  transform: translate(-50%, -50%);
+  opacity: calc(0.05 + 0.02 * var(--is-dark));
+}
+.decor-realeza .crown svg {
+  width: 100%;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.decor-realeza .crown circle {
+  fill: var(--gold);
+}
+/* arabescos nos cantos (só em telas largas: no celular o topo e o pé estão ocupados) */
+.decor-realeza .corner {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .decor-realeza .corner {
+    display: block;
+    width: clamp(90px, 9vw, 130px);
+  }
+}
+.decor-realeza .corner svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  opacity: 0.6;
+}
+.decor-realeza .corner circle {
+  fill: var(--gold);
+  stroke: none;
+}
+.decor-realeza .corner path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: royal-draw 2.2s ease-in-out 0.3s forwards;
+}
+.decor-realeza .corner.tl {
+  top: 64px;
+  left: 1vw;
+}
+.decor-realeza .corner.tr {
+  top: 64px;
+  right: 1vw;
+  transform: scaleX(-1);
+}
+.decor-realeza .corner.bl {
+  bottom: 1vh;
+  left: 1vw;
+  transform: scaleY(-1);
+}
+.decor-realeza .corner.br {
+  bottom: 1vh;
+  right: 1vw;
+  transform: scale(-1);
+}
+/* pó de ouro: sobe devagar, piscando de leve */
+.decor-realeza .dust {
+  top: var(--y);
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 6px var(--gold);
+  opacity: 0.6;
+  animation:
+    royal-rise var(--d) ease-in-out var(--dl) infinite,
+    royal-twinkle var(--tw) ease-in-out var(--dl) infinite alternate;
+}
+@keyframes royal-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes royal-rise {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(12px, -40px);
+  }
+}
+@keyframes royal-twinkle {
+  to {
+    opacity: 0.15;
+  }
+}
+/* parado */
+:root[data-motion] .decor-realeza .corner path {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-realeza .corner path {
+    stroke-dashoffset: 0;
+  }
+}

@@ -1023,8 +1023,8 @@ def teste_temas_animados_tem_versao_parada(t):
         "localStorage.setItem('palpite:seen','true');"
         "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
         "localStorage.setItem('palpite:looks',JSON.stringify(['natal','anonovo']));"))
-    t.igual(pg.evaluate("document.querySelectorAll('link[href*=\"css/temas/\"], script[src*=\"js/temas/\"]').length"), 0,
-            "efeitos de tema só baixam quando o tema é usado")
+    t.igual(pg.evaluate("[...document.querySelectorAll('link[href*=\"css/temas/\"], script[src*=\"js/temas/\"]')].map(e => (e.href || e.src).split('/').pop()).sort()"),
+            ["papel.css", "papel.js"], "só baixa o efeito do tema em uso (o padrão)")
     pg.evaluate("store.set('skin', 'natal'); applySkin('natal')")
     pg.wait_for_selector(".decor-natal .flake", state="attached")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-natal .flake').length") > 20, "neve no Natal")
@@ -1041,8 +1041,8 @@ def teste_temas_animados_tem_versao_parada(t):
     pg.wait_for_selector(".decor-anonovo .burst", state="attached")
     t.igual(pg.evaluate("document.querySelectorAll('.decor-natal').length"), 0, "trocar de tema tira o cenário anterior")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-anonovo .burst').length") == 5, "fogos no Ano Novo")
-    pg.evaluate("store.set('skin', 'papel'); applySkin('papel')")
-    t.igual(pg.evaluate("document.querySelectorAll('.skin-decor').length"), 0, "tema comum: sem cenário")
+    pg.evaluate("store.set('skin', 'classico'); applySkin('classico')")
+    t.igual(pg.evaluate("document.querySelectorAll('.skin-decor').length"), 0, "Clássico: limpo, sem cenário")
 
 
 def teste_painel_no_celular_tem_menu_de_secoes(t):
@@ -1083,7 +1083,7 @@ def teste_prancheta_e_dourado_tem_efeito_e_versao_parada(t):
     t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-dourado .leaf')).top") != "", "folhas de ouro espalhadas")
     pg.evaluate("a11y.motion = false; applyAccessibility()")
     pg.wait_for_selector(".decor-dourado .leaf", state="attached")
-    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-dourado .leaf')).animationName"), "gold-float", "animado: as folhas flutuam")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-dourado .leaf')).animationName").startswith("gold-float"), "animado: as folhas flutuam")
 
 
 def teste_apoio_pede_o_id_no_comentario_do_pix(t):

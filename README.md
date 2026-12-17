@@ -28,7 +28,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/conquistas.js` | Conquistas: metas pessoais calculadas no aparelho (inclui as secretas) |
 | `js/convites.js` | Chamar amigos para jogar online: link da sala e convite pela lista de amigos (vale 2 minutos) |
 | `js/main.js` | Liga os eventos e inicia o jogo |
-| `js/temas/`, `css/temas/` | Efeitos dos temas animados (Natal, Ano Novo, Terminal, Prancheta, Dourado), um arquivo por tema, baixados só por quem usa o tema |
+| `js/temas/`, `css/temas/` | Efeitos dos temas (todos menos o Clássico), um arquivo por tema, baixados só por quem usa o tema |
 | `js/painel/` | Painel de administração, um arquivo por seção (`base.js` tem o menu e as funções comuns) |
 | `js/vendor/qrcode.js` | Gerador de QR Code do Pix (Kazuhiko Arase, MIT) |
 | `palavras.json`, `palavras-7.json`, `palavras-8.json` | Banco de palavras: respostas e palpites aceitos (7 e 8 letras em arquivos à parte, baixados depois) |

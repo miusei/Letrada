@@ -1,0 +1,101 @@
+/* Cenário do tema Sépia: baixado só por quem usa o tema.
+   Parado: granulado, vinheta, cantoneiras e poeirinhas no lugar, sem os riscos. */
+
+.decor-sepia .grain {
+  inset: 0;
+  opacity: calc(0.55 + -0.2 * var(--is-dark));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .19 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+.decor-sepia .vignette {
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    transparent 50%,
+    light-dark(rgba(92, 60, 30, 0.22), rgba(0, 0, 0, 0.45)) 100%
+  );
+}
+/* cantoneiras de álbum de fotos */
+.decor-sepia .pcorner {
+  width: 26px;
+  height: 26px;
+  background: light-dark(rgba(60, 40, 22, 0.55), rgba(20, 14, 8, 0.85));
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.decor-sepia .pcorner.tl {
+  top: 0;
+  left: 0;
+}
+.decor-sepia .pcorner.tr {
+  top: 0;
+  right: 0;
+  transform: scaleX(-1);
+}
+.decor-sepia .pcorner.bl {
+  bottom: 0;
+  left: 0;
+  transform: scaleY(-1);
+}
+.decor-sepia .pcorner.br {
+  bottom: 0;
+  right: 0;
+  transform: scale(-1);
+}
+.decor-sepia .mote {
+  top: var(--y);
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: light-dark(rgba(70, 45, 25, 0.4), rgba(240, 225, 200, 0.3));
+  animation: sepia-drift var(--d) ease-in-out var(--dl) infinite alternate;
+}
+/* risco de filme: atravessa a tela devagar, de vez em quando */
+.decor-sepia .scratch {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: linear-gradient(
+    transparent,
+    light-dark(rgba(70, 45, 25, 0.35), rgba(240, 225, 200, 0.25)) 20% 80%,
+    transparent
+  );
+  opacity: 0;
+  animation: sepia-scratch 17s linear 3s infinite;
+}
+.decor-sepia .scratch.s2 {
+  animation-duration: 23s;
+  animation-delay: 11s;
+}
+@keyframes sepia-drift {
+  to {
+    transform: translate(18px, -26px);
+  }
+}
+@keyframes sepia-scratch {
+  0% {
+    opacity: 0;
+    transform: translateX(12vw);
+  }
+  4% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 1;
+    transform: translateX(78vw);
+  }
+  26%,
+  100% {
+    opacity: 0;
+    transform: translateX(86vw);
+  }
+}
+/* parado: sem os riscos */
+:root[data-motion] .decor-sepia .scratch {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-sepia .scratch {
+    display: none;
+  }
+}

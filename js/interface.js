@@ -498,7 +498,7 @@ const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg v
  */
 function openModal(html, keepHandler) {
   const panel = $('#md');
-  if (!keepHandler) panel.onclick = null;
+  if (!keepHandler) { panel.onclick = null; clearLookPreview(); }
   const scroll = panel.scrollTop;
   panel.innerHTML = CLOSE_BUTTON + html;
   if (keepHandler) panel.scrollTop = scroll;
@@ -508,6 +508,7 @@ function openModal(html, keepHandler) {
 /** Fecha a janela aberta (e solta o tratador de cliques dela). */
 function closeModal() {
   $('#md').onclick = null;
+  clearLookPreview();
   $('#ov').classList.remove('on');
 }
 
@@ -1108,22 +1109,22 @@ function showModesMenu(view = 'root') {
  * (o teste de qualidade falha se faltar). `sample` são as cores da prévia: certo, outra posição, fora, fundo.
  */
 const SKINS = [
-  { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'] },
+  { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'], fx: 'papel' },
   { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
   { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal' },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
-  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Papel de luxo com folhas de ouro flutuando', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
-  { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Lilás e verde-água, como o céu do norte', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador' },
+  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Salão de gala: folhas de ouro, luz e medalhão', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
+  { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Aurora boreal ondulando no céu, lilás e verde-água', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador', fx: 'aurora' },
   { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Mesa de projeto: réguas, linhas-guia e notas a lápis', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester', fx: 'prancheta' },
   // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
-  { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, da moderação', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true },
-  { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true },
+  { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, com escudo e radar', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true, fx: 'equipe' },
+  { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, coroa e arabescos, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true, fx: 'realeza' },
   // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
   // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
   { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal' },
   { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo' },
-  { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true },
-  { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true },
+  { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon' },
+  { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
@@ -1369,7 +1370,7 @@ function showAppearance() {
   const skin = currentSkin(), anim = store.get('anim', 'padrao'), season = seasonalSkin();
   const skinCard = s => {
     const open = lookAvailable(s.id), on = open && s.id === skin;
-    return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" ${open ? `data-look-skin="${s.id}"` : 'disabled'} aria-pressed="${on}">
+    return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" data-look-preview="${s.id}" ${open ? `data-look-skin="${s.id}"` : 'aria-disabled="true"'} aria-pressed="${on}">
       <span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>
       <b>${escapeHtml(s.name)}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : s.badge ? `🔒 insígnia ${escapeHtml(s.badge)}` : '🔒 com insígnia') + '</span>' : ''}</b><small>${escapeHtml(s.desc)}</small></button>`;
   };
@@ -1377,17 +1378,20 @@ function showAppearance() {
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
     <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
-    <h3>Tema</h3>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}<div class="looks">${SKINS.filter(s => !s.hidden || lookAvailable(s.id)).map(skinCard).join('')}</div>
+    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse' : 'Segure o dedo'} sobre um tema para ver como fica, até os que ainda estão trancados.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}<div class="looks">${SKINS.filter(s => !s.hidden || lookAvailable(s.id)).map(skinCard).join('')}</div>
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
       <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>`, true);
+  bindLookPreview();
   $('#md').onclick = e => {
+    if (lookPreview.swallowClick) { lookPreview.swallowClick = false; return; }   // soltou o dedo depois de espiar
     const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-back]');
     if (!el) return;
     if ('lookBack' in el.dataset) return showSettings();
     if (el.dataset.lookSkin) {
       const chosen = el.dataset.lookSkin;
+      lookPreview.id = null;                       // escolheu: a prévia vira o tema de verdade
       if (chosen === currentSkin()) return;
       const season = seasonalSkin();
       // o tema novo se espalha num círculo a partir do toque (animacoes.js)
@@ -1403,6 +1407,71 @@ function showAppearance() {
     playDemo();
   };
   playDemo();
+}
+
+/**
+ * Prévia de tema no menu de Aparência: com o mouse, passar sobre um tema mostra o jogo
+ * com ele; no toque, segurar o dedo esconde a janela e mostra a tela inteira com o tema
+ * (soltar volta). Vale para os trancados também: só olha, não escolhe nada.
+ */
+const lookPreview = { id: null, timer: 0, swallowClick: false };
+
+/** Mostra um tema sem guardar a escolha (as cores e o cenário, até dos trancados). */
+function previewLook(id) {
+  const skin = SKINS.find(s => s.id === id);
+  if (!skin || lookPreview.id === id) return;
+  lookPreview.id = id;
+  const root = document.documentElement;
+  applyCustomColors(skin.custom ? skin : null);
+  if (id !== 'papel') root.dataset.skin = skin.custom ? 'custom' : id;
+  else delete root.dataset.skin;
+  setSkinDecor(skin.fx);
+}
+
+/** Desfaz a prévia e volta ao tema escolhido. */
+function clearLookPreview() {
+  clearTimeout(lookPreview.timer);
+  document.documentElement.classList.remove('look-peek');
+  if (!lookPreview.id) return;
+  lookPreview.id = null;
+  applySkin(currentSkin());
+}
+
+/** Liga a prévia aos cartões de tema da janela (mouse: passar; toque: segurar). */
+function bindLookPreview() {
+  const md = $('#md');
+  const card = e => e.target.closest && e.target.closest('[data-look-preview]');
+  md.onpointerover = e => {
+    if (e.pointerType !== 'mouse') return;
+    const c = card(e);
+    if (!c) return;
+    clearTimeout(lookPreview.timer);
+    lookPreview.timer = setTimeout(() => previewLook(c.dataset.lookPreview), 160);
+  };
+  md.onpointerout = e => {
+    if (e.pointerType !== 'mouse' || !card(e)) return;
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-look-preview]');
+    if (!to) clearLookPreview();
+  };
+  md.onpointerdown = e => {
+    if (e.pointerType === 'mouse') return;
+    const c = card(e);
+    if (!c) return;
+    clearTimeout(lookPreview.timer);
+    lookPreview.timer = setTimeout(() => {
+      previewLook(c.dataset.lookPreview);
+      document.documentElement.classList.add('look-peek');
+      lookPreview.swallowClick = true;
+    }, 380);
+  };
+  const release = e => {
+    if (e.pointerType === 'mouse') return;
+    clearTimeout(lookPreview.timer);
+    if (document.documentElement.classList.contains('look-peek')) clearLookPreview();
+  };
+  md.onpointerup = release;
+  md.onpointercancel = release;
+  md.oncontextmenu = e => { if (card(e)) e.preventDefault(); };   // segurar não abre o menu do aparelho
 }
 
 /** Prévia: digita LETRA e revela, com o estilo escolhido. */

@@ -1,0 +1,134 @@
+/* Cenário do tema Neon: baixado só por quem usa o tema.
+   Sem piscar rápido (sensibilidade à luz). Parado: tudo aceso, firme. */
+
+.decor-neon {
+  --pink: #ff2fa3;
+  --cyan: #19d3c5;
+}
+/* tubos de neon no alto e no pé da tela */
+.decor-neon .tube {
+  left: 4%;
+  right: 4%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--pink);
+  box-shadow:
+    0 0 6px var(--pink),
+    0 0 18px var(--pink),
+    0 0 40px color-mix(in srgb, var(--pink) 60%, transparent);
+  opacity: calc(0.45 + 0.4 * var(--is-dark));
+  animation: neon-breathe 4s ease-in-out infinite alternate;
+}
+.decor-neon .tube.top {
+  top: 2px;
+}
+.decor-neon .tube.bottom {
+  bottom: 2px;
+  background: var(--cyan);
+  box-shadow:
+    0 0 6px var(--cyan),
+    0 0 18px var(--cyan),
+    0 0 40px color-mix(in srgb, var(--cyan) 60%, transparent);
+  animation-delay: -2s;
+}
+/* placas nas margens (telas largas) */
+.decor-neon .sign {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .decor-neon .sign {
+    display: block;
+    font:
+      700 clamp(22px, 2.4vw, 34px)/1 Lexend,
+      sans-serif;
+    letter-spacing: 0.08em;
+    color: #fff;
+    opacity: calc(0.55 + 0.4 * var(--is-dark));
+    animation: neon-breathe 5s ease-in-out infinite alternate;
+  }
+}
+.decor-neon .sign.open {
+  top: 20%;
+  left: 3vw;
+  padding: 10px 14px;
+  border: 2px solid var(--cyan);
+  border-radius: 10px;
+  text-shadow:
+    0 0 4px var(--cyan),
+    0 0 14px var(--cyan),
+    0 0 30px var(--cyan);
+  box-shadow:
+    0 0 10px var(--cyan),
+    inset 0 0 10px color-mix(in srgb, var(--cyan) 60%, transparent);
+  transform: rotate(-4deg);
+}
+.decor-neon .sign.open small {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.5em;
+  text-align: center;
+  color: var(--pink);
+  text-shadow:
+    0 0 4px var(--pink),
+    0 0 12px var(--pink);
+}
+.decor-neon .sign.word {
+  top: 52%;
+  left: 2.5vw;
+  font:
+    700 clamp(28px, 3vw, 44px)/1 Caveat,
+    cursive;
+  letter-spacing: 0;
+  text-shadow:
+    0 0 4px var(--pink),
+    0 0 14px var(--pink),
+    0 0 32px var(--pink);
+  transform: rotate(-8deg);
+  /* de vez em quando a placa falha de leve, devagar */
+  animation: neon-fail 13s ease-in-out infinite;
+}
+.decor-neon .sign.heart {
+  right: 3vw;
+  bottom: 14vh;
+  font-size: clamp(40px, 4vw, 60px);
+  color: var(--pink);
+  text-shadow:
+    0 0 6px var(--pink),
+    0 0 20px var(--pink),
+    0 0 40px var(--pink);
+}
+/* reflexo no chão molhado */
+.decor-neon .puddle {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30vh;
+  background:
+    radial-gradient(ellipse 40% 60% at 25% 100%, color-mix(in srgb, var(--pink) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 60% at 75% 100%, color-mix(in srgb, var(--cyan) 18%, transparent), transparent 70%);
+  opacity: calc(0.5 + 0.5 * var(--is-dark));
+}
+@keyframes neon-breathe {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(0.78);
+  }
+}
+@keyframes neon-fail {
+  0%,
+  86%,
+  100% {
+    opacity: calc(0.55 + 0.4 * var(--is-dark));
+  }
+  89% {
+    opacity: 0.35;
+  }
+  92% {
+    opacity: calc(0.5 + 0.35 * var(--is-dark));
+  }
+  95% {
+    opacity: 0.4;
+  }
+}

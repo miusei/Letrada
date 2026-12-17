@@ -48,6 +48,8 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
   `css/temas/<id>.css`, ligados pelo campo `fx` em SKINS. Só baixam quando alguém usa o tema, então
   temas novos (eventos de cada ano, insígnias) não pesam para os outros. As cores do tema continuam em
   `css/letrada.css` (aparecem na hora). Não entram na lista do `sw.js`: ficam guardadas no primeiro uso.
+- `light-dark()` só serve para cores. Para opacidade e números que mudam entre claro e escuro, use
+  `calc(CLARO + (ESCURO - CLARO) * var(--is-dark))` (a variável `--is-dark` fica em `css/letrada.css`).
 
 ## SQL (Supabase)
 
