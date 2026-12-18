@@ -39,7 +39,7 @@ const NOVIDADES = [
       'Cada tema agora tem seus próprios efeitos: manchas de nanquim no Papel e tinta, aurora boreal, letras caindo no Terminal e muito mais. O Clássico continua limpo, para quem prefere.',
       'No Natal, o trenó do Papai Noel cruza o céu na frente da lua de vez em quando.',
       'Prancheta (Beta tester) e Dourado (Apoiador) ficaram especiais: réguas que seguem o dedo e notas a lápis em um; feixes de luz, folhas de ouro e medalhão no outro.',
-      'Em Aparência, passe o mouse ou segure o dedo sobre um tema para ver como fica, até os trancados.',
+      'Em Aparência, passe o mouse ou segure o dedo sobre um tema para ver como fica.',
       'Temas pensados para a noite, como Terminal e Ano Novo, ficam sempre no modo escuro.',
       'Com Reduzir animações ligado, os efeitos ficam parados, mas o tema continua bonito.',
     ],

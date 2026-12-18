@@ -41,6 +41,8 @@ let reconnectDeadline = 0; // >0 enquanto espera reconectar (instante limite)
 let lastHeard = 0;        // última mensagem recebida
 let leaving = false;      // saída intencional em andamento: não tentar reconectar
 let retryTimer = null;
+let joinTimer = null;     // desiste de entrar numa sala que não responde
+const JOIN_WAIT = { ms: 20000 };   // objeto: os testes encurtam o prazo
 
 const isOnline = () => !!(game && game.coop && game.coop.type === 'online');
 const isHost = () => isOnline() && myIndex === 0;
@@ -151,6 +153,13 @@ async function joinRoom(typedCode) {
   try { await loadPeerJs(); } catch (e) { return setRoomStatus('Sem internet para carregar o modo online.'); }
   leaveOnline(true);
   try { peer = new Peer(); } catch (e) { return setRoomStatus(peerErrorMessage()); }
+  // sem resposta (código errado, sala fechada ou rede que bloqueia a ligação direta): não fica em "Conectando…" para sempre
+  const tryingPeer = peer;
+  joinTimer = setTimeout(() => {
+    if (peer !== tryingPeer || (connection && connection.open)) return;
+    leaveOnline(true);
+    setRoomStatus('Não deu para conectar. Confira o código com quem criou a sala ou tente em outra rede (Wi-Fi ou dados).');
+  }, JOIN_WAIT.ms);
   bindPeerEvents(peer);
   peer.on('error', e => { if (!isReconnecting() && !isOnline()) setRoomStatus(peerErrorMessage(e)); });
   peer.on('open', () => {
@@ -172,6 +181,7 @@ function leaveOnline(silent) {
   connection = null; peer = null; roomCode = '';
   reconnectDeadline = 0;
   clearTimeout(retryTimer);
+  clearTimeout(joinTimer);
   renderConnectionBanner();
   // espera o "bye" sair antes de fechar
   setTimeout(() => {

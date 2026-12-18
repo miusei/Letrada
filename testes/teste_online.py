@@ -130,3 +130,20 @@ def teste_cores_das_letras_legiveis_em_todos_os_pares_de_tema(t):
       return ruins;
     }""")
     t.igual(res, [], "pares de tema com letras apagadas")
+
+
+def teste_entrar_em_sala_que_nao_responde_desiste(t):
+    """Entrar numa sala que não responde não fica em "Conectando…" para sempre: avisa e libera tentar de novo."""
+    ctx = t.contexto(online=True)
+    pg = t.pagina(ctx)
+    pg.evaluate("""(() => { JOIN_WAIT.ms = 1500;
+      Peer.prototype.connect = function () { return { open: false, on() {}, send() {}, close() {} }; }; })()""")
+    pg.click("[data-more]")
+    pg.click("[data-view=coop]")
+    pg.click("[data-view=online-coop]")
+    pg.fill("#jcode", "ZZZZZ")
+    pg.click("[data-join]")
+    t.confere("Conectando" in t.texto_modal(pg), "primeiro tenta")
+    pg.wait_for_timeout(2500)
+    t.confere("Não deu para conectar" in t.texto_modal(pg), "depois avisa que não conectou")
+    t.confere(pg.evaluate("peer === null && connection === null"), "e larga a tentativa")
