@@ -99,6 +99,7 @@ const MODAL_ACTIONS = {
   reportWord: () => reportWordProblem(),
   collection: () => showStats('colecao'),
   selo: (button, data) => toggleBadge(Number(data.selo)),
+  badgePicker: () => showBadgePicker(),
   replies: () => showReplies(store.get('fbReplies', []), false),
   keep: () => closeModal(),
   news: () => showNews(),

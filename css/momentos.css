@@ -786,3 +786,40 @@
   color: var(--mute);
   margin-left: 4px;
 }
+
+/* temas em grupos (Básicos, Das suas insígnias, Datas comemorativas, Secretos), cartões compactos */
+.look-group {
+  margin-top: 14px;
+}
+.look-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.look-group h4 span {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surf);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.look.look-c {
+  min-height: 0;
+  padding: 8px;
+  gap: 6px;
+}
+.look.look-c b {
+  font-size: 13px;
+  line-height: 1.2;
+}
+@media (min-width: 600px) {
+  .look-group .looks {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

@@ -449,6 +449,10 @@ def teste_equipe_insignias_e_avisos(t):
     pg.click("#bSet")
     t.confere("🏆" in t.texto_modal(pg), "insígnia ao lado do nome nas Configurações")
     t.confere(pg.query_selector("#md .staff-link") is None, "quem não é da equipe não vê o atalho do painel")
+    t.confere(pg.query_selector("#md .badge-card") is None, "as insígnias ficam numa janela própria")
+    pg.click("#md [data-badge-picker]")
+    pg.wait_for_selector("#md .badge-grid")
+    t.confere(pg.locator("#md .badge-card.on .bpos").first.inner_text() == "1", "a escolhida mostra a ordem")
     pg.click("#md [data-selo]:has-text('Testador')")      # liga a segunda insígnia
     pg.wait_for_timeout(400)
     t.igual(pg.evaluate("[profile.selo.n, ...profile.selo.mais.map(b => b.n)]"), ["Campeão", "Testador"], "duas insígnias, na ordem")
@@ -458,7 +462,9 @@ def teste_equipe_insignias_e_avisos(t):
     t.confere("dourado" in pg.evaluate("store.get('looks', [])"), "a insígnia Campeão liberou a aparência Dourado")
     pg.evaluate("store.set('skin', 'dourado'); applySkin('dourado')")
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "dourado", "aparência exclusiva em uso")
-    pg.click("[data-ranking]")
+    pg.evaluate("closeModal()")
+    pg.click("#bSet")
+    pg.click("#md [data-ranking]")
     pg.wait_for_timeout(500)
     t.confere(pg.query_selector("#md .selo-i[title='Moderador']") is not None, "Amiga aparece com a insígnia de Moderador no ranking")
     t.confere(pg.query_selector("#md li[data-selo-row]") is not None, "linha da Amiga destacada na cor da insígnia")
@@ -508,7 +514,7 @@ def teste_aparencia_exclusiva_bloqueada_sem_insignia(t):
     t.confere(pg.evaluate("document.documentElement.dataset.skin") is None, "sem a insígnia, volta ao visual padrão")
     pg.evaluate("showAppearance()")
     pg.wait_for_timeout(300)
-    t.confere(pg.is_disabled("#md .look.locked"), "aparência exclusiva aparece trancada")
+    t.confere("Aurora" not in t.texto_modal(pg), "aparência exclusiva fica oculta para quem não tem")
 
 
 XSS = '<img src=x onerror="window.__xss=1"><b>X</b>'

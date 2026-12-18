@@ -156,15 +156,39 @@ async function showPlayerCard(id, back) {
   $('#md').onclick = event => { if (event.target.closest('[data-card-back]')) back(); };
 }
 
-/** Escolher quais insígnias aparecem ao lado do nome (até 3) ou nenhuma. Só para quem tem alguma. */
+/**
+ * Na conta: as insígnias que aparecem ao lado do nome e o botão para escolher. A escolha em si
+ * fica numa janela própria (showBadgePicker), que aguenta muitas insígnias sem virar bagunça.
+ */
 function badgeChooserHtml() {
   const options = (profile && profile.insignias) || [];
   if (!options.length) return '';
+  const shown = shownBadgeIds().map(id => options.find(o => o.id === id)).filter(Boolean);
+  return `<button class="menu-row selo-row" data-badge-picker><span><b>Insígnias ao lado do nome</b>
+    <small>${shown.length ? shown.map(o => `${escapeHtml(o.i)} ${escapeHtml(o.n)}`).join(' · ') : 'Nenhuma'}</small></span>
+    <em>${options.length}</em>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`;
+}
+
+/** Janela das insígnias: todas as que a pessoa tem, em grupos; até 3 aparecem (a 1ª dá a cor). */
+function showBadgePicker() {
+  const options = (profile && profile.insignias) || [];
   const shown = shownBadgeIds();
-  const chip = (value, label, on) => `<button class="chip sm" data-selo="${value}" aria-pressed="${on}">${label}</button>`;
-  return `<div class="selo-pick"><div class="sub">Insígnias ao lado do seu nome (até 3; a primeira dá a cor)</div><div class="chips">
-    ${options.map(o => chip(o.id, `${escapeHtml(o.i)} ${escapeHtml(o.n)}`, shown.includes(o.id))).join('')}
-    ${chip(0, 'Nenhuma', !shown.length)}</div></div>`;
+  const isDate = o => Boolean(o.v && SKINS.some(s => s.id === o.v && s.event));
+  const card = o => {
+    const pos = shown.indexOf(o.id);
+    return `<button class="badge-card${pos >= 0 ? ' on' : ''}" data-selo="${o.id}" aria-pressed="${pos >= 0}" style="--bc:${safeColor(o.c)}">
+      <span class="bi">${escapeHtml(o.i)}</span><b>${escapeHtml(o.n)}</b>${o.d ? `<small>${escapeHtml(o.d)}</small>` : ''}
+      ${pos >= 0 ? `<i class="bpos" aria-label="${pos + 1}ª">${pos + 1}</i>` : ''}</button>`;
+  };
+  const groups = [
+    ['Equipe e conquistas', options.filter(o => !isDate(o))],
+    ['Datas comemorativas', options.filter(isDate)],
+  ].filter(([, list]) => list.length);
+  openModal(`${settingsBackLink()}<h2>Insígnias</h2>
+    <p class="note">Toque para escolher até 3 para aparecer ao lado do seu nome. A primeira dá a cor. Tocar de novo tira.</p>
+    ${groups.map(([title, list]) => `<div class="look-group"><h4>${title} <span>${list.length}</span></h4><div class="badge-grid">${list.map(card).join('')}</div></div>`).join('')}
+    <button class="btn btn-block u-mt16" data-selo="0"${shown.length ? '' : ' disabled'}>Não mostrar nenhuma</button>`, true);
+  $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
 }
 
 /** Liga ou desliga uma insígnia na lista das que aparecem. */
@@ -207,7 +231,8 @@ function showNoticesWhenFree(list, tries = 0) {
 /** Atualiza as telas que mostram a conta, se estiverem abertas. */
 function renderAccountViews() {
   if (!isModalOpen()) return;
-  if ($('#md [data-account]')) showSettings();
+  if ($('#md .badge-grid')) showBadgePicker();
+  else if ($('#md [data-account]')) showSettings();
   else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
 }
 

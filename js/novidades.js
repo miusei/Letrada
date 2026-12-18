@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-18 8',
+    titulo: 'Sábado de folga',
+    itens: [
+      'Novo tema "Fim da 6x1", liberado para todo mundo: um amanhecer para comemorar a escala 5x2, em vigor desde 16/12/2026.',
+      'Em Aparência, os temas agora aparecem em grupos e só os que você já tem.',
+      'As insígnias da sua conta ganharam uma janela própria, mais fácil de escolher e ordenar.',
+    ],
+  },
+  {
     data: '2026-12-18 7',
     titulo: 'Um ano inteiro de festa',
     itens: [

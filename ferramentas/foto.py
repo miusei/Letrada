@@ -79,6 +79,9 @@ def main():
             pg.wait_for_timeout(1800)
         if a.js:
             pg.evaluate(a.js)
+        if a.tema:   # de novo: com "Reduzir animações" a abertura pode reaplicar o tema salvo depois
+            pg.wait_for_timeout(300)
+            pg.evaluate(f"setSkinColors('{a.tema}'); setSkinDecor((SKINS.find(s => s.id === '{a.tema}') || {{}}).fx)")
         pg.wait_for_timeout(a.esperar)
         opcoes = {"path": a.saida}
         if a.recorte:

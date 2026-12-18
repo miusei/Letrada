@@ -181,3 +181,21 @@
 :root[data-skin="anonovo-2028"] .brand {
   color: #e8c766;
 }
+
+/* Fim da 6x1 (5x2 desde 16/12/2026): amanhecer de sábado, coral e dourado */
+:root[data-skin="fim-6x1"] {
+  --bg: light-dark(#fff7ef, #161222);
+  --ink: light-dark(#2c2230, #f5ecf2);
+  --mute: light-dark(#837480, #b7a8bd);
+  --line: light-dark(#f2e2d8, #2c2340);
+  --surf: light-dark(#fbeee4, #1e182e);
+  --key: light-dark(#f6e6da, #272038);
+  --ok: light-dark(#2f9a6a, #3fb47e);
+  --mid: light-dark(#e0a32a, #f0b843);
+  --no: light-dark(#958a96, #443b55);
+  --face: light-dark(#fffbf7, #1c162b);
+  --shade: light-dark(rgba(44, 34, 48, 0.42), rgba(0, 0, 0, 0.62));
+}
+:root[data-skin="fim-6x1"] .brand {
+  color: light-dark(#d4663e, #ff9a6e);
+}

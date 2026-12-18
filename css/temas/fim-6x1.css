@@ -1,0 +1,295 @@
+/* Cenário do tema "Fim da 6x1" (5x2 desde 16/12/2026): baixado só por quem usa o tema.
+   Parado: a semana já com os dois dias de folga, o sol aceso e as sementes espalhadas. */
+
+.decor-fim-6x1 {
+  --dawn1: light-dark(#ffd9b8, #3a2350);
+  --dawn2: light-dark(#f6c4d6, #22183a);
+  --gold: light-dark(#e39a2d, #ffc35a);
+}
+/* céu de amanhecer, mais forte no alto */
+.decor-fim-6x1 .dawn {
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 90% 55% at 50% 0,
+      color-mix(in srgb, var(--dawn1) calc(55% - 10% * var(--is-dark)), transparent),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 60% 40% at 0 30%,
+      color-mix(in srgb, var(--dawn2) calc(45% - 10% * var(--is-dark)), transparent),
+      transparent 70%
+    );
+}
+/* sol nascendo: sobe devagar uma vez e fica respirando */
+.decor-fim-6x1 .sun {
+  right: -2vw;
+  top: 9vh;
+  width: clamp(90px, 11vw, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3c4 0 30%, #ffc35a 55%, transparent 70%);
+  box-shadow: 0 0 80px 30px color-mix(in srgb, #ffc35a 35%, transparent);
+  opacity: calc(0.85 - 0.15 * var(--is-dark));
+  animation:
+    rest-rise 3.2s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+    rest-breathe 6s ease-in-out 3.2s infinite alternate;
+}
+/* "5×2" grande e bem apagado atrás do tabuleiro */
+.decor-fim-6x1 .mark {
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  color: var(--gold);
+  font:
+    800 min(46vw, 340px) / 1 Fraunces,
+    serif;
+  opacity: calc(0.07 - 0.015 * var(--is-dark));
+  white-space: nowrap;
+}
+/* semente de dente-de-leão: haste com penacho, flutuando de lado e subindo */
+.decor-fim-6x1 .seed {
+  top: 104%;
+  left: var(--x);
+  width: var(--s);
+  height: calc(var(--s) * 1.6);
+  background:
+    radial-gradient(
+      circle at 50% 22%,
+      transparent 0 4%,
+      light-dark(rgba(120, 100, 120, 0.55), rgba(255, 240, 220, 0.7)) 4.5% 6%,
+      transparent 6.5%
+    ),
+    repeating-conic-gradient(
+      from 0deg at 50% 22%,
+      light-dark(rgba(120, 100, 120, 0.35), rgba(255, 240, 220, 0.5)) 0 2deg,
+      transparent 2deg 18deg
+    ),
+    linear-gradient(
+        light-dark(rgba(120, 100, 120, 0.5), rgba(255, 240, 220, 0.6)),
+        light-dark(rgba(120, 100, 120, 0.5), rgba(255, 240, 220, 0.6))
+      )
+      50% 100% / 1px 62% no-repeat;
+  -webkit-mask:
+    radial-gradient(circle at 50% 22%, #000 0 34%, transparent 35%),
+    linear-gradient(#000, #000) 50% 100% / 2px 62% no-repeat;
+  mask:
+    radial-gradient(circle at 50% 22%, #000 0 34%, transparent 35%),
+    linear-gradient(#000, #000) 50% 100% / 2px 62% no-repeat;
+  will-change: transform;
+  animation: rest-float var(--d) linear var(--dl) infinite;
+}
+
+/* a semana (telas largas, na margem esquerda) */
+.decor-fim-6x1 .week,
+.decor-fim-6x1 .since {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .decor-fim-6x1 .week {
+    position: absolute;
+    top: 50%;
+    left: max(2vw, 20px);
+    display: grid;
+    gap: 6px;
+    translate: 0 -50%;
+  }
+  .decor-fim-6x1 .since {
+    position: absolute;
+    display: block;
+    top: calc(50% + 230px);
+    left: max(2vw, 20px);
+    color: var(--gold);
+    font:
+      700 22px/1.05 Caveat,
+      cursive;
+    font-style: normal;
+    white-space: nowrap;
+    text-align: center;
+    min-width: 96px;
+    transform: rotate(-4deg);
+    clip-path: inset(0 100% 0 0);
+    animation: rest-write 1.4s steps(16) 2.6s forwards;
+  }
+}
+.decor-fim-6x1 .day {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 52px;
+  opacity: 0;
+  animation: rest-in 0.5s ease-out calc(0.15s + var(--i) * 0.09s) both;
+}
+.decor-fim-6x1 .face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surf) 85%, transparent);
+}
+.decor-fim-6x1 .face b {
+  position: static;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.decor-fim-6x1 .face small {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 11px;
+}
+.decor-fim-6x1 .face.off {
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #ffc35a calc(32% - 10% * var(--is-dark)), var(--surf)),
+    var(--surf)
+  );
+  box-shadow: 0 0 18px -4px color-mix(in srgb, #ffc35a 70%, transparent);
+}
+.decor-fim-6x1 .face.off small {
+  color: var(--gold);
+  font-weight: 700;
+}
+.decor-fim-6x1 .face svg {
+  position: static;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* o sábado: começa como "trabalho" e vira "folga" (o cartão afina, troca de face e volta) */
+.decor-fim-6x1 .day.flip {
+  animation:
+    rest-in 0.5s ease-out calc(0.15s + var(--i) * 0.09s) both,
+    rest-turn 0.8s ease-in-out 1.6s both;
+}
+.decor-fim-6x1 .day.flip .face.work {
+  animation: rest-swap-out 0.8s 1.6s both;
+}
+.decor-fim-6x1 .day.flip .face.off {
+  opacity: 0;
+  animation:
+    rest-swap-in 0.8s 1.6s both,
+    rest-glow 3.5s ease-in-out 2.6s infinite alternate;
+}
+.decor-fim-6x1 .day.rest .face.off {
+  animation: rest-glow 3.5s ease-in-out 2.6s infinite alternate;
+}
+
+@keyframes rest-rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.85);
+  }
+}
+@keyframes rest-breathe {
+  to {
+    transform: scale(1.06);
+  }
+}
+@keyframes rest-float {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--r));
+  }
+  50% {
+    transform: translate3d(var(--sw), -56vh, 0) rotate(calc(var(--r) * -1));
+  }
+  100% {
+    transform: translate3d(calc(var(--sw) * 1.6), -112vh, 0) rotate(var(--r));
+  }
+}
+@keyframes rest-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rest-turn {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(0.02);
+  }
+}
+@keyframes rest-swap-out {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes rest-swap-in {
+  0%,
+  49.9% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes rest-glow {
+  to {
+    opacity: 0.75;
+  }
+}
+@keyframes rest-write {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* parado: a semana já pronta (sábado virado), o texto escrito, as sementes espalhadas */
+:root[data-motion] .decor-fim-6x1 .day {
+  opacity: 1;
+}
+:root[data-motion] .decor-fim-6x1 .day.flip .face.work {
+  opacity: 0;
+}
+:root[data-motion] .decor-fim-6x1 .day.flip .face.off {
+  opacity: 1;
+}
+:root[data-motion] .decor-fim-6x1 .since {
+  clip-path: none;
+}
+:root[data-motion] .decor-fim-6x1 .seed {
+  top: var(--y);
+  transform: rotate(var(--r));
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-fim-6x1 .day {
+    opacity: 1;
+  }
+  .decor-fim-6x1 .day.flip .face.work {
+    opacity: 0;
+  }
+  .decor-fim-6x1 .day.flip .face.off {
+    opacity: 1;
+  }
+  .decor-fim-6x1 .since {
+    clip-path: none;
+  }
+  .decor-fim-6x1 .seed {
+    top: var(--y);
+    transform: rotate(var(--r));
+  }
+}

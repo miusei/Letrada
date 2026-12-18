@@ -34,7 +34,9 @@ const SKINS = [
   { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, coroa e arabescos, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true, fx: 'realeza' },
   // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
   // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
-  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal' },
+  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal', event: '2026-12-24' },
+  // comemorativo liberado para todos (sem insígnia), no grupo das datas comemorativas
+  { id: 'fim-6x1', name: 'Fim da 6x1', mark: '#e8804f', desc: 'A escala 5x2, desde 16/12/2026: um amanhecer de sábado de folga', sample: ['#2f9a6a', '#e0a32a', '#958a96', '#fff7ef'], fx: 'fim-6x1', event: '2026-12-16' },
   { id: 'carnaval-2027', name: 'Carnaval 2027', mark: '#c2177d', desc: 'Serpentinas, confete e brilho de lantejoula', sample: ['#14967f', '#e0a314', '#8f8399', '#fbf5ff'], exclusive: true, badge: 'Carnaval 2027', fx: 'carnaval-2027', event: '2027-02-06' },
   { id: 'pascoa-2027', name: 'Páscoa 2027', mark: '#a8577a', desc: 'Tons pastel, ovos pintados e florzinhas', sample: ['#4b9a72', '#d9a23a', '#9a8f84', '#fdf8f1'], exclusive: true, badge: 'Páscoa 2027', fx: 'pascoa-2027', event: '2027-03-26' },
   { id: 'maes-2027', name: 'Dia das Mães 2027', mark: '#c2577a', desc: 'Pétalas caindo e um obrigado escrito à mão', sample: ['#3d8b6a', '#d79a2e', '#9b8a8e', '#fff6f7'], exclusive: true, badge: 'Dia das Mães 2027', fx: 'maes-2027', event: '2027-05-08' },
@@ -45,7 +47,7 @@ const SKINS = [
   { id: 'criancas-2027', name: 'Dia das Crianças 2027', mark: '#ff6b6b', desc: 'Bolhas de sabão e aviõezinhos de papel', sample: ['#21a07a', '#e09f1a', '#8a97a8', '#f4fbff'], exclusive: true, badge: 'Dia das Crianças 2027', fx: 'criancas-2027', event: '2027-10-12' },
   { id: 'natal-2027', name: 'Natal 2027', mark: '#b3261e', desc: 'Bolas penduradas, luzinhas e a estrela guia', sample: ['#1f6f4a', '#d4a12a', '#998678', '#fdf7ef'], exclusive: true, badge: 'Natal 2027', fx: 'natal-2027', event: '2027-12-24' },
   { id: 'anonovo-2028', name: 'Ano Novo 2028', mark: '#c9a227', desc: 'Espumante, confete prata e o 2028 em dourado', sample: ['#2fa684', '#e2b93f', '#3d3a44', '#0e0d12'], exclusive: true, badge: 'Ano Novo 2028', fx: 'anonovo-2028', event: '2027-12-31', dark: true },
-  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo', dark: true },
+  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo', dark: true, event: '2026-12-31' },
   { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon', dark: true },
   { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
 ];
@@ -315,19 +317,26 @@ function playSound(kind) {
 function showAppearance() {
   ensureFonts(...ANIMS.flatMap(a => a.fonts || []));   // a prévia dos estilos mostra a letra de cada um
   const skin = currentSkin(), anim = store.get('anim', 'padrao'), season = seasonalSkin();
+  // só os temas que a pessoa tem (os trancados ficam ocultos), em grupos, em cartões compactos
   const skinCard = s => {
-    const open = lookAvailable(s.id), on = open && s.id === skin;
-    return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" data-look-preview="${s.id}" ${open ? `data-look-skin="${s.id}"` : 'aria-disabled="true"'} aria-pressed="${on}">
+    const on = s.id === skin;
+    return `<button class="look look-c${on ? ' on' : ''}" data-look-preview="${s.id}" data-look-skin="${s.id}" aria-pressed="${on}" title="${escapeHtml(s.desc)}">
       <span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>
-      <b>${escapeHtml(s.name)}${open && s.exclusive ? ' <span class="excl">✦</span>' : ''}</b>${open
-        ? `<small>${escapeHtml(s.desc)}</small>`
-        : `<small class="lock-line">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}${s.badge ? `Insígnia ${escapeHtml(s.badge)}` : 'Com insígnia'}</small>`}</button>`;
+      <b>${escapeHtml(s.name)}</b></button>`;
   };
+  const mine = SKINS.filter(s => lookAvailable(s.id));
+  const groups = [
+    ['Básicos', mine.filter(s => !s.exclusive && !s.event && !s.secret)],
+    ['Das suas insígnias', mine.filter(s => s.exclusive && !s.event && !s.secret)],
+    ['Datas comemorativas', mine.filter(s => s.event)],
+    ['Secretos', mine.filter(s => s.secret)],
+  ].filter(([, list]) => list.length);
+  const lookGroups = groups.map(([title, list]) => `<div class="look-group"><h4>${title} <span>${list.length}</span></h4><div class="looks">${list.map(skinCard).join('')}</div></div>`).join('');
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
     <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
-    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse' : 'Segure o dedo'} sobre um tema para ver como fica, até os que ainda estão trancados.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}<div class="looks">${SKINS.filter(s => (!s.hidden || lookAvailable(s.id)) && (!s.event || brasiliaDate() >= s.event || lookAvailable(s.id))).map(skinCard).join('')}</div>
+    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse' : 'Segure o dedo'} sobre um tema para ver como fica. Novos temas chegam com insígnias e nas datas comemorativas.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}${lookGroups}
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>

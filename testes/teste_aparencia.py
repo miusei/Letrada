@@ -42,13 +42,13 @@ def teste_reduzir_animacoes_deixa_a_chuva_parada(t):
 
 
 def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
-    """Passar o mouse mostra o tema (até um trancado) sem escolher; segurar o dedo esconde a janela para ver tudo."""
+    """Passar o mouse mostra o tema sem escolher; segurar o dedo esconde a janela para ver tudo."""
     pg = t.pagina()
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); store.set('looks', ['prancheta', 'dourado']); showAppearance()")
     antes = pg.evaluate("document.documentElement.dataset.skin || 'papel'")
     pg.hover("#md [data-look-preview=prancheta]")
     pg.wait_for_timeout(400)
-    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "prévia do tema trancado ao passar o mouse")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "prévia do tema ao passar o mouse")
     pg.wait_for_selector(".decor-prancheta", state="attached")
     pg.mouse.move(5, 5)
     pg.wait_for_timeout(300)
@@ -121,14 +121,35 @@ def teste_temas_de_data_de_2027_ligam_no_dia_certo(t):
 
 
 def teste_temas_de_datas_futuras_ficam_escondidos(t):
-    """Em Aparência, o tema de uma data que ainda não chegou não aparece; depois da data, aparece trancado."""
+    """Em Aparência só aparece o que a pessoa tem: o tema de data aparece no dia e, depois, só para quem ganhou."""
     pg = t.pagina(data="2026-12-18T10:00:00-03:00")
     pg.evaluate("closeModal(); showAppearance()")
     t.confere("Carnaval 2027" not in t.texto_modal(pg), "antes da data: escondido")
+    pg = t.pagina(data="2027-02-07T10:00:00-03:00")
+    pg.evaluate("closeModal(); showAppearance()")
+    t.confere("Carnaval 2027" in t.texto_modal(pg), "no dia: aparece em Datas comemorativas")
     pg = t.pagina(data="2027-02-20T10:00:00-03:00")
     pg.evaluate("closeModal(); showAppearance()")
-    t.confere("Carnaval 2027" in t.texto_modal(pg), "depois da data: aparece (trancado para quem não jogou)")
-    t.confere(pg.locator('#md [data-look-preview="carnaval-2027"].locked').count() == 1, "e trancado")
+    t.confere("Carnaval 2027" not in t.texto_modal(pg), "depois, sem ter jogado: oculto")
+    t.igual(pg.locator("#md .look.locked").count(), 0, "nenhum cartão trancado na lista")
+
+
+def teste_tema_fim_da_6x1_liberado_para_todos(t):
+    """O tema comemorativo da 5x2 vem liberado para todo mundo, em Datas comemorativas, com cenário e versão parada."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); showAppearance()")
+    grupo = pg.evaluate("[...document.querySelectorAll('#md .look-group')].find(g => g.querySelector('[data-look-skin=\"fim-6x1\"]'))?.querySelector('h4').textContent")
+    t.confere(grupo and grupo.startswith("Datas comemorativas"), f"aparece em Datas comemorativas ({grupo!r})")
+    pg.click('#md [data-look-skin="fim-6x1"]')
+    pg.wait_for_timeout(900)                       # a troca de tema abre num círculo
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "fim-6x1", "liga sem insígnia")
+    pg.wait_for_selector(".decor-fim-6x1 .week", state="attached", timeout=8000)
+    t.confere("16/12/2026" in pg.evaluate("document.querySelector('.decor-fim-6x1 .since').textContent"), "a data de início está no tema")
+    pg.evaluate("a11y.motion = true; applyAccessibility(); setSkinDecor('fim-6x1', true)")
+    pg.wait_for_selector(".decor-fim-6x1 .week", state="attached", timeout=8000)
+    rodando = pg.evaluate("[...document.querySelectorAll('.decor-fim-6x1 *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).animationPlayState === 'running').length")
+    t.igual(rodando, 0, "parado com Reduzir animações")
+    t.igual(t.erros, [], "sem erros")
 
 
 def teste_temas_de_data_tem_cenario_e_versao_parada(t):
