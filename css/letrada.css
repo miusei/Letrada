@@ -1858,6 +1858,10 @@ textarea {
   overflow-wrap: anywhere;
 }
 /* aviso da insígnia de Apoiador, logo abaixo da chave */
+.help-more {
+  width: 100%;
+  margin: 6px 0 14px;
+}
 .pixbadge {
   margin-top: 14px;
   padding: 12px;

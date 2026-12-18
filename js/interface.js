@@ -732,26 +732,36 @@ const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 
 /** Janela "Como jogar". */
-function showHelp() {
+/**
+ * Como jogar. Curto por padrão (o básico para a primeira partida); "Ver todos os modos e
+ * regras" abre o resto, para quem quiser.
+ */
+function showHelp(full = false) {
   const example = (word, index, state) =>
     `<div class="ex">${[...word].map((ch, j) => `<div class="tile ${j === index ? state : ''}">${ch}</div>`).join('')}</div>`;
-  openModal(`<h2>Como jogar</h2><p>Descubra a palavra escondida. Cada palpite precisa ser uma palavra válida do modo escolhido.</p>
+  const basics = `<h2>Como jogar</h2><p>Descubra a palavra escondida. Cada palpite precisa ser uma palavra válida do modo escolhido.</p>
   ${example('TIGRE', 0, 'c')}<p><b>T</b> está na palavra e na posição certa.</p>
   ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
   ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
-  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>Quer mais? No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>
+  <p>Não precisa digitar acentos nem ç: eles aparecem quando a letra fica verde.</p>
+  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>Quer mais? No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>`;
+  const footer = `${serverEnabled() ? `<div class="help-fb"><div><b>Achou um erro ou teve uma ideia?</b><span>Uma palavra que não existe, um significado errado, algo que travou: conta pra gente.</span></div>
+    <button class="btn btn-tight" data-feedback="ajuda">Avisar</button></div>` : ''}
+  <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`;
+  if (!full) {
+    openModal(`${basics}<button class="btn help-more" data-help-more>Ver todos os modos e regras</button>${footer}`);
+    return;
+  }
+  openModal(`${basics}
   <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Outros modos), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
   <h3>Temas</h3><p>Em Outros modos → Temas, a resposta é sempre de um assunto, como Comidas ou Lugares, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>
   <h3>Torneios</h3><p>Em Outros modos → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>
   <h3>Insígnias</h3><p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
   <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>
-  <h3>Acentos</h3><p>Não precisa digitar acentos nem ç. Eles aparecem quando a letra fica verde.</p>
   <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
   <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>
-  ${serverEnabled() ? `<div class="help-fb"><div><b>Achou um erro ou teve uma ideia?</b><span>Uma palavra que não existe, um significado errado, algo que travou: conta pra gente.</span></div>
-    <button class="btn btn-tight" data-feedback="ajuda">Avisar</button></div>` : ''}
-  <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`);
+  ${footer}`, true);
 }
 
 /* ---------- estatísticas ---------- */

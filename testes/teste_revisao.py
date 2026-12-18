@@ -88,6 +88,8 @@ def teste_acabamento(t):
     texto = t.texto_modal(pg)
     t.confere("Dourado" in texto and "Equipe" not in texto and "Realeza" not in texto, "visuais da equipe e do dono não aparecem para todos")
     pg.evaluate("showHelp()")
+    t.confere("Torneios" not in t.texto_modal(pg) and pg.locator("#md [data-help-more]").count() == 1, "Como jogar começa curto")
+    pg.click("#md [data-help-more]")
     texto = t.texto_modal(pg)
     t.confere("Torneios" in texto and "Temas" in texto and "Insígnias" in texto, "Como jogar explica torneios, temas e insígnias")
     pg.evaluate("closeModal()")

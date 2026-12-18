@@ -15,6 +15,13 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-18 1',
+    titulo: 'Como jogar mais direto',
+    itens: [
+      'O Como jogar agora mostra só o básico para começar. As regras de todos os modos ficam em "Ver todos os modos e regras".',
+    ],
+  },
+  {
     data: '2026-12-17 6',
     titulo: 'Temas da noite ficam sempre escuros',
     itens: [

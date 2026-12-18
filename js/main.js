@@ -88,6 +88,7 @@ const MODAL_ACTIONS = {
     closeModal();
     setMode(data.pick);
   },
+  helpMore: () => { showHelp(true); },
   share: () => shareResult(),
   new: () => { closeModal(); newGame(game.mode); },
   next: () => { closeModal(); nextRound(); },
