@@ -103,3 +103,30 @@ def teste_cenario_muda_com_a_vez_no_online(t):
               "desligado em Aparência: volta ao próprio tema")
     t.confere(a.evaluate("!['dourado', 'prancheta'].includes(document.documentElement.dataset.skin) && document.documentElement.style.getPropertyValue('--ok') === ''"),
               "com as próprias cores")
+
+
+def teste_cores_das_letras_legiveis_em_todos_os_pares_de_tema(t):
+    """Tema da vez no online: em qualquer par de temas, claro ou escuro, o verde e o amarelo de quem
+    olha ficam visíveis no fundo do outro (ou as casas ganham contorno), e o cinza é o do tema da vez."""
+    pg = t.pagina()
+    res = pg.evaluate("""() => {
+      const root = document.documentElement, probe = document.createElement('div');
+      document.body.append(probe);
+      const ler = v => { probe.style.background = `var(${v})`; return getComputedStyle(probe).backgroundColor; };
+      const temas = SKINS.filter(s => !s.custom).map(s => s.id), ruins = [];
+      game.coop = { type: 'online', looks: [null, null], turn: 0 };
+      for (const modo of ['light', 'dark']) {
+        root.dataset.mode = modo;
+        for (const a of temas) for (const b of temas) {
+          if (a === b) continue;
+          store.set('skin', a);
+          paintTurnColors(SKINS.find(s => s.id === b));
+          const bg = ler('--bg'), pior = Math.min(colorContrast(ler('--ok'), bg), colorContrast(ler('--mid'), bg));
+          if (pior < 1.8 && !root.classList.contains('turn-ring')) ruins.push(`${modo} ${a}→${b}`);
+          if (root.style.getPropertyValue('--no') || root.style.getPropertyValue('--kno')) ruins.push(`${modo} ${a}→${b}: cinza fixo`);
+        }
+      }
+      paintTurnColors(null);
+      return ruins;
+    }""")
+    t.igual(res, [], "pares de tema com letras apagadas")

@@ -51,21 +51,44 @@ function render() {
 
 /**
  * Online: a tela inteira (fundo, botões, cenário e moldura do tabuleiro) muda para o tema
- * de quem está na vez. As cores das letras jogadas (no tabuleiro e no teclado) ficam sempre
- * as da própria pessoa, para a partida continuar fácil de ler. Com "Alto contraste" ligado,
- * as cores não mudam (só o cenário e a moldura). Pode desligar em Aparência ("turnLook").
+ * de quem está na vez. O verde e o amarelo das letras jogadas ficam sempre os da própria
+ * pessoa. O cinza (letra que não está na palavra) é o do tema da vez: cada tema calibra o
+ * seu cinza contra o próprio fundo e teclado, e um cinza de fora some nas teclas do outro.
+ * Se o verde ou o amarelo ficarem apagados no fundo do outro tema, as casas ganham um
+ * contorno (.turn-ring). Com "Alto contraste" ligado, as cores não mudam (só o cenário e a
+ * moldura). Pode desligar em Aparência ("turnLook").
  */
-const PINNED_COLORS = ['--ok', '--mid', '--no', '--kno'];
+const PINNED_COLORS = ['--ok', '--mid'];
+
+/** Contraste entre duas cores do CSS (1 a 21), pela luminância relativa. */
+function colorContrast(a, b) {
+  const lum = color => {
+    const probe = document.createElement('i');
+    probe.style.color = color;
+    document.body.append(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    const nums = (resolved.match(/[\d.]+/g) || []).map(Number);
+    const rgb = resolved.startsWith('color(') ? nums.slice(0, 3).map(n => n * 255) : nums.slice(0, 3);
+    const [r, g, b2] = rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b2;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
 function paintTurnColors(skin) {
   const root = document.documentElement;
   PINNED_COLORS.forEach(v => root.style.removeProperty(v));
   setSkinColors(currentSkin());
-  root.classList.toggle('turn-theme', Boolean(skin));   // durante a partida, as letras não trocam de fonte (o tabuleiro não pula)
+  root.classList.toggle('turn-theme', Boolean(skin));
+  root.classList.remove('turn-ring');   // durante a partida, as letras não trocam de fonte (o tabuleiro não pula)
   if (!skin || a11y.cb) return;
   const cs = getComputedStyle(root);
   const own = PINNED_COLORS.map(v => [v, cs.getPropertyValue(v).trim()]);
   setSkinColors(skin.id);
   own.forEach(([v, value]) => { if (value) root.style.setProperty(v, value); });
+  // o fundo pela variável (o do <body> pode estar no meio da transição de cor)
+  root.classList.toggle('turn-ring', own.some(([, value]) => value && colorContrast(value, 'var(--bg)') < 1.8));
 }
 let turnLookKey = '';
 function syncTurnLook() {

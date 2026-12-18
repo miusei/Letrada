@@ -5913,6 +5913,11 @@ a.btn {
     background-color 0.5s,
     color 0.5s;
 }
+/* online: verde ou amarelo de um jogador apagado no fundo do tema do outro: contorno nas casas */
+:root.turn-ring .tile.c,
+:root.turn-ring .tile.p {
+  border-color: color-mix(in srgb, var(--ink) 50%, transparent);
+}
 /* online: moldura do tabuleiro no tema de quem está na vez (as letras ficam nas cores de cada um) */
 #board[data-turn-look] {
   position: relative;
