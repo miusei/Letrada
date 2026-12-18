@@ -1,4 +1,4 @@
-// Efeito do tema Realeza (do dono): baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Realeza (do dono): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Moldura de veludo vinho, arabescos de ouro nos cantos, a coroa ao fundo e pó de ouro no ar.
 
 /** Arabesco de canto em ouro (desenhado uma vez; os outros cantos são o mesmo, espelhado). */

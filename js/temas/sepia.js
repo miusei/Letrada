@@ -1,4 +1,4 @@
-// Efeito do tema Sépia (secreto): baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Sépia (secreto): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Fotografia antiga: granulado, cantoneiras de álbum, poeirinhas e um risco de filme que passa devagar.
 
 THEME_FX.sepia = {

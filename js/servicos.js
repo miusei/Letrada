@@ -1,0 +1,517 @@
+/**
+ * Letrada — guardar progresso (exportar e importar), versão e aviso de atualização,
+ * novidades, efeitos escondidos, sugestões e erros, e apoio (doações).
+ *
+ * Depende de: tela.js, janelas.js, servidor.js.
+ */
+
+/* =====================================================================
+   GUARDAR PROGRESSO (EXPORTAR E IMPORTAR)
+   Tudo fica no aparelho: o jogador baixa um arquivo pequeno ou copia um
+   código, e no outro aparelho importa. Não passa por servidor nenhum.
+   A partida em andamento fica de fora; o resto (estatísticas, sequências,
+   segredos, aparência, ajustes) vai junto e substitui o que houver.
+   ===================================================================== */
+
+const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'conquistas', 'social', 'secrets', 'theme', 'skin', 'anim', 'sound', 'a11y',
+  'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
+const BACKUP_PREFIX = 'LETRADA1.';
+
+/** Tudo o que vai na cópia de segurança do progresso. */
+function backupData() {
+  const dados = {};
+  for (const key of BACKUP_KEYS) {
+    const value = store.get(key, undefined);
+    if (value !== undefined) dados[key] = value;
+  }
+  return { app: 'letrada', formato: 1, data: brasiliaDate(), versao: appVersion ? appVersion.versao : '', dados };
+}
+
+/** A cópia de segurança em forma de código para colar em outro aparelho. */
+function backupCode() {
+  const bytes = new TextEncoder().encode(JSON.stringify(backupData()));
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return BACKUP_PREFIX + btoa(binary);
+}
+
+/** Lê um arquivo ou código de progresso. Devolve o objeto ou null se não for válido. */
+function parseBackup(text) {
+  try {
+    text = String(text || '').trim();
+    let json = text;
+    if (text.startsWith(BACKUP_PREFIX)) {
+      const binary = atob(text.slice(BACKUP_PREFIX.length).replace(/\s+/g, ''));
+      json = new TextDecoder().decode(Uint8Array.from(binary, ch => ch.charCodeAt(0)));
+    }
+    const data = JSON.parse(json);
+    if (!data || data.app !== 'letrada' || typeof data.dados !== 'object' || !data.dados) return null;
+    if (data.formato > 1) return { tooNew: true };
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Resumo legível do que está num progresso (para o jogador confirmar antes de importar). */
+function backupSummary(data) {
+  const stats = data.dados.stats || {};
+  const played = Object.values(stats).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
+  const daily = stats.daily;
+  const parts = [`${played} ${played === 1 ? 'partida' : 'partidas'}`];
+  if (daily && daily.best) parts.push(`melhor sequência do dia: ${daily.best}`);
+  const [y, m, d] = String(data.data || '').split('-');
+  return { when: d ? `${d}/${m}/${y}` : 'data desconhecida', text: parts.join(' · ') };
+}
+
+/** Baixa a cópia de segurança como arquivo. */
+function downloadBackup() {
+  const blob = new Blob([JSON.stringify(backupData(), null, 1)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `letrada-progresso-${brasiliaDate()}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  toast('Arquivo salvo');
+}
+
+/** Restaura uma cópia de segurança. */
+function applyBackup(data) {
+  for (const key of BACKUP_KEYS) {
+    try { localStorage.removeItem('palpite:' + key); } catch (e) { /* ignora */ }
+  }
+  for (const [key, value] of Object.entries(data.dados)) {
+    if (BACKUP_KEYS.includes(key)) store.set(key, value);
+  }
+  try { localStorage.removeItem('palpite:game'); } catch (e) { /* ignora */ }
+  location.reload();
+}
+
+/** Janela de exportar e importar o progresso. */
+function showBackup() {
+  let pending = null;
+  const draw = () => {
+    if (pending) {
+      const sum = backupSummary(pending);
+      openModal(`<h2>Importar progresso?</h2>
+        <p class="note">Progresso salvo em <b>${escapeHtml(sum.when)}</b>: ${escapeHtml(sum.text)}.</p>
+        <p class="note">Isso <b>substitui</b> as estatísticas e os ajustes deste aparelho. A partida em andamento é encerrada.</p>
+        <div class="row u-row u-mt16"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
+      return;
+    }
+    openModal(`<h2>Guardar progresso</h2>
+      <p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
+      <h3>Exportar deste aparelho</h3>
+      <div class="u-row u-mt8"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
+      <h3>Importar em outro aparelho</h3>
+      <button class="btn btn-block u-mt8" data-bk-pick>Escolher arquivo</button>
+      <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
+      <textarea id="bkCode" rows="3" placeholder="…ou cole aqui o código (começa com LETRADA1.)" spellcheck="false" autocomplete="off"></textarea>
+      <button class="btn pri btn-block u-mt10" data-bk-code>Importar código</button>
+      <button class="btn btn-block u-mt16" data-bk-settings>Voltar</button>`, true);
+    $('#bkFile').onchange = event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 2e6) return toast('Esse arquivo não é de progresso do Letrada');
+      file.text().then(useText);
+    };
+  };
+  const useText = text => {
+    const data = parseBackup(text);
+    if (!data) return toast('Esse não é um progresso válido do Letrada', 2600);
+    if (data.tooNew) return toast('Esse progresso é de uma versão mais nova. Atualize o jogo primeiro.', 3000);
+    pending = data;
+    draw();
+  };
+  draw();
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('bkFile' in data) downloadBackup();
+    else if ('bkCopy' in data) {
+      const code = backupCode();
+      const showInBox = () => { const box = $('#bkCode'); box.value = code; box.select(); toast('Copie o código que apareceu na caixa', 2600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => toast('Código copiado. Guarde em um lugar seguro.', 2400), showInBox);
+      else showInBox();
+    }
+    else if ('bkPick' in data) $('#bkFile').click();
+    else if ('bkCode' in data) useText($('#bkCode').value);
+    else if ('bkBack' in data) { pending = null; draw(); }
+    else if ('bkApply' in data && pending) applyBackup(pending);
+    else if ('bkSettings' in data) showSettings();
+  };
+}
+
+/* =====================================================================
+   VERSÃO E AVISO DE ATUALIZAÇÃO
+   versao.json diz a versão publicada. O jogo guarda a versão com que abriu
+   e, de tempos em tempos, confere se saiu outra; se saiu, mostra um aviso
+   discreto com o botão Atualizar. Numa partida online, espera a rodada acabar.
+   ===================================================================== */
+
+let appVersion = null;          // { versao, data } com que este jogo abriu
+let newerVersion = null;        // versão nova encontrada, à espera de ser mostrada
+
+/** Lê o versao.json publicado (sem usar a cópia guardada). */
+async function fetchVersion() {
+  try {
+    const response = await fetch('versao.json', { cache: 'no-store' });
+    return response.ok ? await response.json() : null;
+  } catch (e) { return null; }
+}
+
+/** Confere se há versão nova publicada (chamado ao abrir, a cada 10 min e ao voltar para o jogo). */
+async function checkForUpdate() {
+  const latest = await fetchVersion();
+  if (!latest) return;
+  if (!appVersion) { appVersion = latest; return; }
+  if (latest.versao !== appVersion.versao) { newerVersion = latest; showUpdateBar(); }
+}
+
+/**
+ * O jogo abre pela cópia guardada, então o código que está rodando pode ser mais antigo que o
+ * versao.json. Quando o service worker da versão nova termina de guardar tudo e assume esta
+ * página, avisa (só se já havia um antes: na primeira visita não há nada para atualizar).
+ */
+function watchServiceWorkerUpdates() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+  navigator.serviceWorker.addEventListener('controllerchange', async () => {
+    newerVersion = (await fetchVersion()) || { versao: '' };
+    showUpdateBar();
+  });
+}
+
+/** Mostra o aviso, a menos que haja uma partida online em andamento. */
+function showUpdateBar() {
+  const bar = $('#upd');
+  if (!newerVersion || !bar) return;
+  if (isOnline() && game && !game.over) return;            // não interrompe a partida online
+  bar.innerHTML = `<span>Nova versão${newerVersion.versao ? ' ' + escapeHtml(newerVersion.versao) : ''} disponível</span>
+    <button class="ub" data-update>Atualizar</button><button class="ux" data-update-later aria-label="Agora não">✕</button>`;
+  bar.hidden = false;
+}
+
+/**
+ * Recarrega o jogo com a versão nova (a partida em andamento fica salva). O jogo abre
+ * pela cópia guardada, então antes de recarregar espera o service worker novo guardar
+ * a versão nova e assumir (no máximo 10 s; sem service worker, recarrega na hora).
+ */
+async function applyUpdate() {
+  saveGame();
+  const bar = $('#upd span');
+  if (bar) bar.textContent = 'Baixando a versão nova…';
+  try {
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) {
+      await reg.update();
+      if (reg.installing || reg.waiting) {
+        await new Promise(resolve => {
+          navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true });
+          setTimeout(resolve, 10000);
+        });
+      }
+    }
+  } catch (e) { /* sem conexão ou sem suporte: recarrega assim mesmo */ }
+  location.reload();
+}
+
+/* =====================================================================
+   NOVIDADES (lista em js/novidades.js)
+   ===================================================================== */
+
+/** A novidade mais recente. */
+const latestNews = () => (typeof NOVIDADES !== 'undefined' && NOVIDADES[0]) || null;
+/** Há novidade que a pessoa ainda não viu? */
+const hasUnseenNews = () => !!latestNews() && store.get('newsSeen', '') < latestNews().data;
+
+/** Mostra ou esconde o pontinho do botão de novidades. */
+function renderNewsButton() {
+  $('#bNews').hidden = !latestNews() && !activeAnnouncements.length;
+  const unseenNotice = activeAnnouncements.some(a => !seenAnnouncements().includes(a.id));
+  $('#bNews .dot').hidden = !hasUnseenNews() && !unseenNotice;
+  $('#bNews').classList.toggle('has-new', hasUnseenNews() || unseenNotice);   // anima para chamar a atenção
+}
+
+/** Quadro de avisos: todos os avisos no ar, para reler depois de fechar. */
+function noticeBoardHtml() {
+  if (!activeAnnouncements.length) return '<p class="note dist-empty">Nenhum aviso no momento.</p>';
+  return activeAnnouncements.map(a => `<section class="news ann-card">
+      <div class="nh"><b>${escapeHtml(a.titulo)}</b>${seenAnnouncements().includes(a.id) ? '' : '<span class="tag">novo</span>'}<small>até ${tourDate(a.fim)}</small></div>
+      <p class="ann-body">${escapeHtml(a.texto)}</p>
+      ${pollHtml(a)}
+      ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
+    </section>`).join('');
+}
+
+/** Data 'AAAA-MM-DD' por extenso curto: '9 de dezembro'. */
+function newsDate(iso) {
+  const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${d} de ${months[m - 1]}${y !== brasiliaNow().y ? ' de ' + y : ''}`;
+}
+
+/** Janela de novidades. */
+function showNews(tab) {
+  const seenBefore = store.get('newsSeen', '');
+  const hasBoard = activeAnnouncements.length > 0;
+  const current = hasBoard && tab !== 'novidades' ? 'avisos' : 'novidades';
+  const entry = (n, i) => `<section class="news${i === 0 ? ' top' : ''}">
+    <div class="nh"><b>${escapeHtml(n.titulo)}</b>${n.data > seenBefore && seenBefore ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
+    <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
+  const version = appVersion ? `<p class="sub ver-line">Você está na versão ${escapeHtml(appVersion.versao)}</p>` : '';
+  const tabs = hasBoard ? `<div class="stabs" role="tablist">${[['avisos', `Avisos (${activeAnnouncements.length})`], ['novidades', 'Novidades']].map(([id, label]) =>
+    `<button role="tab" data-news-tab="${id}" aria-selected="${current === id}">${label}</button>`).join('')}</div>` : '';
+  const body = current === 'avisos' ? noticeBoardHtml() : `${version}${NOVIDADES.map(entry).join('')}`;
+  openModal(`<h2>${hasBoard ? 'Avisos e novidades' : 'Novidades'}</h2>${tabs}<div class="stab-body">${body}</div>
+    <div class="btns"><button class="btn pri" data-keep>Bora jogar</button></div>`);
+  $('#md').onclick = event => {
+    const t = event.target.closest('[data-news-tab]');
+    if (t) return showNews(t.dataset.newsTab);
+    const vote = event.target.closest('[data-vote]');
+    if (vote) return handleVote(vote, () => showNews('avisos'));
+    const go = event.target.closest('[data-ann-go]');
+    if (go) runAnnouncementAction(go.dataset.annGo);
+  };
+  if (current === 'avisos') activeAnnouncements.forEach(a => markAnnouncementSeen(a.id));
+  else if (latestNews()) store.set('newsSeen', latestNews().data);
+  store.set('newsDay', brasiliaDate());
+  renderNewsButton();
+}
+
+/** Ao abrir o jogo: mostra as novidades sozinhas no máximo uma vez por dia, se houver algo novo. */
+function maybeShowNews(firstVisit) {
+  if (firstVisit && latestNews()) store.set('newsSeen', latestNews().data);  // primeira visita: só o "Como jogar"
+  renderNewsButton();
+  if (!latestNews() || isModalOpen()) return;
+  if (hasUnseenNews() && store.get('newsDay', '') !== brasiliaDate()) showNews('novidades');
+}
+
+/* =====================================================================
+   EFEITOS ESCONDIDOS
+   ===================================================================== */
+
+/** Chuva de letras (ou de um símbolo) caindo pela tela. Respeita "Reduzir animações". */
+function letterRain(symbol, color) {
+  if (a11y.motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const layer = document.createElement('div');
+  layer.className = 'rain';
+  layer.setAttribute('aria-hidden', 'true');
+  const letters = 'LETRADA';
+  for (let i = 0; i < 36; i++) {
+    const drop = document.createElement('span');
+    drop.textContent = symbol && i % 3 === 0 ? symbol : letters[i % letters.length];
+    if (color && i % 3 !== 0) drop.style.color = color;
+    drop.style.left = Math.random() * 100 + '%';
+    drop.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
+    drop.style.fontSize = (16 + Math.random() * 22).toFixed(0) + 'px';
+    if (i % 4 === 1) drop.className = 'p';
+    else if (i % 4 === 2) drop.className = 'c';
+    layer.appendChild(drop);
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 3600);
+}
+
+/** Mensagem de quem faz o jogo. */
+function showDevMessage() {
+  openModal(`<h2>Um recado 💌</h2>
+    <div class="about u-my8">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
+    <p>${escapeHtml(DEV_MESSAGE)}</p>
+    <div class="btns"><button class="btn pri" data-keep>Valeu!</button></div>`);
+}
+
+/* =====================================================================
+   SUGESTÕES E ERROS
+   ===================================================================== */
+
+let feedbackDraft = { tipo: 'sugestao', texto: '' };
+let feedbackBack = showSettings;   // para onde o "Voltar" leva (Configurações, Como jogar, resultado da partida…)
+
+/**
+ * Janela "Enviar sugestão ou erro".
+ * prefill: {tipo, texto} para começar preenchido (só se não houver rascunho); back: janela do "Voltar".
+ */
+function showFeedback(prefill, back) {
+  if (back) feedbackBack = back;
+  if (prefill && !feedbackDraft.texto.trim()) feedbackDraft = { tipo: prefill.tipo, texto: prefill.texto };
+  const f = feedbackDraft;
+  const types = [['sugestao', 'Sugestão'], ['erro', 'Erro'], ['outro', 'Outro']];
+  const hint = { sugestao: 'Qual é a sua ideia?', erro: 'O que aconteceu? Se puder, conte o que você fez antes.', outro: 'Escreva sua mensagem' };
+  openModal(`<h2>Sugestão ou erro</h2>
+    <div class="seg" role="radiogroup" aria-label="Tipo">${types.map(([v, l]) =>
+      `<button data-fb-type="${v}" aria-pressed="${f.tipo === v}">${l}</button>`).join('')}</div>
+    <textarea id="fbText" rows="6" maxlength="1000" placeholder="${hint[f.tipo]}" aria-label="Mensagem">${escapeHtml(f.texto)}</textarea>
+    <div class="fb-count sub" id="fbCount">${f.texto.length}/1000</div>
+    <p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Se houver resposta, ela aparece aqui no jogo${signedIn() ? '' : ', neste aparelho'}.</p>
+    <div class="btns"><button class="btn" data-fb-back>Voltar</button><button class="btn pri" data-fb-send>Enviar</button></div>`, true);
+  const area = $('#fbText');
+  if (prefill) { area.focus(); area.setSelectionRange(area.value.length, area.value.length); }
+  area.oninput = () => { f.texto = area.value; $('#fbCount').textContent = `${area.value.length}/1000`; };
+  $('#md').onclick = async event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.fbType) { f.texto = area.value; f.tipo = button.dataset.fbType; return showFeedback(); }
+    if ('fbBack' in button.dataset) { f.texto = area.value; return feedbackBack(); }
+    if (!('fbSend' in button.dataset)) return;
+    const text = area.value.trim();
+    if (text.length < 3) { toast('Escreva um pouco mais.', 2200); return area.focus(); }
+    button.disabled = true;
+    button.textContent = 'Enviando…';
+    const r = await sendFeedback(f.tipo, text);
+    if (r.ok) {
+      feedbackDraft = { tipo: 'sugestao', texto: '' };
+      openModal(`<h2>Mensagem enviada</h2><p>Obrigado! Toda mensagem é lida.</p>
+        <div class="btns"><button class="btn pri" data-close>Fechar</button></div>`, true);
+      return;
+    }
+    button.disabled = false;
+    button.textContent = 'Enviar';
+    toast(r.erro, 3000);
+  };
+}
+
+const FB_TYPES = { sugestao: 'Sua sugestão', erro: 'O erro que você avisou', outro: 'Sua mensagem' };
+/** Data curta (dd/mm) no horário de Brasília. */
+const shortDate = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+/** Mostra respostas; "fresh" = acabaram de chegar (senão é a releitura das Configurações). */
+function showReplies(list, fresh) {
+  openModal(`<h2>${fresh ? (list.length === 1 ? 'Você recebeu uma resposta' : 'Você recebeu respostas') : 'Respostas recebidas'}</h2>
+    ${list.map(r => `<div class="reply">
+      <div class="sub">${FB_TYPES[r.tipo] || 'Sua mensagem'} · ${shortDate(r.criado)}</div>
+      <blockquote>${escapeHtml(r.texto)}</blockquote>
+      <div class="sub">Resposta · ${shortDate(r.respondida_em)}</div>
+      <p>${escapeHtml(r.resposta)}</p></div>`).join('')}
+    <div class="btns">${fresh ? '' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-close>Fechar</button></div>`);
+  if (!fresh) $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+}
+
+/** Espera nenhuma janela estar aberta para não atrapalhar (desiste depois de 2 minutos). */
+function showRepliesWhenFree(list, tries = 0) {
+  if (isModalOpen()) {
+    if (tries < 80) setTimeout(() => showRepliesWhenFree(list, tries + 1), 1500);
+    else repliesChecked = false;
+    return;
+  }
+  showReplies(list, true);
+  rememberReplies(list);
+}
+
+/* =====================================================================
+   APOIO (DOAÇÕES)
+   Os dados ficam em config.js (DONATION). Sem dados, nada aparece além
+   do aviso "em breve" nas Configurações.
+   ===================================================================== */
+
+/** Links de apoio válidos (só http e https). */
+const donationLinks = () => DONATION.links.filter(link => link.url && /^https?:\/\//.test(link.url));
+/** Há chave Pix configurada? */
+const hasPix = () => !!DONATION.pix.key.trim();
+/** Há alguma forma de apoio configurada? */
+const hasDonationMethods = () => hasPix() || donationLinks().length > 0;
+/** "Pix", "Pix ou Ko-fi", "Ko-fi ou Apoia.se": só o que está configurado de verdade. */
+const donationSummary = () => {
+  const names = [...(hasPix() ? ['Pix'] : []), ...donationLinks().map(link => link.label || link.name || 'link')];
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} ou ${names[names.length - 1]}` : names[0] || '';
+};
+
+/** Mostra o botão de coração no topo quando há alguma forma de apoio configurada. */
+function renderSupportButton() {
+  $('#bSupport').hidden = !hasDonationMethods();
+}
+
+/** Lembrete discreto no fim de partida, só quando há formas de apoio. */
+const supportNudge = () => (hasDonationMethods()
+  ? `<button class="nudge" data-donate>${svgIcon(ICONS.heart)}Curtiu? Apoie o Letrada</button>` : '');
+
+/**
+ * Como ganhar a insígnia de Apoiador: o ID do jogador no comentário do Pix (só o ID,
+ * sem nome). A insígnia é dada à mão, pela ficha do jogador no painel.
+ */
+function supporterBadgeNote() {
+  const code = profile && profile.codigo;
+  return `<div class="pixbadge">
+    <p><b>Insígnia de Apoiador:</b> ${code ? 'escreva seu ID do Letrada no comentário do Pix.' : 'entre com sua conta e escreva seu ID do Letrada no comentário do Pix.'}</p>
+    ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="ib" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}</button></div>` : ''}
+  </div>`;
+}
+
+/** Janela de apoio ao jogo (Pix e links). */
+function showDonation() {
+  if (!hasDonationMethods()) return toast('Em breve');
+  const pixCode = hasPix() ? buildPixCode(DONATION.pix) : '';
+  const links = donationLinks().map(link =>
+    `<a class="btn link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}${svgIcon(ICONS.external)}</a>`).join('');
+  openModal(`<h2>Apoie o Letrada</h2>
+    <p>${escapeHtml(DONATION.message)}</p>
+    ${pixCode ? `<div class="pix">
+      <h3>Pix</h3>
+      <div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
+      <p class="sub">Aponte a câmera do app do banco ou use o código abaixo.</p>
+      <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button>
+      <div class="pixkey"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b><button class="ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div>
+      ${supporterBadgeNote()}
+    </div>` : ''}
+    ${links ? `<h3>${pixCode ? 'Outras formas' : 'Formas de apoio'}</h3><div class="links">${links}</div>` : ''}
+    <p class="foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>`);
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if ('copyPix' in button.dataset) copyText(pixCode, 'Código Pix copiado');
+    if ('copyKey' in button.dataset) copyText(DONATION.pix.key, 'Chave Pix copiada');
+    if ('copyPlayerId' in button.dataset) copyText(`#${profile.codigo}`, 'ID copiado');
+  };
+  if (pixCode) drawPixQr(pixCode);
+}
+
+/** Desenha o QR Code do Pix em SVG. O gerador (js/vendor/qrcode.js) só carrega quando a janela abre. */
+function drawPixQr(code) {
+  const box = $('#pixQr');
+  const draw = () => {
+    if (!box.isConnected) return;
+    const qr = QRCodeEncoder.create(code), quiet = 2, size = qr.size + quiet * 2;
+    let path = '';
+    for (let r = 0; r < qr.size; r++) {
+      for (let c = 0; c < qr.size; c++) if (qr.isDark(r, c)) path += `M${c + quiet} ${r + quiet}h1v1h-1z`;
+    }
+    box.innerHTML = `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR Code do Pix"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+  };
+  if (window.QRCodeEncoder) return draw();
+  const script = document.createElement('script');
+  script.src = 'js/vendor/qrcode.js';
+  script.onload = draw;
+  script.onerror = () => box.remove();   // sem o gerador, fica só o copia e cola
+  document.head.append(script);
+}
+
+/**
+ * Monta o "Pix copia e cola" (BR Code estático, padrão EMV do Banco Central)
+ * a partir da chave, nome e cidade. Sem valor fixo: quem paga escolhe.
+ */
+function buildPixCode({ key, name, city }) {
+  const field = (id, value) => id + String(value.length).padStart(2, '0') + value;
+  const clean = (text, max) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .-]/g, '').trim().slice(0, max) || 'NA';
+  const account = field('00', 'br.gov.bcb.pix') + field('01', key.trim());
+  const payload = field('00', '01')
+    + field('26', account)
+    + field('52', '0000')            // categoria do comerciante: não informada
+    + field('53', '986')             // moeda: real
+    + field('58', 'BR')
+    + field('59', clean(name, 25))
+    + field('60', clean(city, 15))
+    + field('62', field('05', '***'))
+    + '6304';
+  return payload + crc16(payload);
+}
+
+/** CRC16-CCITT (polinômio 0x1021, início 0xFFFF), exigido no fim do BR Code. */
+function crc16(text) {
+  let crc = 0xffff;
+  for (const byte of new TextEncoder().encode(text)) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}

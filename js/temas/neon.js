@@ -1,4 +1,4 @@
-// Efeito do tema Neon (secreto): baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Neon (secreto): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Letreiros de neon na madrugada: tubos nas bordas, placas nas margens e o reflexo no chão molhado.
 // Nada pisca rápido: o brilho "respira" devagar e uma placa falha de leve, de vez em quando.
 

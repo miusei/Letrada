@@ -1,4 +1,4 @@
-// Efeito do tema Terminal: baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Terminal: baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 
 /**
  * Chuva de letras ao fundo do tema Terminal (pausa com a aba escondida).

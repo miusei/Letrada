@@ -1,0 +1,431 @@
+/**
+ * Letrada — avisos para todos (escritos no painel), enquetes e o quadro de avisos.
+ *
+ * Depende de: tela.js, janelas.js, servidor.js.
+ */
+
+/* =====================================================================
+   AVISOS PARA TODOS (escritos no painel)
+   "janela": aparece uma vez por aparelho; "faixa": fica no topo até a pessoa fechar.
+   ===================================================================== */
+
+const SEEN_ANNOUNCEMENTS_KEEP = 50;
+let announcementBar = null;
+let activeAnnouncements = [];        // os que estão no ar agora (para o quadro de avisos)
+
+/** Avisos já vistos neste aparelho (só os ids mais recentes). */
+const seenAnnouncements = () => store.get('anunciosVistos', []);
+function markAnnouncementSeen(id) {
+  store.set('anunciosVistos', [id, ...seenAnnouncements().filter(x => x !== id)].slice(0, SEEN_ANNOUNCEMENTS_KEEP));
+}
+
+/** Botão do aviso (abrir torneios, ir para o Clássico ou um link https). */
+function announcementButtonHtml(a) {
+  if (!a.botao || !a.acao) return '';
+  if (a.acao === 'link') {
+    if (!/^https:\/\/[^\s<>"']+$/.test(a.link || '')) return '';
+    return `<a class="btn pri ann-go" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.botao)}</a>`;
+  }
+  return `<button class="btn pri ann-go" data-ann-go="${a.acao === 'torneios' ? 'torneios' : 'classico'}">${escapeHtml(a.botao)}</button>`;
+}
+
+/* ---------- enquetes ---------- */
+
+const pollVotes = () => store.get('votos', {});       // {id do aviso: opção escolhida} neste aparelho
+const pollResults = {};                                // contagens que o servidor devolveu (só nesta visita)
+
+/** Opções da enquete; depois do voto, marca a escolhida e mostra o resultado se o aviso permitir. */
+function pollHtml(a) {
+  if (!Array.isArray(a.opcoes) || !a.opcoes.length) return '';
+  const mine = pollVotes()[a.id];
+  const counts = pollResults[a.id];
+  const total = counts ? counts.reduce((x, y) => x + y, 0) : 0;
+  const options = a.opcoes.map((text, i) => {
+    const pct = counts && total ? Math.round((counts[i] / total) * 100) : 0;
+    return `<button class="poll-op${mine === i ? ' on' : ''}" data-vote="${a.id}:${i}" aria-pressed="${mine === i}">
+      ${counts ? `<i class="poll-bar" style="width:${pct}%"></i>` : ''}<span>${escapeHtml(text)}</span>${counts ? `<b>${pct}%</b>` : ''}</button>`;
+  }).join('');
+  const note = mine === undefined ? 'Toque numa opção para votar.'
+    : counts ? `${total === 1 ? '1 voto' : total + ' votos'} até agora · toque em outra opção para trocar.`
+      : 'Voto registrado. Para trocar, toque em outra opção.';
+  return `<div class="poll" role="group" aria-label="Enquete">${options}</div><p class="note poll-note" aria-live="polite">${note}</p>`;
+}
+
+/** Trata o toque numa opção de enquete; "redraw" redesenha a janela aberta. */
+async function handleVote(button, redraw) {
+  const [id, option] = button.dataset.vote.split(':').map(Number);
+  const group = button.closest('.poll');
+  group.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const r = await sendVote(id, option);
+  if (!r.ok) {
+    group.querySelectorAll('button').forEach(b => { b.disabled = false; });
+    return toast(r.erro, 2600);
+  }
+  store.set('votos', { ...pollVotes(), [id]: option });
+  if (r.votos) pollResults[id] = r.votos;
+  redraw();
+}
+
+/** O que o botão do aviso faz (o link abre sozinho, é um <a>). */
+function runAnnouncementAction(action) {
+  closeModal();
+  if (action === 'torneios') showTournaments('oficiais');
+  if (action === 'classico') setMode('classic');
+}
+
+/** Mostra os avisos que a pessoa ainda não viu. */
+function showAnnouncements(list) {
+  activeAnnouncements = list;
+  renderNewsButton();
+  const seen = seenAnnouncements();
+  const fresh = list.filter(a => !seen.includes(a.id));
+  const bar = fresh.find(a => a.formato === 'faixa');
+  const windows = fresh.filter(a => a.formato === 'janela');
+  if (bar) showAnnouncementBar(bar);
+  if (windows.length) showAnnouncementWhenFree(windows[0]);
+}
+
+/** Faixa no topo, com o título, o texto e um X para fechar. */
+function showAnnouncementBar(a) {
+  const el = $('#ann');
+  announcementBar = a;
+  el.innerHTML = `<div class="ann-tx"><b>${escapeHtml(a.titulo)}</b><span>${escapeHtml(a.texto)}</span></div>
+    ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
+    <button class="ann-x" data-ann-close aria-label="Fechar aviso">${svgIcon('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`;
+  el.hidden = false;
+  fitBoard();
+}
+
+/** Fecha a faixa (e não mostra mais este aviso). */
+function closeAnnouncementBar() {
+  if (announcementBar) markAnnouncementSeen(announcementBar.id);
+  announcementBar = null;
+  $('#ann').hidden = true;
+  fitBoard();
+}
+
+/** Janela de aviso, quando nenhuma outra janela estiver aberta. */
+function showAnnouncementWhenFree(a, tries = 0) {
+  if (isModalOpen()) {
+    if (tries < 80) setTimeout(() => showAnnouncementWhenFree(a, tries + 1), 1500);
+    return;
+  }
+  markAnnouncementSeen(a.id);
+  showAnnouncementWindow(a);
+}
+
+/** Desenha a janela do aviso (de novo também, depois de um voto na enquete). */
+function showAnnouncementWindow(a) {
+  const poll = Array.isArray(a.opcoes) && a.opcoes.length > 0;
+  const voted = pollVotes()[a.id] !== undefined;
+  openModal(`<div class="ann-head"><span class="ann-ic" aria-hidden="true">${svgIcon(ICONS.megaphone)}</span><span class="sub">${poll ? 'Enquete' : 'Aviso'}</span></div>
+    <h2>${escapeHtml(a.titulo)}</h2>
+    <p class="ann-body">${escapeHtml(a.texto)}</p>
+    ${pollHtml(a)}
+    <div class="btns">${poll ? `<button class="btn${voted ? ' pri' : ''}" data-close>${voted ? 'Fechar' : 'Agora não'}</button>`
+      : `${a.botao ? '<button class="btn" data-close>Agora não</button>' : ''}${announcementButtonHtml(a) || '<button class="btn pri" data-close>Entendi</button>'}`}</div>`);
+  $('#md').onclick = event => {
+    const vote = event.target.closest('[data-vote]');
+    if (vote) return handleVote(vote, () => showAnnouncementWindow(a));
+    const go = event.target.closest('[data-ann-go]');
+    if (go) runAnnouncementAction(go.dataset.annGo);
+    if (event.target.closest('a.ann-go')) closeModal();
+  };
+}
+
+/** Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia. */
+async function showPlayerCard(id, back) {
+  openModal('<h2>Jogador</h2><p class="note loading">Carregando…</p>', true);
+  let c = null;
+  try { c = await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
+  if (!c) { toast('Não deu para abrir o cartão.', 2200); return back(); }
+  const first = c.insignias[0];
+  const badges = c.insignias.map(b => `<li style="--sc:${safeColor(b.c)}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
+      <div><b>${escapeHtml(b.n)}</b>${b.d ? `<div class="sub">${escapeHtml(b.d)}</div>` : ''}</div></li>`).join('');
+  const winRate = c.jogos ? Math.round(100 * c.vitorias / c.jogos) : 0;
+  openModal(`<button class="backb" data-card-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} Ranking</button>
+    <div class="pcard"${first && isHexColor(first.c) ? ` style="--sc:${first.c}"` : ''}>
+      <h2>${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</h2>
+      <div class="sub">#${escapeHtml(c.codigo || '')}</div>
+    </div>
+    <div class="stats"><div><b>${c.jogos}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>
+      <div><b>${c.sequencia}</b><span>Sequência</span></div><div><b>${c.melhor}</b><span>Melhor</span></div></div>
+    ${badges ? `<h3>Insígnias</h3><ul class="pc-list">${badges}</ul>` : ''}
+    ${cardAchievementsHtml(c.conquistas)}
+    <p class="note">Números da Palavra do dia.</p>`, true);
+  $('#md').onclick = event => { if (event.target.closest('[data-card-back]')) back(); };
+}
+
+/** Escolher quais insígnias aparecem ao lado do nome (até 3) ou nenhuma. Só para quem tem alguma. */
+function badgeChooserHtml() {
+  const options = (profile && profile.insignias) || [];
+  if (!options.length) return '';
+  const shown = shownBadgeIds();
+  const chip = (value, label, on) => `<button class="chip sm" data-selo="${value}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="selo-pick"><div class="sub">Insígnias ao lado do seu nome (até 3; a primeira dá a cor)</div><div class="chips">
+    ${options.map(o => chip(o.id, `${escapeHtml(o.i)} ${escapeHtml(o.n)}`, shown.includes(o.id))).join('')}
+    ${chip(0, 'Nenhuma', !shown.length)}</div></div>`;
+}
+
+/** Liga ou desliga uma insígnia na lista das que aparecem. */
+function toggleBadge(id) {
+  if (!id) return chooseBadges([]);
+  const shown = shownBadgeIds();
+  if (shown.includes(id)) return chooseBadges(shown.filter(x => x !== id));
+  if (shown.length >= 3) return toast('No máximo 3 insígnias', 2200);
+  chooseBadges([...shown, id]);
+}
+
+/** Efeitos das insígnias no próprio jogo: aparências liberadas e a cor da casa selecionada. */
+function applyBadgePerks() {
+  const root = document.documentElement;
+  const looks = profile && profile.insignias ? [...new Set(profile.insignias.map(o => o.v).filter(Boolean))] : [];
+  store.set('looks', looks);
+  applySkin(currentSkin());
+  const color = profile && profile.selo && isHexColor(profile.selo.c) ? profile.selo.c : null;
+  if (color) { root.style.setProperty('--selc', color); root.dataset.seloUi = ''; }
+  else { root.style.removeProperty('--selc'); delete root.dataset.seloUi; }
+}
+
+/** Avisos da moderação (apelido trocado, insígnia tirada…) com o motivo. Uma vez só. */
+function showNoticesWhenFree(list, tries = 0) {
+  if (isModalOpen()) {
+    if (tries < 80) setTimeout(() => showNoticesWhenFree(list, tries + 1), 1500);
+    return;
+  }
+  const prizes = list.filter(a => a.tipo === 'premio'), penalties = list.filter(a => a.tipo !== 'premio');
+  openModal(`<h2>${penalties.length ? 'Aviso da moderação' : 'Parabéns! 🎉'}</h2>
+    ${prizes.map(a => `<p class="prize">${escapeHtml(a.texto)}</p>`).join('')}
+    ${prizes.length && penalties.length ? '<h3>Moderação</h3>' : ''}
+    ${penalties.map(a => `<p>${escapeHtml(a.texto)}</p>`).join('')}
+    ${prizes.length ? '<p class="note">Escolha quais insígnias aparecem ao lado do seu nome em Configurações → Geral.</p>' : ''}
+    ${penalties.length ? '<p class="note">Se achar que foi um engano, mande uma mensagem em Configurações → Sobre → Enviar sugestão ou erro.</p>' : ''}
+    <div class="btns"><button class="btn pri" data-close>${penalties.length ? 'Entendi' : 'Oba!'}</button></div>`);
+  noticesSeen(list.map(a => a.id));
+}
+
+/** Atualiza as telas que mostram a conta, se estiverem abertas. */
+function renderAccountViews() {
+  if (!isModalOpen()) return;
+  if ($('#md [data-account]')) showSettings();
+  else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
+}
+
+/** Escolher ou trocar o apelido do ranking. */
+function showNickname(first) {
+  const current = profile && profile.nome_escolhido ? profile.nome : '';
+  // ainda no prazo entre trocas: explica em vez de abrir o campo
+  if (!first && profile && profile.troca_em && new Date(profile.troca_em) > Date.now()) {
+    openModal(`<h2>Mudar apelido</h2>
+      <p>${escapeHtml(nicknameWaitText(profile.troca_em))}</p>
+      <p class="note">Para o ranking ficar fácil de acompanhar, cada um troca o apelido no máximo uma vez a cada 30 dias.</p>
+      <div class="btns"><button class="btn pri" data-settings-back>Voltar</button></div>`, true);
+    $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+    return;
+  }
+  const rule = first
+    ? 'Escolha com calma: nas primeiras 24 horas dá para corrigir uma vez; depois, o apelido só muda a cada 30 dias.'
+    : profile && profile.correcao_ate && new Date(profile.correcao_ate) > Date.now()
+      ? 'Esta é a sua correção grátis. Depois dela, o apelido só muda a cada 30 dias.'
+      : 'Depois de trocar, a próxima troca só daqui a 30 dias.';
+  openModal(`<h2>${first ? 'Bem-vindo ao ranking!' : 'Mudar apelido'}</h2>
+    <p class="note">${first ? 'Escolha como você vai aparecer no ranking. ' : ''}Seu nome e seu e-mail do Google nunca aparecem: só o apelido.</p>
+    <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Seu apelido" value="${escapeHtml(current)}">
+    <p class="note">${rule}</p>
+    <p class="note" id="nickErr" role="alert"></p>
+    <div class="btns">${first ? '<button class="btn" data-keep>Depois</button>' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-nick-save>Salvar</button></div>`, true);
+  const input = $('#nick');
+  setTimeout(() => input.focus(), 50);
+  const save = async () => {
+    const r = await setNickname(input.value);
+    if (r.erro) { $('#nickErr').textContent = r.erro; return; }
+    if (r.trocado) {
+      openModal(`<h2>Esse apelido não pode 🙈</h2>
+        <p>Apelidos com palavrões, ofensas ou nomes reservados não entram no ranking. Por enquanto, você ficou como <b>${escapeHtml(r.nome)}</b>.</p>
+        <p class="note">Dá para escolher outro quando quiser, em Configurações → Mudar apelido.</p>
+        <div class="btns"><button class="btn pri" data-keep>Entendi</button></div>`);
+      return;
+    }
+    toast('Apelido salvo');
+    if (first) closeModal(); else showSettings();
+  };
+  input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') save(); });
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('nickSave' in data) save();
+    else if ('settingsBack' in data) showSettings();
+  };
+}
+
+/** Confirmação antes de zerar as estatísticas (não dá para desfazer). */
+function confirmResetStats() {
+  const stats = store.get('stats', {});
+  const played = Object.values(stats).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
+  openModal(`<h2>Apagar as estatísticas?</h2>
+    <p class="note">Zera vitórias, sequências e gráficos de todos os modos${played ? ` (${plural(played, 'partida', 'partidas')} registradas)` : ''}${signedIn() ? ', aqui e na cópia da nuvem' : ''}. <b>Não dá para desfazer.</b></p>
+    <p class="note">O ranking da Palavra do dia, que fica no servidor, não muda.</p>
+    <div class="btns"><button class="btn" data-settings-back>Cancelar</button><button class="btn danger" data-reset-yes>Apagar tudo</button></div>`, true);
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('resetYes' in data) {
+      store.set('stats', {});
+      if (signedIn()) syncProgress();              // sem isso a nuvem devolveria os números antigos
+      toast('Estatísticas apagadas');
+      showSettings('dados');
+    } else if ('settingsBack' in data) showSettings('dados');
+  };
+}
+
+/** Confirmação antes de apagar a conta. */
+function confirmDeleteAccount() {
+  openModal(`<h2>Apagar sua conta?</h2>
+    <p class="note">Isso apaga do servidor sua conta, seu apelido, suas partidas da Palavra do dia e o progresso salvo na nuvem. Não dá para desfazer.</p>
+    <p class="note">O progresso deste aparelho continua aqui.</p>
+    <div class="btns"><button class="btn" data-settings-back>Cancelar</button><button class="btn danger" data-delacct-yes>Apagar</button></div>`, true);
+  $('#md').onclick = event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('delacctYes' in data) deleteAccount();
+    else if ('settingsBack' in data) showSettings();
+  };
+}
+
+/** Segundos em "45s", "3min 05s" ou "1h02". */
+const formatDuration = s => (s == null ? '' : s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${Math.floor(s / 3600)}h${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`);
+
+/** Nome com a insígnia (ícone + cor do nome), quando a pessoa tem uma à mostra. */
+function nameHtml(name, selo) {
+  if (!selo || !isHexColor(selo.c)) return escapeHtml(name);
+  const all = [selo, ...(selo.mais || [])];
+  const icons = all.map(b => `<span class="selo-i" role="img" aria-label="${escapeHtml(b.n)}" title="${escapeHtml(b.n)}">${escapeHtml(b.i)}</span>`).join('');
+  return `<span class="selo${selo.o ? ' dono' : ''}" style="--sc:${safeColor(selo.c)}">${icons} <span class="selo-n">${escapeHtml(name)}</span></span>`;
+}
+
+/** Linha de quem tem insígnia: fundo e borda na cor dela (ranking e amigos). */
+const highlightAttrs = selo => (selo && isHexColor(selo.c) ? ` data-selo-row${selo.o ? ' data-dono' : ''} style="--sc:${selo.c}"` : '');
+
+/** Linhas de um ranking (posição, nome, insígnias e números). */
+function rankingRows(kind, rows, friendsOnly) {
+  if (!rows.length) {
+    const text = friendsOnly
+      ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Configurações → Amigos.'
+      : kind === 'dia' ? 'Ninguém acertou a palavra de hoje ainda. Seja o primeiro!' : 'Ainda não tem ninguém aqui.';
+    return `<p class="note loading">${text}</p>`;
+  }
+  const detail = r => (kind === 'dia' ? `${r.tentativas}/6 · ${formatDuration(r.segundos)}`
+    : kind === 'semana' || kind === 'mes' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
+    : `${r.sequencia} ${r.sequencia === 1 ? 'dia' : 'dias'}`);
+  const mine = rows.find(r => r.eu);
+  const top = rows.filter(r => r.posicao <= 50);
+  const outside = mine && mine.posicao > 50 ? mine : null;
+  const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
+  const flag = r => (signedIn() && !r.eu && r.id ? `<button class="rk-flag" data-report="${r.id}" data-name="${escapeHtml(r.nome)}" aria-label="Denunciar o apelido ${escapeHtml(r.nome)}" title="Denunciar apelido">⚑</button>` : '');
+  const row = r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${medal(r.posicao)}</span><span class="nm">${r.id ? `<button class="rk-name" data-card="${r.id}" aria-label="Ver o cartão de ${escapeHtml(r.nome)}">${nameHtml(r.nome, r.selo)}</button>` : nameHtml(r.nome, r.selo)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
+  const you = mine ? `<p class="rk-you">Você está em <b>${mine.posicao}º</b></p>` : '';
+  return `${you}<ol class="rank">${top.map(row).join('')}${outside ? `<li class="gap" aria-hidden="true">⋯</li>${row(outside)}` : ''}</ol>`;
+}
+
+/** Confirmação antes de denunciar um apelido. */
+function confirmReport(id, name, kind) {
+  openModal(`<h2>Denunciar apelido?</h2>
+    <p>O apelido <b>${escapeHtml(name)}</b> é ofensivo ou impróprio?</p>
+    <p class="note">Quando várias pessoas denunciam o mesmo apelido, ele é trocado na hora por um apelido neutro. Denúncias falsas não adiantam: uma pessoa sozinha não troca nada.</p>
+    <div class="btns"><button class="btn" data-rk-back>Cancelar</button><button class="btn danger" data-rk-yes>Denunciar</button></div>`, true);
+  $('#md').onclick = async event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('rkYes' in data) { await reportNickname(id); showRanking(kind); }
+    else if ('rkBack' in data) showRanking(kind);
+  };
+}
+
+/** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */
+async function showFriends() {
+  const id = profile && profile.codigo ? profile.codigo : '';
+  const draw = (body, error = '') => openModal(`<h2>Amigos</h2>
+    <p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>
+    ${id ? `<button class="acct-id big" data-copy-id>Seu ID: #${escapeHtml(id)} <span aria-hidden="true">⧉</span></button>` : ''}
+    <div class="row-add"><input id="fid" class="inp" placeholder="ID do amigo" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn pri" data-fadd>Adicionar</button></div>
+    <p class="note" id="fErr" role="alert">${escapeHtml(error)}</p>
+    <div id="fBody">${body}</div>
+    <button class="btn btn-block u-mt16" data-settings-back>Voltar</button>`, true);
+  const refresh = async (error = '') => {
+    let r;
+    try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
+    const person = (p, buttons) => `<li${highlightAttrs(p.selo)}><span class="nm">${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></span>${buttons}</li>`;
+    const received = r.recebidos.length ? `<h3>Pedidos para você</h3><ul class="friends">${r.recebidos.map(p => person(p,
+      `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
+    const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length
+      ? `<ul class="friends">${sortByOnline(r.amigos).map(p => person(p,
+        `<span class="dt">${friendStatusHtml(p.visto)}${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span>`
+        + `<button class="btn sm pri" data-finvite="${escapeHtml(p.codigo)}" data-fname="${escapeHtml(p.nome)}" aria-label="Chamar ${escapeHtml(p.nome)} para jogar">Jogar</button>`
+        + `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`)).join('')}</ul>`
+      : '<p class="note">Nenhum ainda.</p>');
+    const sent = r.enviados.length ? `<h3>Pedidos enviados</h3><ul class="friends">${r.enviados.map(p => person(p,
+      `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}">Cancelar</button>`)).join('')}</ul>` : '';
+    draw(received + friends + sent, error);
+    const input = $('#fid');
+    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') add(); });
+  };
+  const add = async () => {
+    const code = $('#fid').value.trim();
+    if (!code) return;
+    const r = await addFriend(code);
+    if (r.erro) return refresh(r.erro);
+    toast(r.amigos ? 'Agora vocês são amigos!' : 'Pedido enviado', 2200);
+    refresh();
+  };
+  draw('<p class="note">Carregando…</p>');
+  $('#md').onclick = async event => {
+    const data = (event.target.closest('button') || {}).dataset;
+    if (!data) return;
+    if ('fadd' in data) add();
+    else if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos!'); refresh(); }
+    else if (data.fdecline) { await answerFriend(data.fdecline, false); refresh(); }
+    else if (data.fremove) { await removeFriend(data.fremove); refresh(); }
+    else if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js
+    else if ('settingsBack' in data) showSettings();
+  };
+  refresh();
+}
+
+const RANKING_NOTES = {
+  dia: 'Quem acertou a Palavra do dia, por tentativas e depois pelo tempo entre o primeiro e o último palpite.',
+  semana: 'Últimos 7 dias. Acertar em 1 tentativa vale 6 pontos; em 6, vale 1. Jogar todo dia conta mais.',
+  mes: 'Do dia 1 até hoje, com os mesmos pontos da semana. Dá tempo de alcançar quem começou antes.',
+  seq: 'Quem está há mais dias seguidos acertando a Palavra do dia.',
+};
+
+let rankingFriends = false;
+
+/** Janela de rankings (dia, semana, mês e sequências). */
+async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedIn()) {
+  rankingFriends = friendsOnly;
+  const tabs = Object.entries(RANKINGS).map(([id, r]) => `<button data-rank="${id}" aria-pressed="${id === kind}">${r.label}</button>`).join('');
+  const scope = signedIn()
+    ? `<div class="seg rk-scope"><button data-scope="todos" aria-pressed="${!friendsOnly}">Todos</button><button data-scope="amigos" aria-pressed="${friendsOnly}">Amigos</button></div>` : '';
+  const footer = serverEnabled() && !signedIn()
+    ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn u-fixed" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
+  const draw = body => openModal(`<h2>Ranking da Palavra do dia</h2>
+    <div class="seg">${tabs}</div>${scope}
+    <div id="rkBody">${body}</div>
+    <p class="note">${RANKING_NOTES[kind]}</p>${footer}`, true);
+  draw('<p class="note loading">Carregando…</p>');
+  $('#md').onclick = event => {
+    const button = event.target.closest('button[data-rank]');
+    if (button) return showRanking(button.dataset.rank, friendsOnly);
+    const scopeButton = event.target.closest('button[data-scope]');
+    if (scopeButton) return showRanking(kind, scopeButton.dataset.scope === 'amigos');
+    const report = event.target.closest('button[data-report]');
+    if (report) return confirmReport(+report.dataset.report, report.dataset.name, kind);
+    const card = event.target.closest('button[data-card]');
+    if (card) showPlayerCard(+card.dataset.card, () => showRanking(kind, friendsOnly));
+  };
+  let rows;
+  try { rows = await loadRanking(kind, friendsOnly); } catch (e) { rows = null; }
+  const body = $('#rkBody');
+  if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`) || rankingFriends !== friendsOnly) return;   // trocou de aba ou fechou
+  body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="note loading">Sem conexão com o ranking agora.</p>';
+}

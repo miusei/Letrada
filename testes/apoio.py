@@ -50,15 +50,23 @@ class Teste:
         self.contextos.append(ctx)
         return ctx
 
-    def pagina(self, ctx=None, esperar=2600, inicio=False, **opcoes):
-        """Abre o jogo e espera a lista de palavras carregar.
+    # o jogo está pronto: partida montada, lista de palavras carregada e animação de abertura terminada
+    PRONTO = ("() => typeof game !== 'undefined' && game && typeof fullDictionary !== 'undefined' && fullDictionary !== null"
+              " && !(typeof runningIntro !== 'undefined' && runningIntro) && !(typeof animating !== 'undefined' && animating)")
+
+    def pagina(self, ctx=None, esperar=None, inicio=False, **opcoes):
+        """Abre o jogo e espera ficar pronto (em vez de um tempo fixo; esperar=ms força um tempo fixo).
         O jogo abre na Palavra do dia; os testes começam no Clássico, a não ser
         que peçam inicio=True (para testar a tela de início como ela é)."""
         ctx = ctx or self.contexto(**opcoes)
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         pg.goto(self.url)
-        pg.wait_for_timeout(esperar)
+        if esperar is None:
+            pg.wait_for_function(self.PRONTO, timeout=15000, polling=50)
+            pg.wait_for_timeout(400)          # janelas que abrem logo depois (novidades, avisos)
+        else:
+            pg.wait_for_timeout(esperar)
         if not inicio and pg.evaluate("typeof game !== 'undefined' && game && game.mode === 'daily' && !game.g.length"):
             pg.evaluate("setMode('classic')")
             pg.wait_for_timeout(200)

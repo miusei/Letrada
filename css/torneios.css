@@ -1,0 +1,774 @@
+/* Letrada — estilos: Torneios (oficiais, chave entre amigos, neste aparelho) e avisos para todos.
+   Os estilos ficam em arquivos carregados nesta ordem (veja index.html): base, tabuleiro,
+   janelas, apoio, momentos, conta, torneios, extras, animacoes. A ordem importa: em empate,
+   vale a regra do arquivo que vem depois. */
+
+/* =====================================================================
+   TORNEIOS (oficiais, chave entre amigos e neste aparelho)
+   ===================================================================== */
+.tour-body {
+  display: grid;
+  gap: 12px;
+}
+.tintro {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.tnote {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tcenter {
+  text-align: center;
+}
+.tsec {
+  margin: 6px 0 -4px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+}
+
+/* cartão de torneio ou de chave */
+.tcard {
+  --accent: var(--mute);
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surf);
+}
+.tcard.on {
+  --accent: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.tcard.soon {
+  --accent: var(--mid);
+}
+.tcard.off {
+  opacity: 0.85;
+}
+.thead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ticon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.ticon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ttitle {
+  flex: 1;
+  min-width: 0;
+}
+.ttitle h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.ttitle p {
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.tstat {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.tcode {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font:
+    600 13px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--mute);
+}
+.tfacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 1px;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line);
+}
+.tfacts div {
+  padding: 8px 10px;
+  background: var(--bg);
+}
+.tfacts dt {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mute);
+}
+.tfacts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tprog {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.tprog b {
+  color: var(--ink);
+}
+.tprog-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--key);
+  overflow: hidden;
+}
+.tprog-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transition: width 0.4s ease;
+}
+.tchamp {
+  margin: 0;
+  font-size: 14px;
+}
+.tactions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tactions .btn {
+  flex: 1;
+  min-width: 130px;
+}
+.tactions .tnote {
+  flex-basis: 100%;
+}
+.tempty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--mute);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+}
+.tempty svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  margin-bottom: 6px;
+}
+.tempty b {
+  color: var(--ink);
+}
+
+/* formulários (criar chave, entrar, montar o torneio local) */
+.tform {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.tform h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.tjoin {
+  display: flex;
+  gap: 8px;
+}
+.tjoin .in {
+  flex: 1;
+  min-width: 0;
+}
+.tjoin .btn {
+  flex: none;
+  padding: 0 20px;
+}
+.tcode-in {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.tcode-big {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.tcode-big span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font:
+    700 24px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+/* avatares e lista de inscritos */
+.tav {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--no);
+}
+.tav[data-c="0"] {
+  background: var(--p0);
+}
+.tav[data-c="1"] {
+  background: var(--p1);
+}
+.tav[data-c="2"] {
+  background: var(--ok);
+}
+.tav[data-c="3"] {
+  background: var(--mid);
+}
+.tav[data-c="4"] {
+  background: #7b5cc4;
+}
+.tav[data-c="5"] {
+  background: #2c8c9a;
+}
+.tplayers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.tplayers li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surf);
+}
+.tplayers li.empty {
+  color: var(--mute);
+  background: none;
+  border: 1px dashed var(--line);
+}
+
+/* mata-mata */
+.bk-status {
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 600;
+  background: var(--surf);
+}
+.bk-status.jogar {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+}
+.bk-status.campeao {
+  background: color-mix(in srgb, var(--mid) 22%, transparent);
+}
+.bk-status.eliminado {
+  color: var(--mute);
+}
+.bk-tree {
+  --gap: 22px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(132px, 1fr));
+  column-gap: var(--gap);
+  margin-top: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.bk-col {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 8px;
+}
+.bk-col h4 {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mute);
+}
+.bk-games {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 12px;
+}
+.bk-pair {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 12px;
+  flex: 1;
+}
+/* linha em "]" ligando os dois confrontos do par ao próximo */
+.bk-pair:not(.last)::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: calc(var(--gap) / -2);
+  width: calc(var(--gap) / 2);
+  border: 2px solid var(--line);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+.bk-col.joins .bk-match::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--gap) / -2);
+  top: 50%;
+  width: calc(var(--gap) / 2);
+  border-top: 2px solid var(--line);
+}
+.bk-match {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surf);
+}
+.bk-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.bk-slot + .bk-slot {
+  border-top: 1px solid var(--line);
+}
+.bk-n {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-slot.win {
+  font-weight: 700;
+}
+.bk-slot.lose {
+  opacity: 0.5;
+}
+.bk-slot.me {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.bk-slot small {
+  flex: none;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.bk-due {
+  padding: 3px 0 5px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 11px;
+  color: var(--mute);
+}
+.tbd {
+  color: var(--mute);
+  font-style: italic;
+}
+
+/* classificação: pódio */
+.tpodium {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+.tstep {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 6px 10px;
+  border-radius: 14px 14px 8px 8px;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  text-align: center;
+  min-width: 0;
+}
+.tstep.p1 {
+  padding-top: 20px;
+  background: color-mix(in srgb, var(--mid) 16%, var(--surf));
+  border-color: color-mix(in srgb, var(--mid) 45%, var(--line));
+}
+.tstep.p2 {
+  padding-top: 14px;
+}
+.tstep.me {
+  box-shadow: 0 0 0 2px var(--ok);
+}
+.tstep .rk-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tmedal {
+  font-size: 26px;
+  line-height: 1;
+}
+.tstep small {
+  color: var(--mute);
+  font-size: 11px;
+}
+
+/* resultado de cada palavra e vez de jogar */
+.tresult {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.tresult h2 {
+  margin-top: 4px;
+}
+.tresult p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+.tbadge {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--mute);
+  background: var(--key);
+}
+.tresult.win .tbadge {
+  color: #fff;
+  background: var(--ok);
+}
+.tdots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.tdots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--key);
+}
+.tdots i.done {
+  background: var(--ok);
+}
+.thandoff {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 0 14px;
+  text-align: center;
+}
+.thandoff .tav {
+  width: 64px;
+  height: 64px;
+  font-size: 22px;
+  margin: 6px 0 2px;
+}
+.thandoff p {
+  margin: 0;
+  color: var(--mute);
+}
+.thandoff h2,
+.tresult h2 {
+  margin: 0;
+  padding: 0 40px; /* o mesmo espaço do botão de fechar dos dois lados: o título fica no centro */
+}
+.tround {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+  background: var(--surf);
+}
+
+/* torneio neste aparelho: nomes e placar */
+.local-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.local-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.local-name .in {
+  flex: 1;
+  min-width: 0;
+}
+.tscore {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.tscore li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surf);
+}
+.tscore li.lead {
+  background: color-mix(in srgb, var(--mid) 16%, var(--surf));
+}
+.tscore .pos {
+  width: 22px;
+  font-weight: 700;
+  color: var(--mute);
+}
+.tscore .nm {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.tscore .nm i {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ok);
+  opacity: 0.6;
+}
+.tscore b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tprog-bar i {
+    transition: none;
+  }
+}
+
+/* =====================================================================
+   AVISOS PARA TODOS (faixa no topo e janela)
+   ===================================================================== */
+.ann {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  margin: 8px 0 0;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg));
+  animation: ann-in 0.3s ease-out;
+}
+.ann[hidden] {
+  display: none;
+}
+.ann-tx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ann-tx span {
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.ann .btn {
+  flex: none;
+}
+a.btn {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+.ann-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--mute);
+}
+.ann-x svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.ann-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ann-ic {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+}
+.ann-ic svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.ann-body {
+  white-space: pre-line;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@keyframes ann-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.ann-card .ann-body {
+  margin: 6px 0 0;
+}
+.ann-card .btn {
+  margin-top: 10px;
+}
+
+/* enquete dentro do aviso */
+.poll {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+.poll-op {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surf);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.poll-op:hover:not(:disabled) {
+  border-color: var(--ok);
+}
+.poll-op.on {
+  border-color: var(--ok);
+  font-weight: 700;
+}
+.poll-op:disabled {
+  cursor: progress;
+}
+.poll-op span {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.poll-op b {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.poll-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  transition: width 0.4s ease;
+}
+.ann-card .poll-op {
+  margin: 0;
+}
+.poll-note {
+  margin: 4px 0 0;
+}
+.step button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.vbase {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--mute);
+}

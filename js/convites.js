@@ -9,7 +9,7 @@
  *      entrar. O jogo procura convites a cada 30 s, só com conta, com
  *      amigos na lista, com a aba visível e fora de uma sala.
  *
- * Depende de: util.js, online.js (joinRoom, hostingMode), servidor.js (rpc, signedIn), interface.js (janelas)
+ * Depende de: util.js, online.js (joinRoom, hostingMode), servidor.js (rpc, signedIn), janelas.js
  */
 
 const INVITE_POLL_MS = 30000;

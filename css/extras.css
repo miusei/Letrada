@@ -1,0 +1,616 @@
+/* Letrada — estilos: Prancheta, tema de cada jogador no online, avisar erro, coleção, conquistas e temas secretos.
+   Os estilos ficam em arquivos carregados nesta ordem (veja index.html): base, tabuleiro,
+   janelas, apoio, momentos, conta, torneios, extras, animacoes. A ordem importa: em empate,
+   vale a regra do arquivo que vem depois. */
+
+/* =====================================================================
+   APARÊNCIA "PRANCHETA" (insígnia Beta tester): papel quadriculado de projeto,
+   azul de planta baixa, casas vazias tracejadas e a marca "beta" no topo.
+   ===================================================================== */
+:root[data-skin="prancheta"] {
+  --bg: light-dark(#eef5fb, #0b1a2a);
+  --ink: light-dark(#10273d, #e3eefa);
+  --mute: light-dark(#5a7189, #8fa7c0);
+  --line: light-dark(#cfe0ef, #1f3650);
+  --surf: light-dark(#e3eef8, #10243a);
+  --key: light-dark(#d9e7f4, #18314d);
+  --ok: light-dark(#2e9a6e, #3cae80);
+  --mid: light-dark(#d4a32a, #d2a83a);
+  --no: light-dark(#7d90a6, #34506e);
+  --face: light-dark(#f9fcff, #12283f);
+  --shade: light-dark(rgba(16, 39, 61, 0.45), rgba(0, 0, 0, 0.6));
+  --grid: light-dark(rgba(27, 111, 168, 0.08), rgba(120, 180, 240, 0.06));
+}
+:root[data-skin="prancheta"] body {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-skin="prancheta"] .brand {
+  color: light-dark(#1b6fa8, #8cc4f0);
+}
+:root[data-skin="prancheta"] .brand::after {
+  /* selo "β" redondo depois do nome (cabe até no celular estreito) */
+  content: "β";
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
+  border-radius: 50%;
+  vertical-align: 10px;
+  font:
+    700 12px/1 Inter,
+    system-ui,
+    sans-serif;
+  color: #fff;
+  background: light-dark(#1b6fa8, #2b7fbd);
+  box-shadow: 0 0 0 2px light-dark(#cfe0ef, #1f3650);
+}
+:root[data-skin="prancheta"] .topbar {
+  border-bottom: 1px dashed light-dark(#9fc2e0, #2d4f73);
+}
+:root[data-skin="prancheta"] .row:not(.used) .tile:not(.f):not(.c):not(.p):not(.a):not(.sel) {
+  border-style: dashed;
+}
+:root[data-skin="prancheta"] .tile.c,
+:root[data-skin="prancheta"] .tile.p,
+:root[data-skin="prancheta"] .tile.a {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+:root[data-skin="prancheta"] .chip[aria-pressed="true"],
+:root[data-skin="prancheta"] .chip.on {
+  box-shadow: inset 0 0 0 1px light-dark(#1b6fa8, #8cc4f0);
+}
+
+/* tema de cada jogador no online (selo pequeno; o tabuleiro continua com o tema de quem olha) */
+.lk {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mute);
+  white-space: nowrap;
+  max-width: 100%;
+}
+.lk {
+  border-color: color-mix(in srgb, var(--lkc) 45%, var(--line));
+}
+.lk i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--lkc);
+  box-shadow:
+    0 0 0 2px var(--lkb),
+    0 0 0 3px color-mix(in srgb, var(--lkc) 40%, transparent);
+}
+.lk span {
+  margin-left: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn .lk,
+.rs .lk {
+  margin: 0 0 0 8px;
+  vertical-align: middle;
+}
+.pc .lk {
+  align-self: flex-start;
+}
+
+/* ---------- tema de cada jogador no online: selo e moldura com a cara do tema ----------
+   Estilos pequenos aqui mesmo (o outro aparelho não precisa baixar o tema). */
+.pc.framed {
+  border-color: color-mix(in srgb, var(--lkc) 55%, var(--line));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--lkc) 10%, transparent), transparent 60%);
+}
+.pc.framed.on {
+  border-color: var(--lkc);
+}
+.lk.rare i {
+  box-shadow:
+    0 0 0 2px var(--lkb),
+    0 0 0 3px var(--lkc),
+    0 0 8px 2px color-mix(in srgb, var(--lkc) 55%, transparent);
+}
+.lk.rare span::before {
+  content: "✦ ";
+  color: var(--lkc);
+}
+/* Prancheta (Beta tester): papel quadriculado, borda tracejada e o selo β */
+.pc[data-look="prancheta"] {
+  border-style: dashed;
+  background:
+    linear-gradient(color-mix(in srgb, var(--lkc) 14%, transparent) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(90deg, color-mix(in srgb, var(--lkc) 14%, transparent) 1px, transparent 1px) 0 0 / 10px 10px;
+}
+.lk[data-look="prancheta"] span::before {
+  content: "β ";
+  font-weight: 800;
+}
+/* Dourado (Apoiador): borda de folha de ouro com brilho */
+.pc[data-look="dourado"],
+.lk[data-look="dourado"] {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--bg), var(--bg)) padding-box,
+    linear-gradient(120deg, #a8740f, #f5d77a 35%, #c9930f 55%, #fff2bf 75%, #a8740f) border-box;
+}
+.lk[data-look="dourado"] span {
+  color: light-dark(#8a5a0b, #e2b54a);
+}
+/* Natal: faixa listrada vermelho e verde no alto */
+.pc[data-look="natal"] {
+  background:
+    repeating-linear-gradient(-45deg, #c0392b 0 6px, #f3ede2 6px 9px, #2f7d4f 9px 15px, #f3ede2 15px 18px) top / 100%
+      4px no-repeat,
+    linear-gradient(135deg, color-mix(in srgb, var(--lkc) 10%, transparent), transparent 60%);
+}
+/* Ano Novo e Neon: brilho de festa / de letreiro */
+.pc[data-look="anonovo"],
+.pc[data-look="neon"] {
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--lkc) 70%, transparent);
+}
+/* Terminal: letras de fósforo */
+.pc[data-look="terminal"] .nm,
+.lk[data-look="terminal"] span {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+/* Sépia: cantos de foto antiga */
+.pc[data-look="sepia"] {
+  border-style: double;
+  border-width: 3px;
+}
+
+/* entrada: na primeira vez que o placar da sala aparece, cada cartão chega com o tema do dono */
+.pc.framed.intro {
+  animation: look-intro 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.pc.framed.p1.intro {
+  animation-delay: 0.15s;
+}
+.pc.framed.rare.intro::after,
+.turn.intro .lk.rare::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--lkc) 45%, white) 50%, transparent 70%)
+    no-repeat;
+  background-size: 250% 100%;
+  pointer-events: none;
+  animation: look-sweep 1.2s ease 0.4s both;
+}
+.pc.framed,
+.turn .lk {
+  position: relative;
+  overflow: hidden;
+}
+.turn.intro .lk {
+  animation: look-intro 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes look-intro {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--lkc) 60%, transparent);
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--lkc) 0%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes look-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+.pc.p1 .lk {
+  align-self: flex-end;
+}
+
+/* ---------- avisar erro: fim de partida, Como jogar e coluna do computador ---------- */
+.report-nudge {
+  margin-top: 4px;
+  font-weight: 500;
+}
+.report-nudge + .nudge {
+  margin-top: 0;
+}
+.help-fb {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surf);
+}
+.help-fb div {
+  flex: 1;
+  min-width: 0;
+}
+.help-fb b,
+.help-fb span {
+  display: block;
+}
+.help-fb span {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.tip-report:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tip-report b {
+  color: var(--ok);
+}
+.tip-report:hover b {
+  text-decoration: underline;
+}
+.tip-report svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.report-nudge svg {
+  color: inherit;
+}
+
+/* ---------- coleção de palavras (aba das estatísticas) ---------- */
+.col-sum {
+  margin: 4px 0 12px;
+}
+.col-sum b {
+  color: var(--ink);
+  font-size: 1.15em;
+}
+.col-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.col-w {
+  display: grid;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 1.5px solid color-mix(in srgb, var(--ok) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ok) 10%, var(--surf));
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 0.12s,
+    border-color 0.15s;
+}
+.col-w:hover {
+  border-color: var(--ok);
+  transform: translateY(-1px);
+}
+.col-w b {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.col-w small {
+  font-size: 11px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.col-w.miss {
+  border-color: var(--line);
+  background: transparent;
+  opacity: 0.6;
+}
+.col-w.miss b {
+  font-weight: 500;
+}
+.col-safe {
+  margin-top: 14px;
+}
+.col-title {
+  margin: 4px 0 2px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.col-res {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.col-res.ok {
+  color: var(--ok);
+}
+.col-res.miss {
+  color: var(--mute);
+}
+.col-nudge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ok) 8%, var(--surf));
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.col-nudge span {
+  flex: 1;
+}
+.col-nudge b {
+  color: var(--ok);
+}
+.col-nudge svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* ---------- conquistas (aba das estatísticas) ---------- */
+.ach-h {
+  margin: 16px 0 8px;
+}
+.ach-list {
+  display: grid;
+  gap: 8px;
+}
+.ach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+}
+.ach.got {
+  border-color: color-mix(in srgb, var(--tier) 55%, var(--line));
+  background: color-mix(in srgb, var(--tier) 8%, var(--surf));
+}
+.ach.max {
+  border-width: 2px;
+}
+.ach > div {
+  flex: 1;
+  min-width: 0;
+}
+.ach b,
+.ach small {
+  display: block;
+}
+.ach small {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.ach-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surf);
+  font-size: 21px;
+}
+.ach.got .ach-ic {
+  background: color-mix(in srgb, var(--tier) 22%, var(--surf));
+  box-shadow: 0 0 0 2px var(--tier);
+}
+.ach-t {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ach-tier {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tier) 18%, transparent);
+  color: color-mix(in srgb, var(--tier) 70%, var(--ink));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.ach.locked .ach-ic {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.ach.locked b {
+  color: var(--mute);
+}
+.ach.secret {
+  border-style: dashed;
+}
+.ach-bar {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+.ach-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+.ach small.ach-n {
+  margin-top: 3px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- efeitos secretos (efeitos.js) ---------- */
+.fx-chip:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  margin: 6px 0 0;
+  padding: 3px 10px;
+  border: 1px dashed var(--mid);
+  border-radius: 99px;
+  color: var(--mid);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+/* CAOS: tabuleiro e teclado tortos (fixo, sem animação), e as teclas que acabaram de trocar de lugar */
+:root[data-fx="caos"] #board .tile:nth-child(3n + 1) {
+  rotate: -4deg;
+}
+:root[data-fx="caos"] #board .tile:nth-child(3n + 2) {
+  rotate: 3deg;
+  translate: 0 2px;
+}
+:root[data-fx="caos"] #board .row:nth-child(even) {
+  translate: 6px 0;
+}
+:root[data-fx="caos"] #kb .k:nth-child(4n + 1) {
+  rotate: -3deg;
+}
+:root[data-fx="caos"] #kb .k:nth-child(4n + 3) {
+  rotate: 2deg;
+}
+#kb .k.fx-swap {
+  animation: fx-swap 0.7s ease;
+}
+@keyframes fx-swap {
+  40% {
+    transform: scale(1.18) rotate(-6deg);
+  }
+}
+:root[data-motion] #kb .k.fx-swap {
+  animation: none;
+  outline: 2px dashed var(--mid);
+}
+/* ESPELHO: as casas vão da direita para a esquerda */
+:root[data-fx="espelho"] #board .row {
+  direction: rtl;
+}
+/* NEBLINA: palpites antigos somem na névoa (o último continua visível) */
+#board .row.fog .tile {
+  border-color: var(--line) !important;
+  background: color-mix(in srgb, var(--surf) 70%, var(--bg)) !important;
+  color: transparent !important;
+  box-shadow: none !important;
+  transition:
+    background 0.6s,
+    color 0.6s;
+}
+/* GLITCH: a casa perde o sinal por uns segundos (sem piscar rápido) */
+#board .tile.glitch {
+  border-color: var(--line) !important;
+  background: repeating-linear-gradient(0deg, var(--key) 0 3px, var(--surf) 3px 6px) !important;
+  color: var(--mute) !important;
+  animation: fx-jitter 0.9s steps(3) infinite;
+}
+@keyframes fx-jitter {
+  50% {
+    transform: translateX(2px) skewX(-4deg);
+  }
+}
+#board.fx-shake {
+  animation: fx-shake 0.38s ease;
+}
+@keyframes fx-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #board .tile.glitch,
+  #board.fx-shake {
+    animation: none;
+  }
+}
+:root[data-motion] #board .tile.glitch {
+  animation: none;
+}
+.ach-hint {
+  font-style: italic;
+}
+
+/* ---------- temas secretos ---------- */
+:root[data-skin="neon"] {
+  --bg: light-dark(#f7f2ff, #0e0a1c);
+  --ink: light-dark(#1e1238, #f4ecff);
+  --mute: light-dark(#6b5b8c, #a796c9);
+  --line: light-dark(#e0d3f5, #2b2148);
+  --surf: light-dark(#efe6fd, #171030);
+  --key: light-dark(#e6dafb, #241a42);
+  --ok: light-dark(#0fa89c, #19d3c5);
+  --mid: light-dark(#d98a00, #ffb21a);
+  --no: light-dark(#8a7ba8, #4a3f6b);
+  --face: light-dark(#fdfbff, #1b1336);
+  --shade: light-dark(rgba(30, 18, 56, 0.45), rgba(0, 0, 0, 0.65));
+}
+:root[data-skin="neon"] .brand {
+  color: light-dark(#c4147d, #ff2fa3);
+  text-shadow: light-dark(none, 0 0 12px rgba(255, 47, 163, 0.55));
+}
+:root[data-skin="sepia"] {
+  --bg: light-dark(#f1e6d2, #1d1710);
+  --ink: light-dark(#3b2a1a, #efe2cb);
+  --mute: light-dark(#7d6750, #b4a088);
+  --line: light-dark(#ddcbab, #3a2f22);
+  --surf: light-dark(#e9dbc1, #261e15);
+  --key: light-dark(#e2d1b2, #32281c);
+  --ok: light-dark(#6f8a3c, #8aa653);
+  --mid: light-dark(#c08a2e, #cf9c45);
+  --no: light-dark(#9e958a, #4a4239);
+  --face: light-dark(#f8f0e1, #2a2117);
+  --shade: light-dark(rgba(59, 42, 26, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="sepia"] .brand {
+  color: light-dark(#7a5230, #d9b38a);
+}

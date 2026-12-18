@@ -1,4 +1,4 @@
-// Efeito do tema Equipe (moderação): baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Equipe (moderação): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Malha de hexágonos prateados, o escudo da moderação ao fundo e um radar que vigia o canto.
 
 THEME_FX.equipe = {

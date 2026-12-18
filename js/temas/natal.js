@@ -1,4 +1,4 @@
-// Efeito do tema Natal: baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Natal: baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 
 /** Uma rena de perfil, virada para a direita (galope). A da frente tem o nariz vermelho. */
 const reindeerSvg = (x, y, lead) => `<g transform="translate(${x} ${y})">

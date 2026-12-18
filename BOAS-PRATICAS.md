@@ -27,7 +27,7 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 
 ## CSS
 
-- Tema novo (lista `SKINS` em `js/interface.js`) precisa de `mark`, a cor de identidade que aparece no
+- Tema novo (lista `SKINS` em `js/aparencia.js`) precisa de `mark`, a cor de identidade que aparece no
   selo do placar online. O tema do outro jogador nunca muda as cores do tabuleiro e do teclado de quem olha.
 
 - Antes de criar uma classe, procure se o nome já existe (`grep -n "\.nome" css/*.css`). Componentes novos
@@ -36,7 +36,7 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 - Cores sempre pelas variáveis de `:root` (`var(--ok)`, `var(--mute)`...), para funcionar nos temas
   claro, escuro e nos visuais.
 - No HTML montado pelo JavaScript, `style="..."` só para valores calculados (largura de barra,
-  cor de insígnia). O resto vira classe no CSS (há utilitários `.u-*` no fim de `css/letrada.css`).
+  cor de insígnia). O resto vira classe no CSS (há utilitários `.u-*` em `css/conta.css`).
 - Formatação pelo Prettier (`npx prettier --write css/*.css`), com `.prettierrc.json`.
 - Animações respeitam `prefers-reduced-motion`.
 - **Tema animado sempre tem versão parada.** Com "Reduzir animações" (`:root[data-motion]`) ou
@@ -52,12 +52,12 @@ Regras que valem para todo o projeto (JavaScript, HTML, CSS e SQL). O teste
 - **Efeito de tema mora em arquivo próprio**: `js/temas/<id>.js` (registra `THEME_FX.<id>`) e
   `css/temas/<id>.css`, ligados pelo campo `fx` em SKINS. Só baixam quando alguém usa o tema, então
   temas novos (eventos de cada ano, insígnias) não pesam para os outros. As cores do tema continuam em
-  `css/letrada.css` (aparecem na hora). Não entram na lista do `sw.js`: ficam guardadas no primeiro uso.
+  `css/base.css` e vizinhos (aparecem na hora). Não entram na lista do `sw.js`: ficam guardadas no primeiro uso.
 - Animação que fica rodando (cenário de tema, brilhos) usa só `transform` e `opacity`: o celular move
   sem redesenhar a tela. `top`, `left`, `box-shadow` e `background-position` a cada quadro travam o jogo
   (o teste de qualidade confere os `@keyframes` de `css/temas`).
 - `light-dark()` só serve para cores. Para opacidade e números que mudam entre claro e escuro, use
-  `calc(CLARO + (ESCURO - CLARO) * var(--is-dark))` (a variável `--is-dark` fica em `css/letrada.css`).
+  `calc(CLARO + (ESCURO - CLARO) * var(--is-dark))` (a variável `--is-dark` fica em `css/base.css`).
 
 ## SQL (Supabase)
 

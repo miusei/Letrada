@@ -1,4 +1,4 @@
-// Efeito do tema Aurora: baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Aurora: baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Cortinas de aurora boreal ondulando no alto do céu, com estrelas por trás.
 
 THEME_FX.aurora = {

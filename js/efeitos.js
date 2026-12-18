@@ -25,7 +25,7 @@
  * Acessibilidade: nada pisca rápido; com "Reduzir animações", o GLITCH
  * só esconde a cor, sem tremer.
  *
- * Depende de: util.js, jogo.js (game, secrets), interface.js (render, toast)
+ * Depende de: util.js, jogo.js (game, secrets), tela.js (render), util.js (toast)
  */
 
 const SECRET_MODES = {

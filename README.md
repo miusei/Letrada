@@ -15,14 +15,19 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | Arquivo | Para que serve |
 |---|---|
 | `index.html` | Estrutura da página |
-| `css/letrada.css` | Visual, temas claro/escuro, layouts e acessibilidade |
+| `css/base.css` … `css/animacoes.css` | Visual do jogo em 9 arquivos, carregados em ordem (veja `index.html`): base e cores, tabuleiro, janelas, apoio, momentos, conta, torneios, extras e animações |
 | `css/painel.css`, `css/privacidade.css` | Visual do painel e da política de privacidade |
 | `js/config.js` | **Configurações editáveis: doações e regras (tentativas, tempos, pontos)** |
 | `js/util.js` | Funções de apoio (normalizar palavras, avisos, armazenamento) |
 | `js/dados.js` | Listas embutidas (usadas se os arquivos .json faltarem) e o tema Lugares |
 | `js/jogo.js` | Regras: sorteio, avaliação, dicas, rodadas, relógios, estatísticas e coleção de palavras |
 | `js/online.js` | Multijogador online (PeerJS) com reconexão |
-| `js/interface.js` | Desenho da tela, janelas, menus, configurações e área de apoio |
+| `js/tela.js` | Tela principal: barra de modos, placar, tabuleiro, teclado, tema da vez no online |
+| `js/janelas.js` | Janelas, Como jogar, estatísticas, coleção, formulários e menu de modos |
+| `js/aparencia.js` | Configurações, acessibilidade, temas (`SKINS`), efeitos dos temas, prévia e sons |
+| `js/torneios.js` | Conta, apelido, ranking e torneios |
+| `js/avisos.js` | Avisos para todos e enquetes |
+| `js/servicos.js` | Guardar progresso, atualização, novidades, sugestões e apoio |
 | `js/animacoes.js` | Animações de entrada (abrir, nova partida, trocar letras), erro, acerto e troca de tema |
 | `js/efeitos.js` | Efeitos das palavras secretas: modos temporários e temas escondidos (a lista fica só no código) |
 | `js/conquistas.js` | Conquistas: metas pessoais calculadas no aparelho (inclui as secretas) |
@@ -60,7 +65,7 @@ Em Configurações → Aparência, cada pessoa escolhe:
 
 ## Guardar progresso
 
-Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, a coleção de palavras, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/interface.js`.
+Em Configurações → Dados → Guardar progresso, o jogador baixa um arquivo (`letrada-progresso-AAAA-MM-DD.json`) ou copia um código que começa com `LETRADA1.`. Em outro aparelho, importa o arquivo ou cola o código. Vão junto as estatísticas, sequências, a coleção de palavras, aparência e ajustes; a partida em andamento fica de fora. Importar substitui o que houver no aparelho. Tudo acontece no próprio navegador, sem servidor. Quais dados entram está em `BACKUP_KEYS`, em `js/servicos.js`.
 
 ## Servidor (ranking e login Google)
 
@@ -114,7 +119,9 @@ A pasta `testes/` tem testes automáticos que jogam partidas num navegador de ve
 ```
 pip install -r testes/requisitos.txt
 python -m playwright install chromium
-python testes/rodar.py
+python testes/rodar.py            # um de cada vez (uns 20 minutos)
+sh testes/tudo.sh                 # em 3 filas paralelas (uns 7 minutos); resultado em testes/resultado.txt
+python testes/rodar.py "online"   # só os testes cujo nome tem "online"
 ```
 
 Detalhes em `testes/LEIAME.md`. As regras de escrita do código estão em `BOAS-PRATICAS.md`.

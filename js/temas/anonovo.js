@@ -1,4 +1,4 @@
-// Efeito do tema Ano Novo: baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Ano Novo: baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 
 /** Ano Novo: céu de estrelas que piscam devagar, fogos estourando e o ano que chega ao fundo. */
 function newYearDecorHtml() {

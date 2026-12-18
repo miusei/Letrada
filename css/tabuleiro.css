@@ -1,0 +1,370 @@
+/* Letrada — estilos: Tabuleiro e suas animações, dicas e teclado.
+   Os estilos ficam em arquivos carregados nesta ordem (veja index.html): base, tabuleiro,
+   janelas, apoio, momentos, conta, torneios, extras, animacoes. A ordem importa: em empate,
+   vale a regra do arquivo que vem depois. */
+
+/* =====================================================================
+   TABULEIRO E ANIMAÇÕES
+   ===================================================================== */
+
+.wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px 0;
+}
+#board {
+  --t: 56px;
+  display: grid;
+  gap: 6px;
+}
+.row {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 6px;
+}
+.tile {
+  width: var(--tw, var(--t));
+  height: var(--t);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font:
+    700 calc(var(--t) * 0.5)/1 Lexend,
+    sans-serif;
+  text-transform: uppercase;
+  user-select: none;
+}
+.tile.f {
+  border-color: var(--mute);
+}
+.tile.f.nw {
+  animation: pop 0.1s ease-out;
+}
+/* apagar: a casa "solta" a letra, que encolhe e some, e a borda volta ao normal */
+.tile.er {
+  animation: erase-tile 0.24s ease-out;
+}
+.er-l {
+  display: block;
+  animation: erase-letter 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+/* sem animação (sistema ou configuração do jogo): a letra apagada some na hora */
+:root[data-motion] .er-l {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-l {
+    display: none;
+  }
+}
+/* começa com a cara de casa preenchida de cada visual e volta aos poucos à casa vazia */
+:root:not([data-skin="classico"]) .tile.er {
+  animation-name: erase-tile-face;
+}
+@keyframes erase-tile-face {
+  0% {
+    background: var(--face);
+    border-color: var(--mute);
+    box-shadow: inset 0 -3px 0 var(--line);
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes erase-tile {
+  0% {
+    border-color: var(--mute);
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes erase-letter {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.45) translateY(10%);
+    filter: blur(1.5px);
+  }
+}
+.tile.ghost {
+  color: var(--ok);
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--ok);
+}
+.tile.c,
+.tile.p,
+.tile.a {
+  border-color: transparent;
+  color: #fff;
+}
+.tile.c {
+  background: var(--ok);
+}
+.tile.p {
+  background: var(--mid);
+}
+.tile.a {
+  background: var(--no);
+}
+.row.flip .tile {
+  animation: flip 0.5s ease both;
+  animation-delay: calc(var(--i) * 0.22s);
+}
+.row.shake {
+  animation: shake 0.4s;
+}
+.row.win .tile {
+  animation: hop 0.5s ease both;
+  animation-delay: calc(var(--i) * 0.08s);
+}
+.row.used .tile {
+  border: 0;
+  background: repeating-linear-gradient(-45deg, var(--surf) 0 6px, var(--key) 6px 12px);
+}
+.row.used.new .tile {
+  animation: fade 0.5s ease both;
+}
+@keyframes pop {
+  50% {
+    transform: scale(1.1);
+  }
+}
+@keyframes flip {
+  0% {
+    transform: rotateX(0);
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--mute);
+  }
+  49% {
+    transform: rotateX(90deg);
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--mute);
+  }
+  51% {
+    transform: rotateX(90deg);
+  }
+  100% {
+    transform: rotateX(0);
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+@keyframes hop {
+  40% {
+    transform: translateY(-14px);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+/* =====================================================================
+   DICAS E TECLADO
+   ===================================================================== */
+
+.hints {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 0 6px;
+}
+.hints.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hb .cs {
+  display: none;
+}
+.hb {
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.hb:hover:not(:disabled) {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 8%, var(--bg));
+}
+.hb b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.hb small {
+  font-size: 11.5px;
+  color: var(--mute);
+}
+.hb:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.log {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 0 4px;
+}
+.log span {
+  font-size: 13px;
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg));
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  padding: 3px 10px;
+  border-radius: 10px;
+}
+.kb {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 2px;
+  user-select: none;
+}
+.kr {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+.k {
+  flex: 1;
+  max-width: 46px;
+  height: 54px;
+  border-radius: 7px;
+  background: var(--key);
+  font:
+    600 15px Lexend,
+    sans-serif;
+  display: grid;
+  place-items: center;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.06s;
+}
+.k:active {
+  transform: scale(0.94);
+}
+.k.w {
+  flex: 1.7;
+  max-width: 72px;
+  font-size: 11px;
+  letter-spacing: -0.01em;
+  padding: 0;
+}
+.k svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.k.c {
+  background: var(--ok);
+  color: #fff;
+}
+.k.p {
+  background: var(--mid);
+  color: #fff;
+}
+.k.a {
+  background: var(--no);
+  color: light-dark(#fff, #8f959e);
+  opacity: 0.9;
+}
+.sp {
+  flex: 0.5;
+  max-width: 23px;
+}
+@media (max-height: 700px) {
+  .topbar {
+    height: 48px;
+  }
+  .modes {
+    padding-top: 8px;
+  }
+  .chip {
+    height: 36px;
+  }
+  .len {
+    height: 28px;
+  }
+  .bar {
+    padding: 4px 0;
+  }
+  .info {
+    display: none;
+  }
+  .k {
+    height: 42px;
+  }
+  .kb {
+    gap: 5px;
+  }
+  .hb {
+    min-height: 38px;
+    flex-direction: row;
+    gap: 5px;
+    position: relative;
+  }
+  .hb .cl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .hb .cs {
+    display: inline;
+  }
+  .hb small {
+    color: light-dark(color-mix(in srgb, var(--mid) 50%, var(--ink)), var(--mid));
+    font-weight: 700;
+  }
+  .wrap {
+    padding: 4px 0;
+  }
+}

@@ -1,4 +1,4 @@
-// Efeito do tema Prancheta (insígnia Beta tester): baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Prancheta (insígnia Beta tester): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Mesa de projeto: as linhas-guia se desenham, réguas nas bordas marcam onde está o dedo
 // ou o mouse, e anotações a lápis aparecem nas margens. Parado, tudo já vem desenhado.
 

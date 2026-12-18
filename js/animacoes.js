@@ -12,7 +12,7 @@
  * digitar antes de acabar, as casas redesenhadas seguem do mesmo ponto.
  * Com "Reduzir animações", nada disso roda.
  *
- * Depende de: util.js, interface.js (renderBoard, a11y)
+ * Depende de: util.js, tela.js (renderBoard), jogo.js (a11y)
  */
 
 const INTRO_CLASSES = ['intro-open', 'intro-new', 'intro-grow', 'intro-shrink'];

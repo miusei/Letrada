@@ -16,7 +16,7 @@
  * Diferente das insígnias (dadas pela equipe e vistas por todos), as
  * conquistas são só da pessoa: não aparecem no ranking.
  *
- * Depende de: util.js, jogo.js (estatísticas, coleção, segredos, MODES), interface.js (shortDate)
+ * Depende de: util.js, jogo.js (estatísticas, coleção, segredos, MODES), servicos.js (shortDate)
  */
 
 /** Nome e cor de cada nível (do 1º ao 6º). */

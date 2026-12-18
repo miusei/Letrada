@@ -1,0 +1,744 @@
+/* Letrada — estilos: Conta e ranking, e os utilitários .u-* (no lugar de estilos escritos no HTML).
+   Os estilos ficam em arquivos carregados nesta ordem (veja index.html): base, tabuleiro,
+   janelas, apoio, momentos, conta, torneios, extras, animacoes. A ordem importa: em empate,
+   vale a regra do arquivo que vem depois. */
+
+/* ---------- conta e ranking ---------- */
+.acct {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin: 4px 0 6px;
+  background: var(--surf);
+}
+.acct b {
+  font-weight: 600;
+}
+.acct-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.acct-btns .btn {
+  flex: 1 1 auto;
+  padding: 0 14px;
+  min-width: 0;
+}
+.gbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.gbtn svg {
+  flex: none;
+}
+.linkish {
+  background: none;
+  border: 0;
+  padding: 8px 0 0;
+  color: var(--mute);
+  font:
+    13px Inter,
+    sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.btn.danger {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+}
+.inp {
+  width: 100%;
+  min-height: 46px;
+  font:
+    600 16px Inter,
+    sans-serif;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surf);
+  color: var(--ink);
+  padding: 0 14px;
+  margin-top: 14px;
+}
+.inp:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 1px;
+}
+#nickErr {
+  color: #c0392b;
+  min-height: 1em;
+}
+.rank {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  max-height: 52vh;
+  overflow: auto;
+}
+.rank li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.rank li.me {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  border-radius: 10px;
+}
+.rank .pos {
+  width: 28px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--mute);
+  flex: none;
+}
+.rank .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.rank .nm em {
+  font-weight: 400;
+  color: var(--mute);
+  font-style: normal;
+}
+.rank .dt {
+  color: var(--mute);
+  font-size: 13px;
+  flex: none;
+}
+#board.wait {
+  opacity: 0.75;
+  transition: opacity 0.2s;
+}
+
+/* Palavra do dia: convite discreto para o Clássico */
+#lens:has(.daily-tag) {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.more-link {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font:
+    13px Inter,
+    sans-serif;
+  color: var(--mute);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.more-link b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.more-link:hover,
+.more-link:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.rk-flag {
+  flex: none;
+  background: none;
+  border: 0;
+  padding: 4px 6px;
+  margin-left: 2px;
+  color: var(--mute);
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0.55;
+  border-radius: 8px;
+}
+.rk-flag:hover,
+.rk-flag:focus-visible {
+  opacity: 1;
+  background: var(--surf);
+}
+.acct-id {
+  margin-left: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1px 8px;
+  font:
+    600 13px "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  color: var(--mute);
+  cursor: pointer;
+  vertical-align: 1px;
+}
+.acct-id:hover {
+  color: var(--ink);
+}
+.rk-scope {
+  margin-top: 8px;
+}
+.rk-you {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+.rk-you b {
+  color: var(--ink);
+}
+.rank li.gap {
+  justify-content: center;
+  color: var(--mute);
+  border-bottom: 0;
+  padding: 2px;
+}
+.badge {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  margin-left: 4px;
+}
+.acct-id.big {
+  display: block;
+  margin: 6px 0 4px;
+  font-size: 15px;
+  padding: 6px 12px;
+}
+.row-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.row-add .inp {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+}
+.row-add .btn {
+  flex: none;
+  padding: 0 16px;
+}
+#fErr {
+  color: #c0392b;
+  min-height: 1em;
+}
+.friends {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.friends li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.friends .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.friends .nm em {
+  font-weight: 400;
+  font-style: normal;
+  color: var(--mute);
+  font-size: 13px;
+}
+.friends .dt {
+  color: var(--mute);
+  font-size: 13px;
+  flex: none;
+}
+.btn.sm {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  flex: none;
+}
+/* abas do ranking: as quatro cabem numa linha no celular */
+.md .seg:has([data-rank]) {
+  flex-wrap: nowrap;
+}
+.md .seg:has([data-rank]) button {
+  padding: 0 4px;
+  min-width: 0;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+/* sugestão ou erro */
+#fbText {
+  resize: vertical;
+  min-height: 120px;
+  font-size: 16px;
+}
+.fb-count {
+  text-align: right;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.reply {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 2px;
+}
+.reply:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+.reply blockquote {
+  margin: 4px 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--line);
+  color: var(--mute);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reply p {
+  margin: 4px 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* abas das Configurações */
+.stabs {
+  display: flex;
+  gap: 2px;
+  margin: -4px -20px 0;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.stabs::-webkit-scrollbar {
+  display: none;
+}
+.stabs button {
+  flex: 1 0 auto;
+  min-height: 42px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.stabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.stab-body {
+  min-height: min(560px, calc(100vh - 230px));
+  padding-top: 4px;
+}
+.stab-body .tg + .note {
+  margin-top: 14px;
+}
+.stab-body .credits {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.stab-body h3.first {
+  margin-top: 14px;
+}
+.stab-body > .tg:first-child,
+.stab-body > .about:first-child {
+  margin-top: 14px;
+}
+:root[data-text="lg"] .stabs button {
+  font-size: 15px;
+}
+
+/* letra escura nas peças amarelas: contraste bem maior que o branco (no alto contraste, azul, continua branco) */
+:root:not([data-cb]) .tile.p,
+:root:not([data-cb]) .k.p {
+  color: #2a1f06;
+}
+
+/* teclado no escuro: letra que não está na palavra fica mais apagada que as não usadas */
+:root {
+  --kno: light-dark(var(--no), color-mix(in srgb, var(--key) 40%, var(--bg)));
+}
+.k.a {
+  background: var(--kno);
+  color: light-dark(#fff, color-mix(in srgb, var(--mute) 55%, var(--bg)));
+  opacity: 1;
+}
+/* casa selecionada sempre visível, mesmo com a linha cheia */
+.row.edit .tile.sel {
+  border-color: var(--pc, var(--ink)) !important;
+  box-shadow: inset 0 -4px 0 var(--pc, var(--ink)) !important;
+}
+/* opção escolhida bem marcada também no escuro */
+.seg button[aria-pressed="true"] {
+  background: light-dark(var(--bg), color-mix(in srgb, var(--ink) 20%, var(--surf)));
+  color: var(--ink);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.15),
+    inset 0 0 0 1px light-dark(transparent, color-mix(in srgb, var(--ink) 30%, transparent));
+}
+.hint-note {
+  grid-column: 1/-1;
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+/* computador com pouca altura: a ajuda do teclado sai para não espremer as etiquetas das dicas */
+@media (min-width: 900px) and (min-height: 600px) and (max-height: 760px) {
+  .tips .kbhelp {
+    display: none;
+  }
+}
+/* computador baixo (até 700 px): a coluna da direita empurra o teclado para baixo (as linhas da grade
+   são as mesmas dos dois lados), então tudo fica mais compacto: dicas lado a lado, teclas mais baixas */
+@media (min-width: 900px) and (min-height: 600px) and (max-height: 700px) {
+  :root .modes {
+    padding-top: 10px;
+  }
+  :root .bar {
+    padding: 6px 0 10px;
+    gap: 6px;
+  }
+  :root .hints,
+  :root .hints.two {
+    grid-template-columns: 1fr 1fr;
+  }
+  :root .hb {
+    min-height: 42px;
+    padding: 0 12px;
+  }
+  :root .k {
+    height: 46px;
+  }
+  :root .pc {
+    padding: 4px 10px;
+  }
+  :root .pc b {
+    font-size: 20px;
+  }
+}
+@media (min-width: 900px) and (min-height: 600px) and (max-height: 690px) {
+  .tips {
+    display: none !important;
+  }
+}
+/* insígnias: ícone + cor do nome (mais clara no escuro, para ler bem) */
+.selo {
+  color: light-dark(var(--sc), color-mix(in srgb, var(--sc) 50%, #fff));
+  font-weight: 700;
+}
+.selo-i {
+  font-size: 0.95em;
+}
+.selo-pick {
+  margin-top: 12px;
+}
+.selo-pick .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.chip.sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.chip.sm[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.staff-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  text-decoration: none;
+  color: var(--ink);
+}
+/* quem tem insígnia: linha com a cor dela no ranking e nos amigos */
+[data-selo-row] {
+  background: color-mix(in srgb, var(--sc) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--sc);
+  border-radius: 8px;
+}
+.selo-i + .selo-i {
+  margin-left: 1px;
+}
+.prize {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* aparências exclusivas (liberadas por insígnias): base do papel, outras cores */
+:root[data-skin="dourado"] {
+  --bg: light-dark(#fbf4e2, #15120a);
+  --ink: light-dark(#2e2310, #f3e7c9);
+  --mute: light-dark(#7d6a45, #b5a27a);
+  --line: light-dark(#e8d6a8, #3b3220);
+  --surf: light-dark(#f5e9c8, #201b10);
+  --key: light-dark(#f0deb0, #302814);
+  --ok: light-dark(#3f8a4f, #4fa067);
+  --mid: light-dark(#d4a017, #d4a62a);
+  --no: light-dark(#8f8166, #4a4232);
+  --face: light-dark(#fffaf0, #262012);
+  --shade: light-dark(rgba(46, 35, 16, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="dourado"] .brand {
+  color: light-dark(#8a5a0b, #e2b54a);
+}
+:root[data-skin="dourado"] .topbar {
+  border-bottom-color: light-dark(#d9b55a, #6b5420);
+}
+:root[data-skin="dourado"] .tile.c,
+:root[data-skin="dourado"] .tile.p {
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 170, 0.45);
+}
+:root[data-skin="aurora"] {
+  --bg: light-dark(#f6f4fb, #12111a);
+  --ink: light-dark(#241f35, #ece8f7);
+  --mute: light-dark(#6d6585, #a59fbd);
+  --line: light-dark(#ddd7ee, #2f2b42);
+  --surf: light-dark(#eeeaf8, #1b1926);
+  --key: light-dark(#e4def4, #2a2638);
+  --ok: light-dark(#2f8f7d, #3fae98);
+  --mid: light-dark(#d39a2c, #cf9f3c);
+  --no: light-dark(#857d99, #48435a);
+  --face: light-dark(#fdfcff, #221f2e);
+  --shade: light-dark(rgba(36, 31, 53, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="aurora"] .brand {
+  color: light-dark(#4b3c8f, #b7a8f0);
+}
+.look.locked {
+  opacity: 0.55;
+  cursor: default;
+}
+.excl {
+  /* em linha própria embaixo do nome: "🔒 insígnia Beta tester" não cabia ao lado e vazava do cartão */
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+/* casa selecionada na cor da insígnia (só no jogo solo) */
+:root[data-selo-ui] .row.edit:not(.cur) .tile.sel {
+  border-color: light-dark(var(--selc), color-mix(in srgb, var(--selc) 55%, #fff)) !important;
+  box-shadow: inset 0 -4px 0 light-dark(var(--selc), color-mix(in srgb, var(--selc) 55%, #fff)) !important;
+}
+/* cartão do jogador */
+.rk-name {
+  padding: 0;
+  text-align: left;
+  font-weight: inherit;
+  border-radius: 6px;
+}
+.rk-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pcard {
+  text-align: center;
+  padding: 6px 0 10px;
+}
+.pcard h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.pc-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  display: grid;
+  gap: 8px;
+}
+.pc-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sc) 10%, var(--surf));
+  box-shadow: inset 3px 0 0 var(--sc);
+}
+.pc-i {
+  font-size: 24px;
+  line-height: 1;
+  color: var(--sc); /* ícones de texto (como o β) na cor da insígnia; emojis não mudam */
+}
+/* fim de partida: Compartilhar e o próximo passo sempre à mão, presos no pé da janela */
+.md .end-btns {
+  position: sticky;
+  bottom: -20px;
+  margin: 16px -20px -20px;
+  padding: 12px 20px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  z-index: 2;
+  border-radius: 0 0 20px 20px;
+}
+:root[data-skin="terminal"] .md .end-btns {
+  background: rgba(4, 14, 8, 0.98);
+}
+/* aparência "Equipe": azul-marinho e prata (Dono e Moderador) */
+:root[data-skin="equipe"] {
+  --bg: light-dark(#eef2f8, #0d1422);
+  --ink: light-dark(#16223a, #e6ebf4);
+  --mute: light-dark(#5d6b85, #98a5bd);
+  --line: light-dark(#d3dbe8, #243049);
+  --surf: light-dark(#e3e9f3, #141d2f);
+  --key: light-dark(#dbe2ee, #1f2a40);
+  --ok: light-dark(#2f8a6a, #3aa37f);
+  --mid: light-dark(#d1a02a, #cfa23a);
+  --no: light-dark(#7f8ba3, #3d4a63);
+  --face: light-dark(#f8fafd, #18223a);
+  --shade: light-dark(rgba(22, 34, 58, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="equipe"] .brand {
+  color: light-dark(#1f3a6e, #c9d3e6);
+}
+:root[data-skin="equipe"] .topbar {
+  border-bottom-color: light-dark(#b7c3d8, #34425f);
+}
+:root[data-skin="equipe"] .tile.c,
+:root[data-skin="equipe"] .tile.p,
+:root[data-skin="equipe"] .tile.a {
+  box-shadow: inset 0 0 0 1px rgba(220, 228, 240, 0.35);
+}
+/* aparência "Realeza": vinho e ouro, só do dono */
+:root[data-skin="realeza"] {
+  --bg: light-dark(#f7efe9, #160b0f);
+  --ink: light-dark(#3a1420, #f4e6dc);
+  --mute: light-dark(#7e5a63, #b9a09f);
+  --line: light-dark(#e7d3cb, #3a2027);
+  --surf: light-dark(#f0e2da, #211116);
+  --key: light-dark(#ecd9cf, #2e1820);
+  --ok: light-dark(#3d8b5a, #46a06a);
+  --mid: light-dark(#d9a521, #d8ab33);
+  --no: light-dark(#8a6f78, #4f3840);
+  --face: light-dark(#fffaf6, #28141b);
+  --shade: light-dark(rgba(58, 20, 32, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="realeza"] .brand {
+  background: linear-gradient(100deg, #8a5a0b, #d9a521 45%, #8a5a0b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:root[data-skin="realeza"] .topbar {
+  border-bottom: 1px solid light-dark(#d9b55a, #6b4a1a);
+}
+:root[data-skin="realeza"] .tile.c,
+:root[data-skin="realeza"] .tile.p,
+:root[data-skin="realeza"] .tile.a {
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 120, 0.5);
+}
+:root[data-skin="realeza"] .chip[aria-pressed="true"],
+:root[data-skin="realeza"] .chip.on {
+  box-shadow: inset 0 0 0 1px #d9a521;
+}
+/* o nome do dono brilha em dourado no ranking, nos amigos e no cartão */
+.selo.dono .selo-n {
+  background: linear-gradient(100deg, var(--sc) 0%, #f3d27a 40%, var(--sc) 60%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brilho 3.5s linear infinite;
+}
+[data-dono][data-selo-row] {
+  background: linear-gradient(90deg, color-mix(in srgb, #d9a521 16%, transparent), transparent 75%);
+  box-shadow: inset 3px 0 0 #d9a521;
+}
+@keyframes brilho {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .selo.dono .selo-n {
+    animation: none;
+  }
+}
+:root[data-motion] .selo.dono .selo-n {
+  animation: none;
+}
+.tour-tag span {
+  white-space: nowrap;
+}
+/* utilitários (no lugar de estilos escritos direto no HTML) */
+.loading {
+  text-align: center;
+  margin: 28px 0;
+}
+.u-center {
+  text-align: center;
+}
+.u-w6 {
+  font-weight: 600;
+}
+.u-grow {
+  flex: 1;
+}
+.u-fixed {
+  flex: none;
+}
+.u-row {
+  display: flex;
+  gap: 10px;
+}
+.u-ink {
+  color: var(--ink);
+}
+.u-mt8 {
+  margin-top: 8px;
+}
+.u-mt10 {
+  margin-top: 10px;
+}
+.u-mt14 {
+  margin-top: 14px;
+}
+.u-mt16 {
+  margin-top: 16px;
+}
+.u-mb10 {
+  margin-bottom: 10px;
+}
+.u-mb14 {
+  margin-bottom: 14px;
+}
+.u-my8 {
+  margin: 10px 0 6px;
+}
+.btn-block {
+  width: 100%;
+}
+.btn-tight {
+  flex: none;
+  padding: 0 16px;
+}
+.ver-line {
+  margin: -4px 0 6px;
+}

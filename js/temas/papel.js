@@ -1,4 +1,4 @@
-// Efeito do tema Papel e tinta: baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Papel e tinta: baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Discreto, por ser o tema padrão: fibras do papel, manchas de nanquim que se espalham
 // nas margens e, de vez em quando, uma gota que escorre da pena.
 

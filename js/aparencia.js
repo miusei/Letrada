@@ -1,0 +1,509 @@
+/**
+ * Letrada — configurações, acessibilidade e aparência: temas (SKINS), efeitos dos
+ * temas baixados sob demanda (THEME_FX), temas da época, prévia de tema, estilos de
+ * animação e sons.
+ *
+ * Depende de: tela.js, janelas.js.
+ */
+
+/* =====================================================================
+   CONFIGURAÇÕES, TEMA E ACESSIBILIDADE
+   ===================================================================== */
+
+/** Aplica o tema escolhido no jogo. Usa um atributo próprio (data-mode) que vence o do visualizador. */
+/* =====================================================================
+   APARÊNCIA: tema visual, estilo de animação e sons
+   ===================================================================== */
+
+/*
+ * Temas. `dark: true`: tema que nasceu escuro (a ideia dele é a noite, como Neon, Terminal e
+ * Ano Novo) fica sempre escuro, mesmo com o aparelho ou o jogo no modo claro. Os outros seguem
+ * o modo escolhido. Todo tema precisa de `mark`: a cor que o identifica no selo do placar online
+ * (o teste de qualidade falha se faltar). `sample` são as cores da prévia: certo, outra posição, fora, fundo.
+ */
+const SKINS = [
+  { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'], fx: 'papel' },
+  { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
+  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal', dark: true },
+  // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
+  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Salão de gala: folhas de ouro, luz e medalhão', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
+  { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Aurora boreal ondulando no céu, lilás e verde-água', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador', fx: 'aurora' },
+  { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Mesa de projeto: réguas, linhas-guia e notas a lápis', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester', fx: 'prancheta' },
+  // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
+  { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, com escudo e radar', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true, fx: 'equipe' },
+  { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, coroa e arabescos, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true, fx: 'realeza' },
+  // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
+  // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
+  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal' },
+  { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo', dark: true },
+  { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon', dark: true },
+  { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
+];
+/** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
+const unlockedLooks = () => store.get('looks', []);
+
+/* ---------- aparências criadas no painel ---------- */
+
+const CUSTOM_COLOR_KEYS = ['bg', 'ink', 'mute', 'line', 'surf', 'key', 'ok', 'mid', 'no', 'face'];
+
+/**
+ * Junta à lista de temas as aparências criadas no painel (vêm do servidor; a última lista
+ * fica guardada para funcionar sem internet). Todas são exclusivas: liberadas por insígnia.
+ */
+function setCustomLooks(list) {
+  const valid = (Array.isArray(list) ? list : []).filter(a => /^[a-z][a-z0-9-]{2,23}$/.test(a.id || '')
+    && !SKINS.some(s => s.id === a.id && !s.custom)
+    && CUSTOM_COLOR_KEYS.every(k => isHexColor(a.claro && a.claro[k]) && isHexColor(a.escuro && a.escuro[k])));
+  for (let i = SKINS.length - 1; i >= 0; i--) if (SKINS[i].custom) SKINS.splice(i, 1);
+  valid.forEach(a => SKINS.push({
+    id: a.id, name: String(a.nome || a.id).slice(0, 24), desc: String(a.descricao || 'Aparência especial').slice(0, 80),
+    mark: safeColor(a.marca), sample: [a.claro.ok, a.claro.mid, a.claro.no, a.claro.bg], exclusive: true, custom: true,
+    colors: { claro: a.claro, escuro: a.escuro },
+  }));
+  store.set('customLooks', valid);
+}
+
+/** Liga (ou desliga, com null) as cores de uma aparência do painel, como variáveis do CSS. */
+function applyCustomColors(skin) {
+  const style = document.documentElement.style;
+  CUSTOM_COLOR_KEYS.forEach(k => {
+    if (skin) style.setProperty('--' + k, `light-dark(${safeColor(skin.colors.claro[k])}, ${safeColor(skin.colors.escuro[k])})`);
+    else style.removeProperty('--' + k);
+  });
+}
+
+/** O tema que esta pessoa está usando (só um que ela tem de verdade). */
+const myLook = () => { const id = currentSkin(); return lookAvailable(id) ? id : 'papel'; };
+
+/* ---------- temas da época (ligados para todos nas datas comemorativas) ---------- */
+
+/**
+ * Nestas datas (horário de Brasília), o tema da festa liga sozinho para todo mundo, mesmo sem a
+ * insígnia. Quem escolher outro tema durante a festa fica com a escolha até a próxima festa.
+ * Passada a data, volta o tema de antes (quem ganhou a insígnia pode continuar usando).
+ * As datas batem com as das insígnias Natal e Ano Novo no servidor.
+ */
+const SEASONAL_SKINS = [
+  { id: 'natal', name: 'Natal', icon: '🎄', from: '12-24', to: '12-25' },
+  { id: 'anonovo', name: 'Ano Novo', icon: '🎆', from: '12-31', to: '01-01' },
+];
+
+/** O tema da época de hoje, com uma chave por festa e ano (ex.: "natal-2026"), ou null. */
+function seasonalSkin() {
+  const today = brasiliaDate(), md = today.slice(5), year = Number(today.slice(0, 4));
+  for (const s of SEASONAL_SKINS) {
+    const wraps = s.from > s.to;                                   // passa da virada do ano (31/12 → 1/1)
+    const inside = wraps ? md >= s.from || md <= s.to : md >= s.from && md <= s.to;
+    if (inside) return { ...s, key: `${s.id}-${wraps && md <= s.to ? year - 1 : year}` };
+  }
+  return null;
+}
+
+/** O tema que vale agora: o da época (se a pessoa não escolheu outro nesta festa) ou o escolhido. */
+function currentSkin() {
+  const season = seasonalSkin();
+  if (season && store.get('seasonOff', '') !== season.key) return season.id;
+  return store.get('skin', 'papel');
+}
+/** Tema vindo do outro aparelho: só se este jogo conhecer (versão mais antiga = visual neutro, sem nada). */
+const knownLook = id => (SKINS.some(s => s.id === id) ? id : null);
+
+/** Tema de um jogador no online (null fora do online ou se esta versão não conhece o tema). */
+function onlineLook(i) {
+  const id = game && game.coop && game.coop.type === 'online' && game.coop.looks ? knownLook(game.coop.looks[i]) : null;
+  return (id && SKINS.find(s => s.id === id)) || null;
+}
+
+/** Tema raro: de insígnia, secreto ou de data. Ganha selo e moldura especiais no online. */
+const rareLook = skin => Boolean(skin && (skin.exclusive || skin.secret || skin.hidden));
+
+/**
+ * Selo com o tema de um jogador no online: bolinha com as cores do tema e o nome.
+ * Mostra quem é quem sem mudar as cores do tabuleiro e do teclado de ninguém.
+ */
+function lookChipHtml(i) {
+  const skin = onlineLook(i);
+  if (!skin) return '';
+  return `<span class="lk${rareLook(skin) ? ' rare' : ''}" data-look="${skin.id}" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}" title="Tema ${escapeHtml(skin.name)}"><i></i><span>${escapeHtml(skin.name)}</span></span>`;
+}
+
+/**
+ * Moldura do cartão de um jogador no placar online, com a cor e um detalhe do tema dele
+ * (estilos pequenos em css/extras.css: o outro aparelho não precisa baixar o tema).
+ * Na primeira vez que o placar de uma sala aparece, os cartões entram com o efeito do tema.
+ */
+let lookIntroRoom = null;
+function lookFrameAttrs(i) {
+  const skin = onlineLook(i);
+  if (!skin) return { cls: '', attrs: '' };
+  const intro = lookIntroRoom === lookRoom();
+  return {
+    cls: ` framed${rareLook(skin) ? ' rare' : ''}${intro ? ' intro' : ''}`,
+    attrs: ` data-look="${skin.id}" style="--lkc:${safeColor(skin.mark)};--lkb:${safeColor(skin.sample[3])}"`,
+  };
+}
+const lookRoom = () => (game.coop && (game.coop.room || roomCode)) || '';
+/** Marca a sala atual para a entrada com efeito (uma vez por sala). Diz se a entrada está acontecendo. */
+function queueLookIntro() {
+  const room = lookRoom();
+  if (!game.coop || game.coop.type !== 'online' || !room || lookIntroRoom === `done:${room}`) return false;
+  if (lookIntroRoom === room) return true;
+  lookIntroRoom = room;
+  setTimeout(() => { if (lookIntroRoom === room) lookIntroRoom = `done:${room}`; }, 1600);
+  return true;
+}
+
+/** A pessoa pode usar este visual? (os exclusivos dependem de insígnia) */
+const lookAvailable = id => {
+  const s = SKINS.find(x => x.id === id);
+  const season = seasonalSkin();
+  return !!s && (!s.exclusive || unlockedLooks().includes(id) || (s.secret && secrets.unlocked.includes(id)) || (season && season.id === id));
+};
+const ANIMS = [
+  { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
+  { id: 'maquina', name: 'Máquina de escrever', desc: 'O tipo bate no papel e o carro volta' },
+  { id: 'mecanico', name: 'Teclado mecânico', desc: 'As casas afundam como teclas' },
+  { id: 'caligrafia', name: 'Caligrafia', desc: 'Escrita à mão e marca-texto' },
+];
+let soundOn = store.get('sound', false);
+/**
+ * Efeitos dos temas animados. Cada um mora em js/temas/<id>.js e css/temas/<id>.css
+ * e só é baixado quando alguém usa o tema: tema novo (eventos do ano, insígnias)
+ * não pesa para quem não usa. O arquivo do tema se registra aqui:
+ *   THEME_FX.<id> = { start(layer) { ...; return stop } }
+ * "layer" é a camada de cenário atrás do jogo; "stop" (opcional) desliga o que ficou rodando.
+ * Regra: todo tema animado tem versão parada e bonita para "Reduzir animações" (motionReduced, em animacoes.js).
+ */
+const THEME_FX = {};
+const themeFxFiles = {};
+let themeFxStop = null;
+
+/** Baixa (uma vez) o estilo e o código do efeito de um tema. */
+function loadThemeFx(id) {
+  if (!themeFxFiles[id]) {
+    const file = (tag, attrs) => new Promise((resolve, reject) => {
+      const el = Object.assign(document.createElement(tag), attrs, { onload: resolve, onerror: reject });
+      document.head.append(el);
+    });
+    themeFxFiles[id] = Promise.all([
+      file('link', { rel: 'stylesheet', href: `css/temas/${id}.css` }),
+      file('script', { src: `js/temas/${id}.js` }),
+    ]).catch(err => { delete themeFxFiles[id]; throw err; });   // sem internet: tenta de novo na próxima vez
+  }
+  return themeFxFiles[id];
+}
+
+/** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */
+function applySkin(choice) {
+  if (!lookAvailable(choice)) choice = 'papel';          // exclusiva sem a insígnia: volta ao padrão
+  setSkinColors(choice);
+  if (turnLookKey) { turnLookKey = '-'; syncTurnLook(); return; }   // online: o cenário é o de quem está na vez
+  const skin = SKINS.find(s => s.id === choice);
+  setSkinDecor(skin && skin.fx);
+}
+
+/** Liga as cores de um tema na página (sem guardar nem checar se a pessoa tem o tema). */
+function setSkinColors(id) {
+  const root = document.documentElement;
+  const custom = SKINS.find(s => s.id === id && s.custom);
+  applyCustomColors(custom);
+  if (id !== 'papel') root.dataset.skin = custom ? 'custom' : id;
+  else delete root.dataset.skin;
+  const skin = SKINS.find(s => s.id === id);
+  if (skin && skin.dark) root.dataset.alwaysDark = '';     // tema que nasceu escuro: sempre escuro
+  else delete root.dataset.alwaysDark;
+  $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+}
+
+/**
+ * Cenário do tema atual, atrás do jogo. Baixa o efeito na primeira vez; se o jogador
+ * trocar de tema enquanto baixa, o cenário antigo não aparece. force: recomeça o mesmo
+ * cenário (por exemplo, quando "Reduzir animações" muda).
+ */
+async function setSkinDecor(kind, force = false) {
+  const old = document.querySelector('.skin-decor');
+  if (old && old.dataset.kind === kind && !force) return;
+  if (themeFxStop) { themeFxStop(); themeFxStop = null; }
+  if (old) old.remove();
+  if (!kind) return;
+  const layer = document.createElement('div');
+  layer.className = `skin-decor decor-${kind}`;
+  layer.dataset.kind = kind;
+  layer.setAttribute('aria-hidden', 'true');
+  document.body.prepend(layer);
+  try {
+    await loadThemeFx(kind);
+  } catch {
+    return;                                    // sem o arquivo (offline na primeira vez): fica só com as cores
+  }
+  if (!layer.isConnected || !THEME_FX[kind]) return;   // trocou de tema enquanto baixava
+  themeFxStop = THEME_FX[kind].start(layer) || null;
+}
+
+/** Estilo de animação ao digitar e revelar. */
+function applyAnim(choice) {
+  document.documentElement.dataset.anim = ANIMS.some(a => a.id === choice) ? choice : 'padrao';
+}
+
+/* ---------- sons sintetizados (sem arquivos de áudio) ---------- */
+let audio = null;
+
+/** Toca um som curto: 'key', 'enter', 'error' ou 'win'. Só com o som ligado. */
+function playSound(kind) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const style = document.documentElement.dataset.anim || 'padrao', t = audio.currentTime;
+    const tone = (freq, dur, vol, type = 'sine', at = 0) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g).connect(audio.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+    };
+    const noise = (dur, vol, freq, q = 1, at = 0) => {
+      const length = Math.floor(audio.sampleRate * dur), buffer = audio.createBuffer(1, length, audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), g = audio.createGain();
+      src.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = q;
+      g.gain.value = vol;
+      src.connect(filter).connect(g).connect(audio.destination); src.start(t + at);
+    };
+    if (kind === 'key') {
+      if (style === 'maquina') { noise(0.04, 0.9, 2400, 1.2); tone(130, 0.05, 0.25, 'triangle'); }
+      else if (style === 'mecanico') { noise(0.025, 0.6, 4200, 0.8); tone(190, 0.06, 0.3, 'triangle'); }
+      else if (style === 'caligrafia') noise(0.09, 0.18, 6500, 0.7);
+      else tone(880, 0.03, 0.06);
+    } else if (kind === 'enter') {
+      if (style === 'maquina') { noise(0.22, 0.25, 1200, 0.6); tone(2093, 0.9, 0.12, 'sine', 0.18); tone(4186, 0.6, 0.04, 'sine', 0.18); }
+      else if (style === 'mecanico') { noise(0.03, 0.7, 3000, 0.8); tone(140, 0.09, 0.35, 'triangle'); }
+      else tone(520, 0.08, 0.08, 'triangle');
+    } else if (kind === 'error') {
+      tone(140, 0.16, 0.12, 'square');
+    } else if (kind === 'win') {
+      [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 0.08, 'triangle', 0.9 + i * 0.09));
+    }
+  } catch (e) { /* sem áudio: segue em silêncio */ }
+}
+
+/** Menu de Aparência: escolhe tema, animação e sons, com prévia ao vivo. */
+function showAppearance() {
+  const skin = currentSkin(), anim = store.get('anim', 'padrao'), season = seasonalSkin();
+  const skinCard = s => {
+    const open = lookAvailable(s.id), on = open && s.id === skin;
+    return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" data-look-preview="${s.id}" ${open ? `data-look-skin="${s.id}"` : 'aria-disabled="true"'} aria-pressed="${on}">
+      <span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>
+      <b>${escapeHtml(s.name)}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : s.badge ? `🔒 insígnia ${escapeHtml(s.badge)}` : '🔒 com insígnia') + '</span>' : ''}</b><small>${escapeHtml(s.desc)}</small></button>`;
+  };
+  const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
+      <b>${a.name}</b><small>${a.desc}</small></button>`;
+  openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
+    <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
+    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse' : 'Segure o dedo'} sobre um tema para ver como fica, até os que ainda estão trancados.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}<div class="looks">${SKINS.filter(s => !s.hidden || lookAvailable(s.id)).map(skinCard).join('')}</div>
+    <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
+    <h3>Sons</h3>
+    <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
+      <button class="sw-btn${soundOn ? ' on' : ''}" data-look-sound role="switch" aria-checked="${soundOn}" aria-label="Sons ao digitar"><i></i></button></div>
+    <h3>Online</h3>
+    <div class="tg"><div><b class="u-w6">Tema de quem está na vez</b><div class="sub">Na vez de cada um, a tela fica com o tema dele. As cores das letras jogadas continuam as suas</div></div>
+      <button class="sw-btn${store.get('turnLook', true) ? ' on' : ''}" data-look-turn role="switch" aria-checked="${store.get('turnLook', true)}" aria-label="Tema de quem está na vez"><i></i></button></div>`, true);
+  bindLookPreview();
+  $('#md').onclick = e => {
+    if (lookPreview.swallowClick) { lookPreview.swallowClick = false; return; }   // soltou o dedo depois de espiar
+    const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-turn],[data-look-back]');
+    if (!el) return;
+    if ('lookBack' in el.dataset) return showSettings();
+    if (el.dataset.lookSkin) {
+      const chosen = el.dataset.lookSkin;
+      lookPreview.id = null;                       // escolheu: a prévia vira o tema de verdade
+      if (chosen === currentSkin()) return;
+      const season = seasonalSkin();
+      // o tema novo se espalha num círculo a partir do toque (animacoes.js)
+      return withThemeTransition(e, () => {
+        if (season) store.set('seasonOff', chosen === season.id ? '' : season.key);   // escolheu outro na festa: respeita
+        if (!season || chosen !== season.id) store.set('skin', chosen);
+        applySkin(chosen); showAppearance(); playDemo();
+      });
+    }
+    if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
+    if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
+    if ('lookTurn' in el.dataset) { store.set('turnLook', !store.get('turnLook', true)); turnLookKey = '-'; syncTurnLook(); }
+    showAppearance();
+    playDemo();
+  };
+  playDemo();
+}
+
+/**
+ * Prévia de tema no menu de Aparência: com o mouse, passar sobre um tema mostra o jogo
+ * com ele; no toque, segurar o dedo esconde a janela e mostra a tela inteira com o tema
+ * (soltar volta). Vale para os trancados também: só olha, não escolhe nada.
+ */
+const lookPreview = { id: null, timer: 0, swallowClick: false };
+
+/** Mostra um tema sem guardar a escolha (as cores e o cenário, até dos trancados). */
+function previewLook(id) {
+  const skin = SKINS.find(s => s.id === id);
+  if (!skin || lookPreview.id === id) return;
+  lookPreview.id = id;
+  setSkinColors(id);
+  setSkinDecor(skin.fx);
+}
+
+/** Desfaz a prévia e volta ao tema escolhido. */
+function clearLookPreview() {
+  clearTimeout(lookPreview.timer);
+  document.documentElement.classList.remove('look-peek');
+  if (!lookPreview.id) return;
+  lookPreview.id = null;
+  applySkin(currentSkin());
+}
+
+/** Liga a prévia aos cartões de tema da janela (mouse: passar; toque: segurar). */
+function bindLookPreview() {
+  const md = $('#md');
+  const card = e => e.target.closest && e.target.closest('[data-look-preview]');
+  md.onpointerover = e => {
+    if (e.pointerType !== 'mouse') return;
+    const c = card(e);
+    if (!c) return;
+    clearTimeout(lookPreview.timer);
+    lookPreview.timer = setTimeout(() => previewLook(c.dataset.lookPreview), 160);
+  };
+  md.onpointerout = e => {
+    if (e.pointerType !== 'mouse' || !card(e)) return;
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-look-preview]');
+    if (!to) clearLookPreview();
+  };
+  md.onpointerdown = e => {
+    if (e.pointerType === 'mouse') return;
+    const c = card(e);
+    if (!c) return;
+    clearTimeout(lookPreview.timer);
+    lookPreview.timer = setTimeout(() => {
+      previewLook(c.dataset.lookPreview);
+      document.documentElement.classList.add('look-peek');
+      lookPreview.swallowClick = true;
+    }, 380);
+  };
+  const release = e => {
+    if (e.pointerType === 'mouse') return;
+    clearTimeout(lookPreview.timer);
+    if (document.documentElement.classList.contains('look-peek')) clearLookPreview();
+  };
+  md.onpointerup = release;
+  md.onpointercancel = release;
+  md.oncontextmenu = e => { if (card(e)) e.preventDefault(); };   // segurar não abre o menu do aparelho
+}
+
+/** Prévia: digita LETRA e revela, com o estilo escolhido. */
+let demoTimers = [];
+/** Animação de exemplo na tela de aparência. */
+function playDemo() {
+  demoTimers.forEach(clearTimeout); demoTimers = [];
+  const row = $('#demoRow');
+  if (!row) return;
+  const word = 'LETRA', states = ['c', 'p', 'a', 'c', 'c'];
+  [...word].forEach((ch, i) => demoTimers.push(setTimeout(() => {
+    if (!$('#demoRow')) return;
+    const tile = row.children[i];
+    tile.className = 'tile f nw'; tile.textContent = ch;
+    playSound('key');
+  }, 250 + i * 170)));
+  demoTimers.push(setTimeout(() => {
+    if (!$('#demoRow')) return;
+    playSound('enter');
+    row.className = 'row flip';
+    [...row.children].forEach((tile, i) => { tile.style.setProperty('--i', i); tile.className = 'tile ' + states[i]; });
+  }, 250 + word.length * 170 + 250));
+}
+
+/** Aplica o tema claro, escuro ou automático. */
+function applyTheme(choice) {
+  const root = document.documentElement;
+  if (choice === 'light' || choice === 'dark') root.dataset.mode = choice;
+  else delete root.dataset.mode;
+  $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+}
+
+/** Liga as classes de acessibilidade no <html>. */
+function applyAccessibility() {
+  const data = document.documentElement.dataset;
+  const set = (key, on, value = '1') => { if (on) data[key] = value; else delete data[key]; };
+  set('cb', a11y.cb);
+  set('sym', a11y.sym);
+  set('motion', a11y.motion);
+  set('text', a11y.text === 'lg', 'lg');
+}
+
+const LOGO_SVG = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="104" fill="#2f7a4a"/><rect x="24" y="24" width="464" height="430" rx="104" fill="#3d8b56"/><path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/><circle cx="372" cy="150" r="30" fill="#e3ad3c"/></svg>';
+
+const SETTINGS_TABS = [['geral', 'Geral'], ['acesso', 'Acessibilidade'], ['dados', 'Dados'], ['sobre', 'Sobre']];
+let settingsTab = 'geral';
+
+/** Configurações em abas. Sem argumento, volta para a última aba aberta. */
+function showSettings(tab) {
+  if (typeof tab === 'string' && SETTINGS_TABS.some(([id]) => id === tab)) settingsTab = tab;
+  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: currentSkin() };
+  const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
+  const row = (title, sub, button) => `<div class="tg"><div><b class="u-w6">${title}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${button}</div>`;
+  const replies = store.get('fbReplies', []).length;
+  const tabs = {
+    geral: () => `${accountHtml() ? `<h3 class="first">Conta</h3>${accountHtml()}` : ''}
+      <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}${(SKINS.find(s => s.id === c.skin) || {}).dark ? `<p class="note">O tema ${escapeHtml(SKINS.find(s => s.id === c.skin).name)} é sempre escuro.</p>` : ''}
+      <h3>Aparência</h3>
+      <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`,
+    acesso: () => `<h3 class="first">Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
+      <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
+      ${toggle(c, 'sym', 'Símbolos nas letras', '✓ na posição certa e ⇄ em outra posição, além da cor')}
+      <h3>Tamanho do texto</h3>${segmented(c, 'text', [['normal', 'Normal'], ['lg', 'Grande']])}
+      ${toggle(c, 'motion', 'Reduzir animações', 'Desliga giros, tremidas e transições')}
+      ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
+      ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
+      <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>`,
+    dados: () => `${row('Guardar progresso', 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', '<button class="btn btn-tight" data-backup>Abrir</button>')}
+      ${row('Apagar estatísticas', 'Zera os números de todos os modos', '<button class="btn btn-tight" data-reset>Apagar</button>')}
+      <p class="note">${signedIn() ? 'Com a conta conectada, o progresso também é guardado na nuvem no fim de cada partida.' : 'Sem conta, tudo fica só neste aparelho. Entrando com Google (aba Geral), o progresso vai junto para qualquer aparelho.'}</p>`,
+    sobre: () => `<div class="about">${LOGO_SVG}<div class="u-grow"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div></div>
+      ${latestNews() ? row('Novidades', 'O que mudou nas últimas versões', '<button class="btn btn-tight" data-news>Ver</button>') : ''}
+      ${serverEnabled() ? `<h3>Fale com a gente</h3>
+      ${row('Enviar sugestão ou erro', 'Achou um problema ou teve uma ideia? Conta pra gente', '<button class="btn btn-tight" data-feedback>Escrever</button>')}
+      ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn btn-tight" data-replies>Ver</button>') : ''}` : ''}
+      <h3>Apoie o Letrada</h3>
+      ${hasDonationMethods()
+        ? row('Gostou do jogo?', donationSummary(), '<button class="btn pri btn-tight" data-donate>Apoiar</button>')
+        : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
+      <h3>Créditos</h3><p class="note credits">${credits()}</p>`,
+  };
+  const draw = () => openModal(`<h2>Configurações</h2>
+    <div class="stabs" role="tablist">${SETTINGS_TABS.map(([id, label]) =>
+      `<button role="tab" data-stab="${id}" aria-selected="${settingsTab === id}">${label}</button>`).join('')}</div>
+    <div class="stab-body" role="tabpanel">${tabs[settingsTab]()}</div>`, true);
+  draw();
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (button && 'onlineSw' in button.dataset) return toggleOnlineStatus(button);   // convites.js
+    if (button && button.dataset.stab) {
+      settingsTab = button.dataset.stab;
+      draw();
+      $('#md').scrollTop = 0;
+      return;
+    }
+    if (!button || !applyFormClick(c, button.dataset)) return;
+    const themeChanged = c.theme !== store.get('theme', 'auto');
+    store.set('theme', c.theme);
+
+    if (themeChanged) withThemeTransition(event, () => applyTheme(c.theme));
+    else applyTheme(c.theme);
+    const { theme, skin, ...options } = c;
+    const motionChanged = !!a11y.motion !== !!options.motion;
+    a11y = { ...options, cb: !!options.cb };
+    store.set('a11y', a11y);
+    applyAccessibility();
+    if (motionChanged) { const fx = document.querySelector('.skin-decor'); if (fx) setSkinDecor(fx.dataset.kind, true); }   // efeitos: parado ↔ animado
+    if (button.dataset.sw === 'vib' && c.vib) vibrate(40);
+    if (game) renderKeys();
+    draw();
+  };
+}

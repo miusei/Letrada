@@ -1,0 +1,566 @@
+/* Letrada — estilos: Apoio (doações) e o visual padrão "Papel e tinta".
+   Os estilos ficam em arquivos carregados nesta ordem (veja index.html): base, tabuleiro,
+   janelas, apoio, momentos, conta, torneios, extras, animacoes. A ordem importa: em empate,
+   vale a regra do arquivo que vem depois. */
+
+/* =====================================================================
+   APOIO (DOAÇÕES)
+   ===================================================================== */
+
+.nudge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+.nudge:hover {
+  color: var(--ink);
+  background: var(--surf);
+}
+.nudge svg,
+.btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.nudge svg {
+  color: #d64569;
+}
+#bSupport svg {
+  color: #d64569;
+}
+.pix {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 4px 16px 16px;
+  margin-top: 6px;
+  text-align: center;
+}
+.pix h3 {
+  text-align: left;
+}
+.qr {
+  display: grid;
+  place-items: center;
+  margin: 4px auto 10px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 12px;
+  width: max-content;
+}
+.qr svg {
+  display: block;
+  width: 196px;
+  height: 196px;
+}
+.btn.copy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+.pixkey {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px 6px 6px 12px;
+  background: var(--surf);
+  border-radius: 12px;
+  text-align: left;
+}
+.pixkey b {
+  flex: 1;
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+/* aviso da insígnia de Apoiador, logo abaixo da chave */
+.help-more {
+  width: 100%;
+  margin: 6px 0 14px;
+}
+.pixbadge {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px dashed color-mix(in srgb, var(--mid) 60%, var(--line));
+  border-radius: 12px;
+  text-align: left;
+}
+.pixbadge p {
+  margin: 0;
+  font-size: 14px;
+}
+.pixbadge .pixkey {
+  margin-top: 8px;
+  background: var(--bg);
+}
+.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.btn.link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* celulares estreitos com o botão de apoio visível: ícones um pouco menores */
+@media (max-width: 380px) {
+  .ib {
+    width: 38px;
+  }
+  .brand {
+    font-size: 23px;
+    gap: 7px;
+  }
+}
+/* celular: o coração sai do topo (continua nas Configurações e no fim das partidas) para o nome não encostar nos ícones */
+@media (max-width: 440px) {
+  #bSupport {
+    display: none;
+  }
+  .topbar .ib {
+    width: 40px;
+  }
+}
+@media (max-width: 340px) {
+  .topbar .ib {
+    width: 34px;
+  }
+  .brand,
+  :root .brand {
+    font-size: 21px !important;
+    gap: 6px !important;
+  }
+  .brand .logo {
+    width: 24px !important;
+    height: 24px !important;
+  }
+}
+
+/* Links nos créditos (licenças) */
+.foot a,
+.note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Fim de partida: um botão grande no lugar das dicas */
+.hints.done {
+  grid-template-columns: 1fr;
+}
+.hb.again {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: #fff;
+}
+.hb.again:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ok) 88%, #000);
+  border-color: var(--ok);
+}
+.hb.again b {
+  font-size: 15px;
+}
+.hb[hidden] {
+  display: none;
+}
+
+/* Palavra do dia */
+.chip.daily {
+  position: relative;
+  padding: 0 14px;
+}
+.chip .dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.turn.daily-tag {
+  --pc: var(--ok);
+  padding: 0 14px;
+}
+.countdown {
+  text-align: center;
+  margin-top: 14px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.countdown b,
+.daily-tag b[data-countdown],
+.hb small span {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 380px) {
+  .chip {
+    padding: 0 12px;
+  }
+  .chip.daily {
+    padding: 0 11px;
+  }
+  .modes {
+    gap: 6px;
+  }
+}
+.chip[aria-pressed="true"] .dot {
+  display: none;
+} /* já está no modo: o aviso é desnecessário */
+@media (min-width: 900px) and (min-height: 600px) {
+  .modes {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    padding: 0 12px;
+  }
+  .chip.daily {
+    padding: 0 12px;
+  }
+  .chip.more {
+    gap: 4px;
+    flex: 1 1 auto;
+    max-width: none;
+  }
+}
+/* nome do modo nunca cortado: se não couber, a aba desce para a linha de baixo */
+
+/* Easter eggs: chuva de letras */
+.rain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 60;
+}
+.rain span {
+  position: absolute;
+  top: -60px;
+  font-family: Lexend, Inter, sans-serif;
+  font-weight: 700;
+  color: var(--mute);
+  opacity: 0.85;
+  animation: rain 2.2s cubic-bezier(0.3, 0.1, 0.7, 1) forwards;
+}
+.rain span.c {
+  color: var(--ok);
+}
+.rain span.p {
+  color: var(--mid);
+}
+@keyframes rain {
+  to {
+    transform: translateY(110vh) rotate(25deg);
+    opacity: 0;
+  }
+}
+
+/* Verbete do Wikcionário no fim da partida */
+.verbete {
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.verbete .vh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.verbete .vs {
+  font-weight: 600;
+}
+.verbete .vs u {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.verbete .vs i {
+  font-style: normal;
+  color: var(--mute);
+  margin: 0 1px;
+}
+.verbete .vc {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+.verbete p {
+  margin: 2px 0;
+}
+.verbete ol {
+  margin: 2px 0;
+  padding-left: 20px;
+}
+.verbete .vx {
+  color: var(--mute);
+  font-size: 13px;
+}
+.verbete .vx b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.verbete .vf {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+/* Várias palavras (Dupla, Quadra e a opção do coop/versus) */
+#board.multi {
+  grid-template-columns: repeat(2, auto);
+  gap: 14px;
+  align-content: center;
+  justify-content: center;
+}
+#board.multi .bd {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  transition: border-color 0.3s;
+}
+#board.multi .row {
+  gap: 4px;
+}
+#board.multi .tile {
+  border-radius: calc(var(--t) * 0.16);
+  border-width: max(1px, calc(var(--t) * 0.05));
+}
+#board.multi .bd.ok {
+  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+}
+#board.multi .bd.miss {
+  border-color: color-mix(in srgb, var(--no) 45%, transparent);
+}
+.row.after .tile {
+  border-style: dashed;
+  opacity: 0.35;
+}
+.k.mix {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.k.mix.lt {
+  color: var(--ink);
+  text-shadow: none;
+}
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 6px 0 8px;
+}
+.words span {
+  font:
+    700 clamp(20px, 6vw, 28px)/1.1 Lexend,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+.words .ok {
+  color: var(--ok);
+}
+.words .miss {
+  color: var(--ink);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--no) 70%, transparent);
+  text-decoration-thickness: 2px;
+}
+#board.multi .row.by::before {
+  display: none;
+}
+#board.multi.wide {
+  grid-template-columns: repeat(4, auto);
+}
+
+/* Novidades */
+#bNews {
+  position: relative;
+}
+#bNews .dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.news {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  text-align: left;
+}
+.news.top {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.news .nh {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.news .nh small {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 12px;
+}
+.news .tag {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ok);
+  color: #fff;
+}
+.news ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.news li {
+  margin: 3px 0;
+}
+
+/* Seletor de modo nas estatísticas */
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pick span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.pick select {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surf);
+  color: var(--ink);
+  font:
+    600 15px Inter,
+    sans-serif;
+  padding: 0 38px 0 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 18px;
+}
+.pick select:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+
+/* =====================================================================
+   VISUAL "PAPEL E TINTA" (padrão; o antigo fica em data-skin=classico)
+   As letras viram peças: face clara com uma borda inferior, como tipos
+   de impressão ou peças de jogo. As teclas afundam ao toque.
+   ===================================================================== */
+.brand .logo {
+  display: none;
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+:root:not([data-skin="classico"]) .brand {
+  font:
+    700 27px/1 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: -0.01em;
+  gap: 10px;
+}
+:root:not([data-skin="classico"]) .brand .logo {
+  display: block;
+}
+:root:not([data-skin="classico"]) .brand i {
+  display: none;
+}
+:root:not([data-skin="classico"]) .md h2 {
+  font-family: Fraunces, Georgia, serif;
+  letter-spacing: -0.01em;
+}
+:root:not([data-skin="classico"]) .tile {
+  border-radius: 9px;
+}
+:root:not([data-skin="classico"]) .tile.f {
+  background: var(--face);
+  border-color: var(--mute);
+  box-shadow: inset 0 -3px 0 var(--line);
+}
+:root:not([data-skin="classico"]) .tile.c,
+:root:not([data-skin="classico"]) .tile.p,
+:root:not([data-skin="classico"]) .tile.a {
+  box-shadow: inset 0 calc(var(--t, 48px) * -0.07) 0 rgba(0, 0, 0, 0.16);
+}
+:root:not([data-skin="classico"]) .k {
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.09);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.06s,
+    box-shadow 0.06s;
+}
+:root:not([data-skin="classico"]) .k:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.09);
+}
+:root:not([data-skin="classico"]) .k.c,
+:root:not([data-skin="classico"]) .k.p,
+:root:not([data-skin="classico"]) .k.a,
+:root:not([data-skin="classico"]) .k.mix {
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
+}
+:root:not([data-skin="classico"]) .chip[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+:root:not([data-skin="classico"]) .btn.pri {
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
+}
+:root:not([data-skin="classico"]) .btn.pri:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+}

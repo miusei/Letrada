@@ -1,4 +1,4 @@
-// Efeito do tema Dourado (insígnia Apoiador): baixado só por quem usa o tema (veja THEME_FX em interface.js).
+// Efeito do tema Dourado (insígnia Apoiador): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Salão de gala: feixes de luz descendo do alto, folhas de ouro em três profundidades que pegam a luz,
 // cantoneiras art déco que se desenham, o medalhão de Apoiador com o agradecimento escrito à mão
 // e faíscas de ouro que seguem o mouse ou o dedo. Parado: tudo desenhado, sem as faíscas.

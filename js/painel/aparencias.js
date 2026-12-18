@@ -6,7 +6,7 @@ const CORES_TEMA = [
   ['bg', 'Fundo'], ['ink', 'Texto'], ['mute', 'Texto suave'], ['line', 'Linhas'], ['surf', 'Superfície'],
   ['key', 'Teclas'], ['ok', 'Certa (verde)'], ['mid', 'Outra posição (amarelo)'], ['no', 'Não tem'], ['face', 'Peças'],
 ];
-/* Pontos de partida: as cores dos temas embutidos (iguais às do css/letrada.css). */
+/* Pontos de partida: as cores dos temas embutidos (iguais às de css/base.css e vizinhos). */
 const BASES_TEMA = {
   papel: {
     nome: 'Papel e tinta', marca: '#2a2620',

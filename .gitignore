@@ -3,3 +3,4 @@ ferramentas/sem_verbete.txt
 __pycache__/
 supabase/diarias.sql
 supabase/diarias-continuacao.sql
+testes/resultado.txt

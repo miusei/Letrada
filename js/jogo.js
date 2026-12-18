@@ -3,7 +3,7 @@
  *
  * Aqui fica tudo o que decide o jogo: sorteio da palavra, avaliação dos
  * palpites, linha em edição, dicas, rodadas do versus, relógios e
- * estatísticas. O desenho da tela fica em interface.js e a conexão entre
+ * estatísticas. O desenho da tela fica em tela.js, janelas.js e vizinhos e a conexão entre
  * aparelhos em online.js.
  *
  * Depende de: util.js, config.js, dados.js
@@ -193,22 +193,22 @@ if (!MODES.some(m => m.id === mode && !m.lock && !m.off)) mode = 'classic';
 const lengthPref = { classic: 5, dupla: 5, quadra: 5, food: 'auto', places: 'auto', ...store.get('lens', {}) };
 
 /** Regras do Personalizar no solo. */
-// eslint-disable-next-line prefer-const -- reatribuída em interface.js
+// eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
 let soloRules = { custom: false, timer: 'off', tGame: 180, tMove: 30, att: 0, max: DEFAULT_MAX_HINTS, ...store.get('solo', {}) };
 
 /** Regras do coop (mesmo aparelho ou online). */
-// eslint-disable-next-line prefer-const -- reatribuída em interface.js
+// eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
 let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
 
 /** Regras do versus. */
-// eslint-disable-next-line prefer-const -- reatribuída em interface.js
+// eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
 let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
 for (const rules of [coopRules, versusRules]) {      // fonte salva que não existe mais ou foi desligada
   if (!WORD_SOURCES[rules.src] || WORD_SOURCES[rules.src].off) { rules.src = 'classic'; if (rules.len === 'auto') rules.len = 5; }
 }
 
 /** Opções de acessibilidade. */
-// eslint-disable-next-line prefer-const -- reatribuída em interface.js
+// eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
 let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false, vib: true, ...store.get('a11y', {}) };
 
 /* =====================================================================

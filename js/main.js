@@ -75,7 +75,7 @@ $('#bSupport').addEventListener('click', showDonation);
 /* =====================================================================
    EVENTOS DAS JANELAS
    Botões comuns a várias janelas. Os formulários têm o próprio clique
-   (ver bindForm em interface.js).
+   (ver bindForm em janelas.js).
    ===================================================================== */
 
 const MODAL_ACTIONS = {
@@ -207,7 +207,7 @@ function boot(hotData) {
 }
 
 setCustomLooks(store.get('customLooks', []));     // aparências do painel guardadas da última vez (funciona sem internet)
-applySkin(currentSkin());                 // nas datas comemorativas, o tema da festa (interface.js)
+applySkin(currentSkin());                 // nas datas comemorativas, o tema da festa (aparencia.js)
 applyAnim(store.get('anim', 'padrao'));
 applyTheme(store.get('theme', 'auto'));
 $('#upd').addEventListener('click', e => {

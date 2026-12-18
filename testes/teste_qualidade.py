@@ -32,7 +32,7 @@ def teste_html_sem_estilo_ou_script_embutido(t):
 def teste_estilos_do_js_so_com_valores_calculados(t):
     """No HTML montado pelo JavaScript, style= só para valores calculados (cor da insígnia, largura de barra)."""
     import glob
-    for arquivo in ["js/interface.js"] + sorted(os.path.relpath(f, RAIZ) for f in glob.glob(os.path.join(RAIZ, "js", "painel", "*.js"))):
+    for arquivo in [f"js/{n}.js" for n in ("tela", "janelas", "aparencia", "torneios", "avisos", "servicos")] + sorted(os.path.relpath(f, RAIZ) for f in glob.glob(os.path.join(RAIZ, "js", "painel", "*.js"))):
         codigo = open(os.path.join(RAIZ, arquivo), encoding="utf-8").read()
         fixos = [s for s in re.findall(r'style="([^"]*)"', codigo) if "${" not in s]
         t.igual(fixos, [], f"estilos fixos em {arquivo} (use uma classe do CSS)")
@@ -56,7 +56,7 @@ def teste_partes_da_estrutura_cabem_no_editor_e_estao_em_dia(t):
 
 def teste_todo_tema_tem_cor_de_identidade(t):
     """Cada tema tem `mark` (#rrggbb): é a cor do selo dele no placar online."""
-    codigo = open(os.path.join(RAIZ, "js", "interface.js"), encoding="utf-8").read()
+    codigo = open(os.path.join(RAIZ, "js", "aparencia.js"), encoding="utf-8").read()
     bloco = codigo[codigo.index("const SKINS = ["):codigo.index("];", codigo.index("const SKINS = ["))]
     temas = re.findall(r"\{ id: '([a-z]+)'[^\n]*", bloco)
     sem = [linha.split("'")[1] for linha in re.findall(r"\{ id: '[a-z]+'[^\n]*", bloco) if not re.search(r"mark: '#[0-9a-fA-F]{6}'", linha)]

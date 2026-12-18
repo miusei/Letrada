@@ -1,0 +1,597 @@
+/**
+ * Letrada — estilos: base e cores.
+ *
+ * Plano visual: jogo do dia a dia, calmo e organizado. Peças de letra numa
+ * mesa limpa, como um passatempo impresso. Fundo branco (grafite à noite),
+ * verde para posição certa, mostarda para outra posição, cinza para ausente.
+ * Lexend nas peças e títulos, Inter nos textos. Uma coluna no celular;
+ * duas colunas no PC e no celular deitado.
+ *
+ * Cores: tudo usa as variáveis de :root. light-dark() escolhe a versão clara
+ * ou escura conforme o tema; data-mode (escolha no jogo) vence data-theme
+ * (visualizador) e a preferência do sistema.
+ */
+
+/* Os estilos ficam em arquivos carregados nesta ordem (veja index.html): base, tabuleiro, janelas,
+   apoio, momentos, conta, torneios, extras, animacoes. A ordem importa: em empate, vale a regra
+   do arquivo que vem depois. */
+
+/* =====================================================================
+   BASE E CORES
+   ===================================================================== */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #121316);
+  --ink: light-dark(#17191e, #eceef1);
+  --mute: light-dark(#69707a, #9aa1aa);
+  --line: light-dark(#dcdfe4, #30333a);
+  --surf: light-dark(#f3f5f7, #1b1d21);
+  --key: light-dark(#e4e7eb, #2b2e35);
+  --ok: light-dark(#2f9d6a, #36a874);
+  --mid: light-dark(#d6a020, #c79a2c);
+  --no: light-dark(#7a808a, #3c4048);
+  --p0: light-dark(#2a6fd6, #5a9bf0);
+  --p1: light-dark(#c93a76, #e76a9d);
+  --shade: light-dark(rgba(20, 24, 30, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root:not([data-skin="classico"]) {
+  /* Visual "papel e tinta" (padrão): papel creme no claro, nanquim no escuro, tinta verde e ocre */
+  --bg: light-dark(#faf6ee, #17150f);
+  --ink: light-dark(#29241c, #efe8da);
+  --mute: light-dark(#786e60, #a89f90);
+  --line: light-dark(#e3d9c7, #38322a);
+  --surf: light-dark(#f2ebdd, #221f19);
+  --key: light-dark(#eae0cd, #312c24);
+  --ok: light-dark(#3d8b56, #4fa067);
+  --mid: light-dark(#cf9a2e, #c99a35);
+  --no: light-dark(#8b8274, #4b453c);
+  --face: light-dark(#fffdf8, #28241d);
+  --shade: light-dark(rgba(41, 36, 28, 0.45), rgba(0, 0, 0, 0.6));
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+/* escolha feita dentro do jogo: atributo próprio, vence o tema do navegador e do visualizador */
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+/* --is-dark: 0 no claro, 1 no escuro. Para o que light-dark() não alcança (opacidade, tamanhos):
+   opacity: calc(CLARO + (ESCURO - CLARO) * var(--is-dark)). Segue a mesma ordem de prioridade acima. */
+:root {
+  --is-dark: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --is-dark: 1;
+  }
+}
+:root[data-theme="light"] {
+  --is-dark: 0;
+}
+:root[data-theme="dark"] {
+  --is-dark: 1;
+}
+:root[data-mode="light"] {
+  --is-dark: 0;
+}
+:root[data-mode="dark"] {
+  --is-dark: 1;
+}
+/* tema que nasceu escuro (Neon, Terminal, Ano Novo…): sempre escuro, vence a escolha de claro */
+:root[data-always-dark] {
+  color-scheme: dark;
+  --is-dark: 1;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: none;
+}
+button:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* =====================================================================
+   CABEÇALHO
+   ===================================================================== */
+
+.app {
+  height: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 0) max(12px, env(safe-area-inset-right, 0))
+    max(10px, env(safe-area-inset-bottom, 0)) max(12px, env(safe-area-inset-left, 0));
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font:
+    700 26px/1 Lexend,
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand i {
+  display: grid;
+  grid-template-columns: repeat(3, 7px);
+  gap: 2px;
+}
+.brand i b {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.brand i b.g {
+  background: var(--ok);
+}
+.brand i b.y {
+  background: var(--mid);
+}
+.ib {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  transition: background 0.15s;
+}
+.ib:hover {
+  background: var(--surf);
+}
+.ib svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* =====================================================================
+   GRADE PRINCIPAL, MODOS, BARRA, PLACAR, RELÓGIO E ACESSIBILIDADE
+   ===================================================================== */
+
+/* grade principal: celular em coluna, PC e celular deitado em duas colunas */
+.main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "modes" "bar" "board" "log" "hints" "kb";
+}
+.modes {
+  grid-area: modes;
+}
+.bar {
+  grid-area: bar;
+}
+.wrap {
+  grid-area: board;
+}
+.log {
+  grid-area: log;
+}
+.hints {
+  grid-area: hints;
+}
+.kb {
+  grid-area: kb;
+}
+.tips {
+  grid-area: tips;
+  display: none;
+}
+.modes {
+  display: flex;
+  gap: 8px;
+  padding: 12px 0 4px;
+}
+.chip {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.chip:hover {
+  border-color: var(--mute);
+}
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.chip.more {
+  flex: 1;
+  justify-content: space-between;
+  max-width: 260px;
+  overflow: hidden;
+}
+.chip.more span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip.more em {
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.7;
+}
+.chip svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 2px;
+  flex: none;
+  flex-wrap: wrap;
+}
+.lens {
+  display: flex;
+  gap: 4px;
+  background: var(--surf);
+  border-radius: 12px;
+  padding: 3px;
+}
+.len {
+  min-width: 36px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  font:
+    600 14px Lexend,
+    sans-serif;
+  color: var(--mute);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.len[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+.info {
+  font-size: 13px;
+  color: var(--mute);
+  white-space: nowrap;
+  margin-left: auto;
+}
+[hidden] {
+  display: none !important;
+}
+.row.edit .tile {
+  cursor: pointer;
+}
+.tile.sel {
+  border-color: var(--pc, var(--ink));
+  box-shadow: inset 0 -4px 0 var(--pc, var(--ink));
+}
+.row.by .tile {
+  cursor: help;
+}
+.tip {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade 0.15s ease;
+}
+.tip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pc);
+}
+.tip span {
+  font-weight: 400;
+  opacity: 0.75;
+}
+.sr {
+  position: absolute;
+  top: 0; /* sem isto ele ficava 1 px abaixo da janela e a página inteira rolava */
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.conn {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: #d64545;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+/* alto contraste para daltonismo: laranja e azul */
+:root[data-cb] {
+  --ok: light-dark(#e8701a, #f5813a);
+  --mid: light-dark(#2f86e0, #5aa6f5);
+}
+/* símbolos: ✓ = posição certa, ⇄ = está na palavra, em outra posição.
+   Formas diferentes (não só tamanhos) e grandes o bastante para ler sem depender da cor. */
+.tile,
+.k {
+  position: relative;
+}
+:root[data-sym] .tile.c::after,
+:root[data-sym] .tile.p::after,
+:root[data-sym] .k.c::after,
+:root[data-sym] .k.p::after {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font:
+    800 max(11px, calc(var(--t, 40px) * 0.3))/1 Inter,
+    system-ui,
+    sans-serif;
+  color: currentColor;
+}
+:root[data-sym] .tile.c::after,
+:root[data-sym] .k.c::after {
+  content: "✓";
+}
+:root[data-sym] .tile.p::after,
+:root[data-sym] .k.p::after {
+  content: "⇄";
+}
+:root[data-sym] .k::after {
+  font-size: 12px;
+  top: 3px;
+  right: 4px;
+}
+/* texto grande */
+:root[data-text="lg"] body {
+  font-size: 18px;
+}
+:root[data-text="lg"] .k {
+  font-size: 18px;
+}
+:root[data-text="lg"] .chip {
+  font-size: 16px;
+}
+:root[data-text="lg"] .info,
+:root[data-text="lg"] .log span,
+:root[data-text="lg"] .hb small,
+:root[data-text="lg"] .pc .nm,
+:root[data-text="lg"] .sub,
+:root[data-text="lg"] .note {
+  font-size: 15px;
+}
+:root[data-text="lg"] .hb b,
+:root[data-text="lg"] .md p,
+:root[data-text="lg"] .toast,
+:root[data-text="lg"] .seg button {
+  font-size: 16px;
+}
+:root[data-text="lg"] .mi b {
+  font-size: 18px;
+}
+:root[data-text="lg"] .mi small {
+  font-size: 15px;
+}
+:root[data-text="lg"] .md h3 {
+  font-size: 16px;
+}
+/* reduzir animações */
+:root[data-motion] *,
+:root[data-motion] *::before,
+:root[data-motion] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.gear {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  min-width: 34px;
+}
+.gear svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.gear.on {
+  background: var(--ok) !important;
+  color: #fff !important;
+}
+.clock {
+  font:
+    700 15px Lexend,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.clock.low {
+  background: #d64545;
+  border-color: #d64545;
+  color: #fff;
+  animation: pulse 1s infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.75;
+  }
+}
+.tbar {
+  flex: 1 1 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surf);
+  overflow: hidden;
+}
+.tbar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--ok);
+  border-radius: 2px;
+  transition: width 0.2s linear;
+}
+.tbar.p0 i {
+  background: var(--p0);
+}
+.tbar.p1 i {
+  background: var(--p1);
+}
+.tbar.low i {
+  background: #d64545;
+}
+.sb {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+.pc {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.pc.p1 {
+  text-align: right;
+  align-items: flex-end;
+}
+.pc.on {
+  border-color: var(--pc);
+  background: color-mix(in srgb, var(--pc) 10%, var(--bg));
+}
+.pc .nm {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.pc b {
+  font:
+    700 24px/1.1 Lexend,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.pc small {
+  font-size: 12px;
+  color: var(--mute);
+}
+.pc small span {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.pc small span.low {
+  color: #d64545;
+}
+.mid {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+  color: var(--mute);
+  text-align: center;
+  line-height: 1.3;
+}

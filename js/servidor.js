@@ -12,7 +12,7 @@
    já entrou, quem volta do login do Google ou quem toca em "Entrar".
    Sem conta, as chamadas são um fetch simples.
 
-   Depende de: util.js, config.js, jogo.js; as telas chamam interface.js.
+   Depende de: util.js, config.js, jogo.js; as telas (tela.js e vizinhos) chamam este arquivo.
    ===================================================================== */
 
 const SUPABASE_JS_URLS = [
