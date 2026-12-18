@@ -53,7 +53,8 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Anúncios poderão existir no futuro (não há regra contra).
 - Dois servidores, cada um com seu trabalho: **Supabase** guarda tudo que é da conta (Palavra do
   dia, ranking, amigos, insígnias, torneios de "cada um joga quando puder"); **Cloudflare**
-  (`salas/`) cuida só do que acontece ao mesmo tempo (salas online e, no futuro, torneio ao vivo).
+  (`salas/`) cuida só do que acontece ao mesmo tempo (salas online). Torneio ao vivo é ideia em
+  aberto: não fazer sem conversar antes.
   Partida ao vivo que vale algo para a conta manda só o resultado para o Supabase.
 - O servidor de salas só repassa mensagens; a sala existe enquanto o anfitrião está conectado
   (não guarda estado próprio, por causa da hibernação). Regras em `salas/src/regras.js`, que

@@ -74,4 +74,4 @@ e reconexões. `node salas/teste/regras.test.mjs` testa só as regras.
    (`loadPeerJs`, `PEERJS_URLS` e `makePeer` em `js/online.js`; `mock_peerjs.js` nos testes).
 2. Salas abertas e partida rápida (salas públicas, só com conta e apelido do ranking).
 3. Fase 2: o servidor sorteia a palavra e confere os palpites (a palavra não fica em nenhum aparelho).
-4. Fase 3: torneio ao vivo (todos jogando ao mesmo tempo), com o resultado indo para o Supabase.
+Ideia em aberto, sem decisão: torneio ao vivo (todos jogando ao mesmo tempo). Não fazer sem conversar antes.
