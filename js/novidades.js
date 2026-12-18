@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-18 3',
+    titulo: 'Modo difícil',
+    itens: [
+      'Novo em Configurações → Geral: no modo difícil, toda letra descoberta precisa entrar nos próximos palpites.',
+      'Quem acerta no difícil compartilha o resultado com um *.',
+    ],
+  },
+  {
     data: '2026-12-18 2',
     titulo: 'Acabamento',
     itens: [

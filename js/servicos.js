@@ -101,7 +101,7 @@ function showBackup() {
         <div class="row u-row u-mt16"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
       return;
     }
-    openModal(`<h2>Guardar progresso</h2>
+    openModal(`${settingsBackLink('data-bk-settings')}<h2>Guardar progresso</h2>
       <p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
       <h3>Exportar deste aparelho</h3>
       <div class="u-row u-mt8"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
@@ -109,8 +109,7 @@ function showBackup() {
       <button class="btn btn-block u-mt8" data-bk-pick>Escolher arquivo</button>
       <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
       <textarea id="bkCode" rows="3" placeholder="…ou cole aqui o código (começa com LETRADA1.)" spellcheck="false" autocomplete="off"></textarea>
-      <button class="btn pri btn-block u-mt10" data-bk-code>Importar código</button>
-      <button class="btn btn-block u-mt16" data-bk-settings>Voltar</button>`, true);
+      <button class="btn pri btn-block u-mt10" data-bk-code>Importar código</button>`, true);
     $('#bkFile').onchange = event => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;

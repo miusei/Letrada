@@ -344,13 +344,12 @@ function confirmReport(id, name, kind) {
 /** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */
 async function showFriends() {
   const id = profile && profile.codigo ? profile.codigo : '';
-  const draw = (body, error = '') => openModal(`<h2>Amigos</h2>
+  const draw = (body, error = '') => openModal(`${settingsBackLink()}<h2>Amigos</h2>
     <p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>
     ${id ? `<button class="acct-id big" data-copy-id>Seu ID: #${escapeHtml(id)} <span aria-hidden="true">⧉</span></button>` : ''}
     <div class="row-add"><input id="fid" class="inp" placeholder="ID do amigo" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn pri" data-fadd>Adicionar</button></div>
     <p class="note" id="fErr" role="alert">${escapeHtml(error)}</p>
-    <div id="fBody">${body}</div>
-    <button class="btn btn-block u-mt16" data-settings-back>Voltar</button>`, true);
+    <div id="fBody">${body}</div>`, true);
   const refresh = async (error = '') => {
     let r;
     try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }

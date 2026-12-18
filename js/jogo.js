@@ -397,6 +397,28 @@ function saveGame() {
    AVALIAÇÃO
    ===================================================================== */
 
+/**
+ * Modo difícil: o que já foi descoberto tem de entrar no palpite. Devolve o motivo da
+ * recusa (texto para a pessoa) ou '' se o palpite vale. Só para um tabuleiro (solo).
+ */
+function hardModeProblem(word) {
+  const need = {};
+  for (let r = 0; r < game.g.length; r++) {
+    const guess = game.g[r], evals = game.e[r];
+    if (!evals) continue;
+    const count = {};
+    for (let i = 0; i < guess.length; i++) {
+      if (evals[i] === 'c' && word[i] !== guess[i]) return `A ${i + 1}ª letra precisa ser ${guess[i]}`;
+      if (evals[i] === 'c' || evals[i] === 'p') count[guess[i]] = (count[guess[i]] || 0) + 1;
+    }
+    Object.entries(count).forEach(([letter, n]) => { need[letter] = Math.max(need[letter] || 0, n); });
+  }
+  for (const [letter, n] of Object.entries(need)) {
+    if ([...word].filter(ch => ch === letter).length < n) return n > 1 ? `A palavra precisa ter ${n} letras ${letter}` : `A palavra precisa ter ${letter}`;
+  }
+  return '';
+}
+
 /** Compara o palpite com a resposta, tratando letras repetidas como no Wordle. */
 function evaluate(guess, answer) {
   const result = Array(answer.length).fill('a'), remaining = {};
@@ -728,6 +750,12 @@ function submitGuess(fromRemote) {
   }
   // a mesma palavra de novo não traz nada novo: avisa em vez de gastar a tentativa
   if (game.g.includes(game.cur)) return rejectGuess('Você já tentou essa palavra', fromRemote);
+  // modo difícil: decidido no primeiro palpite da partida (ligar no meio não muda a partida em andamento)
+  if (!game.g.length) game.hard = Boolean(a11y.hard) && !game.coop && !game.vs && boardCount() === 1;
+  if (game.hard) {
+    const problem = hardModeProblem(game.cur);
+    if (problem) return rejectGuess(problem, fromRemote);
+  }
   if (game.mode === 'daily' && game.srv) return submitDailyGuess();   // conferido no servidor (servidor.js)
   if (game.mode === 'torneio' && game.srv) return submitTournamentGuess();   // idem
   if (isGuest()) {

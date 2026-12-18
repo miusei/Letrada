@@ -188,3 +188,31 @@ def teste_palavra_repetida_nao_gasta_tentativa(t):
     t.palpitar(pg, palavra, esperar=900)
     t.igual(pg.evaluate("game.g.length"), 1, "a repetida não entrou")
     t.confere("já tentou" in pg.inner_text("#toasts"), "e o jogo avisa")
+
+
+def teste_modo_dificil(t):
+    """Modo difícil: letra verde precisa ficar no lugar; desligado, vale qualquer palavra. O resultado leva *."""
+    pg = t.pagina()
+    pg.evaluate("a11y.hard = true; newGame('classic')")
+    pg.wait_for_timeout(600)
+    resp = t.resposta(pg)
+    mesma_inicial = pg.evaluate(f"WORD_SOURCES.classic.items.find(x => x.n.length === {len(resp)} && x.n[0] === '{resp[0]}' && x.n !== '{resp}').n")
+    outra_inicial = pg.evaluate(f"WORD_SOURCES.classic.items.find(x => x.n.length === {len(resp)} && x.n[0] !== '{resp[0]}').n")
+    t.palpitar(pg, mesma_inicial)
+    t.palpitar(pg, outra_inicial, esperar=900)
+    t.igual(pg.evaluate("game.g.length"), 1, "palpite sem a letra verde no lugar é recusado")
+    t.confere(f"1ª letra precisa ser {resp[0]}" in pg.inner_text("#toasts"), "e o aviso diz qual letra")
+    pg.keyboard.press("Backspace")
+    for _ in range(len(resp)):
+        pg.keyboard.press("Backspace")
+    t.palpitar(pg, resp, esperar=3500)
+    t.confere(pg.evaluate("game.won"), "acertou no modo difícil")
+    t.confere(pg.evaluate("shareText()").split("\n")[0].endswith("*"), "o resultado compartilhado leva *")
+    pg.evaluate("closeModal(); a11y.hard = false; newGame('classic')")
+    pg.wait_for_timeout(600)
+    resp = t.resposta(pg)
+    mesma_inicial = pg.evaluate(f"WORD_SOURCES.classic.items.find(x => x.n.length === {len(resp)} && x.n[0] === '{resp[0]}' && x.n !== '{resp}').n")
+    outra_inicial = pg.evaluate(f"WORD_SOURCES.classic.items.find(x => x.n.length === {len(resp)} && x.n[0] !== '{resp[0]}' && x.n !== '{mesma_inicial}').n")
+    t.palpitar(pg, mesma_inicial)
+    t.palpitar(pg, outra_inicial)
+    t.igual(pg.evaluate("game.g.length"), 2, "desligado: vale qualquer palavra")

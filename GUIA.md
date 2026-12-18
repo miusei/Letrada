@@ -44,6 +44,9 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - `light-dark()` só para cores; para números use `--is-dark` (em `css/base.css`).
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
 - Insígnia de Apoiador: a pessoa escreve o ID do jogo no comentário do Pix; a insígnia é dada no painel.
+- Modo difícil (`a11y.hard`, em Configurações → Geral): decidido no 1º palpite da partida, só com um
+  tabuleiro e sem coop/versus; o resultado compartilhado leva `*`.
+- Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).
 
