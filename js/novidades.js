@@ -15,76 +15,35 @@
 
 const NOVIDADES = [
   {
-    data: '2026-12-18 3',
-    titulo: 'Modo difícil',
+    data: '2026-12-18 6',
+    titulo: 'Os temas ganharam vida',
     itens: [
-      'Novo em Configurações → Geral: no modo difícil, toda letra descoberta precisa entrar nos próximos palpites.',
-      'Quem acerta no difícil compartilha o resultado com um *.',
-    ],
-  },
-  {
-    data: '2026-12-18 2',
-    titulo: 'Acabamento',
-    itens: [
-      'Digitar de novo uma palavra que você já tentou não gasta mais a tentativa: o jogo avisa.',
-      'As janelas com abas (Estatísticas, Configurações, Torneios) não mudam mais de tamanho ao trocar de aba.',
-      'Vários ajustes visuais em Aparência, no placar online e nos avisos rápidos.',
-    ],
-  },
-  {
-    data: '2026-12-18 1',
-    titulo: 'Como jogar mais direto',
-    itens: [
-      'O Como jogar agora mostra só o básico para começar. As regras de todos os modos ficam em "Ver todos os modos e regras".',
-    ],
-  },
-  {
-    data: '2026-12-17 6',
-    titulo: 'Temas da noite ficam sempre escuros',
-    itens: [
-      'Neon, Terminal e Ano Novo agora ficam sempre no modo escuro, do jeito que foram pensados.',
-      'Os outros temas continuam seguindo o modo claro ou escuro que você escolheu.',
-    ],
-  },
-  {
-    data: '2026-12-17 5',
-    titulo: 'No online, a tela fica com o tema de quem joga',
-    itens: [
-      'Na vez de cada jogador, a tela inteira muda para o tema dele: fundo, botões, efeitos e a moldura do tabuleiro.',
-      'As cores das letras jogadas continuam as suas, para a partida ficar fácil de ler.',
-      'Com Alto contraste ligado, só o cenário e a moldura mudam. Dá para desligar tudo em Aparência.',
-    ],
-  },
-  {
-    data: '2026-12-17 4',
-    titulo: 'Mais rápido, mais leve e o tema da vez no online',
-    itens: [
-      'Na primeira vez, o jogo abre até 3 vezes mais rápido no celular.',
-      'Depois disso, abre quase na hora, mesmo com internet fraca.',
-      'As listas de 7 e 8 letras só são baixadas quando você joga com esses tamanhos.',
-      'As animações dos temas ficaram mais leves e fluidas.',
-      'No online, o cenário e a moldura do tabuleiro mudam para o tema de quem está na vez. Dá para desligar em Aparência.',
-    ],
-  },
-  {
-    data: '2026-12-17 3',
-    titulo: 'Todos os temas ganharam vida',
-    itens: [
-      'Papel e tinta, Aurora, Equipe e Realeza agora têm efeitos próprios: manchas de nanquim, aurora boreal, escudo com radar, coroa e arabescos de ouro.',
-      'O tema Dourado virou um salão de gala: feixes de luz, folhas de ouro que pegam a luz, medalhão de Apoiador e faíscas que seguem o mouse ou o dedo.',
+      'Cada tema agora tem seus próprios efeitos: manchas de nanquim no Papel e tinta, aurora boreal, letras caindo no Terminal e muito mais. O Clássico continua limpo, para quem prefere.',
+      'No Natal, o trenó do Papai Noel cruza o céu na frente da lua de vez em quando.',
+      'Prancheta (Beta tester) e Dourado (Apoiador) ficaram especiais: réguas que seguem o dedo e notas a lápis em um; feixes de luz, folhas de ouro e medalhão no outro.',
       'Em Aparência, passe o mouse ou segure o dedo sobre um tema para ver como fica, até os trancados.',
-      'O Clássico continua limpo, sem efeitos, para quem prefere assim.',
+      'Temas pensados para a noite, como Terminal e Ano Novo, ficam sempre no modo escuro.',
+      'Com Reduzir animações ligado, os efeitos ficam parados, mas o tema continua bonito.',
     ],
   },
   {
-    data: '2026-12-17 2',
-    titulo: 'Papai Noel, temas com efeitos e seu tema no online',
+    data: '2026-12-18 5',
+    titulo: 'No online, cada um com seu tema',
     itens: [
-      'No tema de Natal, o trenó do Papai Noel cruza o céu na frente da lua de vez em quando.',
-      'Os temas Prancheta (Beta tester) e Dourado (Apoiador) ganharam efeitos: réguas, linhas-guia e notas a lápis em um, folhas de ouro e brilho nas casas certas no outro.',
-      'Nas partidas online, o cartão de cada jogador aparece com a cara do tema que ele usa.',
+      'Na vez de cada jogador, a tela muda para o tema dele: fundo, botões, efeitos e a moldura do tabuleiro.',
+      'O verde e o amarelo das letras jogadas continuam os seus, para a partida ficar fácil de ler.',
+      'Prefere ficar sempre com o seu tema? Desligue em Aparência.',
+    ],
+  },
+  {
+    data: '2026-12-18 4',
+    titulo: 'Mais rápido, modo difícil e acabamento',
+    itens: [
+      'O jogo abre até 3 vezes mais rápido no celular e, depois da primeira vez, quase na hora, mesmo com internet fraca.',
+      'Novo modo difícil, em Configurações → Geral: toda letra descoberta precisa entrar nos próximos palpites. Quem acerta nele compartilha com um *.',
+      'Digitar de novo uma palavra que você já tentou não gasta mais a tentativa.',
+      'O Como jogar ficou mais direto, e as janelas com abas não mudam mais de tamanho.',
       'Quer a insígnia de Apoiador? Na janela de apoio, copie seu ID e escreva no comentário do Pix.',
-      'Os efeitos dos temas só são baixados por quem usa: o jogo continua leve.',
     ],
   },
   {
