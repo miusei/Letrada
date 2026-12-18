@@ -1,0 +1,79 @@
+# Guia rápido do projeto
+
+Resumo para quem vai mexer no código: onde fica cada coisa, as decisões já tomadas e o passo
+a passo de publicação. Os detalhes ficam em `README.md`, `BOAS-PRATICAS.md`,
+`supabase/LEIAME.md` e `testes/LEIAME.md`.
+
+## Onde fica cada coisa
+
+| Assunto | Arquivo |
+|---|---|
+| Regras do jogo, partidas, estatísticas, coleção, segredos | `js/jogo.js` |
+| Tela principal: tabuleiro, teclado, placar, tema da vez no online | `js/tela.js` |
+| Janelas, Como jogar, estatísticas, formulários, menu de modos | `js/janelas.js` |
+| Configurações, acessibilidade, temas (`SKINS`), `THEME_FX`, prévia, sons | `js/aparencia.js` |
+| Conta, ranking, torneios | `js/torneios.js` |
+| Avisos e enquetes | `js/avisos.js` |
+| Progresso, atualização, novidades, sugestões, apoio (Pix) | `js/servicos.js` |
+| Online (salas, coop, versus) | `js/online.js` |
+| Chamadas ao servidor | `js/servidor.js` |
+| Conquistas / modos secretos / animações / convites | `js/conquistas.js`, `js/efeitos.js`, `js/animacoes.js`, `js/convites.js` |
+| Textos da janela de Novidades | `js/novidades.js` |
+| Endereço do servidor, chave pública, Pix | `js/config.js` |
+| Liga os eventos e abre o jogo | `js/main.js` |
+| Efeito de cada tema (baixado só por quem usa) | `js/temas/<id>.js` + `css/temas/<id>.css` |
+| Visual (9 arquivos, a ordem importa) | `css/base.css` … `css/animacoes.css` (ordem em `index.html`) |
+| Painel de administração | `painel.html`, `js/painel/*.js`, `css/painel.css` |
+| Servidor (tabelas, segurança, funções) | `supabase/estrutura.sql` |
+| Cópia guardada no aparelho, versão | `sw.js` (`VERSAO`) e `versao.json` |
+
+Os scripts não são módulos: rodam na ordem do `index.html` e dividem o mesmo espaço de nomes.
+Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
+
+## Decisões já tomadas
+
+- Português do Brasil em tudo. Datas e horas no horário de Brasília.
+- Visual profissional e calmo. Nada de personagens ou marcas de terceiros.
+- A janela de Novidades nunca cita palavras secretas, modos secretos nem temas secretos.
+- Todo tema animado tem versão parada e bonita para "Reduzir animações".
+- Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo) é sempre escuro.
+- Animação contínua só com `transform` e `opacity` (o teste de qualidade confere).
+- `light-dark()` só para cores; para números use `--is-dark` (em `css/base.css`).
+- No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
+- Insígnia de Apoiador: a pessoa escreve o ID do jogo no comentário do Pix; a insígnia é dada no painel.
+- O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
+- Anúncios poderão existir no futuro (não há regra contra).
+
+## Segurança (nunca)
+
+- Nunca enviar `supabase/diarias.sql` nem `diarias-continuacao.sql` (a ordem secreta das palavras do dia).
+- No código só entram o endereço do Supabase e a chave pública (`sb_publishable_…`). A chave
+  `service_role`, a senha do banco e o segredo do Google ficam só no Supabase e nos segredos do GitHub.
+- Texto de jogador ou do servidor entra no HTML por `escapeHtml()` (no painel, `esc()`); cores por `safeColor()`.
+
+## Comandos
+
+```
+sh ferramentas/checar.sh               # eslint + prettier (segundos)
+sh ferramentas/checar.sh online        # + testes de uma área
+sh ferramentas/checar.sh tudo          # + todos os testes em 3 filas (~7 min)
+python ferramentas/foto.py --tema dourado --escuro --palpites PRATO --recorte 0,180,390,420
+python ferramentas/medir.py abertura   # tempo para abrir no 4G e 3G
+python ferramentas/medir.py fluidez    # quadros por segundo de cada tema
+python ferramentas/divide_estrutura.py # gera as 2 partes do SQL para o editor do Supabase
+```
+
+Testes: ajudantes em `testes/apoio.py` (`t.pagina`, `t.contexto(data=..., online=True)`,
+`t.palpitar`, `t.resposta`), servidor de mentira em `testes/mock_supabase.js`. Para testes do
+painel e do servidor, `entrar`, `_abrir_painel` e `_outro_jogador` ficam em `testes/teste_servidor.py`.
+
+## Publicar uma versão
+
+1. `sh ferramentas/checar.sh tudo`: tudo passando.
+2. Trocar a versão em `sw.js` (`VERSAO = 'letrada-X.Y.Z'`) e em `versao.json` (iguais). Sem isso,
+   os jogadores continuam com os arquivos antigos (o jogo abre pela cópia guardada).
+3. Novidade visível para o jogador? Uma entrada curta no topo de `js/novidades.js`. Correções
+   pequenas não entram, para não encher a janela.
+4. Mudou o servidor? `python ferramentas/divide_estrutura.py` e rodar as partes, em ordem, no
+   editor de SQL do Supabase (parte 1, depois parte 2).
+5. Enviar para o GitHub; o site atualiza sozinho em alguns minutos.

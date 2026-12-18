@@ -124,7 +124,7 @@ sh testes/tudo.sh                 # em 3 filas paralelas (uns 7 minutos); result
 python testes/rodar.py "online"   # só os testes cujo nome tem "online"
 ```
 
-Detalhes em `testes/LEIAME.md`. As regras de escrita do código estão em `BOAS-PRATICAS.md`.
+Detalhes em `testes/LEIAME.md`. As regras de escrita do código estão em `BOAS-PRATICAS.md`, e um resumo de onde fica cada coisa, das decisões tomadas e do passo a passo de publicação está em `GUIA.md`.
 
 ## Licenças e créditos
 
