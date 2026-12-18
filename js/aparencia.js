@@ -335,8 +335,8 @@ function showAppearance() {
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
-    <div class="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div></div>
-    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse' : 'Segure o dedo'} sobre um tema para ver como fica. Novos temas chegam com insígnias e nas datas comemorativas.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}${lookGroups}
+    <div class="demo" id="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div><span class="demo-name" id="demoName">Seu tema: ${escapeHtml(shownSkinName())}</span></div>
+    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse sobre um tema para ver as cores na prévia acima' : 'Segure o dedo sobre um tema para ver a tela com ele'}. Novos temas chegam com insígnias e nas datas comemorativas.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}${lookGroups}
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
@@ -372,19 +372,41 @@ function showAppearance() {
 }
 
 /**
- * Prévia de tema no menu de Aparência: com o mouse, passar sobre um tema mostra o jogo
- * com ele; no toque, segurar o dedo esconde a janela e mostra a tela inteira com o tema
- * (soltar volta). Vale para os trancados também: só olha, não escolhe nada.
+ * Prévia de tema no menu de Aparência. Com o mouse, passar sobre um tema pinta só a prévia
+ * LETRA da janela com as cores dele: a tela continua no tema atual, para que escolher
+ * mantenha a troca em círculo (withThemeTransition). No toque, segurar o dedo esconde a
+ * janela e mostra a tela inteira com o tema (soltar volta). Só olha, não escolhe nada.
  */
-const lookPreview = { id: null, timer: 0, swallowClick: false };
+const lookPreview = { id: null, peek: false, timer: 0, swallowClick: false };
 
-/** Mostra um tema sem guardar a escolha (as cores e o cenário, até dos trancados). */
+/** Mouse: pinta a prévia LETRA da janela com as cores do tema (sem mexer na tela). */
 function previewLook(id) {
   const skin = SKINS.find(s => s.id === id);
-  if (!skin || lookPreview.id === id) return;
+  const demo = $('#demo');
+  if (!skin || !demo || lookPreview.id === id) return;
   lookPreview.id = id;
+  const [ok, mid, no] = skin.sample;
+  Object.entries({ '--ok': ok, '--mid': mid, '--no': no }).forEach(([k, v]) => demo.style.setProperty(k, v));
+  demo.classList.add('previewing');
+  $('#demoName').textContent = `Prévia: ${skin.name}`;
+  playDemo(true);
+}
+
+/** Toque: mostra a tela inteira com o tema enquanto o dedo segura (cores e cenário). */
+function peekLook(id) {
+  const skin = SKINS.find(s => s.id === id);
+  if (!skin) return;
+  lookPreview.id = id;
+  lookPreview.peek = true;
   setSkinColors(id);
   setSkinDecor(skin.fx);
+  document.documentElement.classList.add('look-peek');
+}
+
+/** Nome do tema que está na tela (o guardado, ou Papel e tinta se ele não está liberado). */
+function shownSkinName() {
+  const id = currentSkin();
+  return (SKINS.find(s => s.id === (lookAvailable(id) ? id : 'papel')) || SKINS[0]).name;
 }
 
 /** Desfaz a prévia e volta ao tema escolhido. */
@@ -393,7 +415,13 @@ function clearLookPreview() {
   document.documentElement.classList.remove('look-peek');
   if (!lookPreview.id) return;
   lookPreview.id = null;
-  applySkin(currentSkin());
+  if (lookPreview.peek) { lookPreview.peek = false; applySkin(currentSkin()); return; }
+  const demo = $('#demo');
+  if (!demo) return;
+  ['--ok', '--mid', '--no'].forEach(k => demo.style.removeProperty(k));
+  demo.classList.remove('previewing');
+  $('#demoName').textContent = `Seu tema: ${shownSkinName()}`;
+  playDemo(true);
 }
 
 /** Liga a prévia aos cartões de tema da janela (mouse: passar; toque: segurar). */
@@ -418,8 +446,7 @@ function bindLookPreview() {
     if (!c) return;
     clearTimeout(lookPreview.timer);
     lookPreview.timer = setTimeout(() => {
-      previewLook(c.dataset.lookPreview);
-      document.documentElement.classList.add('look-peek');
+      peekLook(c.dataset.lookPreview);
       lookPreview.swallowClick = true;
     }, 380);
   };
@@ -435,21 +462,29 @@ function bindLookPreview() {
 
 /** Prévia: digita LETRA e revela, com o estilo escolhido. */
 let demoTimers = [];
-/** Animação de exemplo na tela de aparência. */
-function playDemo() {
+/** Animação de exemplo na tela de aparência (quiet: sem sons, para a prévia ao passar o mouse). */
+function playDemo(quiet = false) {
   demoTimers.forEach(clearTimeout); demoTimers = [];
   const row = $('#demoRow');
   if (!row) return;
   const word = 'LETRA', states = ['c', 'p', 'a', 'c', 'c'];
+  if (quiet) {                                     // prévia de tema: já vira as letras, sem digitar
+    row.className = 'row';
+    void row.offsetWidth;                          // recomeça a virada
+    row.className = 'row flip';
+    [...row.children].forEach((tile, i) => { tile.style.setProperty('--i', i); tile.textContent = word[i]; tile.className = 'tile ' + states[i]; });
+    return;
+  }
+  row.className = 'row';
   [...word].forEach((ch, i) => demoTimers.push(setTimeout(() => {
     if (!$('#demoRow')) return;
     const tile = row.children[i];
     tile.className = 'tile f nw'; tile.textContent = ch;
-    playSound('key');
+    if (!quiet) playSound('key');
   }, 250 + i * 170)));
   demoTimers.push(setTimeout(() => {
     if (!$('#demoRow')) return;
-    playSound('enter');
+    if (!quiet) playSound('enter');
     row.className = 'row flip';
     [...row.children].forEach((tile, i) => { tile.style.setProperty('--i', i); tile.className = 'tile ' + states[i]; });
   }, 250 + word.length * 170 + 250));

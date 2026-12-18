@@ -626,6 +626,16 @@
 }
 .demo .row .tile {
   --i: 0;
+  transition: background-color 0.2s;
+}
+.demo-name {
+  margin-top: 8px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+}
+.demo.previewing .demo-name {
+  color: var(--ink);
 }
 .looks {
   display: grid;
