@@ -31,6 +31,7 @@ function closeModal() {
   $('#md').onclick = null;
   clearLookPreview();
   $('#ov').classList.remove('on');
+  placeToasts();                       // um aviso que ainda está na tela desce para cima do tabuleiro
 }
 
 /** Há alguma janela aberta? */
@@ -104,7 +105,7 @@ function showGameEnd() {
   const daily = game.mode === 'daily';
   if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note u-center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
   const mainButton = daily ? '<button class="btn pri" data-exit>Ir para o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
-  if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>🏆 Ver o ranking de hoje</button>`;
+  if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>`;
   if (daily) details += collectionNudge();
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
@@ -349,7 +350,7 @@ function showStats(tab) {
   openModal(`<h2>Estatísticas</h2>${statsTabs('numeros')}
     <label class="pick"><span>Modo</span><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></label>
     <div class="u-mt16" id="stBody">${statsHtml(selected)}</div>
-    ${serverEnabled() ? '<button class="btn btn-block u-mt16" data-ranking>🏆 Ranking da Palavra do dia</button>' : ''}
+    ${serverEnabled() ? `<button class="btn btn-block u-mt16" data-ranking>${svgIcon(ICONS.trophy)}Ranking da Palavra do dia</button>` : ''}
     <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
   $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
   $('#md').onclick = event => {

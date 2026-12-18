@@ -300,6 +300,11 @@ kbd {
     align-items: center;
   }
 }
+/* janelas com abas (Estatísticas, Configurações, Torneios, Novidades): altura fixa,
+   para a janela não pular de tamanho nem de lugar ao trocar de aba; o conteúdo rola dentro */
+.md:has(.stabs[role="tablist"]) {
+  height: min(640px, calc(100% - 20px));
+}
 .md h2 {
   font:
     700 24px/1.1 Lexend,
@@ -394,6 +399,10 @@ kbd {
 }
 .btn {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   height: 48px;
   border-radius: 12px;
   font-weight: 600;

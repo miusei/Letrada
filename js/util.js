@@ -72,15 +72,21 @@ const isHexColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
 const safeColor = c => (isHexColor(c) ? c : '#888888');
 
 /** Mensagem curta que some sozinha no topo da tela. */
+/** Onde os avisos rápidos aparecem: sobre o tabuleiro; com janela aberta, logo acima dela. */
+function placeToasts() {
+  const box = $('#toasts'), board = $('#board'), panel = document.getElementById('md');
+  const sheetOpen = document.getElementById('ov') && document.getElementById('ov').classList.contains('on');
+  if (sheetOpen && panel) box.style.top = Math.max(12, Math.round(panel.getBoundingClientRect().top) - 52) + 'px';
+  else if (board && board.offsetParent) box.style.top = Math.max(8, Math.round(board.getBoundingClientRect().top) + 10) + 'px';
+}
+
 function toast(message, duration = 1800) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = message;
-  const box = $('#toasts'), board = $('#board');
+  const box = $('#toasts');
   // sobre o tabuleiro (e não em cima das abas de modo)
-  const sheetOpen = document.getElementById('ov') && document.getElementById('ov').classList.contains('on');
-  if (sheetOpen) box.style.top = '12px';                       // com janela aberta: no alto, fora dela
-  else if (board && board.offsetParent) box.style.top = Math.max(8, Math.round(board.getBoundingClientRect().top) + 10) + 'px';
+  placeToasts();
   box.append(el);
   setTimeout(() => el.remove(), duration);
 }

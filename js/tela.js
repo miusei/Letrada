@@ -236,7 +236,7 @@ function renderLengthOrTurn() {
     const where = t.kind === 'oficial' ? `Palavra <b>${t.ordem} de ${t.total}</b> · ${plural(t.pontos, 'ponto', 'pontos')}`
       : t.kind === 'chave' ? `<b>${roundName(t.rodada, t.total)}</b> · ${escapeHtml(t.nome)}`
       : localTurnLabel(t);
-    el.innerHTML = `<div class="turn daily-tag tour-tag"><span>🏆 ${where}</span></div>`
+    el.innerHTML = `<div class="turn daily-tag tour-tag">${svgIcon(ICONS.trophy)}<span>${where}</span></div>`
       + '<button class="more-link" data-tour-list>Ver torneios →</button>';
     return;
   }

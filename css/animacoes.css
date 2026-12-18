@@ -727,7 +727,7 @@
 }
 .turn-look-tag {
   position: absolute;
-  top: -22px;
+  top: -32px; /* acima da moldura, sem cobrir a primeira linha */
   left: 50%;
   z-index: 3;
   padding: 5px 12px;

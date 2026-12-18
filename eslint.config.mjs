@@ -30,6 +30,7 @@ function sharedGlobals(dir = 'js') {
 const browser = Object.fromEntries(BROWSER.map(name => [name, 'readonly']));
 
 const rules = {
+  'no-template-curly-in-string': 'error',        // ${...} entre aspas aparece cru na tela: use crases
   'no-undef': 'error',
   'no-unused-vars': ['error', { vars: 'local', args: 'none', caughtErrors: 'none', ignoreRestSiblings: true }],
   'no-redeclare': ['error', { builtinGlobals: false }],

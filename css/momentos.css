@@ -670,6 +670,19 @@
 .look.on {
   border-color: var(--ok);
 }
+.look .lock-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.look .lock-line svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
 .look b {
   font-size: 13.5px;
   font-weight: 700;

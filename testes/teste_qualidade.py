@@ -106,3 +106,4 @@ def teste_animacoes_dos_temas_nao_redesenham_a_tela(t):
                 if proibidas.match(linha):
                     ruins.append(f"{nome} › {m.group(1)}: {linha.strip()}")
     t.igual(ruins, [], "propriedades que redesenham a tela dentro de @keyframes")
+

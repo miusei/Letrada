@@ -297,7 +297,9 @@ function showAppearance() {
     const open = lookAvailable(s.id), on = open && s.id === skin;
     return `<button class="look${on ? ' on' : ''}${open ? '' : ' locked'}" data-look-preview="${s.id}" ${open ? `data-look-skin="${s.id}"` : 'aria-disabled="true"'} aria-pressed="${on}">
       <span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>
-      <b>${escapeHtml(s.name)}${s.exclusive ? ' <span class="excl">' + (open ? '✦ exclusivo' : s.badge ? `🔒 insígnia ${escapeHtml(s.badge)}` : '🔒 com insígnia') + '</span>' : ''}</b><small>${escapeHtml(s.desc)}</small></button>`;
+      <b>${escapeHtml(s.name)}${open && s.exclusive ? ' <span class="excl">✦</span>' : ''}</b>${open
+        ? `<small>${escapeHtml(s.desc)}</small>`
+        : `<small class="lock-line">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}${s.badge ? `Insígnia ${escapeHtml(s.badge)}` : 'Com insígnia'}</small>`}</button>`;
   };
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;

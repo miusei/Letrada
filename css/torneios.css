@@ -8,7 +8,9 @@
    ===================================================================== */
 .tour-body {
   display: grid;
+  align-content: start; /* na janela de altura fixa, não espalha o conteúdo */
   gap: 12px;
+  padding-top: 4px;
 }
 .tintro {
   margin: 0;
@@ -165,8 +167,28 @@
   transition: width 0.4s ease;
 }
 .tchamp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   font-size: 14px;
+}
+/* ícone de troféu desenhado (no lugar de emoji) nas etiquetas e no campeão */
+.tchamp svg,
+.tour-tag svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--mid);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tour-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .tactions {
   display: flex;
@@ -183,8 +205,11 @@
 .tempty {
   display: grid;
   justify-items: center;
+  align-content: start;
+  align-self: start;
   gap: 4px;
-  padding: 28px 16px;
+  margin-top: 6px;
+  padding: 24px 16px;
   text-align: center;
   color: var(--mute);
   border: 1px dashed var(--line);

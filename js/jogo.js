@@ -726,6 +726,8 @@ function submitGuess(fromRemote) {
   if (!isAcceptedGuess(game.src, game.cur)) {
     return rejectGuess(game.src === 'classic' ? 'Palavra fora da lista' : WORD_SOURCES[game.src].only, fromRemote);
   }
+  // a mesma palavra de novo não traz nada novo: avisa em vez de gastar a tentativa
+  if (game.g.includes(game.cur)) return rejectGuess('Você já tentou essa palavra', fromRemote);
   if (game.mode === 'daily' && game.srv) return submitDailyGuess();   // conferido no servidor (servidor.js)
   if (game.mode === 'torneio' && game.srv) return submitTournamentGuess();   // idem
   if (isGuest()) {

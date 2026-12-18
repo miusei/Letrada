@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-18 2',
+    titulo: 'Acabamento',
+    itens: [
+      'Digitar de novo uma palavra que você já tentou não gasta mais a tentativa: o jogo avisa.',
+      'As janelas com abas (Estatísticas, Configurações, Torneios) não mudam mais de tamanho ao trocar de aba.',
+      'Vários ajustes visuais em Aparência, no placar online e nos avisos rápidos.',
+    ],
+  },
+  {
     data: '2026-12-18 1',
     titulo: 'Como jogar mais direto',
     itens: [

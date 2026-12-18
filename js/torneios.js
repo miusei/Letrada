@@ -149,7 +149,7 @@ function officialCardHtml(t) {
       ${factsHtml([['Palavras', t.quantidade], ['Jogadores', t.participantes], when,
         t.premio && ['Prêmio', `${escapeHtml(t.premio.i)} ${escapeHtml(t.premio.n)}`]])}
       ${mine ? progressHtml(done, t.quantidade, `Você: ${done} de ${t.quantidade} · ${plural(mine.pontos, 'ponto', 'pontos')} · <b>${mine.posicao}º</b>`) : ''}
-      ${t.campeao ? `<p class="tchamp">🏆 Campeão: <b>${escapeHtml(t.campeao)}</b></p>` : ''}
+      ${t.campeao ? `<p class="tchamp">${svgIcon(ICONS.trophy)}Campeão: <b>${escapeHtml(t.campeao)}</b></p>` : ''}
       ${footer ? `<footer class="tactions">${footer}</footer>` : ''}
     </article>`;
 }

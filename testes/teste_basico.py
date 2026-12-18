@@ -178,3 +178,13 @@ def teste_dicas_e_graficos_nos_temas(t):
     com = pg.evaluate("possibleAnswers()")
     t.confere(com < sem, f"a dica do tema reduz as respostas possíveis ({sem} → {com})")
     t.igual(com, pg.evaluate("WORD_SOURCES[game.src].items.filter(x => x.n.length === game.L && x.ctx === game.ans.ctx).length"), "só as do mesmo grupo")
+
+
+def teste_palavra_repetida_nao_gasta_tentativa(t):
+    """Digitar de novo uma palavra já tentada avisa e não gasta a tentativa."""
+    pg = t.pagina()
+    palavra = t.outra_palavra(pg)
+    t.palpitar(pg, palavra)
+    t.palpitar(pg, palavra, esperar=900)
+    t.igual(pg.evaluate("game.g.length"), 1, "a repetida não entrou")
+    t.confere("já tentou" in pg.inner_text("#toasts"), "e o jogo avisa")

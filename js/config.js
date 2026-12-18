@@ -11,7 +11,7 @@
    ===================================================================== */
 const DONATION = {
   /* Texto que aparece no topo da janela de apoio. */
-  message: 'O Letrada é gratuito e sem anúncios. Se você curte o jogo, pode ajudar a mantê-lo e a criar novos modos.',
+  message: 'O Letrada é gratuito e feito por uma pessoa só. Se você curte o jogo, pode ajudar a mantê-lo no ar e a criar novos modos.',
 
   /* Pix. O jogo gera sozinho o QR Code e o "Pix copia e cola" a partir destes dados.
      key:  sua chave Pix (e-mail, telefone com +55, CPF/CNPJ só números, ou chave aleatória)

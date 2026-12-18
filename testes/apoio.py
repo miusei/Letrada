@@ -87,8 +87,10 @@ class Teste:
 
     @staticmethod
     def outra_palavra(pg, tamanho=None, exceto=()):
-        """Uma palavra válida que não é nenhuma das respostas da partida."""
+        """Uma palavra válida que não é nenhuma das respostas da partida nem já foi tentada
+        (o jogo recusa palavra repetida)."""
         exc = list(exceto) or pg.evaluate("allAnswers().map(x => x.n)") + [Teste.resposta(pg)]
+        exc = exc + pg.evaluate("(game && game.g) || []")
         tam = tamanho or pg.evaluate("game.L")
         return pg.evaluate(
             f"WORD_SOURCES.classic.items.find(x => x.n.length === {tam} && !{exc!r}.includes(x.n)).n")
