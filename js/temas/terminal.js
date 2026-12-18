@@ -51,4 +51,9 @@ function startCodeRain(layer) {
   return () => { cancelAnimationFrame(frame); removeEventListener('resize', resize); canvas.remove(); };
 }
 
-THEME_FX.terminal = { start: startCodeRain };
+THEME_FX.terminal = {
+  start(layer) {
+    ensureFonts('JetBrains Mono');
+    return startCodeRain(layer);
+  },
+};

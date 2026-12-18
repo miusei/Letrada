@@ -24,7 +24,7 @@
 const SKINS = [
   { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'], fx: 'papel' },
   { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
-  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal', dark: true },
+  { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal', dark: true, fonts: ['JetBrains Mono'] },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
   { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Salão de gala: folhas de ouro, luz e medalhão', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
   { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Aurora boreal ondulando no céu, lilás e verde-água', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador', fx: 'aurora' },
@@ -161,9 +161,9 @@ const lookAvailable = id => {
 };
 const ANIMS = [
   { id: 'padrao', name: 'Padrão', desc: 'Rápida e discreta' },
-  { id: 'maquina', name: 'Máquina de escrever', desc: 'O tipo bate no papel e o carro volta' },
+  { id: 'maquina', name: 'Máquina de escrever', desc: 'O tipo bate no papel e o carro volta', fonts: ['Special Elite'] },
   { id: 'mecanico', name: 'Teclado mecânico', desc: 'As casas afundam como teclas' },
-  { id: 'caligrafia', name: 'Caligrafia', desc: 'Escrita à mão e marca-texto' },
+  { id: 'caligrafia', name: 'Caligrafia', desc: 'Escrita à mão e marca-texto', fonts: ['Caveat'] },
 ];
 let soundOn = store.get('sound', false);
 /**
@@ -210,6 +210,7 @@ function setSkinColors(id) {
   if (id !== 'papel') root.dataset.skin = custom ? 'custom' : id;
   else delete root.dataset.skin;
   const skin = SKINS.find(s => s.id === id);
+  if (skin && skin.fonts) ensureFonts(...skin.fonts);
   if (skin && skin.dark) root.dataset.alwaysDark = '';     // tema que nasceu escuro: sempre escuro
   else delete root.dataset.alwaysDark;
   $('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
@@ -243,6 +244,7 @@ async function setSkinDecor(kind, force = false) {
 /** Estilo de animação ao digitar e revelar. */
 function applyAnim(choice) {
   document.documentElement.dataset.anim = ANIMS.some(a => a.id === choice) ? choice : 'padrao';
+  ensureFonts(...((ANIMS.find(a => a.id === choice) || {}).fonts || []));
 }
 
 /* ---------- sons sintetizados (sem arquivos de áudio) ---------- */
@@ -289,6 +291,7 @@ function playSound(kind) {
 
 /** Menu de Aparência: escolhe tema, animação e sons, com prévia ao vivo. */
 function showAppearance() {
+  ensureFonts(...ANIMS.flatMap(a => a.fonts || []));   // a prévia dos estilos mostra a letra de cada um
   const skin = currentSkin(), anim = store.get('anim', 'padrao'), season = seasonalSkin();
   const skinCard = s => {
     const open = lookAvailable(s.id), on = open && s.id === skin;

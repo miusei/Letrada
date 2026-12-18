@@ -38,6 +38,9 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Todo tema animado tem versão parada e bonita para "Reduzir animações".
 - Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo) é sempre escuro.
 - Animação contínua só com `transform` e `opacity` (o teste de qualidade confere).
+- Letras (fontes): o `index.html` pede só Fraunces, Lexend e Inter. Letra usada só por um tema ou estilo
+  entra em `LAZY_FONTS` (`js/util.js`) e é pedida com `ensureFonts()` quando o tema ou estilo aparece.
+- Efeito de tema pesado tem versão mais leve em celular simples (veja o Dourado).
 - `light-dark()` só para cores; para números use `--is-dark` (em `css/base.css`).
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
 - Insígnia de Apoiador: a pessoa escreve o ID do jogo no comentário do Pix; a insígnia é dada no painel.

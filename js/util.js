@@ -124,5 +124,22 @@ function brasiliaDate(now = new Date()) {
 }
 
 /** Número sorteado entre min e max, com casas decimais fixas (para variáveis do CSS). */
+/**
+ * Letras que só alguns temas e estilos usam: baixadas do Google Fonts só quando aparecem,
+ * para a primeira abertura do jogo não esperar por elas (as do dia a dia ficam no index.html).
+ */
+const LAZY_FONTS = { Caveat: 'Caveat:wght@700', 'JetBrains Mono': 'JetBrains+Mono:wght@500;600;700', 'Special Elite': 'Special+Elite' };
+const loadedFonts = new Set();
+/** Baixa (uma vez) as famílias pedidas que ainda não chegaram. */
+function ensureFonts(...families) {
+  const missing = families.filter(f => LAZY_FONTS[f] && !loadedFonts.has(f));
+  if (!missing.length) return;
+  missing.forEach(f => loadedFonts.add(f));
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?${missing.map(f => `family=${LAZY_FONTS[f]}`).join('&')}&display=swap`;
+  document.head.append(link);
+}
+
 const rand = (min, max, digits = 2) => (min + Math.random() * (max - min)).toFixed(digits);
 

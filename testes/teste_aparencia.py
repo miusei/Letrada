@@ -78,3 +78,25 @@ def teste_tema_que_nasceu_escuro_e_sempre_escuro(t):
         t.igual(pg.evaluate(escuro), "dark", f"{tema} sempre escuro")
     pg.evaluate("setSkinColors('prancheta')")
     t.igual(pg.evaluate(escuro), "light", "Prancheta segue o modo claro escolhido")
+
+
+def teste_letras_de_tema_so_chegam_quando_usadas(t):
+    """A abertura pede ao Google só as letras do dia a dia; as de temas e estilos chegam quando usados."""
+    pg = t.pagina()
+    pedidas = "[...document.querySelectorAll('link[href*=\"fonts.googleapis.com/css2\"]')].map(l => l.href).join(' ')"
+    t.confere(not any(f in pg.evaluate(pedidas) for f in ("Caveat", "JetBrains", "Special")), "abertura sem as letras de tema")
+    pg.evaluate("setSkinColors('terminal')")
+    t.confere("JetBrains" in pg.evaluate(pedidas), "tema Terminal baixa a letra dele")
+    pg.evaluate("applyAnim('maquina')")
+    t.confere("Special" in pg.evaluate(pedidas), "estilo Máquina de escrever baixa a letra dele")
+
+
+def teste_dourado_mais_leve_em_celular_simples(t):
+    """Em aparelho com poucos núcleos, o Dourado põe menos folhas e feixes (continua liso)."""
+    for nucleos, folhas in ((8, 22), (4, 10)):
+        ctx = t.contexto()
+        ctx.add_init_script(f"Object.defineProperty(navigator, 'hardwareConcurrency', {{ get: () => {nucleos} }}); Object.defineProperty(navigator, 'deviceMemory', {{ get: () => 8 }})")
+        pg = t.pagina(ctx)
+        pg.evaluate("setSkinColors('dourado'); setSkinDecor('dourado')")
+        pg.wait_for_selector(".decor-dourado .leaf", state="attached")
+        t.igual(pg.evaluate("document.querySelectorAll('.decor-dourado .leaf').length"), folhas, f"{nucleos} núcleos: {folhas} folhas")

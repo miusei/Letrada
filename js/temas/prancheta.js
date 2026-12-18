@@ -30,6 +30,7 @@ function rulerNumbers(layer) {
 
 THEME_FX.prancheta = {
   start(layer) {
+    ensureFonts('Caveat', 'JetBrains Mono');
     const notes = BLUEPRINT_NOTES.map((n, i) =>
       `<span class="note" style="--x:${n.x}vw;--y:${n.y}%;--r:${n.r}deg;--dl:${(2.2 + i * 0.9).toFixed(1)}s">${n.text}</span>`).join('');
     layer.innerHTML = `${blueprintSvg()}

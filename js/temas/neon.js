@@ -4,6 +4,7 @@
 
 THEME_FX.neon = {
   start(layer) {
+    ensureFonts('Caveat');
     layer.innerHTML = `<span class="tube top"></span><span class="tube bottom"></span>
       <span class="sign open">ABERTO<small>24 h</small></span>
       <span class="sign word">palavras</span>
