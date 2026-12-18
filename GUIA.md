@@ -22,7 +22,7 @@ a passo de publicação. Os detalhes ficam em `README.md`, `BOAS-PRATICAS.md`,
 | Endereço do servidor, chave pública, Pix | `js/config.js` |
 | Liga os eventos e abre o jogo | `js/main.js` |
 | Efeito de cada tema (baixado só por quem usa) | `js/temas/<id>.js` + `css/temas/<id>.css` |
-| Visual (9 arquivos, a ordem importa) | `css/base.css` … `css/animacoes.css` (ordem em `index.html`) |
+| Visual (a ordem importa) | `css/base.css` … `css/animacoes.css` e `css/datas.css` (cores dos temas de data), ordem em `index.html` |
 | Painel de administração | `painel.html`, `js/painel/*.js`, `css/painel.css` |
 | Servidor (tabelas, segurança, funções) | `supabase/estrutura.sql` |
 | Cópia guardada no aparelho, versão | `sw.js` (`VERSAO`) e `versao.json` |
@@ -49,6 +49,12 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).
+- Temas de data são únicos por ano (Natal 2026 ≠ Natal 2027). Para um tema novo de data: entrada em
+  `SKINS` (com `event` = 1º dia, `exclusive`, `badge`), linha em `SEASONAL_SKINS` (`js/aparencia.js`),
+  cores em `css/datas.css`, cenário em `js/temas/<id>.js` + `css/temas/<id>.css`, insígnia com as
+  mesmas datas em `supabase/estrutura.sql` (insert com `entrega_de`/`entrega_ate` e o id em
+  `aparencias_embutidas`) e o nome em `VISUAIS_EMBUTIDOS` (`js/painel/equipe.js`). O tema fica
+  escondido em Aparência até a data chegar.
 
 ## Segurança (nunca)
 

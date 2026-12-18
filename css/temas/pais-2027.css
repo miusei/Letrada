@@ -1,0 +1,105 @@
+/* Cenário do tema Dia dos Pais 2027: baixado só por quem usa o tema.
+   Parado: as pipas paradas no céu, rabiolas esticadas. */
+
+.decor-pais-2027 .sky {
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #8ecae6 calc(28% - 14% * var(--is-dark)), transparent),
+    transparent 55%
+  );
+}
+/* pipa: losango em duas cores com a cruz das varetas, rabiola e linha descendo */
+.decor-pais-2027 .kite {
+  top: var(--y);
+  left: var(--x);
+  width: calc(54px * var(--s));
+  height: calc(66px * var(--s));
+  opacity: calc(0.9 - 0.2 * var(--is-dark));
+  transform-origin: 50% 120%;
+  animation: kite-fly var(--d) ease-in-out var(--dl) infinite alternate;
+}
+.decor-pais-2027 .kite .body {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25)) center / 1.5px 100% no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.25)) center 38% / 100% 1.5px no-repeat,
+    conic-gradient(
+      from 0deg at 50% 38%,
+      var(--c1) 0 90deg,
+      var(--c2) 90deg 180deg,
+      var(--c1) 180deg 270deg,
+      var(--c2) 270deg
+    );
+  clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%);
+}
+/* rabiola: laçinhos numa linha, balançando */
+.decor-pais-2027 .kite .tail {
+  position: absolute;
+  top: 96%;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: calc(90px * var(--s));
+  background: repeating-linear-gradient(
+    transparent 0 10px,
+    var(--c1) 10px 13px,
+    transparent 13px 16px,
+    var(--c2) 16px 19px
+  );
+  -webkit-mask: linear-gradient(#000 70%, transparent);
+  mask: linear-gradient(#000 70%, transparent);
+  transform-origin: 50% 0;
+  animation: kite-tail calc(var(--d) * 0.5) ease-in-out var(--dl) infinite alternate;
+}
+.decor-pais-2027 .kite .line {
+  position: absolute;
+  top: 70%;
+  left: 50%;
+  width: 1px;
+  height: 28vh;
+  background: linear-gradient(color-mix(in srgb, var(--ink) 18%, transparent), transparent);
+  transform: rotate(-18deg);
+  transform-origin: 0 0;
+}
+.decor-pais-2027 .cloud {
+  width: 140px;
+  height: 40px;
+  border-radius: 40px;
+  background: color-mix(in srgb, #fff calc(40% - 32% * var(--is-dark)), transparent);
+  box-shadow:
+    30px -14px 0 4px color-mix(in srgb, #fff calc(55% - 45% * var(--is-dark)), transparent),
+    70px -6px 0 0 color-mix(in srgb, #fff calc(55% - 45% * var(--is-dark)), transparent);
+  animation: kite-cloud 40s linear infinite alternate;
+}
+.decor-pais-2027 .cloud.c1 {
+  top: 8%;
+  left: 30%;
+}
+.decor-pais-2027 .cloud.c2 {
+  top: 22%;
+  left: 60%;
+  scale: 0.7;
+  animation-delay: -20s;
+}
+@keyframes kite-fly {
+  from {
+    transform: translate(-8px, 6px) rotate(-6deg);
+  }
+  to {
+    transform: translate(8px, -10px) rotate(7deg);
+  }
+}
+@keyframes kite-tail {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(10deg);
+  }
+}
+@keyframes kite-cloud {
+  to {
+    transform: translateX(60px);
+  }
+}

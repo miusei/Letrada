@@ -65,7 +65,11 @@ secao({
 /* ---------- insígnias ---------- */
 
 const VISUAIS_EMBUTIDOS = [['dourado', 'Dourado'], ['aurora', 'Aurora'], ['prancheta', 'Prancheta'], ['equipe', 'Equipe'], ['realeza', 'Realeza'],
-  ['natal', 'Natal (animado)'], ['anonovo', 'Ano Novo (animado)']];
+  ['natal', 'Natal 2026 (animado)'], ['anonovo', 'Ano Novo 2027 (animado)'],
+  ['carnaval-2027', 'Carnaval 2027'], ['pascoa-2027', 'Páscoa 2027'], ['maes-2027', 'Dia das Mães 2027'],
+  ['namorados-2027', 'Dia dos Namorados 2027'], ['junina-2027', 'Festa Junina 2027'], ['pais-2027', 'Dia dos Pais 2027'],
+  ['independencia-2027', 'Independência 2027'], ['criancas-2027', 'Dia das Crianças 2027'], ['natal-2027', 'Natal 2027'],
+  ['anonovo-2028', 'Ano Novo 2028']];
 let visuais = [];
 
 /** Formulário de uma insígnia (vazio = nova). */

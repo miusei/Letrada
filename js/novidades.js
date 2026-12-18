@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-18 7',
+    titulo: 'Um ano inteiro de festa',
+    itens: [
+      'Em 2027, as principais datas comemorativas vão ganhar tema animado e insígnia própria, de Carnaval a Ano Novo.',
+      'Jogue a Palavra do dia com sua conta no dia da festa para ganhar a insígnia daquele ano e ficar com o tema para sempre.',
+      'Cada ano tem os seus temas: quem pegou o de 2027 tem uma lembrança que não volta.',
+    ],
+  },
+  {
     data: '2026-12-18 6',
     titulo: 'Os temas ganharam vida',
     itens: [

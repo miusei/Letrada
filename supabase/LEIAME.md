@@ -86,7 +86,22 @@ Uma insígnia pode ter **datas de entrega** (seção Insígnias do painel, "Entr
 - **🎄 Natal** — 24 e 25/12/2026, libera o tema animado **Natal** (neve, pisca-pisca e pinheiros).
 - **🎆 Ano Novo** — 31/12/2026 e 01/01/2027, libera o tema animado **Ano Novo** (céu estrelado, fogos e o ano que chega).
 
-No ano seguinte, basta editar as datas da mesma insígnia (quem ganhou antes continua com ela). Os dois temas também podem ser escolhidos como "aparência que a insígnia libera" em qualquer outra insígnia.
+Cada ano tem as suas insígnias e os seus temas (o Natal de 2027 é outro tema, com outra insígnia). Já vêm prontas as de 2027, com tema animado, ligado para todos nas datas:
+
+| Insígnia | Datas (Brasília) |
+|---|---|
+| 🎭 Carnaval 2027 | 06 a 09/02/2027 |
+| 🥚 Páscoa 2027 | 26 a 28/03/2027 |
+| 💐 Dia das Mães 2027 | 08 e 09/05/2027 |
+| 💌 Dia dos Namorados 2027 | 12/06/2027 |
+| 🔥 Festa Junina 2027 | 23 e 24/06/2027 |
+| 🪁 Dia dos Pais 2027 | 07 e 08/08/2027 |
+| 🇧🇷 Independência 2027 | 07/09/2027 |
+| 🫧 Dia das Crianças 2027 | 12/10/2027 |
+| 🌟 Natal 2027 | 24 e 25/12/2027 |
+| 🥂 Ano Novo 2028 | 31/12/2027 e 01/01/2028 |
+
+As datas da insígnia (aqui) e do tema ligado para todos (`SEASONAL_SKINS`, em `js/aparencia.js`) precisam ser iguais. Os temas também podem ser escolhidos como "aparência que a insígnia libera" em qualquer outra insígnia.
 
 ## Aparências
 

@@ -1,0 +1,101 @@
+/* Cenário do tema Ano Novo 2028 (sempre escuro): baixado só por quem usa o tema.
+   Parado: o 2028 já desenhado, bolhas e confete no lugar. */
+
+/* "2028" grande, só o contorno dourado, desenhado uma vez */
+/* o 2028 precisa de espaço livre: aparece só nas telas bem largas, de pé na margem direita */
+.decor-anonovo-2028 .year {
+  position: absolute;
+  display: none;
+  right: 1vw;
+  top: 50%;
+  width: 70vh;
+  max-width: 620px;
+  overflow: visible;
+  transform: translate(35%, -50%) rotate(90deg);
+}
+@media (min-width: 1400px) {
+  .decor-anonovo-2028 .year {
+    display: block;
+  }
+}
+.decor-anonovo-2028 .year text {
+  font:
+    700 130px Fraunces,
+    serif;
+  fill: none;
+  stroke: rgba(232, 199, 102, 0.22);
+  stroke-width: 1.4;
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  animation: ny28-draw 4s ease-in-out 0.5s forwards;
+}
+/* bolhas de espumante subindo e balançando um pouco */
+.decor-anonovo-2028 .fizz {
+  top: 104%;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 236, 180, 0.6);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7) 0 18%, transparent 30%);
+  opacity: 0.7;
+  will-change: transform;
+  animation: ny28-rise var(--d) linear var(--dl) infinite;
+}
+/* confete metálico caindo */
+.decor-anonovo-2028 .foil {
+  position: absolute;
+  top: -4%;
+  left: var(--x);
+  width: 5px;
+  height: 10px;
+  background: linear-gradient(135deg, var(--c), #fff 50%, var(--c));
+  opacity: 0.7;
+  transform: rotate(var(--r));
+  will-change: transform;
+  animation: ny28-fall var(--d) linear var(--dl) infinite;
+}
+@keyframes ny28-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ny28-rise {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(var(--sw), -28vh, 0);
+  }
+  50% {
+    transform: translate3d(0, -56vh, 0);
+  }
+  75% {
+    transform: translate3d(calc(var(--sw) * -1), -84vh, 0);
+  }
+  100% {
+    transform: translate3d(0, -112vh, 0);
+  }
+}
+@keyframes ny28-fall {
+  to {
+    transform: translate3d(0, 110vh, 0) rotate(calc(var(--r) + 540deg)) rotateY(720deg);
+  }
+}
+/* parado */
+:root[data-motion] .decor-anonovo-2028 .year text {
+  stroke-dashoffset: 0;
+}
+:root[data-motion] .decor-anonovo-2028 .fizz,
+:root[data-motion] .decor-anonovo-2028 .foil {
+  top: var(--y);
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-anonovo-2028 .year text {
+    stroke-dashoffset: 0;
+  }
+  .decor-anonovo-2028 .fizz,
+  .decor-anonovo-2028 .foil {
+    top: var(--y);
+  }
+}

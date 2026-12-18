@@ -15,7 +15,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | Arquivo | Para que serve |
 |---|---|
 | `index.html` | Estrutura da página |
-| `css/base.css` … `css/animacoes.css` | Visual do jogo em 9 arquivos, carregados em ordem (veja `index.html`): base e cores, tabuleiro, janelas, apoio, momentos, conta, torneios, extras e animações |
+| `css/base.css` … `css/animacoes.css`, `css/datas.css` | Visual do jogo, carregado em ordem (veja `index.html`): base e cores, tabuleiro, janelas, apoio, momentos, conta, torneios, extras, animações e as cores dos temas de datas comemorativas |
 | `css/painel.css`, `css/privacidade.css` | Visual do painel e da política de privacidade |
 | `js/config.js` | **Configurações editáveis: doações e regras (tentativas, tempos, pontos)** |
 | `js/util.js` | Funções de apoio (normalizar palavras, avisos, armazenamento) |

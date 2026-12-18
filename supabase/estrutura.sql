@@ -273,7 +273,18 @@ on conflict (nome) do nothing;
 -- Datas comemorativas: entregues sozinhas a quem jogar a Palavra do dia no dia (e liberam um tema animado).
 insert into privado.insignias (nome, icone, cor, descricao, visual, entrega_de, entrega_ate) values
   ('Natal', '🎄', '#c0392b', 'Jogou o Letrada no Natal', 'natal', date '2026-12-24', date '2026-12-25'),
-  ('Ano Novo', '🎆', '#b8860b', 'Virou o ano jogando o Letrada', 'anonovo', date '2026-12-31', date '2027-01-01')
+  ('Ano Novo', '🎆', '#b8860b', 'Virou o ano jogando o Letrada', 'anonovo', date '2026-12-31', date '2027-01-01'),
+  -- 2027: cada ano tem a sua insígnia e o seu tema (as mesmas datas de SEASONAL_SKINS, em js/aparencia.js)
+  ('Carnaval 2027', '🎭', '#c2177d', 'Jogou o Letrada no Carnaval de 2027', 'carnaval-2027', date '2027-02-06', date '2027-02-09'),
+  ('Páscoa 2027', '🥚', '#a8577a', 'Jogou o Letrada na Páscoa de 2027', 'pascoa-2027', date '2027-03-26', date '2027-03-28'),
+  ('Dia das Mães 2027', '💐', '#c2577a', 'Jogou o Letrada no Dia das Mães de 2027', 'maes-2027', date '2027-05-08', date '2027-05-09'),
+  ('Dia dos Namorados 2027', '💌', '#c42b52', 'Jogou o Letrada no Dia dos Namorados de 2027', 'namorados-2027', date '2027-06-12', date '2027-06-12'),
+  ('Festa Junina 2027', '🔥', '#e76f2e', 'Jogou o Letrada no São João de 2027', 'junina-2027', date '2027-06-23', date '2027-06-24'),
+  ('Dia dos Pais 2027', '🪁', '#2a6f97', 'Jogou o Letrada no Dia dos Pais de 2027', 'pais-2027', date '2027-08-07', date '2027-08-08'),
+  ('Independência 2027', '🇧🇷', '#1f8a52', 'Jogou o Letrada no 7 de Setembro de 2027', 'independencia-2027', date '2027-09-07', date '2027-09-07'),
+  ('Dia das Crianças 2027', '🫧', '#ff6b6b', 'Jogou o Letrada no Dia das Crianças de 2027', 'criancas-2027', date '2027-10-12', date '2027-10-12'),
+  ('Natal 2027', '🌟', '#b3261e', 'Jogou o Letrada no Natal de 2027', 'natal-2027', date '2027-12-24', date '2027-12-25'),
+  ('Ano Novo 2028', '🥂', '#c9a227', 'Virou para 2028 jogando o Letrada', 'anonovo-2028', date '2027-12-31', date '2028-01-01')
 on conflict (nome) do nothing;
 -- Beta tester: quem jogou antes do lançamento. Libera a aparência Prancheta.
 insert into privado.insignias (nome, icone, cor, descricao, visual)
@@ -2428,7 +2439,9 @@ end $$;
 -- Aparências embutidas no jogo (as do painel não podem usar estes nomes).
 create or replace function privado.aparencias_embutidas() returns text[]
 language sql immutable set search_path = '' as $$
-  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta', 'natal', 'anonovo']
+  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta', 'natal', 'anonovo',
+               'carnaval-2027', 'pascoa-2027', 'maes-2027', 'namorados-2027', 'junina-2027', 'pais-2027',
+               'independencia-2027', 'criancas-2027', 'natal-2027', 'anonovo-2028']
 $$;
 
 -- Guarda um valor de estado do sistema (ex.: hora da última limpeza).

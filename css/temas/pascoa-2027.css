@@ -1,0 +1,90 @@
+/* Cenário do tema Páscoa 2027: baixado só por quem usa o tema.
+   Parado: ovos e florzinhas no lugar, sol aceso. */
+
+.decor-pascoa-2027 .sun {
+  top: -18vh;
+  left: 50%;
+  width: 70vw;
+  height: 40vh;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, #ffe3a3 calc(45% - 25% * var(--is-dark)), transparent),
+    transparent 70%
+  );
+  animation: easter-breathe 9s ease-in-out infinite alternate;
+}
+/* ovos pintados: formato de ovo com desenho (zigue-zague, bolinhas ou faixa) */
+.decor-pascoa-2027 .egg {
+  bottom: -14px;
+  left: var(--x);
+  width: calc(54px * var(--s));
+  height: calc(70px * var(--s));
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: var(--b);
+  box-shadow:
+    inset -6px -8px 0 rgba(0, 0, 0, 0.06),
+    0 4px 10px rgba(0, 0, 0, 0.08);
+  opacity: calc(0.85 - 0.25 * var(--is-dark));
+  transform: rotate(var(--r));
+}
+.decor-pascoa-2027 .egg.zig {
+  background:
+    linear-gradient(135deg, transparent 33%, var(--d2) 33% 45%, transparent 45%) 0 45% / 12px 12px repeat-x,
+    linear-gradient(225deg, transparent 33%, var(--d2) 33% 45%, transparent 45%) 0 45% / 12px 12px repeat-x,
+    var(--b);
+}
+.decor-pascoa-2027 .egg.dots {
+  background:
+    radial-gradient(circle, var(--d2) 0 3px, transparent 3.5px) 0 0 / 13px 13px,
+    var(--b);
+}
+.decor-pascoa-2027 .egg.band {
+  background:
+    linear-gradient(transparent 38%, var(--d2) 38% 50%, transparent 50% 58%, var(--d2) 58% 62%, transparent 62%),
+    var(--b);
+}
+/* florzinha de cinco pétalas, subindo devagar */
+.decor-pascoa-2027 .bloom {
+  top: 104%;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  background:
+    radial-gradient(circle at 50% 50%, #ffd23f 0 18%, transparent 20%),
+    radial-gradient(circle at 50% 18%, var(--c) 0 22%, transparent 24%),
+    radial-gradient(circle at 82% 42%, var(--c) 0 22%, transparent 24%),
+    radial-gradient(circle at 70% 80%, var(--c) 0 22%, transparent 24%),
+    radial-gradient(circle at 30% 80%, var(--c) 0 22%, transparent 24%),
+    radial-gradient(circle at 18% 42%, var(--c) 0 22%, transparent 24%);
+  opacity: calc(0.75 - 0.2 * var(--is-dark));
+  will-change: transform;
+  animation: easter-rise var(--d) linear var(--dl) infinite;
+}
+@keyframes easter-rise {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0);
+  }
+  50% {
+    transform: translate3d(18px, -56vh, 0) rotate(160deg);
+  }
+  to {
+    transform: translate3d(-6px, -112vh, 0) rotate(320deg);
+  }
+}
+@keyframes easter-breathe {
+  to {
+    opacity: 0.6;
+    transform: scale(1.06);
+  }
+}
+/* parado */
+:root[data-motion] .decor-pascoa-2027 .bloom {
+  top: var(--y);
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-pascoa-2027 .bloom {
+    top: var(--y);
+  }
+}

@@ -1,0 +1,100 @@
+/* Cenário do tema Carnaval 2027: baixado só por quem usa o tema.
+   Parado: serpentinas no lugar, confete espalhado pela tela e lantejoulas acesas. */
+
+.decor-carnaval-2027 .glow {
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 50% 35% at 15% 0,
+      color-mix(in srgb, #ff4fa3 calc(10% + 8% * var(--is-dark)), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 50% 35% at 85% 0,
+      color-mix(in srgb, #2ec4b6 calc(10% + 8% * var(--is-dark)), transparent),
+      transparent 70%
+    );
+}
+/* serpentina: fita em zigue-zague pendurada no alto, balançando */
+.decor-carnaval-2027 .streamer {
+  top: -6px;
+  left: var(--x);
+  width: 10px;
+  height: var(--h);
+  background: repeating-linear-gradient(170deg, var(--c) 0 7px, transparent 7px 14px);
+  -webkit-mask: linear-gradient(#000 60%, transparent);
+  mask: linear-gradient(#000 60%, transparent);
+  opacity: 0.75;
+  transform-origin: 50% 0;
+  animation: carn-sway var(--d) ease-in-out var(--dl) infinite alternate;
+}
+/* confete: cai girando e balançando */
+.decor-carnaval-2027 .conf {
+  top: -4%;
+  left: var(--x);
+  width: 7px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--c);
+  opacity: 0.8;
+  transform: rotate(var(--r));
+  will-change: transform;
+  animation: carn-fall var(--d) linear var(--dl) infinite;
+}
+.decor-carnaval-2027 .conf.round {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+/* lantejoula: pisca devagar (nada de piscar rápido) */
+.decor-carnaval-2027 .sequin {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #fff 0 30%, #ffd23f 45%, transparent 70%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0.3;
+  animation: carn-twinkle var(--d) ease-in-out var(--dl) infinite alternate;
+}
+@keyframes carn-sway {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+@keyframes carn-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--r)) rotateX(0);
+  }
+  50% {
+    transform: translate3d(var(--sw), 55vh, 0) rotate(calc(var(--r) + 180deg)) rotateX(180deg);
+  }
+  100% {
+    transform: translate3d(0, 110vh, 0) rotate(calc(var(--r) + 360deg)) rotateX(360deg);
+  }
+}
+@keyframes carn-twinkle {
+  to {
+    opacity: 0.95;
+    transform: scale(1.4);
+  }
+}
+/* parado */
+:root[data-motion] .decor-carnaval-2027 .conf {
+  top: var(--y);
+}
+:root[data-motion] .decor-carnaval-2027 .sequin {
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-carnaval-2027 .conf {
+    top: var(--y);
+  }
+  .decor-carnaval-2027 .sequin {
+    opacity: 0.8;
+  }
+}

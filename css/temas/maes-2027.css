@@ -1,0 +1,81 @@
+/* Cenário do tema Dia das Mães 2027: baixado só por quem usa o tema.
+   Parado: pétalas espalhadas e o agradecimento já escrito. */
+
+.decor-maes-2027 .blush {
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 60% 40% at 0 100%,
+      color-mix(in srgb, #f4a6bd calc(28% - 12% * var(--is-dark)), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 40% at 100% 0,
+      color-mix(in srgb, #f8c8d4 calc(28% - 12% * var(--is-dark)), transparent),
+      transparent 70%
+    );
+}
+/* pétala: oval com ponta, caindo e virando no ar */
+.decor-maes-2027 .petal {
+  top: -4%;
+  left: var(--x);
+  width: var(--s);
+  height: calc(var(--s) * 0.7);
+  border-radius: 80% 10% 80% 10%;
+  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 70%, #fff));
+  opacity: calc(0.8 - 0.2 * var(--is-dark));
+  will-change: transform;
+  animation: petal-fall var(--d) linear var(--dl) infinite;
+}
+.decor-maes-2027 .note {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .decor-maes-2027 .note {
+    position: absolute;
+    display: block;
+    top: 30%;
+    left: max(3vw, 30px);
+    color: light-dark(#c2577a, #f4a6bd);
+    font:
+      700 clamp(24px, 2.2vw, 34px)/1 Caveat,
+      cursive;
+    font-style: normal;
+    transform: rotate(-6deg);
+    clip-path: inset(0 100% 0 0);
+    animation: petal-write 1.8s steps(18) 0.8s forwards;
+  }
+}
+@keyframes petal-fall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--r)) rotateY(0);
+  }
+  50% {
+    transform: translate3d(var(--sw), 55vh, 0) rotate(calc(var(--r) + 120deg)) rotateY(180deg);
+  }
+  100% {
+    transform: translate3d(0, 110vh, 0) rotate(calc(var(--r) + 240deg)) rotateY(360deg);
+  }
+}
+@keyframes petal-write {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* parado */
+:root[data-motion] .decor-maes-2027 .petal {
+  top: var(--y);
+  transform: rotate(var(--r));
+}
+:root[data-motion] .decor-maes-2027 .note {
+  clip-path: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-maes-2027 .petal {
+    top: var(--y);
+    transform: rotate(var(--r));
+  }
+  .decor-maes-2027 .note {
+    clip-path: none;
+  }
+}

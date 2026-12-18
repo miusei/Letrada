@@ -100,3 +100,45 @@ def teste_dourado_mais_leve_em_celular_simples(t):
         pg.evaluate("setSkinColors('dourado'); setSkinDecor('dourado')")
         pg.wait_for_selector(".decor-dourado .leaf", state="attached")
         t.igual(pg.evaluate("document.querySelectorAll('.decor-dourado .leaf').length"), folhas, f"{nucleos} núcleos: {folhas} folhas")
+
+
+DATAS_2027 = [
+    ("2027-02-07", "carnaval-2027"), ("2027-03-27", "pascoa-2027"), ("2027-05-09", "maes-2027"),
+    ("2027-06-12", "namorados-2027"), ("2027-06-24", "junina-2027"), ("2027-08-08", "pais-2027"),
+    ("2027-09-07", "independencia-2027"), ("2027-10-12", "criancas-2027"), ("2027-12-25", "natal-2027"),
+    ("2028-01-01", "anonovo-2028"),
+]
+
+
+def teste_temas_de_data_de_2027_ligam_no_dia_certo(t):
+    """Cada data de 2027 liga o tema daquele ano para todos; fora das datas, nada. Natal 2026 não volta em 2027."""
+    for dia, tema in DATAS_2027:
+        pg = t.pagina(data=f"{dia}T10:00:00-03:00")
+        t.igual(pg.evaluate("currentSkin()"), tema, f"{dia}: tema {tema}")
+        pg.context.close()
+    pg = t.pagina(data="2027-04-15T10:00:00-03:00")
+    t.igual(pg.evaluate("seasonalSkin()"), None, "dia comum: sem tema de data")
+
+
+def teste_temas_de_datas_futuras_ficam_escondidos(t):
+    """Em Aparência, o tema de uma data que ainda não chegou não aparece; depois da data, aparece trancado."""
+    pg = t.pagina(data="2026-12-18T10:00:00-03:00")
+    pg.evaluate("closeModal(); showAppearance()")
+    t.confere("Carnaval 2027" not in t.texto_modal(pg), "antes da data: escondido")
+    pg = t.pagina(data="2027-02-20T10:00:00-03:00")
+    pg.evaluate("closeModal(); showAppearance()")
+    t.confere("Carnaval 2027" in t.texto_modal(pg), "depois da data: aparece (trancado para quem não jogou)")
+    t.confere(pg.locator('#md [data-look-preview="carnaval-2027"].locked').count() == 1, "e trancado")
+
+
+def teste_temas_de_data_tem_cenario_e_versao_parada(t):
+    """Os 10 temas de 2027: o cenário baixa, monta e, com Reduzir animações, para (sem nada girando)."""
+    pg = t.pagina()
+    for _, tema in DATAS_2027:
+        for parado in (False, True):
+            pg.evaluate(f"a11y.motion = {str(parado).lower()}; applyAccessibility(); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+            pg.wait_for_selector(f".decor-{tema} > *", state="attached", timeout=8000)
+            if parado:
+                rodando = pg.evaluate(f"[...document.querySelectorAll('.decor-{tema} *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).animationPlayState === 'running').length")
+                t.igual(rodando, 0, f"{tema} parado")
+    t.igual(t.erros, [], "sem erros nos cenários")

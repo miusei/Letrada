@@ -1,0 +1,60 @@
+/* Cenário do tema Dia dos Namorados 2027: baixado só por quem usa o tema.
+   Parado: corações espalhados, acesos. */
+
+.decor-namorados-2027 .haze {
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 70% 45% at 50% 110%,
+      color-mix(in srgb, #e0486b calc(20% + 10% * var(--is-dark)), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at 10% 20%,
+      color-mix(in srgb, #f08aa5 calc(12% + 6% * var(--is-dark)), transparent),
+      transparent 35%
+    );
+}
+/* coração feito de um quadrado girado e dois círculos, com brilho */
+.decor-namorados-2027 .heart {
+  top: 104%;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  opacity: var(--o);
+  will-change: transform;
+  animation: love-rise var(--d) linear var(--dl) infinite;
+}
+.decor-namorados-2027 .heart::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 35%, #ff7a99 0 28%, transparent 29%),
+    radial-gradient(circle at 70% 35%, #ff7a99 0 28%, transparent 29%),
+    conic-gradient(from 225deg at 50% 92%, #e0486b 0 90deg, transparent 90deg);
+  filter: drop-shadow(0 0 6px rgba(255, 90, 130, 0.55));
+}
+.decor-namorados-2027 .heart.near::before {
+  filter: drop-shadow(0 0 10px rgba(255, 90, 130, 0.7));
+}
+@keyframes love-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+  }
+  50% {
+    transform: translate3d(var(--sw), -56vh, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, -112vh, 0) scale(0.9);
+  }
+}
+/* parado */
+:root[data-motion] .decor-namorados-2027 .heart {
+  top: var(--y);
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-namorados-2027 .heart {
+    top: var(--y);
+  }
+}

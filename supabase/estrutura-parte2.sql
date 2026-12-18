@@ -803,7 +803,9 @@ end $$;
 -- Aparências embutidas no jogo (as do painel não podem usar estes nomes).
 create or replace function privado.aparencias_embutidas() returns text[]
 language sql immutable set search_path = '' as $$
-  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta', 'natal', 'anonovo']
+  select array['papel', 'classico', 'terminal', 'dourado', 'aurora', 'equipe', 'realeza', 'prancheta', 'natal', 'anonovo',
+               'carnaval-2027', 'pascoa-2027', 'maes-2027', 'namorados-2027', 'junina-2027', 'pais-2027',
+               'independencia-2027', 'criancas-2027', 'natal-2027', 'anonovo-2028']
 $$;
 
 -- Guarda um valor de estado do sistema (ex.: hora da última limpeza).

@@ -1,0 +1,183 @@
+/* Letrada — estilos: cores dos temas de datas comemorativas de 2027 em diante (os cenários
+   animados ficam em css/temas/<id>.css e só baixam quando o tema é usado).
+   Carregado por último (veja index.html). Os de 2026 (Natal e Ano Novo) ficam em animacoes.css. */
+
+/* Carnaval 2027 */
+:root[data-skin="carnaval-2027"] {
+  --bg: light-dark(#fbf5ff, #170f24);
+  --ink: light-dark(#2a1638, #f4ecff);
+  --mute: light-dark(#7a6688, #b4a6c6);
+  --line: light-dark(#ecdcf6, #2f2242);
+  --surf: light-dark(#f4e9fb, #201634);
+  --key: light-dark(#efe1f8, #2a1d40);
+  --ok: light-dark(#14967f, #1fb39a);
+  --mid: light-dark(#e0a314, #f2bf33);
+  --no: light-dark(#8f8399, #3f3550);
+  --face: light-dark(#fffaff, #1f1530);
+  --shade: light-dark(rgba(42, 22, 56, 0.45), rgba(0, 0, 0, 0.62));
+}
+:root[data-skin="carnaval-2027"] .brand {
+  color: light-dark(#c2177d, #ff6bb5);
+}
+
+/* Páscoa 2027 */
+:root[data-skin="pascoa-2027"] {
+  --bg: light-dark(#fdf8f1, #1a1714);
+  --ink: light-dark(#3a2e26, #f3ece2);
+  --mute: light-dark(#8a7a6c, #b3a796);
+  --line: light-dark(#f0e3d2, #312a23);
+  --surf: light-dark(#f8eee2, #221d18);
+  --key: light-dark(#f3e6d6, #2b241e);
+  --ok: light-dark(#4b9a72, #5bb185);
+  --mid: light-dark(#d9a23a, #e3b44c);
+  --no: light-dark(#9a8f84, #474038);
+  --face: light-dark(#fffdf9, #211c17);
+  --shade: light-dark(rgba(58, 46, 38, 0.42), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="pascoa-2027"] .brand {
+  color: light-dark(#a8577a, #f2a9c4);
+}
+
+/* Dia das Mães 2027 */
+:root[data-skin="maes-2027"] {
+  --bg: light-dark(#fff6f7, #1d1416);
+  --ink: light-dark(#3b2328, #f7e9ec);
+  --mute: light-dark(#8d6c74, #bfa3aa);
+  --line: light-dark(#f5dfe4, #35252a);
+  --surf: light-dark(#fbebee, #261a1e);
+  --key: light-dark(#f7e2e7, #30212a);
+  --ok: light-dark(#3d8b6a, #4fa47e);
+  --mid: light-dark(#d79a2e, #e2ae45);
+  --no: light-dark(#9b8a8e, #4a3c41);
+  --face: light-dark(#fffbfc, #241a1d);
+  --shade: light-dark(rgba(59, 35, 40, 0.42), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="maes-2027"] .brand {
+  color: light-dark(#c2577a, #f4a6bd);
+}
+
+/* Dia dos Namorados 2027 */
+:root[data-skin="namorados-2027"] {
+  --bg: light-dark(#fff5f6, #1c0f14);
+  --ink: light-dark(#3a1620, #fbe9ee);
+  --mute: light-dark(#8e6470, #c29aa6);
+  --line: light-dark(#f6dbe1, #3a2129);
+  --surf: light-dark(#fce9ed, #28141c);
+  --key: light-dark(#f8e0e6, #331a24);
+  --ok: light-dark(#2f8f6b, #3fae84);
+  --mid: light-dark(#d69a26, #e8b33f);
+  --no: light-dark(#9e8790, #4d3540);
+  --face: light-dark(#fffafb, #26131b);
+  --shade: light-dark(rgba(58, 22, 32, 0.45), rgba(0, 0, 0, 0.62));
+}
+:root[data-skin="namorados-2027"] .brand {
+  color: light-dark(#c42b52, #ff7a99);
+}
+
+/* Festa Junina 2027 (sempre escuro: noite de arraial) */
+:root[data-skin="junina-2027"] {
+  --bg: #141019;
+  --ink: #f6ecdc;
+  --mute: #b7a893;
+  --line: #2e2533;
+  --surf: #1d1722;
+  --key: #2a2130;
+  --ok: #3fa56a;
+  --mid: #e8a63a;
+  --no: #4a3f4c;
+  --face: #1e1824;
+  --shade: rgba(0, 0, 0, 0.62);
+}
+:root[data-skin="junina-2027"] .brand {
+  color: #f4a261;
+}
+
+/* Dia dos Pais 2027 */
+:root[data-skin="pais-2027"] {
+  --bg: light-dark(#f5f8fb, #0f161d);
+  --ink: light-dark(#18283a, #e7eef6);
+  --mute: light-dark(#647789, #9fb0c2);
+  --line: light-dark(#dde6ef, #223040);
+  --surf: light-dark(#ebf1f7, #152030);
+  --key: light-dark(#e2eaf2, #1b2838);
+  --ok: light-dark(#2e8a63, #3ea67a);
+  --mid: light-dark(#d39b28, #e0b041);
+  --no: light-dark(#8693a1, #39475a);
+  --face: light-dark(#fbfdff, #142030);
+  --shade: light-dark(rgba(24, 40, 58, 0.42), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="pais-2027"] .brand {
+  color: light-dark(#2a6f97, #8ecae6);
+}
+
+/* Independência 2027 */
+:root[data-skin="independencia-2027"] {
+  --bg: light-dark(#f6faf5, #0d1712);
+  --ink: light-dark(#142a1e, #e8f2ea);
+  --mute: light-dark(#5f7a68, #9fb7a7);
+  --line: light-dark(#dde9df, #1e3226);
+  --surf: light-dark(#ecf4ed, #12221a);
+  --key: light-dark(#e2eee4, #182b20);
+  --ok: light-dark(#1f8a52, #2aa865);
+  --mid: light-dark(#d7a61f, #e8bd2e);
+  --no: light-dark(#85958a, #34463b);
+  --face: light-dark(#fbfdfb, #122019);
+  --shade: light-dark(rgba(20, 42, 30, 0.42), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="independencia-2027"] .brand {
+  color: light-dark(#1f8a52, #3cc77a);
+}
+
+/* Dia das Crianças 2027 */
+:root[data-skin="criancas-2027"] {
+  --bg: light-dark(#f4fbff, #0f1626);
+  --ink: light-dark(#1b2a44, #eaf1ff);
+  --mute: light-dark(#62738f, #a2b2cc);
+  --line: light-dark(#dbebf6, #233150);
+  --surf: light-dark(#e8f4fc, #172240);
+  --key: light-dark(#dff0fa, #1c2a4a);
+  --ok: light-dark(#21a07a, #2fbc90);
+  --mid: light-dark(#e09f1a, #f0b737);
+  --no: light-dark(#8a97a8, #3b4766);
+  --face: light-dark(#fbfeff, #16213e);
+  --shade: light-dark(rgba(27, 42, 68, 0.42), rgba(0, 0, 0, 0.6));
+}
+:root[data-skin="criancas-2027"] .brand {
+  color: light-dark(#ff6b6b, #ff8f8f);
+}
+
+/* Natal 2027 */
+:root[data-skin="natal-2027"] {
+  --bg: light-dark(#fdf7ef, #1a0f12);
+  --ink: light-dark(#341a1a, #f6eadf);
+  --mute: light-dark(#86675c, #c1a69a);
+  --line: light-dark(#f0e0cf, #35202a);
+  --surf: light-dark(#f8ecdf, #24141a);
+  --key: light-dark(#f3e4d3, #2e1a22);
+  --ok: light-dark(#1f6f4a, #2f9264);
+  --mid: light-dark(#d4a12a, #e3b542);
+  --no: light-dark(#998678, #4a363c);
+  --face: light-dark(#fffcf7, #22131a);
+  --shade: light-dark(rgba(52, 26, 26, 0.45), rgba(0, 0, 0, 0.62));
+}
+:root[data-skin="natal-2027"] .brand {
+  color: light-dark(#b3261e, #e8b830);
+}
+
+/* Ano Novo 2028 (sempre escuro) */
+:root[data-skin="anonovo-2028"] {
+  --bg: #0e0d12;
+  --ink: #f2eee6;
+  --mute: #a9a39a;
+  --line: #26242c;
+  --surf: #17161c;
+  --key: #211f27;
+  --ok: #2fa684;
+  --mid: #e2b93f;
+  --no: #3d3a44;
+  --face: #18171d;
+  --shade: rgba(0, 0, 0, 0.65);
+}
+:root[data-skin="anonovo-2028"] .brand {
+  color: #e8c766;
+}
