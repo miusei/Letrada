@@ -42,18 +42,28 @@ def teste_reduzir_animacoes_deixa_a_chuva_parada(t):
 
 
 def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
-    """Passar o mouse pinta a prévia da janela sem mexer na tela; segurar o dedo esconde a janela para ver tudo."""
+    """Passar o mouse mostra a tela com o tema; escolher ainda faz a troca em círculo; segurar o dedo esconde a janela."""
     pg = t.pagina()
     pg.evaluate("closeModal(); store.set('looks', ['prancheta', 'dourado']); showAppearance()")
     antes = pg.evaluate("document.documentElement.dataset.skin || 'papel'")
     pg.hover("#md [data-look-preview=prancheta]")
     pg.wait_for_timeout(400)
-    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), antes, "passar o mouse não troca a tela (a troca em círculo fica para a escolha)")
-    t.igual(pg.evaluate("document.querySelector('#demoName').textContent"), "Prévia: Prancheta", "a prévia LETRA mostra o tema")
-    t.igual(pg.evaluate("document.querySelector('#demo').style.getPropertyValue('--ok')"), "#2e9a6e", "com as cores dele")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "passar o mouse mostra a tela com o tema")
+    pg.wait_for_selector(".decor-prancheta", state="attached")
+    t.igual(pg.evaluate("document.querySelector('#demoName').textContent"), "Prévia: Prancheta", "e diz qual é")
     pg.mouse.move(5, 5)
     pg.wait_for_timeout(300)
-    t.confere(pg.evaluate("document.querySelector('#demoName').textContent.startsWith('Seu tema')"), "tirou o mouse: a prévia volta ao tema escolhido")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), antes, "tirou o mouse: volta ao tema escolhido")
+    # escolher depois da prévia: a troca sai do tema atual (o círculo continua acontecendo)
+    pg.hover("#md [data-look-preview=prancheta]")
+    pg.wait_for_timeout(400)
+    pg.evaluate("""(() => { window.__antes = []; const sv = document.startViewTransition.bind(document);
+      document.startViewTransition = cb => { window.__antes.push(document.documentElement.dataset.skin || 'papel'); return sv(cb); }; })()""")
+    pg.click("#md [data-look-skin=prancheta]")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate("window.__antes"), [antes], "a troca em círculo parte do tema de antes da prévia")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "e termina no escolhido")
+    pg.evaluate("store.set('skin', 'papel'); applySkin('papel'); showAppearance()")
     t.igual(pg.evaluate("store.get('skin', 'papel')"), antes, "a prévia não guarda nada")
     # toque: segurar o dedo (eventos de ponteiro do tipo toque)
     pg.evaluate("""(() => {

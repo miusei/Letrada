@@ -336,7 +336,7 @@ function showAppearance() {
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
     <div class="demo" id="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div><span class="demo-name" id="demoName">Seu tema: ${escapeHtml(shownSkinName())}</span></div>
-    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse sobre um tema para ver as cores na prévia acima' : 'Segure o dedo sobre um tema para ver a tela com ele'}. Novos temas chegam com insígnias e nas datas comemorativas.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}${lookGroups}
+    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse sobre um tema para ver como fica' : 'Segure o dedo sobre um tema para ver a tela com ele'}. Novos temas chegam com insígnias e nas datas comemorativas.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}${lookGroups}
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
@@ -352,7 +352,7 @@ function showAppearance() {
     if ('lookBack' in el.dataset) return showSettings();
     if (el.dataset.lookSkin) {
       const chosen = el.dataset.lookSkin;
-      lookPreview.id = null;                       // escolheu: a prévia vira o tema de verdade
+      if (lookPreview.id) { clearTimeout(lookPreview.timer); lookPreview.id = null; applySkin(currentSkin()); }   // desfaz a prévia: o círculo sai do tema atual
       if (chosen === currentSkin()) return;
       const season = seasonalSkin();
       // o tema novo se espalha num círculo a partir do toque (animacoes.js)
@@ -372,21 +372,23 @@ function showAppearance() {
 }
 
 /**
- * Prévia de tema no menu de Aparência. Com o mouse, passar sobre um tema pinta só a prévia
- * LETRA da janela com as cores dele: a tela continua no tema atual, para que escolher
- * mantenha a troca em círculo (withThemeTransition). No toque, segurar o dedo esconde a
- * janela e mostra a tela inteira com o tema (soltar volta). Só olha, não escolhe nada.
+ * Prévia de tema no menu de Aparência. Com o mouse, passar sobre um tema mostra a tela
+ * inteira com ele; no toque, segurar o dedo esconde a janela e mostra a tela com o tema
+ * (soltar volta). Só olha, não escolhe nada. Ao escolher, a tela volta ao tema atual no
+ * mesmo quadro e o escolhido se espalha no círculo (withThemeTransition), então a
+ * prévia não apaga o efeito da troca.
  */
 const lookPreview = { id: null, peek: false, timer: 0, swallowClick: false };
 
-/** Mouse: pinta a prévia LETRA da janela com as cores do tema (sem mexer na tela). */
+/** Mouse: mostra a tela com o tema (cores e cenário), sem guardar a escolha. */
 function previewLook(id) {
   const skin = SKINS.find(s => s.id === id);
-  const demo = $('#demo');
-  if (!skin || !demo || lookPreview.id === id) return;
+  if (!skin || lookPreview.id === id) return;
   lookPreview.id = id;
-  const [ok, mid, no] = skin.sample;
-  Object.entries({ '--ok': ok, '--mid': mid, '--no': no }).forEach(([k, v]) => demo.style.setProperty(k, v));
+  setSkinColors(id);
+  setSkinDecor(skin.fx);
+  const demo = $('#demo');
+  if (!demo) return;
   demo.classList.add('previewing');
   $('#demoName').textContent = `Prévia: ${skin.name}`;
   playDemo(true);
@@ -415,10 +417,10 @@ function clearLookPreview() {
   document.documentElement.classList.remove('look-peek');
   if (!lookPreview.id) return;
   lookPreview.id = null;
-  if (lookPreview.peek) { lookPreview.peek = false; applySkin(currentSkin()); return; }
+  lookPreview.peek = false;
+  applySkin(currentSkin());
   const demo = $('#demo');
   if (!demo) return;
-  ['--ok', '--mid', '--no'].forEach(k => demo.style.removeProperty(k));
   demo.classList.remove('previewing');
   $('#demoName').textContent = `Seu tema: ${shownSkinName()}`;
   playDemo(true);
