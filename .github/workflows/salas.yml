@@ -1,0 +1,53 @@
+# Publica o servidor de salas online (pasta salas/) na Cloudflare.
+# Roda sozinho quando algo em salas/ muda, ou quando você mandar
+# (Actions → Servidor de salas → Run workflow).
+# Configuração (uma vez): veja salas/LEIAME.md.
+name: Servidor de salas
+
+on:
+  push:
+    branches: [main]
+    paths: ['salas/**', '.github/workflows/salas.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Conferir configuração
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Servidor de salas não configurado: faltam os segredos CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID (veja salas/LEIAME.md)."
+            echo "PULAR=1" >> "$GITHUB_ENV"
+          fi
+
+      # O repositório usa o formato SHA-256 do Git, que a ação actions/checkout
+      # ainda não suporta; por isso o código é baixado com comandos do Git.
+      - name: Baixar o código
+        if: env.PULAR != '1'
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth 1 origin "${{ github.sha }}" || git fetch --depth 1 origin "${{ github.ref }}"
+          git checkout --quiet FETCH_HEAD
+
+      - uses: actions/setup-node@v4
+        if: env.PULAR != '1'
+        with:
+          node-version: 22
+
+      - name: Testar as regras das salas
+        if: env.PULAR != '1'
+        run: node salas/teste/regras.test.mjs
+
+      - name: Publicar na Cloudflare
+        if: env.PULAR != '1'
+        working-directory: salas
+        run: npx --yes wrangler@4 deploy

@@ -1,0 +1,84 @@
+/**
+ * Servidor de salas local, só para os testes: as mesmas regras do servidor
+ * da Cloudflare (src/regras.js) atrás de um WebSocket feito à mão, sem
+ * nenhum pacote (o ambiente de testes não instala nada).
+ * Uso: node salas/teste/servidor-local.mjs PORTA
+ */
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { abrir, mensagem, fechar, lerPedido } from '../src/regras.js';
+
+const salas = new Map();     // código → Set de clientes
+
+function ambiente(codigo) {
+  const lista = salas.get(codigo) || salas.set(codigo, new Set()).get(codigo);
+  return {
+    sockets: () => [...lista].filter(c => c.aberto),
+    info: c => c.info,
+    marcar: (c, info) => { c.info = info; },
+    enviar: (c, obj) => c.enviar(JSON.stringify(obj)),
+    fechar: (c, codigo2) => c.fechar(codigo2),
+  };
+}
+
+/** Um quadro WebSocket do servidor (sem máscara). */
+function quadro(opcode, dados) {
+  const n = dados.length;
+  const cab = n < 126 ? Buffer.from([0x80 | opcode, n])
+    : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
+      : Buffer.concat([Buffer.from([0x80 | opcode, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; })()]);
+  return Buffer.concat([cab, dados]);
+}
+
+const servidor = createServer((req, res) => { res.writeHead(200); res.end('servidor de salas local'); });
+servidor.on('upgrade', (req, socket) => {
+  const pedido = lerPedido(new URL(req.url, 'http://local'));
+  if (!pedido) { socket.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
+  const aceite = createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${aceite}\r\n\r\n`);
+  socket.setNoDelay(true);
+  const amb = ambiente(pedido.codigo);
+  const cliente = {
+    aberto: true, info: null,
+    enviar: texto => { if (cliente.aberto) socket.write(quadro(1, Buffer.from(texto))); },
+    fechar: codigo => {
+      if (!cliente.aberto) return;
+      const b = Buffer.alloc(2); b.writeUInt16BE(codigo || 1000);
+      socket.write(quadro(8, b));
+      sair();
+      setTimeout(() => socket.destroy(), 50);
+    },
+  };
+  let saiu = false;
+  const sair = () => { if (saiu) return; saiu = true; cliente.aberto = false; fechar(amb, cliente); salas.get(pedido.codigo)?.delete(cliente); };
+  salas.get(pedido.codigo).add(cliente);
+  abrir(amb, cliente, pedido);
+
+  let resto = Buffer.alloc(0), partes = [];
+  socket.on('data', pedaco => {
+    resto = Buffer.concat([resto, pedaco]);
+    for (;;) {
+      if (resto.length < 2) return;
+      const fin = resto[0] & 0x80, opcode = resto[0] & 15, mascara = resto[1] & 0x80;
+      let n = resto[1] & 127, pos = 2;
+      if (n === 126) { if (resto.length < 4) return; n = resto.readUInt16BE(2); pos = 4; }
+      else if (n === 127) { if (resto.length < 10) return; n = Number(resto.readBigUInt64BE(2)); pos = 10; }
+      const chave = mascara ? resto.subarray(pos, pos + 4) : null;
+      if (mascara) pos += 4;
+      if (resto.length < pos + n) return;
+      const dados = Buffer.from(resto.subarray(pos, pos + n));
+      if (chave) for (let i = 0; i < n; i++) dados[i] ^= chave[i & 3];
+      resto = resto.subarray(pos + n);
+      if (opcode === 8) { cliente.fechar(1000); return; }
+      if (opcode === 9) { socket.write(quadro(10, dados)); continue; }
+      if (opcode === 1 || opcode === 0) {
+        partes.push(dados);
+        if (fin) { const texto = Buffer.concat(partes).toString('utf8'); partes = []; if (cliente.aberto) mensagem(amb, cliente, texto); }
+      }
+    }
+  });
+  socket.on('close', sair);
+  socket.on('error', sair);
+});
+
+servidor.listen(Number(process.argv[2] || 8788), '127.0.0.1', () => console.log('pronto'));

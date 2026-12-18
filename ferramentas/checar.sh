@@ -10,7 +10,7 @@
 cd "$(dirname "$0")/.." || exit 1
 rodar() { if command -v "$1" >/dev/null 2>&1; then "$@"; else npx --yes "$@"; fi; }
 falhou=0
-rodar eslint js sw.js testes/mock_supabase.js || falhou=1
+rodar eslint js sw.js salas testes/mock_supabase.js || falhou=1
 rodar prettier --check "css/*.css" "css/temas/*.css" >/dev/null || { echo "CSS fora do formato: rode prettier --write css/*.css css/temas/*.css"; falhou=1; }
 [ "$falhou" = 0 ] && echo "eslint e prettier: ok"
 if [ "$1" = "tudo" ]; then

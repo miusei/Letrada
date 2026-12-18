@@ -50,6 +50,16 @@ const SERVER = {
 };
 
 /* =====================================================================
+   SALAS ONLINE (Cloudflare)
+   Endereço do servidor de salas (pasta salas/), começando com wss://.
+   Vazio: o online usa o PeerJS (ligação direta entre os aparelhos, que
+   não conecta em algumas redes). Passo a passo em salas/LEIAME.md.
+   ===================================================================== */
+const ROOMS = {
+  url: '',
+};
+
+/* =====================================================================
    PALAVRA DO DIA
    Todo mundo recebe a mesma palavra no mesmo dia (horário de Brasília,
    em qualquer fuso). A palavra fica só no servidor, numa ordem secreta;

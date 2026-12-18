@@ -1,0 +1,6 @@
+{
+  "name": "letrada-salas",
+  "private": true,
+  "type": "module",
+  "description": "Servidor de salas online do Letrada (Cloudflare)."
+}

@@ -1,0 +1,106 @@
+/**
+ * Letrada — regras das salas online (servidor na Cloudflare).
+ *
+ * Cada sala vive num Durable Object (src/index.js) e é só um repasse:
+ * o anfitrião continua decidindo a partida, como era no PeerJS; o servidor
+ * garante que os dois aparelhos sempre se encontram, em qualquer rede.
+ *
+ * Este arquivo não depende da Cloudflare: recebe um "ambiente" com os
+ * sockets da sala e é usado igual no servidor de verdade e no servidor
+ * local dos testes (teste/servidor-local.mjs).
+ *
+ * A sala não guarda estado próprio: tudo sai dos sockets abertos e do que
+ * cada um carrega (papel e id). Assim ela pode "hibernar" entre mensagens
+ * sem perder nada, e uma sala existe enquanto o anfitrião está conectado.
+ *
+ * Mensagens do servidor (campo "_"):
+ *   aberta              você entrou (anfitrião: a sala é sua; convidado: achou a sala)
+ *   erro   tipo         peer-unavailable (sala não existe), unavailable-id (código em uso), cheia
+ *   entrou de           (para o anfitrião) um convidado chegou
+ *   saiu   de           (para o anfitrião) um convidado saiu ou caiu
+ *   dados  [de] d       mensagem do outro jogador
+ * Mensagens dos clientes:
+ *   anfitrião: { para, d } entrega d ao convidado "para"; { fechar } desliga um convidado
+ *   convidado: { d } entrega d ao anfitrião
+ */
+
+export const MAX_CONVIDADOS = 3;
+export const MAX_MENSAGEM = 256 * 1024;     // um estado de partida tem poucos KB
+const CODIGO = /^[A-Z0-9]{5}$/;
+const ID = /^[a-z0-9]{6,24}$/;
+
+/**
+ * Confere o endereço pedido: /sala/CODIGO?papel=anfitriao|convidado&id=xxxxxx.
+ * Devolve { codigo, papel, id } ou null.
+ */
+export function lerPedido(url) {
+  const m = /^\/sala\/([^/]+)$/.exec(url.pathname);
+  const papel = url.searchParams.get('papel');
+  const id = url.searchParams.get('id') || '';
+  if (!m || !CODIGO.test(m[1]) || !ID.test(id) || (papel !== 'anfitriao' && papel !== 'convidado')) return null;
+  return { codigo: m[1], papel, id };
+}
+
+const doPapel = (amb, papel, fora) => amb.sockets().filter(s => s !== fora && amb.info(s)?.papel === papel);
+
+/** Um socket acabou de entrar na sala (já aceito). */
+export function abrir(amb, ws, { papel, id }) {
+  amb.marcar(ws, { papel, id });
+  const anfitrioes = doPapel(amb, 'anfitriao', ws);
+  if (papel === 'anfitriao') {
+    const outro = anfitrioes.find(s => amb.info(s).id !== id);
+    if (outro) return recusar(amb, ws, 'unavailable-id');
+    // o mesmo anfitrião voltando: a conexão velha sai
+    anfitrioes.forEach(s => amb.fechar(s, 4000, 'substituida'));
+    amb.enviar(ws, { _: 'aberta' });
+    return;
+  }
+  const anfitriao = anfitrioes[0];
+  if (!anfitriao) return recusar(amb, ws, 'peer-unavailable');
+  const mesmos = doPapel(amb, 'convidado', ws).filter(s => amb.info(s).id === id);
+  mesmos.forEach(s => amb.fechar(s, 4000, 'substituida'));       // o mesmo convidado voltando
+  if (doPapel(amb, 'convidado', ws).filter(s => !mesmos.includes(s)).length >= MAX_CONVIDADOS) return recusar(amb, ws, 'cheia');
+  if (mesmos.length) amb.enviar(anfitriao, { _: 'saiu', de: id });   // a conexão velha conta como saída
+  amb.enviar(ws, { _: 'aberta' });
+  amb.enviar(anfitriao, { _: 'entrou', de: id });
+}
+
+function recusar(amb, ws, tipo) {
+  amb.marcar(ws, { papel: 'recusado', id: '' });
+  amb.enviar(ws, { _: 'erro', tipo });
+  amb.fechar(ws, 4004, tipo);
+}
+
+/** Mensagem de um socket da sala. */
+export function mensagem(amb, ws, texto) {
+  const eu = amb.info(ws);
+  if (!eu || typeof texto !== 'string' || texto.length > MAX_MENSAGEM) return;
+  let m;
+  try { m = JSON.parse(texto); } catch (e) { return; }
+  if (!m || typeof m !== 'object') return;
+  if (eu.papel === 'anfitriao') {
+    const alvo = doPapel(amb, 'convidado').find(s => amb.info(s).id === (m.para || m.fechar));
+    if (!alvo) return;
+    if (m.fechar) amb.fechar(alvo, 4001, 'desligado');
+    else if ('d' in m) amb.enviar(alvo, { _: 'dados', d: m.d });
+  } else if (eu.papel === 'convidado' && 'd' in m) {
+    const anfitriao = doPapel(amb, 'anfitriao')[0];
+    if (anfitriao) amb.enviar(anfitriao, { _: 'dados', de: eu.id, d: m.d });
+  }
+}
+
+/** Um socket saiu (fechou, caiu ou deu erro). */
+export function fechar(amb, ws) {
+  const eu = amb.info(ws);
+  if (!eu || eu.papel === 'recusado' || eu.saiu) return;
+  amb.marcar(ws, { ...eu, saiu: true });
+  if (eu.papel === 'anfitriao') {
+    // sem anfitrião não há sala: os convidados caem e tentam voltar sozinhos
+    if (!doPapel(amb, 'anfitriao', ws).length) doPapel(amb, 'convidado', ws).forEach(s => amb.fechar(s, 4002, 'anfitriao saiu'));
+    return;
+  }
+  // só avisa se este era mesmo o socket do convidado (não um substituído)
+  const anfitriao = doPapel(amb, 'anfitriao', ws)[0];
+  const outro = doPapel(amb, 'convidado', ws).some(s => amb.info(s).id === eu.id);
+  if (anfitriao && !outro) amb.enviar(anfitriao, { _: 'saiu', de: eu.id });
+}

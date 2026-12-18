@@ -2,7 +2,7 @@
 
 Resumo para quem vai mexer no código: onde fica cada coisa, as decisões já tomadas e o passo
 a passo de publicação. Os detalhes ficam em `README.md`, `BOAS-PRATICAS.md`,
-`supabase/LEIAME.md` e `testes/LEIAME.md`.
+`supabase/LEIAME.md`, `salas/LEIAME.md` e `testes/LEIAME.md`.
 
 ## Onde fica cada coisa
 
@@ -16,10 +16,12 @@ a passo de publicação. Os detalhes ficam em `README.md`, `BOAS-PRATICAS.md`,
 | Avisos e enquetes | `js/avisos.js` |
 | Progresso, atualização, novidades, sugestões, apoio (Pix) | `js/servicos.js` |
 | Online (salas, coop, versus) | `js/online.js` |
+| Conexão com o servidor de salas (imita o PeerJS por WebSocket) | `js/salas.js` |
+| Servidor de salas na Cloudflare (regras, Worker, publicação) | `salas/` (veja `salas/LEIAME.md`) |
 | Chamadas ao servidor | `js/servidor.js` |
 | Conquistas / modos secretos / animações / convites | `js/conquistas.js`, `js/efeitos.js`, `js/animacoes.js`, `js/convites.js` |
 | Textos da janela de Novidades | `js/novidades.js` |
-| Endereço do servidor, chave pública, Pix | `js/config.js` |
+| Endereço do servidor, do servidor de salas (`ROOMS`), chave pública, Pix | `js/config.js` |
 | Liga os eventos e abre o jogo | `js/main.js` |
 | Efeito de cada tema (baixado só por quem usa) | `js/temas/<id>.js` + `css/temas/<id>.css` |
 | Visual (a ordem importa) | `css/base.css` … `css/animacoes.css` e `css/datas.css` (cores dos temas de data), ordem em `index.html` |
@@ -49,6 +51,15 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).
+- Dois servidores, cada um com seu trabalho: **Supabase** guarda tudo que é da conta (Palavra do
+  dia, ranking, amigos, insígnias, torneios de "cada um joga quando puder"); **Cloudflare**
+  (`salas/`) cuida só do que acontece ao mesmo tempo (salas online e, no futuro, torneio ao vivo).
+  Partida ao vivo que vale algo para a conta manda só o resultado para o Supabase.
+- O servidor de salas só repassa mensagens; a sala existe enquanto o anfitrião está conectado
+  (não guarda estado próprio, por causa da hibernação). Regras em `salas/src/regras.js`, que
+  não depende da Cloudflare e é a mesma do servidor local dos testes.
+- Com `ROOMS.url` vazio o online usa o PeerJS; preenchido, o servidor de salas. Os dois têm a
+  mesma cara em `online.js` (`makePeer`), então coop e versus não sabem por onde passam.
 - Temas de data são únicos por ano (Natal 2026 ≠ Natal 2027). Para um tema novo de data: entrada em
   `SKINS` (com `event` = 1º dia, `exclusive`, `badge`), linha em `SEASONAL_SKINS` (`js/aparencia.js`),
   cores em `css/datas.css`, cenário em `js/temas/<id>.js` + `css/temas/<id>.css`, insígnia com as
@@ -61,6 +72,8 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Nunca enviar `supabase/diarias.sql` nem `diarias-continuacao.sql` (a ordem secreta das palavras do dia).
 - No código só entram o endereço do Supabase e a chave pública (`sb_publishable_…`). A chave
   `service_role`, a senha do banco e o segredo do Google ficam só no Supabase e nos segredos do GitHub.
+- A chave da Cloudflare (`CLOUDFLARE_API_TOKEN`) e o ID da conta ficam só nos segredos do GitHub;
+  quem publica o servidor de salas é a Action `Servidor de salas`.
 - Texto de jogador ou do servidor entra no HTML por `escapeHtml()` (no painel, `esc()`); cores por `safeColor()`.
 
 ## Comandos
@@ -73,6 +86,8 @@ python ferramentas/foto.py --tema dourado --escuro --palpites PRATO --recorte 0,
 python ferramentas/medir.py abertura   # tempo para abrir no 4G e 3G
 python ferramentas/medir.py fluidez    # quadros por segundo de cada tema
 python ferramentas/divide_estrutura.py # gera as 2 partes do SQL para o editor do Supabase
+python testes/rodar.py salas           # online pelo servidor de salas local (mesmas regras da Cloudflare)
+node salas/teste/regras.test.mjs       # só as regras do servidor de salas
 ```
 
 Testes: ajudantes em `testes/apoio.py` (`t.pagina`, `t.contexto(data=..., online=True)`,
@@ -88,4 +103,8 @@ painel e do servidor, `entrar`, `_abrir_painel` e `_outro_jogador` ficam em `tes
    pequenas não entram, para não encher a janela.
 4. Mudou o servidor? `python ferramentas/divide_estrutura.py` e rodar as partes, em ordem, no
    editor de SQL do Supabase (parte 1, depois parte 2).
-5. Enviar para o GitHub; o site atualiza sozinho em alguns minutos.
+5. Mudou `salas/`? Rodar `python testes/rodar.py salas`. Ao enviar, a Action `Servidor de salas`
+   publica sozinha na Cloudflare. Se mudou o jeito de conversar (mensagens), o jogo e o servidor
+   precisam continuar se entendendo com a versão anterior do jogo, que ainda fica nos aparelhos
+   até atualizar.
+6. Enviar para o GitHub; o site atualiza sozinho em alguns minutos.

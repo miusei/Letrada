@@ -1,0 +1,125 @@
+"""Modo online pelo servidor de salas próprio (pasta salas/), rodando localmente.
+
+Sobe o servidor local (salas/teste/servidor-local.mjs), que usa as mesmas
+regras do servidor da Cloudflare, e liga dois "aparelhos" (contextos do
+navegador separados) por ele. Sem PeerJS e sem internet.
+"""
+import atexit
+import os
+import socket
+import subprocess
+import time
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _porta_livre():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+PORTA = _porta_livre()
+_servidor = subprocess.Popen(["node", os.path.join(RAIZ, "salas", "teste", "servidor-local.mjs"), str(PORTA)],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+atexit.register(_servidor.kill)
+_servidor.stdout.readline()          # "pronto"
+URL = f"ws://127.0.0.1:{PORTA}"
+
+
+def aparelho(t, url=URL):
+    """Um aparelho com o jogo aberto, usando o servidor de salas."""
+    pg = t.pagina(t.contexto())
+    pg.evaluate(f"ROOMS.url = '{url}'")
+    return pg
+
+
+def abrir_online(pg, tipo, nome):
+    pg.click("[data-more]")
+    pg.click(f"[data-view={tipo}]")
+    pg.click(f"[data-view=online-{tipo}]")
+    pg.fill("[data-in=me]", nome)
+
+
+def montar_sala(t, tipo="coop"):
+    a, b = aparelho(t), aparelho(t)
+    abrir_online(a, tipo, "Ana")
+    a.click("[data-host]")
+    a.wait_for_selector("#croom .code")
+    codigo = a.inner_text("#croom .code")
+    abrir_online(b, tipo, "Beto")
+    b.fill("#jcode", codigo)
+    b.click("[data-join]")
+    b.wait_for_function("isOnline()", timeout=5000)
+    a.wait_for_function("isOnline()", timeout=5000)
+    a.wait_for_timeout(1200)          # a abertura da partida (e, no versus, a entrada no placar)
+    return a, b
+
+
+def teste_coop_pelo_servidor_de_salas(t):
+    """Os dois jogam juntos passando pelo servidor, e o PeerJS nem é baixado."""
+    a, b = montar_sala(t)
+    t.confere(a.evaluate("typeof Peer === 'undefined'") and b.evaluate("typeof Peer === 'undefined'"), "sem PeerJS")
+    resposta = a.evaluate("game.ans.n")
+    t.igual(b.evaluate("game.ans.n"), "", "o convidado não recebe a resposta antes do fim")
+    t.palpitar(a, t.outra_palavra(a))
+    b.wait_for_function("game.g.length === 1", timeout=4000)
+    t.palpitar(b, t.outra_palavra(b, exceto=[resposta, b.evaluate("game.g[0]")]))
+    a.wait_for_function("game.g.length === 2", timeout=4000)
+    t.igual(a.evaluate("game.e"), b.evaluate("game.e"), "as cores são as mesmas nos dois aparelhos")
+    t.palpitar(a, resposta, esperar=3500)
+    t.igual(b.evaluate("game.ans.n"), resposta, "no fim, o convidado recebe a resposta")
+
+
+def teste_versus_pelo_servidor_de_salas(t):
+    a, b = montar_sala(t, "versus")
+    resposta = a.evaluate("game.ans.n")
+    t.palpitar(a, t.outra_palavra(a))                     # vez do anfitrião
+    b.wait_for_function("game.g.length === 1 && game.coop.turn === 1", timeout=4000)
+    t.palpitar(b, resposta, esperar=3500)                 # vez do convidado: acerta
+    a.wait_for_function("game.vs.roundOver", timeout=4000)
+    t.confere(b.evaluate("game.vs.roundOver"), "a rodada acabou para os dois")
+    t.igual(a.evaluate("game.vs.bs"), b.evaluate("game.vs.bs"), "placar igual nos dois aparelhos")
+
+
+def teste_convidado_cai_e_volta(t):
+    """Se a conexão do convidado cai, ele volta sozinho e a partida continua."""
+    a, b = montar_sala(t)
+    b.evaluate("window.__velha = connection; connection.socket.close()")
+    # a volta é rápida (o servidor está sempre lá): basta ver a conexão nova aberta
+    b.wait_for_function("!isReconnecting() && connection && connection.open && connection !== __velha", timeout=10000)
+    a.wait_for_function("!isReconnecting()", timeout=5000)
+    t.palpitar(a, t.outra_palavra(a))
+    b.wait_for_function("game.g.length === 1", timeout=4000)
+
+
+def teste_anfitriao_cai_e_volta(t):
+    """Se o anfitrião perde o servidor, a sala volta e o convidado reconecta."""
+    a, b = montar_sala(t)
+    a.evaluate("peer.ws.close()")
+    a.wait_for_function("isReconnecting()", timeout=4000)
+    a.wait_for_function("!isReconnecting()", timeout=12000)
+    b.wait_for_function("!isReconnecting() && connection && connection.open", timeout=12000)
+    t.palpitar(a, t.outra_palavra(a))                     # a partida segue (vez do anfitrião)
+    b.wait_for_function("game.g.length === 1", timeout=4000)
+
+
+def teste_sala_que_nao_existe(t):
+    b = aparelho(t)
+    abrir_online(b, "coop", "Beto")
+    b.fill("#jcode", "ZZZZZ")
+    b.click("[data-join]")
+    b.wait_for_function("document.querySelector('#cst').textContent.includes('Sala não encontrada')", timeout=4000)
+
+
+def teste_servidor_de_salas_fora_do_ar(t):
+    b = aparelho(t, url=f"ws://127.0.0.1:{_porta_livre()}")
+    abrir_online(b, "coop", "Beto")
+    b.click("[data-host]")
+    b.wait_for_function("document.querySelector('#cst').textContent.includes('Sem conexão com o servidor de salas')", timeout=5000)
+
+
+def teste_regras_do_servidor_de_salas(t):
+    """As regras do servidor (sala cheia, código em uso, repasse…) passam nos testes próprios, sem navegador."""
+    r = subprocess.run(["node", os.path.join(RAIZ, "salas", "teste", "regras.test.mjs")], capture_output=True, text=True)
+    t.confere(r.returncode == 0, f"regras das salas: {r.stderr.strip()[-400:]}")

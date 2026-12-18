@@ -12,7 +12,7 @@ const BROWSER = ['window', 'document', 'navigator', 'location', 'localStorage', 
   'getComputedStyle', 'matchMedia', 'performance', 'crypto', 'atob', 'btoa', 'TextEncoder', 'TextDecoder', 'Intl',
   'structuredClone', 'queueMicrotask', 'caches', 'self', 'clients', 'indexedDB', 'Notification', 'HTMLElement', 'Node',
   'DOMParser', 'AbortController', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'scrollTo',
-  'devicePixelRatio', 'open', 'close', 'print', 'isSecureContext', 'QRCodeEncoder', 'importScripts', 'skipWaiting', 'Response', 'Request', 'Headers', 'CompressionStream', 'DecompressionStream', 'Peer', 'supabase'];
+  'devicePixelRatio', 'open', 'close', 'print', 'isSecureContext', 'QRCodeEncoder', 'importScripts', 'skipWaiting', 'Response', 'Request', 'Headers', 'CompressionStream', 'DecompressionStream', 'Peer', 'supabase', 'WebSocket'];
 
 /** Nomes declarados no topo de cada script de uma pasta (function, const, let, class). */
 function sharedGlobals(dir = 'js') {
@@ -77,6 +77,15 @@ export default [
   {
     files: ['sw.js'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser } },
+    rules,
+  },
+  {
+    files: ['salas/**/*.js', 'salas/**/*.mjs'],   // servidor de salas (Cloudflare) e o servidor local dos testes
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { console: 'readonly', Response: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly' },
+    },
     rules,
   },
   {
