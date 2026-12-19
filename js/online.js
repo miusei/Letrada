@@ -133,8 +133,16 @@ async function hostRoom(kind) {
   leaveOnline(true);
   const code = Array.from({ length: 5 }, () => randomItem([...ROOM_CODE_CHARS])).join('');
   try { peer = makePeer(roomPeerId(code)); } catch (e) { return setRoomStatus(peerErrorMessage()); }
+  // sem resposta do servidor (rede que bloqueia, servidor fora do ar): não fica em "Criando sala…" para sempre
+  const creatingPeer = peer;
+  joinTimer = setTimeout(() => {
+    if (peer !== creatingPeer || roomCode === code) return;
+    leaveOnline(true);
+    setRoomStatus('Não deu para criar a sala agora. Confira a internet e tente de novo.');
+  }, JOIN_WAIT.ms);
   bindPeerEvents(peer);
   peer.on('open', () => {
+    clearTimeout(joinTimer);
     roomCode = code;
     showRoomCode(code);
     setRoomStatus('');

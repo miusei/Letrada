@@ -129,3 +129,12 @@ def teste_jogo_aponta_para_o_servidor_de_salas(t):
     """O jogo publicado usa o servidor de salas (wss://), não o PeerJS."""
     config = open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8").read()
     t.confere("url: 'wss://letrada-salas." in config, "ROOMS.url com o endereço do servidor de salas")
+
+
+def teste_criar_sala_sem_resposta_desiste(t):
+    """Se o servidor não responde, "Criando sala…" não fica para sempre."""
+    a = aparelho(t)
+    a.evaluate("JOIN_WAIT.ms = 1200; window.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} }; 0")
+    abrir_online(a, "coop", "Ana")
+    a.click("[data-host]")
+    a.wait_for_function("document.querySelector('#cst').textContent.includes('Não deu para criar a sala')", timeout=4000)
