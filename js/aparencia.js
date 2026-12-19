@@ -313,6 +313,8 @@ function playSound(kind) {
       else tone(520, 0.08, 0.08, 'triangle');
     } else if (kind === 'error') {
       tone(140, 0.16, 0.12, 'square');
+    } else if (kind === 'turn') {
+      tone(660, 0.14, 0.07, 'triangle'); tone(990, 0.22, 0.06, 'triangle', 0.12);   // online: chegou a sua vez
     } else if (kind === 'win') {
       [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 0.08, 'triangle', 0.9 + i * 0.09));
     }

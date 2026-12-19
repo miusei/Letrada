@@ -68,6 +68,17 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   (`onlineDisplayName`). Na troca de vez, os cenários se cruzam (`.decor-out`, 0,6 s) e as
   cores do fundo e do teclado mudam em 0,5 s; com "Reduzir animações", troca direto.
 - Quem muda a vez sem redesenhar a tela inteira chama `syncTurnLook()` (o tema da vez).
+- Online com conta: o nome na sala é sempre o apelido. O jogo manda a sessão ao servidor de
+  salas (`{_: 'conta', token}`), que confere chamando `meu_perfil` no Supabase com o token do
+  próprio jogador (sem chave secreta) e apresenta `{nome, codigo}` ao outro lado. O nome do
+  outro vira botão (`playerNameHtml`) que abre o cartão pelo ID (`cartao_codigo`) com o botão
+  de amizade.
+- Recarregar no meio da sala volta para ela: sala, papel, id no servidor e partida ficam na
+  `sessionStorage` (`palpite:sala`, só da aba) por até 28 s. Sair de propósito apaga.
+- "Sua vez" com a aba escondida: o título pisca e toca `playSound('turn')` (com som ligado).
+- Reações: só emojis fixos (`REACTIONS`), uma a cada 1,5 s; sem texto livre (nada a moderar).
+- Revanche: no online, "Nova partida"/"Revanche" é pedido; começa quando os dois pedem
+  (`rematchVotes`). O placar da sala fica em `game.coop.tally` (o anfitrião conta).
 - Com `ROOMS.url` vazio o online usa o PeerJS; preenchido, o servidor de salas. Os dois têm a
   mesma cara em `online.js` (`makePeer`), então coop e versus não sabem por onde passam.
 - Temas de data são únicos por ano (Natal 2026 ≠ Natal 2027). Para um tema novo de data: entrada em
@@ -95,7 +106,7 @@ sh ferramentas/checar.sh tudo          # + todos os testes em 3 filas (~7 min)
 python ferramentas/foto.py --tema dourado --escuro --palpites PRATO --recorte 0,180,390,420
 python ferramentas/medir.py abertura   # tempo para abrir no 4G e 3G
 python ferramentas/medir.py fluidez    # quadros por segundo de cada tema
-python ferramentas/divide_estrutura.py # gera as 2 partes do SQL para o editor do Supabase
+python ferramentas/divide_estrutura.py # gera as partes do SQL (hoje 3) para o editor do Supabase
 python testes/rodar.py salas           # online pelo servidor de salas local (mesmas regras da Cloudflare)
 node salas/teste/regras.test.mjs       # só as regras do servidor de salas
 ```

@@ -96,7 +96,7 @@ function showGameEnd() {
   let details;
   if (coop) {
     details = `<div class="team">${[0, 1].map(i =>
-      `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>`;
+      `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>${roomTallyHtml()}`;
   } else if (game.custom || game.fx) {
     details = `<p class="note">${game.fx ? 'Partida com efeito secreto' : 'Partida personalizada'}: não entra nas estatísticas.</p>`;
   } else {
@@ -119,6 +119,7 @@ function showGameEnd() {
     ${supportNudge()}
     <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
   updateCountdowns();
+  if (isOnline()) updateRematchUI();     // a outra pessoa pode já ter pedido para jogar de novo
 }
 
 /** No fim da Palavra do dia: a palavra entrou na coleção (e o lembrete de guardar, quando cabe). */
@@ -157,8 +158,9 @@ function showRoundEnd() {
     : '<button class="btn pri" data-next>Próxima rodada</button>';
   openModal(`<h2>${title}</h2><div class="sub">${why}${v.matchOver ? '' : ` · rodada ${v.round}`}</div>
     ${answersHtml()}${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}${multi ? '' : verbeteHtml(game.ans)}
-    <h3>${heading}</h3><div class="rsl">${row(0)}${row(1)}</div>
+    <h3>${heading}</h3><div class="rsl">${row(0)}${row(1)}</div>${v.matchOver ? roomTallyHtml() : ''}
     <div class="btns">${buttons}</div>`);
+  if (v.matchOver && isOnline()) updateRematchUI();
 }
 
 /** Texto para compartilhar com os quadradinhos coloridos. */
@@ -545,11 +547,14 @@ function showOnlineSetup(kind) {
     return;
   }
   const c = editableRules(kind);
-  if (!c.me || c.me === 'Jogador') c.me = onlineDisplayName();   // com conta, já vem o apelido
+  const nick = accountNick();             // com conta, o nome na sala é sempre o apelido
   const draw = () => {
     const createdRoom = $('#croom')?.innerHTML;   // mantém o código da sala ao redesenhar
+    const nameField = nick
+      ? `<div class="acct-name"><b>${escapeHtml(nick)}</b><span class="sub">o apelido da sua conta</span></div>`
+      : nameInput('me', c.me, 'Seu nome');
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
-      <h3>Seu nome</h3>${nameInput('me', c.me, 'Seu nome')}
+      <h3>Seu nome</h3>${nameField}
       <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
       ${currentInviteTarget() ? `<p class="inv-note">Chamando <b>${escapeHtml(inviteTarget.nome)}</b>: crie a sala e o convite vai na hora.</p>` : ''}
       <div class="box"><b>Criar uma sala</b><span class="sub">Você define as regras e passa o código</span>

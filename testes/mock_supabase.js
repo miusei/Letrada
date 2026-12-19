@@ -227,6 +227,14 @@
         conquistas: p.conquistas || null,
         insignias: list.map(b => { const i = st.insignias.find(x => x.nome === b.n); return { n: i.nome, i: i.icone, c: i.cor, d: i.descricao || null }; }) };
     },
+    cartao_codigo({ codigo }) {
+      const o = Object.values(st.players).find(p => p.codigo === String(codigo || '').trim().toUpperCase());
+      if (!o) return null;
+      const me = player(), f = st.friends || [], r = st.requests || [];
+      const relacao = !me ? '' : me === o ? 'eu' : f.some(x => x.includes(me.id) && x.includes(o.id)) ? 'amigo'
+        : r.some(x => x.de === me.id && x.para === o.id) ? 'enviado' : r.some(x => x.de === o.id && x.para === me.id) ? 'recebido' : '';
+      return { ...fns.cartao({ jogador: o.id }), relacao, conta: !!me };
+    },
     admin_insignia_apagar({ id }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
       if (st.cargos.some(c => c.insignia === id)) return { erro: 'de_cargo' };

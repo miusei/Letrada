@@ -1,6 +1,175 @@
--- LETRADA — estrutura do servidor, PARTE 2 DE 2.
+-- LETRADA — estrutura do servidor, PARTE 2 DE 3.
 -- Gerado de estrutura.sql por ferramentas/divide_estrutura.py. Rode as partes EM ORDEM
 -- (cada uma numa query nova do SQL Editor). Pode rodar de novo: nada é apagado.
+
+/* ---------------------------------------------------------------------
+   MODERAÇÃO PELO PAINEL (só para quem está em privado.admins)
+   --------------------------------------------------------------------- */
+
+-- Apelido fofo é o que o próprio jogo dá; esses não passam pelo filtro de novo.
+create or replace function privado.e_fofo(nome text) returns boolean
+language sql immutable set search_path = '' as $$
+  select coalesce(nome, '') like 'Sr(a) %'
+$$;
+
+-- Troca por apelido fofo todo mundo cujo apelido atual tem termo proibido
+-- (usado depois de proibir um termo novo). Devolve quantos foram trocados.
+create or replace function privado.aplicar_filtro() returns int
+language plpgsql set search_path = '' as $$
+declare
+  j record;
+  n int := 0;
+  v text;
+begin
+  for j in select id, nome from privado.jogadores
+            where nome is not null and not privado.e_fofo(nome) and privado.apelido_proibido(nome) loop
+    v := privado.renomear(j.id);
+    insert into privado.moderacao (jogador, tentou, ficou, motivo) values (j.id, j.nome, v, 'termo novo');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Últimas ações da equipe (de um jogador, ou de todos quando p_alvo é vazio).
+create or replace function privado.historico(p_alvo int) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(x order by x.quando desc), '[]') from (
+    select r.quando, r.acao, r.detalhe, r.motivo,
+           coalesce(a.nome, 'Jogador ' || a.id) as autor, coalesce(t.nome, 'Jogador ' || t.id) as alvo, t.codigo
+      from privado.registro_equipe r
+      left join privado.jogadores a on a.id = r.autor
+      left join privado.jogadores t on t.id = r.alvo
+     where p_alvo is null or r.alvo = p_alvo
+     order by r.quando desc limit case when p_alvo is null then 50 else 20 end) x
+$$;
+
+-- Guarda a ação no histórico e, se for penalidade, avisa o jogador com o motivo.
+create or replace function privado.registrar(p_alvo int, p_acao text, p_detalhe text, p_motivo text, p_aviso text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  insert into privado.registro_equipe (autor, alvo, acao, detalhe, motivo)
+  values (privado.autor(), p_alvo, p_acao, p_detalhe, nullif(btrim(coalesce(p_motivo, '')), ''));
+  if p_aviso is not null and p_alvo is not null then
+    insert into privado.avisos (jogador, texto) values (p_alvo, p_aviso || ' Motivo: ' || btrim(p_motivo));
+  end if;
+end $$;
+
+-- Tudo o que o painel mostra na aba de moderação.
+create or replace function public.admin_moderacao() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.pode('apelidos') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'denuncias', (select coalesce(jsonb_agg(d), '[]') from (
+        select r.jogador, r.apelido_atual, r.apelido_denunciado, r.denuncias, r.ultima, j.bloqueado, j.codigo
+          from privado.denuncias_resumo r join privado.jogadores j on j.id = r.jogador
+         order by r.denuncias desc, r.ultima desc limit 100) d),
+    'recentes', (select coalesce(jsonb_agg(m), '[]') from (
+        select m.jogador, m.tentou, m.ficou, m.motivo, m.criado from privado.moderacao m
+         order by m.criado desc limit 50) m),
+    'termos', (select coalesce(jsonb_agg(t order by t.termo), '[]') from privado.termos_bloqueados t),
+    'bloqueados', (select coalesce(jsonb_agg(b), '[]') from (
+        select j.id as jogador, j.nome from privado.jogadores j where j.bloqueado order by j.id) b),
+    'historico', privado.historico(null)
+  );
+end $$;
+
+-- Ação sobre um jogador (denunciado ou achado pelo ID). As que resolvem denúncias apagam as denúncias dele.
+--   renomear: troca o apelido por um fofo                                    (penalidade)
+--   proibir: troca por um fofo E proíbe o termo dado (ou o apelido inteiro)   (penalidade)
+--   bloquear: troca por um fofo e impede de escolher apelido                  (penalidade)
+--   desbloquear, liberar_troca, ignorar                                        (motivo opcional)
+-- Penalidade exige motivo e avisa o jogador. Quem é da equipe só o dono mexe.
+drop function if exists public.admin_acao(int, text, text, boolean);
+create or replace function public.admin_acao(jogador int, acao text, termo text default null, inteira boolean default false, motivo text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_antes text;
+  v_novo text;
+  v_termo text;
+  v_outros int := 0;
+  v_pena boolean := acao in ('renomear', 'proibir', 'bloquear');
+begin
+  if not privado.pode('apelidos') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if acao not in ('renomear', 'proibir', 'bloquear', 'desbloquear', 'ignorar', 'liberar_troca') then
+    return jsonb_build_object('erro', 'acao_invalida');
+  end if;
+  if v_pena and not privado.motivo_ok(motivo) then return jsonb_build_object('erro', 'motivo'); end if;
+  select j.nome into v_antes from privado.jogadores j where j.id = admin_acao.jogador;
+  if not found then return jsonb_build_object('erro', 'jogador_nao_existe'); end if;
+  if privado.e_equipe(admin_acao.jogador) and not privado.sou_admin() then return jsonb_build_object('erro', 'equipe'); end if;
+
+  if acao = 'proibir' then
+    v_termo := privado.comparavel(coalesce(nullif(btrim(termo), ''), v_antes));
+    v_termo := regexp_replace(v_termo, '[^a-z]', '', 'g');
+    if char_length(v_termo) < 2 then return jsonb_build_object('erro', 'termo_curto'); end if;
+    insert into privado.termos_bloqueados (termo, inteira) values (v_termo, coalesce(admin_acao.inteira, false))
+      on conflict on constraint termos_bloqueados_pkey do update set inteira = excluded.inteira;
+  end if;
+
+  if v_pena then
+    v_novo := privado.renomear(admin_acao.jogador);
+    insert into privado.moderacao (jogador, tentou, ficou, motivo) values (admin_acao.jogador, coalesce(v_antes, ''), v_novo, 'equipe: ' || acao);
+  end if;
+  if acao = 'bloquear' then update privado.jogadores set bloqueado = true where id = admin_acao.jogador; end if;
+  if acao = 'desbloquear' then update privado.jogadores set bloqueado = false where id = admin_acao.jogador; end if;
+  if acao = 'liberar_troca' then update privado.jogadores set troca_em = null, correcao_ate = null where id = admin_acao.jogador; end if;
+  if acao = 'proibir' then v_outros := privado.aplicar_filtro(); end if;
+  if acao not in ('desbloquear', 'liberar_troca') then delete from privado.denuncias d where d.alvo = admin_acao.jogador; end if;
+
+  perform privado.registrar(admin_acao.jogador, acao,
+    case when v_pena then coalesce(v_antes, '') || ' → ' || v_novo || coalesce(' (termo: ' || v_termo || ')', '') end,
+    motivo,
+    case acao when 'bloquear' then 'Seu apelido foi trocado pela moderação e você não pode mais escolher um apelido.'
+              when 'renomear' then 'Seu apelido foi trocado pela moderação.'
+              when 'proibir' then 'Seu apelido foi trocado pela moderação.' end);
+  return jsonb_build_object('ok', true, 'nome', coalesce(v_novo, v_antes), 'termo', v_termo, 'outros_trocados', v_outros);
+end $$;
+
+-- Procura um jogador pelo ID público (com ou sem #), para o painel.
+create or replace function public.admin_buscar(codigo text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v text := upper(regexp_replace(coalesce(codigo, ''), '[^A-Za-z0-9]', '', 'g'));
+  r jsonb;
+begin
+  if not (privado.pode('apelidos') or privado.pode('insignias')) then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select jsonb_build_object('jogador', j.id, 'codigo', j.codigo, 'nome', j.nome, 'bloqueado', j.bloqueado,
+                            'criado', j.criado, 'jogos', j.jogos, 'vitorias', j.vitorias, 'sequencia', j.sequencia,
+                            'troca_em', case when j.troca_em > now() then j.troca_em end,
+                            'denuncias', (select count(distinct d.denunciante) from privado.denuncias d where d.alvo = j.id),
+                            'cargo', (select c.nome from privado.cargos c where c.id = privado.cargo_de(j.usuario, j.cargo)),
+                            'equipe', privado.e_equipe(j.id),
+                            'insignias', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'n', i.nome, 'i', i.icone, 'c', i.cor) order by i.id), '[]')
+                                            from privado.jogador_insignias ji join privado.insignias i on i.id = ji.insignia where ji.jogador = j.id),
+                            'historico', privado.historico(j.id))
+    into r from privado.jogadores j where j.codigo = v;
+  return coalesce(r, jsonb_build_object('erro', 'nao_encontrado'));
+end $$;
+
+-- Proíbe um termo direto (sem denúncia) e troca quem já usa (precisa de motivo).
+-- Ou tira um termo da lista (motivo opcional).
+drop function if exists public.admin_termo(text, boolean, boolean);
+create or replace function public.admin_termo(termo text, inteira boolean default false, remover boolean default false, motivo text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_termo text := regexp_replace(privado.comparavel(btrim(coalesce(termo, ''))), '[^a-z]', '', 'g');
+  v_outros int;
+begin
+  if not privado.pode('apelidos') then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if char_length(v_termo) < 2 then return jsonb_build_object('erro', 'termo_curto'); end if;
+  if remover then
+    delete from privado.termos_bloqueados t where t.termo = v_termo;
+    perform privado.registrar(null, 'liberar_termo', v_termo, motivo);
+    return jsonb_build_object('ok', true, 'termo', v_termo);
+  end if;
+  if not privado.motivo_ok(motivo) then return jsonb_build_object('erro', 'motivo'); end if;
+  insert into privado.termos_bloqueados (termo, inteira) values (v_termo, coalesce(admin_termo.inteira, false))
+    on conflict on constraint termos_bloqueados_pkey do update set inteira = excluded.inteira;
+  v_outros := privado.aplicar_filtro();
+  perform privado.registrar(null, 'proibir_termo', v_termo || case when v_outros > 0 then ' (' || v_outros || ' apelidos trocados)' else '' end, motivo);
+  return jsonb_build_object('ok', true, 'termo', v_termo, 'outros_trocados', v_outros);
+end $$;
 
 /* ---------------------------------------------------------------------
    EQUIPE PELO PAINEL: cargos, membros e insígnias
@@ -1245,55 +1414,4 @@ do $$ begin
   perform cron.schedule('letrada-limpeza', '15 7 * * *', 'select privado.limpeza()');
 exception when others then
   raise notice 'Limpeza automática não agendada (%). No Supabase: Integrations → Cron → Enable, e rode este arquivo de novo.', sqlerrm;
-end $$;
-
-/* ---------------------------------------------------------------------
-   PERMISSÕES
-   Por padrão o Supabase deixa qualquer um chamar funções novas; aqui
-   fica só o necessário.
-   --------------------------------------------------------------------- */
-
-revoke execute on all functions in schema privado from public;
-do $$ begin
-  execute 'revoke execute on all functions in schema privado from anon, authenticated';
-
-  execute 'revoke execute on function public.conferir_dia(text[], uuid), public.jogar_dia(text), public.partida_de_hoje(),
-    public.meu_perfil(), public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz),
-    public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
-    public.ranking_de_sequencias(boolean), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
-    public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
-    public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
-    public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.estou_online(), public.mostrar_online(boolean), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
-    public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
-    public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
-    public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
-    public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
-    public.admin_insignia_salvar(int, text, text, text, text, text, date, date), public.admin_insignia_apagar(int),
-    public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
-    public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
-    public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]),
-    public.votar(int, int, uuid)
-    from public, anon, authenticated';
-
-  -- sem conta
-  execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid),
-    public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
-    public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
-    public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int),
-    public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid) to anon, authenticated';
-  -- com conta Google
-  execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
-    public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
-    public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
-    public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),
-    public.admin_acao(int, text, text, boolean, text), public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.estou_online(), public.mostrar_online(boolean), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(),
-    public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
-    public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
-    public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
-    public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
-    public.admin_insignia_salvar(int, text, text, text, text, text, date, date), public.admin_insignia_apagar(int),
-    public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
-    public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text) to authenticated';
 end $$;

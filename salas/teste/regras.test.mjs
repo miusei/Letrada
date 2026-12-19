@@ -3,7 +3,7 @@
  * que cada socket recebeu. Rodar: node salas/teste/regras.test.mjs
  */
 import assert from 'node:assert/strict';
-import { abrir, mensagem, fechar, lerPedido, MAX_CONVIDADOS, contaComoAtividade, verificar, INATIVIDADE_MS, DURACAO_MAX_MS, SAIDA_MS } from '../src/regras.js';
+import { abrir, mensagem, fechar, lerPedido, MAX_CONVIDADOS, contaComoAtividade, verificar, definirPerfil, limparPerfil, INATIVIDADE_MS, DURACAO_MAX_MS, SAIDA_MS } from '../src/regras.js';
 
 function sala() {
   const lista = [];
@@ -39,7 +39,8 @@ assert.equal(lerPedido(new URL('https://x/sala/ABC12?papel=convidado&id=a')), nu
   const a2 = entrar('anfitriao', 'anfitr1');
   assert.equal(a.aberto, false, 'o socket velho do anfitrião fecha');
   assert.equal(c.aberto, true, 'o convidado continua na sala');
-  assert.deepEqual(ultimo(a2), { _: 'aberta' });
+  assert.deepEqual(a2.recebeu[0], { _: 'aberta' });
+  assert.deepEqual(ultimo(a2), { _: 'entrou', de: 'convid1' }, 'o anfitrião que volta reencontra o convidado');
 }
 
 // repasse, sala cheia, saída e anfitrião saindo
@@ -117,6 +118,23 @@ assert.equal(contaComoAtividade(JSON.stringify({ para: 'x', d: { t: 'guess' } })
   const [a2] = entrar('anfitriao', 'anfitr2');
   a2.aberto = false;
   assert.equal(fechar(amb, a2), 'vazia', 'ninguém ficou: a sala some');
+}
+
+// conta conferida: apresentada ao outro lado, inclusive para quem chega depois
+{
+  const { amb, entrar } = sala();
+  const a = entrar('anfitriao', 'anfitr1');
+  definirPerfil(amb, a, { nome: 'Myusei', codigo: 'ABC234' });
+  const c = entrar('convidado', 'convid1');
+  assert.ok(c.recebeu.some(m => m._ === 'perfil' && m.perfil.codigo === 'ABC234'), 'quem chega recebe a conta do anfitrião');
+  definirPerfil(amb, c, { nome: 'Beto', codigo: 'XYZ789' });
+  assert.deepEqual(ultimo(a), { _: 'perfil', de: 'convid1', perfil: { nome: 'Beto', codigo: 'XYZ789' } });
+  assert.equal(limparPerfil({ nome: '<b>', codigo: 'x y' }), null, 'código estranho recusado');
+  assert.equal(limparPerfil({ nome: 'x'.repeat(40), codigo: 'ABC234' }).nome.length, 24, 'nome cortado');
+  // anfitrião que volta reencontra o convidado (e a conta dele)
+  const a2 = entrar('anfitriao', 'anfitr1');
+  assert.ok(a2.recebeu.some(m => m._ === 'entrou' && m.de === 'convid1'), 'reapresenta o convidado');
+  assert.ok(a2.recebeu.some(m => m._ === 'perfil' && m.de === 'convid1'), 'e a conta dele');
 }
 
 console.log('regras das salas: ok');

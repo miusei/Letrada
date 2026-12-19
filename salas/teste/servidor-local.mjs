@@ -8,7 +8,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, INATIVIDADE_MS } from '../src/regras.js';
+import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, definirPerfil, INATIVIDADE_MS } from '../src/regras.js';
 
 const salas = new Map();     // código → Set de clientes
 const relogios = new Map();  // código → { criada, ativa }
@@ -92,6 +92,12 @@ servidor.on('upgrade', (req, socket) => {
           const texto = Buffer.concat(partes).toString('utf8');
           partes = [];
           if (!cliente.aberto) continue;
+          // conta de mentira dos testes: o token "teste:Nome:CODIGO" vale como conta conferida
+          if (texto.startsWith('{"_":"conta"')) {
+            const [marca, nome, codigo] = String(JSON.parse(texto).token || '').split(':');
+            if (marca === 'teste') definirPerfil(amb, cliente, { nome, codigo });
+            continue;
+          }
           mensagem(amb, cliente, texto);
           if (contaComoAtividade(texto)) relogios.get(pedido.codigo).ativa = Date.now();
         }

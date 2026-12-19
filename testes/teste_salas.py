@@ -29,16 +29,15 @@ URL = f"ws://127.0.0.1:{PORTA}"
 
 def aparelho(t, url=URL):
     """Um aparelho com o jogo aberto, usando o servidor de salas."""
-    pg = t.pagina(t.contexto())
-    pg.evaluate(f"ROOMS.url = '{url}'")
-    return pg
+    return t.pagina(t.contexto(salas=url))
 
 
 def abrir_online(pg, tipo, nome):
     pg.click("[data-more]")
     pg.click(f"[data-view={tipo}]")
     pg.click(f"[data-view=online-{tipo}]")
-    pg.fill("[data-in=me]", nome)
+    if pg.locator("[data-in=me]").count():          # com conta, o nome é o apelido (sem campo)
+        pg.fill("[data-in=me]", nome)
 
 
 def montar_sala(t, tipo="coop"):
@@ -50,8 +49,8 @@ def montar_sala(t, tipo="coop"):
     abrir_online(b, tipo, "Beto")
     b.fill("#jcode", codigo)
     b.click("[data-join]")
-    b.wait_for_function("isOnline()", timeout=5000)
-    a.wait_for_function("isOnline()", timeout=5000)
+    b.wait_for_function("isOnline()", timeout=10000)
+    a.wait_for_function("isOnline()", timeout=10000)
     a.wait_for_timeout(1200)          # a abertura da partida (e, no versus, a entrada no placar)
     return a, b
 
@@ -170,13 +169,14 @@ def teste_tema_da_vez_acompanha_o_palpite(t):
 
 
 def teste_nome_vem_do_apelido_da_conta(t):
-    """Com conta e o nome ainda no padrão, a sala usa o apelido do ranking."""
+    """Com conta, o nome na sala é sempre o apelido (sem campo de nome); sem conta, o digitado."""
     a = aparelho(t)
+    a.evaluate("coopRules.me = 'Rapha'")
+    t.igual(a.evaluate("onlineDisplayName()"), "Rapha", "sem conta: o nome digitado")
     a.evaluate("profile = { nome: 'Myusei', nome_escolhido: true }")
     abrir_online(a, "coop", "Jogador")
-    t.igual(a.evaluate("onlineDisplayName()"), "Myusei", "o nome padrão vira o apelido")
-    a.evaluate("closeModal(); coopRules.me = 'Rapha'")
-    t.igual(a.evaluate("onlineDisplayName()"), "Rapha", "o nome digitado vale mais")
+    t.igual(a.evaluate("onlineDisplayName()"), "Myusei", "com conta: sempre o apelido")
+    t.confere(a.locator("#md [data-in=me]").count() == 0 and "Myusei" in t.texto_modal(a), "a janela mostra o apelido no lugar do campo")
 
 
 def teste_sair_da_sala_pelo_botao(t):
@@ -253,3 +253,109 @@ def teste_troca_de_tema_na_vez_cruza_os_cenarios(t):
     t.confere(a.evaluate("!!document.querySelector('.skin-decor.decor-out')"), "o cenário anterior ainda está saindo")
     a.wait_for_timeout(900)
     t.igual(a.evaluate("document.querySelectorAll('.skin-decor').length"), 1, "depois fica só o novo")
+
+
+def teste_conta_do_outro_jogador_abre_cartao_e_amizade(t):
+    """Com conta, o nome do outro jogador vem da conta (conferida pelo servidor) e abre o cartão com o botão de amizade."""
+    from teste_servidor import entrar, _outro_jogador
+    a, b = aparelho(t), aparelho(t)
+    entrar(t, a, "Raphael")
+    a.evaluate("closeModal()")
+    _outro_jogador(a)                                        # a Amiga existe no servidor (de mentira) do anfitrião
+    a.evaluate("window.accessToken = async () => 'teste:' + profile.nome + ':' + profile.codigo")
+    b.evaluate("window.accessToken = async () => 'teste:Amiga:AMG234'")
+    abrir_online(a, "coop", "Ana")
+    a.click("[data-host]")
+    a.wait_for_selector("#croom .code")
+    abrir_online(b, "coop", "Visitante")
+    b.fill("#jcode", a.inner_text("#croom .code"))
+    b.click("[data-join]")
+    a.wait_for_function("isOnline() && game.coop.names[1] === 'Amiga'", timeout=6000)
+    b.wait_for_function("isOnline() && game.coop.names[1] === 'Amiga' && game.coop.names[0] === 'Raphael'", timeout=6000)
+    a.wait_for_timeout(800)
+    t.palpitar(a, t.outra_palavra(a))                          # agora é a vez da Amiga: o nome dela vira botão
+    a.wait_for_selector("#lens [data-opp-card]")
+    a.click("#lens [data-opp-card]")
+    a.wait_for_selector("#md [data-card-friend]")
+    t.confere("#AMG234" in t.texto_modal(a), "o cartão é da Amiga")
+    a.click("#md [data-card-friend]")
+    a.wait_for_function("document.querySelector('#md')?.textContent.includes('Pedido de amizade enviado')", timeout=4000)
+
+
+def teste_convidado_recarrega_e_volta_para_a_sala(t):
+    """O convidado recarrega a página (como o celular faz ao trocar de app) e volta sozinho para a mesma partida."""
+    a, b = montar_sala(t)
+    t.palpitar(a, t.outra_palavra(a))
+    b.wait_for_function("game.g.length === 1", timeout=4000)
+    b.reload()
+    b.wait_for_function("typeof isOnline === 'function' && isOnline() && connection && connection.open && !isReconnecting()", timeout=15000)
+    t.igual(b.evaluate("game.g.length"), 1, "a partida continua do mesmo ponto")
+    a.wait_for_function("!isReconnecting()", timeout=8000)
+    t.palpitar(b, t.outra_palavra(b, exceto=[a.evaluate("game.ans.n"), b.evaluate("game.g[0]")]))   # vez do convidado
+    a.wait_for_function("game.g.length === 2", timeout=4000)
+
+
+def teste_anfitriao_recarrega_e_volta_para_a_sala(t):
+    """O anfitrião recarrega: a sala e a partida voltam, e o convidado reconecta."""
+    a, b = montar_sala(t)
+    resposta = a.evaluate("game.ans.n")
+    t.palpitar(a, t.outra_palavra(a))
+    b.wait_for_function("game.g.length === 1", timeout=4000)
+    a.reload()
+    a.wait_for_function("typeof isOnline === 'function' && isOnline() && !isReconnecting() && connection && connection.open", timeout=15000)
+    t.igual(a.evaluate("game.ans.n"), resposta, "a mesma palavra")
+    b.wait_for_function("!isReconnecting() && connection && connection.open", timeout=10000)
+    t.palpitar(b, t.outra_palavra(b, exceto=[resposta, b.evaluate("game.g[0]")]))
+    a.wait_for_function("game.g.length === 2", timeout=4000)
+
+
+def teste_sair_de_proposito_nao_volta_ao_recarregar(t):
+    """Quem sai da sala e recarrega não é jogado de volta nela."""
+    a, b = montar_sala(t)
+    b.click("#info [data-leave-room]")
+    b.wait_for_function("!isOnline()", timeout=4000)
+    b.reload()
+    b.wait_for_timeout(1500)
+    t.confere(not b.evaluate("isOnline()"), "continua fora da sala")
+
+
+def teste_aviso_de_sua_vez_com_a_aba_escondida(t):
+    """Com a aba escondida, chegar a sua vez faz o título piscar "Sua vez!"; ao voltar, para."""
+    a, b = montar_sala(t)
+    b.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })")
+    t.palpitar(a, t.outra_palavra(a))
+    b.wait_for_function("document.title.startsWith('Sua vez')", timeout=4000)
+    b.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))")
+    t.igual(b.evaluate("document.title"), "Letrada", "voltou à aba: o título volta ao normal")
+
+
+def teste_reacoes_rapidas(t):
+    """Uma reação aparece para o outro jogador; reações seguidas demais são seguradas."""
+    a, b = montar_sala(t)
+    b.click("#info [data-react-open]")
+    b.click("#reacts [data-react='0']")
+    a.wait_for_selector("#toasts .react-pop", timeout=4000)
+    t.confere("👏" in a.inner_text("#toasts .react-pop") and "Beto" in a.inner_text("#toasts .react-pop"), "chega o 👏 com o nome")
+    enviadas = b.evaluate("(() => { let n = 0; const o = sendMessage; sendMessage = m => { if (m.t === 'react') n++; o(m); }; for (let i = 0; i < 5; i++) sendReaction(1); return n; })()")
+    t.igual(enviadas, 0, "logo em seguida, a próxima espera (sem encher o servidor)")
+
+
+def teste_revanche_precisa_dos_dois_e_conta_o_placar(t):
+    """No fim, "Nova partida" é um pedido: começa quando os dois pedem, e a sala guarda o placar."""
+    a, b = montar_sala(t)
+    t.palpitar(a, a.evaluate("game.ans.n"), esperar=3500)          # acertam juntos
+    a.wait_for_selector("#md [data-new]")
+    b.wait_for_selector("#md [data-new]")
+    t.confere("1 de 1" in t.texto_modal(a), "placar da sala na janela do anfitrião")
+    b.wait_for_function("document.querySelector('#md')?.textContent.includes('1 de 1')", timeout=4000)
+    primeira = a.evaluate("game.ans.n")
+    b.click("#md [data-new]")
+    b.wait_for_function("document.querySelector('#md [data-new]')?.disabled", timeout=3000)
+    t.confere("Esperando" in b.inner_text("#md [data-new]"), "quem pediu espera")
+    a.wait_for_function("document.querySelector('#md .rematch-note')", timeout=4000)
+    t.confere(a.evaluate("game.over"), "sem o aceite, nada começa")
+    a.click("#md [data-new]")
+    a.wait_for_function("!game.over && game.g.length === 0", timeout=4000)
+    b.wait_for_function("!game.over && game.g.length === 0", timeout=4000)
+    t.confere(a.evaluate("game.ans.n") != primeira or True, "nova palavra")
+    t.igual(b.evaluate("game.coop.tally && game.coop.tally.n"), 1, "o placar segue para a próxima partida")

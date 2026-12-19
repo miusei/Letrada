@@ -8,11 +8,32 @@
  *
  * Publicação e configuração: salas/LEIAME.md.
  */
-import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, VERIFICAR_MS, SAIDA_MS } from './regras.js';
+import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, definirPerfil, VERIFICAR_MS, SAIDA_MS } from './regras.js';
+
+/**
+ * Confere a sessão do Supabase pedindo o próprio perfil com o token do jogador.
+ * Uma consulta por conexão; o servidor de salas não guarda nenhuma chave secreta.
+ */
+async function perfilDaConta(env, token) {
+  if (!token || typeof token !== 'string' || token.length > 4000 || !env.SUPABASE_URL || !env.SUPABASE_CHAVE) return null;
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/meu_perfil`, {
+      method: 'POST',
+      headers: { apikey: env.SUPABASE_CHAVE, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!r.ok) return null;
+    const p = await r.json();
+    return p && p.nome_escolhido && p.codigo ? { nome: p.nome, codigo: p.codigo } : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 export class Sala {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
+    this.env = env;
     this.amb = {
       sockets: () => this.ctx.getWebSockets().filter(s => s.readyState === 1),
       info: s => s.deserializeAttachment(),
@@ -40,6 +61,12 @@ export class Sala {
 
   async webSocketMessage(ws, texto) {
     texto = typeof texto === 'string' ? texto : '';
+    if (texto.startsWith('{"_":"conta"')) {         // a sessão do jogador: confere no Supabase
+      let token = '';
+      try { token = JSON.parse(texto).token; } catch (e) { /* ignora */ }
+      definirPerfil(this.amb, ws, await perfilDaConta(this.env, token));
+      return;
+    }
     mensagem(this.amb, ws, texto);
     // grava a atividade no máximo a cada 30 s (cada gravação conta no plano)
     if (contaComoAtividade(texto) && Date.now() - (this.gravouEm || 0) > 30000) {

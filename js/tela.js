@@ -193,7 +193,10 @@ function renderBar() {
     + (game.coop ? ' · ' + source.name : '')
     + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
   // online: botão de sair da sala sempre à mão (no coop e no versus)
-  if (isOnline()) $('#info').insertAdjacentHTML('beforeend', ' <button class="info-leave" data-leave-room>Sair da sala</button>');
+  if (isOnline()) {
+    $('#info').insertAdjacentHTML('beforeend', ' <button class="info-react" data-react-open aria-label="Mandar uma reação" aria-expanded="false">😊</button>'
+      + '<button class="info-leave" data-leave-room>Sair da sala</button>');
+  }
 }
 
 /** Placar do versus (pontos ou rodadas de cada jogador). */
@@ -207,7 +210,7 @@ function renderScoreboard() {
       : byPoints ? 'pontos' : v.wins[i] === 1 ? 'rodada' : 'rodadas';
     const frame = lookFrameAttrs(i);
     return `<div class="pc p${i}${!game.over && turn === i ? ' on' : ''}${frame.cls}"${frame.attrs}>
-      <span class="nm">${escapeHtml(playerName(i))}${isOnline() && i === myIndex ? ' · você' : ''}</span>
+      <span class="nm">${playerNameHtml(i)}${isOnline() && i === myIndex ? ' · você' : ''}</span>
       <b>${value}</b><small>${caption}</small>${lookChipHtml(i)}</div>`;
   };
   $('#sb').innerHTML = card(0)
@@ -244,7 +247,7 @@ function renderLengthOrTurn() {
   }
   if (game.coop) {
     const turn = game.coop.turn, mine = !isOnline() || turn === myIndex;
-    const text = game.over ? 'Partida encerrada' : mine && isOnline() ? '<b>Sua vez</b>' : `Vez de <b>${escapeHtml(playerName(turn))}</b>`;
+    const text = game.over ? 'Partida encerrada' : mine && isOnline() ? '<b>Sua vez</b>' : `Vez de <b>${playerNameHtml(turn)}</b>`;
     el.innerHTML = `<div class="turn p${turn}${queueLookIntro() ? ' intro' : ''}"><i></i><span>${text}</span>${lookChipHtml(turn)}</div>`;
     return;
   }

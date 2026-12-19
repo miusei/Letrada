@@ -24,6 +24,10 @@ const NOVIDADES = [
       'Com conta, seu apelido já aparece como nome na sala.',
       'A sala fecha sozinha quando um jogador sai, quando ninguém joga por 10 minutos ou depois de 30 minutos de partida.',
       'Na troca de vez, o tema de um jogador se desfaz suavemente no do outro.',
+      'Com conta, você aparece com seu apelido, e tocar no nome do outro jogador abre o perfil dele, com o botão de adicionar aos amigos.',
+      'Recarregou a página ou o celular fechou o jogo no meio da partida? Ao abrir de novo, você volta para a mesma sala.',
+      'Reações rápidas (👏 😂 🔥…) e revanche: a próxima começa quando os dois aceitam, e a sala guarda o placar entre vocês.',
+      'Com o jogo em outra aba, o título avisa quando chega a sua vez.',
     ],
   },
   {

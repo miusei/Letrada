@@ -1043,6 +1043,28 @@ language sql stable security definer set search_path = '' as $$
     from privado.jogadores j where j.id = cartao.jogador
 $$;
 
+-- Cartão pelo ID público (#ABC123), usado no online: o mesmo cartão e, para quem tem
+-- conta, a relação com o jogador (eu, amigo, pedido enviado ou recebido), para o botão de amizade.
+create or replace function public.cartao_codigo(codigo text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_eu int := privado.jogador_atual();
+  v_outro int;
+  v_relacao text := '';
+begin
+  select j.id into v_outro from privado.jogadores j where j.codigo = upper(trim(cartao_codigo.codigo));
+  if v_outro is null then return null; end if;
+  if v_eu = v_outro then v_relacao := 'eu';
+  elsif v_eu is not null then
+    v_relacao := case
+      when exists (select 1 from privado.amizades a where a.a = least(v_eu, v_outro) and a.b = greatest(v_eu, v_outro)) then 'amigo'
+      when exists (select 1 from privado.pedidos_amizade p where p.de = v_eu and p.para = v_outro) then 'enviado'
+      when exists (select 1 from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu) then 'recebido'
+      else '' end;
+  end if;
+  return public.cartao(v_outro) || jsonb_build_object('relacao', v_relacao, 'conta', v_eu is not null);
+end $$;
+
 -- Guarda as conquistas que aparecem no cartão (até 3, mais o total de níveis).
 -- Só aceita o formato certo e valores pequenos: é enfeite, não prova de nada.
 create or replace function public.mostrar_conquistas(dados jsonb) returns jsonb
@@ -2900,7 +2922,7 @@ do $$ begin
     public.remover_amigo(text), public.meus_amigos(), public.apagar_minha_conta(), public.denunciar(int), public.registrar_visita(uuid), public.painel(int),
     public.copia_de_seguranca(), public.admin_moderacao(), public.admin_acao(int, text, text, boolean, text),
     public.admin_termo(text, boolean, boolean, text), public.admin_buscar(text),
-    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.estou_online(), public.mostrar_online(boolean), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int),
+    public.escolher_selos(int[]), public.mostrar_conquistas(jsonb), public.convidar(text, text, text), public.meus_convites(), public.responder_convite(bigint), public.estou_online(), public.mostrar_online(boolean), public.admin_jogadores(text, boolean, int), public.torneios(), public.jogar_torneio(int, int, text), public.meu_torneio(int), public.ranking_torneio(int), public.admin_torneio_criar(text, text, timestamptz, timestamptz, int, int), public.admin_torneios(), public.admin_torneio_apagar(int), public.avisos_vistos(bigint[]), public.meu_acesso(), public.admin_equipe(), public.cartao(int), public.cartao_codigo(text),
     public.anuncios(), public.admin_anuncios(), public.admin_anuncio_salvar(text, text, text, timestamptz, timestamptz, text, text, text, text[], boolean), public.admin_anuncio_encerrar(int),
     public.aparencias(), public.admin_visao(), public.admin_sistema(), public.admin_limpeza_agora(), public.admin_palavra_do_dia(int), public.admin_historico(text, int), public.admin_aparencia_salvar(text, text, text, jsonb, jsonb, text), public.admin_aparencia_apagar(text), public.admin_torneio_salvar(int, text, text, timestamptz, timestamptz, int, int, text[], boolean), public.admin_torneio_encerrar(int), public.admin_torneio_palavras(int), public.admin_torneio_resultado(int),
     public.criar_chave(text, int), public.entrar_chave(text), public.sair_chave(text), public.minhas_chaves(), public.ver_chave(text), public.jogar_chave(text, text),
@@ -2916,7 +2938,7 @@ do $$ begin
   execute 'grant execute on function public.conferir_dia(text[], uuid), public.registrar_visita(uuid),
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
-    public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int),
+    public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int), public.cartao_codigo(text),
     public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),

@@ -29,6 +29,12 @@ class RoomEvents {
   emit(name, ...args) { (this.handlers[name] || []).forEach(fn => { try { fn(...args); } catch (e) { console.error(e); } }); }
 }
 
+/** Manda a sessão da conta (se houver) para o servidor conferir e mostrar o apelido ao outro jogador. */
+async function sendRoomAccount(ws) {
+  const token = typeof accessToken === 'function' ? await accessToken() : '';
+  if (token && ws.readyState === 1) try { ws.send(JSON.stringify({ _: 'conta', token })); } catch (e) { /* caindo */ }
+}
+
 /** Abre um WebSocket e entrega as mensagens já lidas como JSON. */
 function openRoomSocket(url, onData, onClose) {
   const ws = new WebSocket(url);
@@ -63,11 +69,12 @@ class RoomServerConnection extends RoomEvents {
  * da sala ABC12; sem id, é um convidado que entra com connect().
  */
 class RoomServerPeer extends RoomEvents {
-  constructor(id) {
+  constructor(id, clientId) {
     super();
     this.isHost = !!id;
     this.id = id || randomRoomId();
-    this.clientId = randomRoomId();      // o mesmo nas reconexões: o servidor reconhece quem volta
+    // o mesmo nas reconexões (e depois de recarregar a página): o servidor reconhece quem volta
+    this.clientId = clientId || randomRoomId();
     this.disconnected = false;
     this.destroyed = false;
     this.guests = new Map();
@@ -82,6 +89,7 @@ class RoomServerPeer extends RoomEvents {
     const ws = openRoomSocket(roomSocketUrl(code, 'anfitriao', this.clientId), m => {
       if (m._ === 'aberta') {
         this.disconnected = false;
+        sendRoomAccount(ws);
         if (!this.announced) { this.announced = true; this.emit('open', this.id); }
       } else if (m._ === 'erro') {
         refused = true;
@@ -97,6 +105,9 @@ class RoomServerPeer extends RoomEvents {
         if (conn) { this.guests.delete(m.de); conn.drop(); }
       } else if (m._ === 'dados') {
         this.guests.get(m.de)?.emit('data', m.d);
+      } else if (m._ === 'perfil') {
+        const conn = this.guests.get(m.de);
+        if (conn) { conn.profile = m.perfil; conn.emit('profile', m.perfil); }
       }
     }, () => {
       if (this.ws !== ws) return;
@@ -126,8 +137,9 @@ class RoomServerPeer extends RoomEvents {
     const code = roomCodeFromPeerId(peerId);
     let conn = null, refused = false;
     const ws = openRoomSocket(roomSocketUrl(code, 'convidado', this.clientId), m => {
-      if (m._ === 'aberta') conn.markOpen();
+      if (m._ === 'aberta') { conn.markOpen(); sendRoomAccount(ws); }
       else if (m._ === 'dados') conn.emit('data', m.d);
+      else if (m._ === 'perfil') { conn.profile = m.perfil; conn.emit('profile', m.perfil); }
       else if (m._ === 'erro') { refused = true; this.emit('error', { type: m.tipo }); }
     }, () => {
       const never = !conn.open && !conn.dropped;

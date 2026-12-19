@@ -812,7 +812,7 @@ function afterGuessRevealed(player, solved) {
   if (game.coop && !game.over) {
     if (game.tm && game.tm.kind === 'dm') game.tm.bank[player] += game.tm.bonus;
     game.coop.turn ^= 1;
-    if (isHost() && game.coop.turn === myIndex) vibrate([30, 50, 30]);
+    if (isHost() && game.coop.turn === myIndex) notifyMyTurn();
   }
   if (game.tm && game.tm.limit) game.tm.mleft = game.tm.limit;
   renderBoard(); renderBar(); renderKeys(); renderHints();
@@ -843,6 +843,7 @@ function endRound(winner, reason, bonusPaid) {
     const [a, b] = v.score;
     if (Math.max(a, b) >= v.cfg.target && a !== b) { v.matchOver = true; v.champ = a > b ? 0 : 1; }
   }
+  if (v.matchOver) countRoomResult();     // online: placar entre os dois nesta sala
   render(); saveGame(); syncState();
   finishGame();
 }
@@ -885,7 +886,7 @@ function onMoveTimeout() {
     if (t.bank[player] <= 0) { t.bank[player] = 0; return endRound(1 - player, 'bank'); }
   }
   announce(`Tempo esgotado · vez de ${playerName(1 - player)}`);
-  if (isOnline() && game.coop.turn !== myIndex) vibrate([30, 50, 30]);
+  if (isOnline() && game.coop.turn !== myIndex) notifyMyTurn();
   game.coop.turn ^= 1;
   t.mleft = t.limit;
   render(); saveGame(); syncState();
@@ -893,6 +894,7 @@ function onMoveTimeout() {
 
 /** Efeitos de fim: vibração, comemoração, estatísticas e janela de resultado. */
 function finishGame() {
+  if (game.coop && !game.vs) countRoomResult();
   recordSocial();
   vibrate(game.won ? [30, 60, 30, 60, 120] : 250);
   let stamped = false;

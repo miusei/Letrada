@@ -69,8 +69,198 @@ function sendMessage(message) {
 
 /** Anfitrião envia a partida inteira ao convidado. */
 function syncState() {
-  if (isHost()) sendMessage({ t: 'state', G: stateForGuest() });
+  if (!isHost()) return;
+  if (!game.over) rematchVotes = [false, false];     // começou outra partida: pedidos de revanche zeram
+  sendMessage({ t: 'state', G: stateForGuest() });
+  saveOnlineSession();
 }
+
+/* =====================================================================
+   REAÇÕES RÁPIDAS
+   Emojis fixos (sem texto livre: nada para moderar). Uma a cada 1,5 s.
+   ===================================================================== */
+const REACTIONS = ['👏', '😂', '😅', '🤔', '🔥', 'GG'];
+const REACTION_GAP_MS = 1500;
+let lastReactionSent = 0, lastReactionShown = 0;
+
+/** Abre ou fecha o menu de reações (na linha de informações). */
+function toggleReactionMenu() {
+  const open = $('#reacts');
+  const button = $('#info [data-react-open]');
+  if (open) { open.remove(); button?.setAttribute('aria-expanded', 'false'); return; }
+  const menu = document.createElement('div');
+  menu.id = 'reacts';
+  menu.className = 'reacts';
+  menu.setAttribute('role', 'menu');
+  menu.innerHTML = REACTIONS.map((r, i) => `<button role="menuitem" data-react="${i}" aria-label="Reagir com ${r}">${r}</button>`).join('');
+  $('#info').append(menu);
+  button?.setAttribute('aria-expanded', 'true');
+}
+
+/** Manda uma reação (e mostra a própria, para dar retorno). */
+function sendReaction(index) {
+  $('#reacts')?.remove();
+  if (!isOnline() || !REACTIONS[index]) return;
+  if (performance.now() - lastReactionSent < REACTION_GAP_MS) return;
+  lastReactionSent = performance.now();
+  sendMessage({ t: 'react', e: index });
+  showReaction(index, myIndex);
+}
+
+/** Um balão com a reação sobre o tabuleiro, com o nome de quem mandou. */
+function showReaction(index, who) {
+  const reaction = REACTIONS[index];
+  if (!reaction) return;
+  const bubble = document.createElement('div');
+  bubble.className = `react-pop p${who}${who === myIndex ? ' mine' : ''}`;
+  bubble.innerHTML = `<span class="rx">${reaction}</span><small>${escapeHtml(who === myIndex ? 'Você' : playerName(who))}</small>`;
+  bubble.setAttribute('role', 'status');
+  placeToasts();
+  $('#toasts').append(bubble);
+  setTimeout(() => bubble.remove(), 1800);
+}
+
+/* =====================================================================
+   REVANCHE E PLACAR DA SALA
+   No online, "Nova partida"/"Revanche" é um pedido: começa quando os dois
+   pedem. O placar entre os dois fica em game.coop.tally (o anfitrião conta,
+   e ele segue de uma partida para a outra porque game.coop é reaproveitado).
+   ===================================================================== */
+let rematchVotes = [false, false];
+
+/** Anfitrião: conta o resultado da partida que acabou (uma vez por partida). */
+function countRoomResult() {
+  if (!isHost() || !game.coop || game.tallied) return;
+  game.tallied = true;
+  const t = game.coop.tally || (game.coop.tally = { n: 0, ok: 0, w: [0, 0] });
+  t.n++;
+  if (game.vs) { if (game.vs.champ >= 0) t.w[game.vs.champ]++; }
+  else if (game.won) t.ok++;
+}
+
+/** Linha do placar da sala para as janelas de fim. */
+function roomTallyHtml() {
+  const t = isOnline() && game.coop.tally;
+  if (!t || !t.n) return '';
+  const text = game.vs
+    ? `Nesta sala: ${escapeHtml(playerName(0))} <b>${t.w[0]} × ${t.w[1]}</b> ${escapeHtml(playerName(1))}`
+    : `Nesta sala: <b>${t.ok}</b> de ${t.n} ${t.n === 1 ? 'palavra acertada' : 'acertadas'} juntos`;
+  return `<p class="note u-center room-tally">${text}</p>`;
+}
+
+/** Pede para jogar de novo (o outro precisa aceitar). */
+function requestRematch() {
+  rematchVotes[myIndex] = true;
+  if (isGuest()) sendMessage({ t: 'again' });
+  else if (rematchVotes[1]) return startRematch();
+  else sendMessage({ t: 'again', votes: rematchVotes });
+  updateRematchUI();
+}
+
+/** Anfitrião: os dois pediram, começa a próxima. */
+function startRematch() {
+  rematchVotes = [false, false];
+  closeModal();
+  newGame(game.mode);
+  announce(game.mode === 'versus' ? 'Revanche!' : 'Nova partida');
+}
+
+/** Mostra no botão de fim quem já pediu. */
+function updateRematchUI() {
+  const button = $('#md [data-new]');
+  const other = 1 - myIndex, name = escapeHtml(playerName(other));
+  $('#md .rematch-note')?.remove();
+  if (!button) {
+    if (rematchVotes[other] && !rematchVotes[myIndex]) toast(`${playerName(other)} quer jogar de novo`, 2400);
+    return;
+  }
+  button.disabled = rematchVotes[myIndex] && !rematchVotes[other];
+  button.textContent = rematchVotes[myIndex] ? `Esperando ${playerName(other)}…`
+    : rematchVotes[other] ? (game.vs ? 'Aceitar revanche' : 'Jogar de novo') : (game.vs ? 'Revanche' : 'Nova partida');
+  if (rematchVotes[other] && !rematchVotes[myIndex]) button.closest('.btns')?.insertAdjacentHTML('beforebegin', `<p class="note u-center rematch-note"><b>${name}</b> quer jogar de novo</p>`);
+}
+
+/* =====================================================================
+   SUA VEZ (com a aba em segundo plano)
+   ===================================================================== */
+const PAGE_TITLE = document.title;
+let titleBlink = null;
+
+/**
+ * Chegou a sua vez: vibra e, se a aba não está à vista, o título pisca
+ * "Sua vez!" e toca um aviso curto (só com os sons ligados). Para ao voltar à aba.
+ */
+function notifyMyTurn() {
+  vibrate([30, 50, 30]);
+  if (!document.hidden) return;
+  playSound('turn');
+  stopTitleBlink();
+  let on = false;
+  titleBlink = setInterval(() => { document.title = (on = !on) ? 'Sua vez! · Letrada' : PAGE_TITLE; }, 1000);
+  document.title = 'Sua vez! · Letrada';
+}
+
+function stopTitleBlink() {
+  clearInterval(titleBlink);
+  titleBlink = null;
+  document.title = PAGE_TITLE;
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && titleBlink) stopTitleBlink(); });
+
+/* =====================================================================
+   VOLTAR À SALA DEPOIS DE RECARREGAR
+   No celular, trocar de app pode descarregar a página. A sala, o papel, o id
+   deste aparelho no servidor e a partida ficam na sessionStorage (só desta aba)
+   e, ao abrir de novo dentro do prazo, o jogo volta sozinho para a mesma sala.
+   ===================================================================== */
+const SESSION_KEY = 'palpite:sala';
+const RESUME_WINDOW_MS = 28000;          // o outro lado espera 30 s
+
+/** Guarda onde este aparelho está jogando (só com o servidor de salas próprio). */
+function saveOnlineSession() {
+  if (!isOnline() || !roomServerOn() || !peer || !peer.clientId) return;
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code: roomCode || game.coop.room, me: myIndex, id: peer.clientId, kind: hostingMode, at: Date.now(), G: game }));
+  } catch (e) { /* sem espaço ou sessionStorage bloqueado: só não volta sozinho */ }
+}
+
+function clearOnlineSession() {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* nada a fazer */ }
+}
+
+/** Ao abrir o jogo: se a aba estava numa sala há pouco, volta para ela. Devolve true se voltou. */
+function resumeOnlineSession() {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { /* sessão estragada */ }
+  clearOnlineSession();
+  if (!s || !s.G || !s.code || !roomServerOn() || Date.now() - s.at > RESUME_WINDOW_MS) return false;
+  pauseCurrentGame();
+  closeModal();
+  game = { ...s.G, anim: -1 };
+  mode = game.mode;
+  myIndex = s.me === 0 ? 0 : 1;
+  roomCode = s.code;
+  hostingMode = s.kind || game.mode;
+  animating = false;
+  peer = new RoomServerPeer(myIndex === 0 ? roomPeerId(roomCode) : null, s.id);
+  bindPeerEvents(peer);
+  reconnectDeadline = performance.now() + RECONNECT_WINDOW_MS;
+  renderConnectionBanner();
+  if (myIndex === 0) {
+    bindHostConnections(peer);
+    peer.on('error', e => { if (e.type === 'unavailable-id') abandonOnlineGame('A sala não estava mais disponível'); });
+  } else {
+    peer.on('open', () => retryConnection());
+  }
+  render();
+  saveOnlineSession();
+  return true;
+}
+
+// a página pode ser descarregada a qualquer momento depois de sair de vista: guarda o mais recente
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnlineSession(); });
+addEventListener('pagehide', () => saveOnlineSession());
 
 /** O estado que vai para o convidado. A resposta só vai quando a partida acaba:
     antes disso, quem mexesse no navegador do convidado poderia ler a palavra. */
@@ -153,8 +343,12 @@ async function hostRoom(kind) {
     setRoomStatus('');
   });
   peer.on('error', e => (e.type === 'unavailable-id' ? hostRoom(kind) : isOnline() ? null : setRoomStatus(peerErrorMessage(e))));
-  peer.on('connection', incoming => {
-    // o mesmo convidado voltando substitui a conexão antiga; outra pessoa encontra a sala cheia
+  bindHostConnections(peer);
+}
+
+/** Anfitrião: recebe o convidado (o mesmo voltando substitui a conexão; outra pessoa encontra a sala cheia). */
+function bindHostConnections(p) {
+  p.on('connection', incoming => {
     if (connection?.open && !isReconnecting() && incoming.peer !== connection.peer) {
       incoming.on('open', () => { incoming.send({ t: 'err', msg: 'Sala cheia' }); setTimeout(() => incoming.close(), 300); });
       return;
@@ -164,6 +358,11 @@ async function hostRoom(kind) {
     myIndex = 0;
     bindConnection(incoming);
     if (previous && previous !== incoming) try { previous.close(); } catch (e) { /* já fechada */ }
+    // o anfitrião voltou ao servidor e o convidado continuava lá: retoma sem esperar o "hi"
+    if (isOnline() && isReconnecting()) {
+      const resume = () => { if (connection === incoming && isReconnecting()) { onReconnected(); syncState(); } };
+      if (incoming.open) setTimeout(resume, 0); else incoming.on('open', resume);
+    }
   });
 }
 
@@ -201,6 +400,8 @@ function leaveOnline(silent) {
   sendMessage({ t: 'bye' });
   const oldConnection = connection, oldPeer = peer;
   connection = null; peer = null; roomCode = '';
+  opponentProfile = null;
+  clearOnlineSession();
   reconnectDeadline = 0;
   clearTimeout(retryTimer);
   clearTimeout(joinTimer);
@@ -271,6 +472,8 @@ function onReconnected() {
 /** Liga os eventos de uma conexão com o outro jogador. */
 function bindConnection(conn) {
   conn.on('data', message => { lastHeard = performance.now(); onMessage(message); });
+  conn.on('profile', perfil => onOpponentProfile(conn, perfil));
+  if (conn.profile) setTimeout(() => onOpponentProfile(conn, conn.profile), 0);
   conn.on('close', () => { if (connection !== conn) return; connection = null; if (!leaving) onConnectionLost(); });
   conn.on('error', () => { if (connection === conn && !leaving) onConnectionLost(); });
 }
@@ -289,11 +492,36 @@ function bindPeerEvents(p) {
   });
 }
 
-/** Nome mostrado para o outro jogador: o digitado ou, se ficou o padrão, o apelido da conta. */
+/** Apelido da conta (com nome escolhido), ou ''. */
+const accountNick = () => (typeof profile !== 'undefined' && profile && profile.nome_escolhido && profile.nome) || '';
+
+/** Nome na sala: com conta, sempre o apelido da conta; sem conta, o nome digitado. */
 function onlineDisplayName() {
-  const typed = (coopRules.me || '').trim();
-  const nick = typeof profile !== 'undefined' && profile && profile.nome_escolhido && profile.nome;
-  return typed && typed !== 'Jogador' ? typed : nick || typed || 'Jogador';
+  return accountNick() || (coopRules.me || '').trim() || 'Jogador';
+}
+
+/**
+ * Conta do outro jogador, conferida pelo servidor de salas ({ nome, codigo }), ou null.
+ * Com ela, o nome dele no placar abre o cartão (e o botão de amizade).
+ */
+let opponentProfile = null;
+
+/** O servidor apresentou a conta do outro jogador. */
+function onOpponentProfile(conn, perfil) {
+  if (conn !== connection || !perfil || !perfil.codigo) return;
+  opponentProfile = { nome: String(perfil.nome || '').slice(0, 24), codigo: String(perfil.codigo) };
+  if (isHost() && game && game.coop) {
+    game.coop.names[1] = opponentProfile.nome;      // o anfitrião manda os nomes: o do convidado passa a ser o da conta
+    syncState();
+  }
+  if (game && game.coop) renderBar();
+}
+
+/** Nome de um jogador na tela; o do outro jogador (com conta) vira botão que abre o cartão. */
+function playerNameHtml(i) {
+  const name = escapeHtml(playerName(i));
+  if (!isOnline() || i === myIndex || !opponentProfile) return name;
+  return `<button class="pname" data-opp-card title="Ver o perfil de ${name}">${name}</button>`;
 }
 
 /**
@@ -349,9 +577,8 @@ const MESSAGE_HANDLERS = {
       announce(`${guestName} voltou`);
       return;
     }
-    const rules = hostingMode === 'versus' ? versusRules : coopRules;
     // tema de cada um, para o outro ver no placar (só o nome; as cores do tabuleiro não mudam)
-    const players = { type: 'online', names: [rules.me, guestName], looks: [myLook(), knownLook(m.look)], turn: 0, room: roomCode };
+    const players = { type: 'online', names: [onlineDisplayName(), opponentProfile ? opponentProfile.nome : guestName], looks: [myLook(), knownLook(m.look)], turn: 0, room: roomCode };
     pauseCurrentGame();                   // guarda a partida solo para voltar depois
     mode = hostingMode;
     store.set('mode', mode);
@@ -375,16 +602,25 @@ const MESSAGE_HANDLERS = {
     if (!previous) pauseCurrentGame();    // convidado: guarda a partida solo antes de entrar
     game = m.G;
     mode = game.mode;
+    if (!game.over) rematchVotes = [false, false];
+    saveOnlineSession();
     if (!previous) { closeModal(); toast(`Conectado com ${playerName(0)}`); }
     if (previous && previous.over && !game.over) closeModal();   // começou outra rodada
     animating = game.anim >= 0;
     render();
-    if (!game.over && game.coop.turn === myIndex && previousTurn !== myIndex && previous) vibrate([30, 50, 30]);
+    if (!game.over && game.coop.turn === myIndex && previousTurn !== myIndex && previous) notifyMyTurn();
     // mostra o fim só uma vez, depois que a animação terminou no anfitrião
     if (game.over && game.anim < 0 && !(previous && previous.over && previous.anim < 0)) finishGame();
   },
 
   msg(m) { toast(String(m.text || '').slice(0, 80)); },
+
+  /** Reação do outro jogador (no máximo uma a cada 0,7 s chega à tela). */
+  react(m) {
+    if (!isOnline() || performance.now() - lastReactionShown < 700) return;
+    lastReactionShown = performance.now();
+    showReaction(+m.e | 0, 1 - myIndex);
+  },
 
   /** Digitação do outro jogador. */
   cur(m) {
@@ -402,12 +638,19 @@ const MESSAGE_HANDLERS = {
 
   hint(m) { if (myIndex === 0) useHint(m.kind, true); },
 
-  new() {
-    if (myIndex !== 0) return;
-    closeModal();
-    newGame(game.mode);
-    announce(game.mode === 'versus' ? 'Revanche!' : 'Nova partida');
+  /** Pedido de jogar de novo do outro lado (versões antigas mandam "new"). */
+  again(m) {
+    if (myIndex === 0) {
+      if (!game.over) return;
+      rematchVotes[1] = true;
+      if (rematchVotes[0]) return startRematch();
+      updateRematchUI();
+    } else if (Array.isArray(m.votes)) {
+      rematchVotes = [!!m.votes[0], !!m.votes[1]];
+      updateRematchUI();
+    }
   },
+  new(m) { MESSAGE_HANDLERS.again(m); },
 
   next() {
     if (myIndex === 0 && game.vs && game.vs.roundOver && !game.vs.matchOver) { closeModal(); nextRound(); }

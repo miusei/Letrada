@@ -9,6 +9,9 @@ workers_dev = true
 [vars]
 # Sites que podem abrir salas (separados por vírgula). Os testes usam o servidor local.
 ORIGENS = "https://miusei.github.io"
+# Para conferir a conta de quem joga (endereço e chave pública, os mesmos de js/config.js)
+SUPABASE_URL = "https://zmusrjsmulrnkufqemjb.supabase.co"
+SUPABASE_CHAVE = "sb_publishable_ABLuJY1pnhE8V07XSD8M6A_sAaSXBZW"
 
 [[durable_objects.bindings]]
 name = "SALAS"

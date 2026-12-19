@@ -90,7 +90,7 @@ const MODAL_ACTIONS = {
   },
   helpMore: () => { showHelp(true); },
   share: () => shareResult(),
-  new: () => { closeModal(); newGame(game.mode); },
+  new: () => { if (isOnline()) return requestRematch(); closeModal(); newGame(game.mode); },
   next: () => { closeModal(); nextRound(); },
   exit: () => { closeModal(); setMode('classic'); },
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
@@ -184,7 +184,8 @@ function startApp(hotData) {
   const firstVisit = !store.get('seen', false);
   if (firstVisit) { store.set('seen', true); showHelp(); }
   maybeShowNews(firstVisit);
-  openRoomFromLink();                     // abriu por um link de sala: entra direto (convites.js)
+  // recarregou no meio de uma sala online: volta para ela; senão, um link de sala entra direto (convites.js)
+  if (!resumeOnlineSession()) openRoomFromLink();
 }
 
 /** Liga o modo offline (não no visualizador do Claude). */
@@ -229,11 +230,24 @@ $('#ann').addEventListener('click', e => {
   if (e.target.closest('a.ann-go')) closeAnnouncementBar();
 });
 $('#info').addEventListener('click', e => {
+  if (e.target.closest('[data-react-open]')) return toggleReactionMenu();
+  const reaction = e.target.closest('[data-react]');
+  if (reaction) return sendReaction(+reaction.dataset.react);
   if (!e.target.closest('[data-leave-room]')) return;
   const leave = () => MODAL_ACTIONS.leave();
   if (matchInProgress()) confirmLeaveMatch(leave);
   else leave();
 });
+// o menu de reações fecha ao tocar fora dele
+document.addEventListener('click', e => { if (!e.target.closest('#info')) $('#reacts')?.remove(); });
+
+/** Online: o nome do outro jogador abre o cartão dele (com o botão de amizade). */
+const openOpponentCard = e => {
+  if (!e.target.closest('[data-opp-card]') || !opponentProfile) return;
+  showPlayerCard(opponentProfile.codigo, closeModal, { byCode: true, backLabel: 'Voltar à partida' });
+};
+$('#sb').addEventListener('click', openOpponentCard);
+$('#lens').addEventListener('click', openOpponentCard);
 $('#lens').addEventListener('click', e => {
   if (e.target.closest('[data-go-classic]')) setMode('classic');
   if (e.target.closest('[data-tour-list]')) showTournaments();

@@ -21,7 +21,9 @@
  *   entrou de           (para o anfitrião) um convidado chegou
  *   saiu   de           (para o anfitrião) um convidado saiu ou caiu
  *   dados  [de] d       mensagem do outro jogador
+ *   perfil [de] perfil  conta conferida do outro jogador ({ nome, codigo }), quando ele tem conta
  * Mensagens dos clientes:
+ *   { _: 'conta', token }: a sessão do Supabase; o servidor confere e guarda { nome, codigo }
  *   anfitrião: { para, d } entrega d ao convidado "para"; { fechar } desliga um convidado
  *   convidado: { d } entrega d ao anfitrião
  */
@@ -57,9 +59,14 @@ export function abrir(amb, ws, { papel, id }) {
   if (papel === 'anfitriao') {
     const outro = anfitrioes.find(s => amb.info(s).id !== id);
     if (outro) return recusar(amb, ws, 'unavailable-id');
-    // o mesmo anfitrião voltando: a conexão velha sai
+    // o mesmo anfitrião voltando: a conexão velha sai e os convidados que ficaram são apresentados de novo
     anfitrioes.forEach(s => amb.fechar(s, 4000, 'substituida'));
     amb.enviar(ws, { _: 'aberta' });
+    doPapel(amb, 'convidado', ws).forEach(s => {
+      const c = amb.info(s);
+      amb.enviar(ws, { _: 'entrou', de: c.id });
+      if (c.perfil) amb.enviar(ws, { _: 'perfil', de: c.id, perfil: c.perfil });
+    });
     return;
   }
   const anfitriao = anfitrioes[0];
@@ -69,6 +76,8 @@ export function abrir(amb, ws, { papel, id }) {
   if (doPapel(amb, 'convidado', ws).filter(s => !mesmos.includes(s)).length >= MAX_CONVIDADOS) return recusar(amb, ws, 'cheia');
   if (mesmos.length) amb.enviar(anfitriao, { _: 'saiu', de: id });   // a conexão velha conta como saída
   amb.enviar(ws, { _: 'aberta' });
+  const doAnfitriao = amb.info(anfitriao).perfil;
+  if (doAnfitriao) amb.enviar(ws, { _: 'perfil', perfil: doAnfitriao });
   amb.enviar(anfitriao, { _: 'entrou', de: id });
   return 'convidado-entrou';
 }
@@ -149,4 +158,24 @@ export function verificar(amb, { agora, ativa, criada, sozinhoDesde = 0 }) {
     amb.fechar(s, { 'sala-tempo': 4006, 'sala-inativa': 4005, 'sala-saiu': 4007 }[tipo], tipo);
   });
   return false;
+}
+
+/** Perfil público que o servidor aceita guardar (vindo do Supabase, já conferido). */
+export function limparPerfil(p) {
+  if (!p || typeof p !== 'object' || typeof p.codigo !== 'string' || !/^[A-Z0-9]{4,12}$/.test(p.codigo)) return null;
+  const nome = typeof p.nome === 'string' ? p.nome.trim().slice(0, 24) : '';
+  return nome ? { nome, codigo: p.codigo } : null;
+}
+
+/** Guarda a conta conferida de um jogador e apresenta ao outro lado. */
+export function definirPerfil(amb, ws, perfil) {
+  const eu = amb.info(ws);
+  perfil = limparPerfil(perfil);
+  if (!eu || !perfil || (eu.papel !== 'anfitriao' && eu.papel !== 'convidado')) return;
+  amb.marcar(ws, { ...eu, perfil });
+  if (eu.papel === 'anfitriao') doPapel(amb, 'convidado').forEach(s => amb.enviar(s, { _: 'perfil', perfil }));
+  else {
+    const anfitriao = doPapel(amb, 'anfitriao')[0];
+    if (anfitriao) amb.enviar(anfitriao, { _: 'perfil', de: eu.id, perfil });
+  }
 }

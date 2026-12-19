@@ -133,17 +133,22 @@ function showAnnouncementWindow(a) {
   };
 }
 
-/** Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia. */
-async function showPlayerCard(id, back) {
+/**
+ * Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia.
+ * Pelo ranking vem o número do jogador; pelo online, o ID público (byCode), e o cartão
+ * ganha o botão de amizade conforme a relação ('amigo', 'enviado', 'recebido', 'eu' ou '').
+ */
+async function showPlayerCard(id, back, { byCode = false, backLabel = 'Ranking' } = {}) {
   openModal('<h2>Jogador</h2><p class="note loading">Carregando…</p>', true);
   let c = null;
-  try { c = await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
+  try { c = byCode ? await rpc('cartao_codigo', { codigo: id }) : await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
   if (!c) { toast('Não deu para abrir o cartão.', 2200); return back(); }
   const first = c.insignias[0];
   const badges = c.insignias.map(b => `<li style="--sc:${safeColor(b.c)}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
       <div><b>${escapeHtml(b.n)}</b>${b.d ? `<div class="sub">${escapeHtml(b.d)}</div>` : ''}</div></li>`).join('');
   const winRate = c.jogos ? Math.round(100 * c.vitorias / c.jogos) : 0;
-  openModal(`<button class="backb" data-card-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} Ranking</button>
+  const friend = byCode ? friendActionHtml(c) : '';
+  openModal(`<button class="backb" data-card-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} ${escapeHtml(backLabel)}</button>
     <div class="pcard"${first && isHexColor(first.c) ? ` style="--sc:${first.c}"` : ''}>
       <h2>${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</h2>
       <div class="sub">#${escapeHtml(c.codigo || '')}</div>
@@ -152,8 +157,32 @@ async function showPlayerCard(id, back) {
       <div><b>${c.sequencia}</b><span>Sequência</span></div><div><b>${c.melhor}</b><span>Melhor</span></div></div>
     ${badges ? `<h3>Insígnias</h3><ul class="pc-list">${badges}</ul>` : ''}
     ${cardAchievementsHtml(c.conquistas)}
-    <p class="note">Números da Palavra do dia.</p>`, true);
-  $('#md').onclick = event => { if (event.target.closest('[data-card-back]')) back(); };
+    <p class="note">Números da Palavra do dia.</p>${friend}`, true);
+  $('#md').onclick = async event => {
+    if (event.target.closest('[data-card-back]')) return back();
+    const button = event.target.closest('[data-card-friend]');
+    if (!button) return;
+    button.disabled = true;
+    if (button.dataset.cardFriend === 'aceitar') {
+      await answerFriend(c.codigo, true);
+      toast('Agora vocês são amigos');
+    } else {
+      const r = await addFriend(c.codigo);
+      if (r.erro) { button.disabled = false; return toast(r.erro, 2400); }
+      toast(r.amigos ? 'Agora vocês são amigos' : 'Pedido de amizade enviado');
+    }
+    showPlayerCard(id, back, { byCode, backLabel });
+  };
+}
+
+/** Botão de amizade no cartão aberto pelo online. */
+function friendActionHtml(c) {
+  if (c.relacao === 'eu') return '';
+  if (!c.conta) return '<p class="note">Entre com sua conta para adicionar amigos.</p>';
+  if (c.relacao === 'amigo') return '<p class="note pc-friend">✓ Vocês são amigos</p>';
+  if (c.relacao === 'enviado') return '<button class="btn btn-block u-mt8" disabled>Pedido de amizade enviado</button>';
+  if (c.relacao === 'recebido') return '<button class="btn pri btn-block u-mt8" data-card-friend="aceitar">Aceitar pedido de amizade</button>';
+  return '<button class="btn pri btn-block u-mt8" data-card-friend="adicionar">Adicionar aos amigos</button>';
 }
 
 /**

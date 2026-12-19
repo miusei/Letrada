@@ -27,6 +27,12 @@ let account = null;       // { id, email } de quem entrou com Google
 let profile = null;       // resposta de meu_perfil
 let syncTimer = null;
 
+/** Token da sessão (para o servidor de salas conferir a conta). Vazio sem conta. */
+async function accessToken() {
+  if (!sb || !account) return '';
+  try { const { data } = await sb.auth.getSession(); return (data && data.session && data.session.access_token) || ''; } catch (e) { return ''; }
+}
+
 /** O servidor está configurado? */
 const serverEnabled = () => !!(SERVER && SERVER.url && SERVER.key);
 /** Há alguém conectado com a conta Google? */

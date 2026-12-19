@@ -309,10 +309,15 @@ select pg_temp.ok(public.adicionar_amigo('#' || current_setting('t.c3')) ->> 'pe
 select pg_temp.ok(public.adicionar_amigo(current_setting('t.c4')) ->> 'erro' = 'proprio', 'não adiciona a si mesmo');
 select pg_temp.ok(public.adicionar_amigo('ZZZZZZ') ->> 'erro' = 'nao_encontrado', 'ID inexistente');
 select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'enviados') = 1, 'aparece em enviados');
+select pg_temp.ok(public.cartao_codigo(current_setting('t.c3')) ->> 'relacao' = 'enviado', 'cartão pelo ID: pedido enviado');
+select pg_temp.ok(public.cartao_codigo(lower(current_setting('t.c4'))) ->> 'relacao' = 'eu', 'cartão pelo ID: o próprio (sem diferença de maiúsculas)');
+select pg_temp.ok(public.cartao_codigo('ZZZZZZ') is null, 'cartão pelo ID inexistente');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
 select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'recebidos') = 1, 'aparece em recebidos');
+select pg_temp.ok(public.cartao_codigo(current_setting('t.c4')) ->> 'relacao' = 'recebido', 'cartão pelo ID: pedido recebido');
 select pg_temp.ok(public.responder_pedido(current_setting('t.c4'), true) ->> 'ok' = 'true', 'aceitar');
 select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'amigos') = 1, 'viraram amigos');
+select pg_temp.ok(public.cartao_codigo(current_setting('t.c4')) ->> 'relacao' = 'amigo' and public.cartao_codigo(current_setting('t.c4')) ? 'jogos', 'cartão pelo ID: amigos, com os números');
 select pg_temp.ok(public.adicionar_amigo(current_setting('t.c4')) ->> 'erro' = 'ja_amigos', 'já são amigos');
 select pg_temp.ok((select count(*) from public.ranking_de_sequencias(true)) <= 2, 'ranking de amigos só com o círculo');
 select pg_temp.ok(public.remover_amigo(current_setting('t.c4')) ->> 'ok' = 'true', 'remover amigo');
@@ -683,7 +688,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
 select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
-                                   'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao',
+                                   'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao', 'cartao_codigo',
                                    'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
