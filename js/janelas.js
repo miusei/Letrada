@@ -546,27 +546,52 @@ function showOnlineSetup(kind) {
       <div class="btns"><button class="btn" data-leave>Sair da sala</button></div>`);
     return;
   }
+  if (currentInviteTarget()) return showCreateRoom(kind);   // chamando um amigo: direto para criar a sala
   const c = editableRules(kind);
   const nick = accountNick();             // com conta, o nome na sala é sempre o apelido
   const draw = () => {
-    const createdRoom = $('#croom')?.innerHTML;   // mantém o código da sala ao redesenhar
     const nameField = nick
       ? `<div class="acct-name"><b>${escapeHtml(nick)}</b><span class="sub">o apelido da sua conta</span></div>`
       : nameInput('me', c.me, 'Seu nome');
+    // tela curta: jogar agora (salas abertas), entrar com código e, numa tela à parte, criar a sala
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
       <h3>Seu nome</h3>${nameField}
       <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
+      ${roomServerOn() ? `<div class="box lobby-box"><div class="box-head"><b>Jogar agora</b><button class="btn pri btn-sm" data-quick>Partida rápida</button></div>
+        <div id="lobby" class="lobby" aria-live="polite"><p class="note">Procurando salas abertas…</p></div></div>` : ''}
+      <div class="box"><b>Entrar com código</b>
+        <div class="two u-mt8"><input class="in code-in" id="jcode" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABC12" aria-label="Código da sala"><button class="btn pri" data-join>Entrar</button></div></div>
+      ${menuItem('data-create-room', '<path d="M12 5v14M5 12h14"/>', 'Criar uma sala', 'Você escolhe as regras e passa o código', CHEVRON)}`, true);
+    refreshLobby(kind);
+  };
+  bindForm(c, draw, {
+    join: () => { saveMyName(c.me); joinRoom($('#jcode').value); },
+    quick: () => { saveMyName(c.me); quickMatch(kind); },
+    joinOpen: button => { saveMyName(c.me); joinRoom(button.dataset.joinOpen); },
+    createRoom: () => { saveMyName(c.me); showCreateRoom(kind); },
+  });
+}
+
+/** Criar sala (tela à parte): as regras, sala aberta ou não, e o código para passar. */
+function showCreateRoom(kind) {
+  const c = editableRules(kind);
+  let openRoomPref = store.get('openRoom', false);
+  const draw = () => {
+    const createdRoom = $('#croom')?.innerHTML;   // mantém o código da sala ao redesenhar
+    openModal(`<button class="backb" data-online-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Em aparelhos diferentes</button>
+      <h2>Criar uma sala</h2>
+      <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
       ${currentInviteTarget() ? `<p class="inv-note">Chamando <b>${escapeHtml(inviteTarget.nome)}</b>: crie a sala e o convite vai na hora.</p>` : ''}
-      <div class="box"><b>Criar uma sala</b><span class="sub">Você define as regras e passa o código</span>
-        ${kind === 'versus' ? versusFields(c) : coopFields(c)}
-        <div id="croom"></div><div class="btns"><button class="btn pri" data-host>${currentInviteTarget() ? `Criar sala e chamar ${escapeHtml(inviteTarget.nome)}` : 'Criar sala'}</button></div></div>
-      <div class="box"><b>Entrar numa sala</b><span class="sub">Digite o código que te passaram</span>
-        <div class="two"><input class="in code-in" id="jcode" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABC12"><button class="btn pri" data-join>Entrar</button></div></div>`, true);
+      ${kind === 'versus' ? versusFields(c) : coopFields(c)}
+      ${canOpenPublicRoom() && !currentInviteTarget() ? `<div class="tg u-mt8"><div><b class="u-w6">Sala aberta</b><div class="sub">Aparece para quem procurar uma partida</div></div>
+        <button class="sw-btn${openRoomPref ? ' on' : ''}" data-open-room role="switch" aria-checked="${openRoomPref}" aria-label="Sala aberta"><i></i></button></div>` : ''}
+      <div id="croom"></div><div class="btns"><button class="btn pri" data-host>${currentInviteTarget() ? `Criar sala e chamar ${escapeHtml(inviteTarget.nome)}` : 'Criar sala'}</button></div>`, true);
     if (createdRoom) showRoomCode(null, createdRoom);
   };
   bindForm(c, draw, {
-    host: () => { saveRules(kind, c); saveMyName(c.me); hostRoom(kind); },
-    join: () => { saveMyName(c.me); joinRoom($('#jcode').value); },
+    onlineBack: () => { if (!isOnline() && roomCode) leaveOnline(true); showOnlineSetup(kind); },
+    host: () => { saveRules(kind, c); hostRoom(kind, { publica: openRoomPref && !currentInviteTarget() }); },
+    openRoom: () => { openRoomPref = !openRoomPref; store.set('openRoom', openRoomPref); draw(); },
     copy: button => copyText(button.dataset.copy, 'Código copiado'),
     shareRoom: button => shareRoomLink(button.dataset.shareRoom),
   });

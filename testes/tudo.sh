@@ -11,7 +11,7 @@ fila() {
   done
 }
 fila servidor qualidade dados carregamento verbetes aparencia progresso dicas_e_versus &
-fila servidor_b atualizacao telas segredos_e_novidades varias_palavras salas &
-fila palavra_do_dia revisao online basico &
+fila servidor_b atualizacao telas segredos_e_novidades salas &
+fila palavra_do_dia revisao online basico varias_palavras &
 wait
 echo FIM >> "$SAIDA"

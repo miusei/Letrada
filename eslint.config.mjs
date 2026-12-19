@@ -80,7 +80,8 @@ export default [
     rules,
   },
   {
-    files: ['salas/**/*.js', 'salas/**/*.mjs'],   // servidor de salas (Cloudflare) e o servidor local dos testes
+    files: ['salas/**/*.js', 'salas/**/*.mjs'],
+    ignores: ['salas/src/respostas.js'],   // servidor de salas (Cloudflare) e o servidor local dos testes
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

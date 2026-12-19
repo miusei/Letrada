@@ -28,6 +28,9 @@ const NOVIDADES = [
       'Recarregou a página ou o celular fechou o jogo no meio da partida? Ao abrir de novo, você volta para a mesma sala.',
       'Reações rápidas (👏 😂 🔥…) e revanche: a próxima começa quando os dois aceitam, e a sala guarda o placar entre vocês.',
       'Com o jogo em outra aba, o título avisa quando chega a sua vez.',
+      'Partida rápida e salas abertas: entre na sala de alguém que está esperando, ou abra a sua (com conta).',
+      'A palavra das partidas online fica guardada no servidor até o fim: ninguém consegue espiar.',
+      'A janela de sala ficou mais curta: criar a sala abre uma tela própria.',
     ],
   },
   {

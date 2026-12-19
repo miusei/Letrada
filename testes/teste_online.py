@@ -7,9 +7,10 @@ def montar_sala(t, tipo, palavras=1):
     anfitriao.click("[data-more]")
     anfitriao.click(f"[data-view={tipo}]")
     anfitriao.click(f"[data-view=online-{tipo}]")
+    anfitriao.fill("[data-in=me]", "Ana")
+    anfitriao.click("[data-create-room]")                   # as regras ficam na tela de criar a sala
     if palavras > 1:
         anfitriao.click(f"[data-set=words][data-v='{palavras}']")
-    anfitriao.fill("[data-in=me]", "Ana")
     anfitriao.click("[data-host]")
     anfitriao.wait_for_timeout(500)
     codigo = anfitriao.inner_text("#croom .code")
@@ -69,6 +70,7 @@ def teste_link_da_sala_entra_direto(t):
     anfitriao.click("[data-view=coop]")
     anfitriao.click("[data-view=online-coop]")
     anfitriao.fill("[data-in=me]", "Ana")
+    anfitriao.click("[data-create-room]")
     anfitriao.click("[data-host]")
     anfitriao.wait_for_timeout(500)
     codigo = anfitriao.inner_text("#croom .code")

@@ -766,8 +766,15 @@ function submitGuess(fromRemote) {
   }
 
   const player = currentTurn(), boards = boardCount();
+  // online com o servidor de salas: quem confere é o servidor (a palavra não fica neste aparelho)
+  if (game.arb) return arbitratedGuess(player, boards, fromRemote);
   // cada tabuleiro ainda aberto avalia o palpite; os resolvidos recebem null
   const results = [...Array(boards).keys()].map(b => (isSolved(b) ? null : evaluate(game.cur, boardAnswer(b).n)));
+  applyGuessResults(player, boards, results);
+}
+
+/** Registra o palpite (game.cur) com as cores de cada tabuleiro (null nos já resolvidos). */
+function applyGuessResults(player, boards, results) {
   let points = 0;
   if (game.vs) {
     results.forEach((result, b) => {
@@ -1016,6 +1023,8 @@ function useHint(kind, fromRemote) {
   const letters = displayLetters(game.ans.w), player = currentTurn();
   const prefix = game.vs ? `${playerName(player)}: ` : '';
   const before = possibleAnswers();
+  // com o servidor de salas, letra e eliminar vêm de lá (a palavra não está aqui)
+  if (game.arb && (kind === 'letter' || kind === 'elim')) return arbitratedHint(kind, fromRemote, player, prefix, before);
   let effect = '';                         // o que a dica fez, para mostrar na hora
   if (kind === 'letter') {
     const known = knownPositions();
@@ -1042,6 +1051,11 @@ function useHint(kind, fromRemote) {
     game.log.push(prefix + game.ans.ctx);
     effect = 'Dica do tema';
   }
+  completeHint(effect, player, prefix, before);
+}
+
+/** Depois do efeito da dica: mostra quanto ajudou, conta e cobra (tentativa ou pontos). */
+function completeHint(effect, player, prefix, before) {
   if (effect && !game.vs) {                // quanto a dica ajudou: respostas que ainda servem
     const after = possibleAnswers();
     const fmt = n => n.toLocaleString('pt-BR');

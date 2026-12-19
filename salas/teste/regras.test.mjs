@@ -20,7 +20,7 @@ function sala() {
 const ultimo = s => s.recebeu.at(-1);
 
 // endereço
-assert.deepEqual(lerPedido(new URL('https://x/sala/ABC12?papel=anfitriao&id=abcdef12')), { codigo: 'ABC12', papel: 'anfitriao', id: 'abcdef12' });
+assert.deepEqual(lerPedido(new URL('https://x/sala/ABC12?papel=anfitriao&id=abcdef12')), { codigo: 'ABC12', papel: 'anfitriao', id: 'abcdef12', publica: '', info: '' });
 assert.equal(lerPedido(new URL('https://x/sala/abc12?papel=anfitriao&id=abcdef12')), null, 'código minúsculo');
 assert.equal(lerPedido(new URL('https://x/sala/ABC12?papel=dono&id=abcdef12')), null, 'papel inventado');
 assert.equal(lerPedido(new URL('https://x/sala/ABC12?papel=convidado&id=a')), null, 'id curto');
@@ -135,6 +135,62 @@ assert.equal(contaComoAtividade(JSON.stringify({ para: 'x', d: { t: 'guess' } })
   const a2 = entrar('anfitriao', 'anfitr1');
   assert.ok(a2.recebeu.some(m => m._ === 'entrou' && m.de === 'convid1'), 'reapresenta o convidado');
   assert.ok(a2.recebeu.some(m => m._ === 'perfil' && m.de === 'convid1'), 'e a conta dele');
+}
+
+// saguão: só entradas válidas, por modo, sem as vencidas, da mais antiga para a mais nova
+{
+  const { entradaValida, listar, VALIDADE_MS } = await import('../src/saguao.js');
+  const agora = 1e12;
+  assert.equal(entradaValida({ codigo: 'abc', modo: 'coop', nome: 'x' }, agora), null, 'código inválido');
+  assert.equal(entradaValida({ codigo: 'ABC12', modo: 'outro', nome: 'x' }, agora), null, 'modo inválido');
+  assert.equal(entradaValida({ codigo: 'ABC12', modo: 'coop', nome: 'Ana', info: '<script>Clássico' }, agora).info, 'scriptClássico', 'resumo só com texto simples');
+  const lista = [
+    entradaValida({ codigo: 'AAAAA', modo: 'coop', nome: 'Ana', desde: agora - 5000 }, agora),
+    entradaValida({ codigo: 'BBBBB', modo: 'versus', nome: 'Beto', desde: agora - 9000 }, agora),
+    { ...entradaValida({ codigo: 'CCCCC', modo: 'coop', nome: 'Caio', desde: agora - 1000 }, agora), visto: agora - VALIDADE_MS - 1 },
+    entradaValida({ codigo: 'DDDDD', modo: 'coop', nome: 'Duda', desde: agora - 8000 }, agora),
+  ];
+  assert.deepEqual(listar(lista, { modo: 'coop', agora }).map(e => e.codigo), ['DDDDD', 'AAAAA'], 'por modo, mais antiga primeiro, sem a vencida');
+  assert.equal(listar(lista, { agora }).length, 3, 'todos os modos');
+}
+// sala aberta: lerPedido e "esperando"
+{
+  const { esperando } = await import('../src/regras.js');
+  const p = lerPedido(new URL('https://x/sala/ABC12?papel=anfitriao&id=abcdef12&publica=coop&info=Clássico'));
+  assert.equal(p.publica, 'coop');
+  assert.equal(lerPedido(new URL('https://x/sala/ABC12?papel=convidado&id=abcdef12&publica=coop')).publica, '', 'convidado não abre sala');
+  const { amb, entrar } = sala();
+  const a = entrar('anfitriao', 'anfitr1');
+  assert.equal(esperando(amb), null, 'sem conta, não entra na lista');
+  definirPerfil(amb, a, { nome: 'Ana', codigo: 'ABC234' });
+  assert.equal(esperando(amb).nome, 'Ana', 'com conta e sem convidado: esperando');
+  entrar('convidado', 'convid1');
+  assert.equal(esperando(amb), null, 'cheia: sai da lista');
+}
+
+// árbitro: sorteia, confere sem mostrar a palavra, dá dicas e só revela no fim (e revelar encerra)
+{
+  const { pedido, avaliar, sortear } = await import('../src/arbitro.js');
+  assert.deepEqual(avaliar('CASAS', 'SACAS'), ['p', 'c', 'p', 'c', 'c'], 'mesmas cores do jogo');
+  const duas = sortear({ src: 'classic', len: 5, words: 2 });
+  assert.equal(duas.length, 2, 'duas palavras');
+  assert.ok(duas.every(r => r.n.length === 5) && duas[0].n !== duas[1].n, 'do tamanho pedido e diferentes');
+  const s = pedido({ _: 'arbitro', q: 1, p: 'sortear', src: 'food', len: 'auto', words: 1 }, null);
+  assert.ok(s.jogo && s.resposta.id === s.jogo.id && !('respostas' in s.resposta), 'sorteia sem mandar a palavra');
+  assert.ok(s.resposta.ctx[0], 'manda só a dica do tema');
+  const jogo = s.jogo, L = jogo.respostas[0].n.length, palavra = jogo.respostas[0].n;
+  const c = pedido({ _: 'arbitro', q: 2, p: 'conferir', id: jogo.id, g: palavra, b: [0] }, jogo);
+  assert.deepEqual(c.resposta.r, [Array(L).fill('c')], 'confere');
+  assert.equal(c.jogo, undefined, 'conferir não grava nada');
+  assert.equal(pedido({ _: 'arbitro', q: 3, p: 'conferir', id: jogo.id, g: 'abc', b: [0] }, jogo).resposta.erro, 'palpite', 'palpite estranho recusado');
+  assert.equal(pedido({ _: 'arbitro', q: 4, p: 'conferir', id: 'outro', g: palavra, b: [0] }, jogo).resposta.erro, 'partida', 'outra partida recusada');
+  const l = pedido({ _: 'arbitro', q: 5, p: 'letra', id: jogo.id, livres: [1] }, jogo).resposta;
+  assert.ok(l.i === 1 && l.n === palavra[1], 'revela a letra de uma posição livre');
+  const e = pedido({ _: 'arbitro', q: 6, p: 'eliminar', id: jogo.id, cinzas: [] }, jogo).resposta;
+  assert.ok(e.letras.length && e.letras.every(ch => !palavra.includes(ch)), 'elimina só letras que não estão');
+  const r = pedido({ _: 'arbitro', q: 7, p: 'revelar', id: jogo.id }, jogo);
+  assert.equal(r.resposta.respostas[0].n, palavra, 'revela no fim');
+  assert.equal(pedido({ _: 'arbitro', q: 8, p: 'conferir', id: jogo.id, g: palavra, b: [0] }, r.jogo).resposta.erro, 'acabou', 'depois de revelar, não confere mais');
 }
 
 console.log('regras das salas: ok');

@@ -27,6 +27,15 @@ _servidor.stdout.readline()          # "pronto"
 URL = f"ws://127.0.0.1:{PORTA}"
 
 
+def resposta(pg, porta=None):
+    """A palavra sorteada pelo árbitro do servidor de salas local (o aparelho não sabe)."""
+    import json
+    import urllib.request
+    codigo = pg.evaluate("roomCode || (game.coop && game.coop.room)")
+    with urllib.request.urlopen(f"http://127.0.0.1:{porta or PORTA}/teste/resposta?codigo={codigo}") as r:
+        return (json.load(r) or [""])[0]
+
+
 def aparelho(t, url=URL):
     """Um aparelho com o jogo aberto, usando o servidor de salas."""
     return t.pagina(t.contexto(salas=url))
@@ -40,10 +49,16 @@ def abrir_online(pg, tipo, nome):
         pg.fill("[data-in=me]", nome)
 
 
+def criar(pg):
+    """Na janela de sala, abre "Criar uma sala" e cria."""
+    pg.click("#md [data-create-room]")
+    pg.click("#md [data-host]")
+
+
 def montar_sala(t, tipo="coop"):
     a, b = aparelho(t), aparelho(t)
     abrir_online(a, tipo, "Ana")
-    a.click("[data-host]")
+    criar(a)
     a.wait_for_selector("#croom .code")
     codigo = a.inner_text("#croom .code")
     abrir_online(b, tipo, "Beto")
@@ -59,23 +74,25 @@ def teste_coop_pelo_servidor_de_salas(t):
     """Os dois jogam juntos passando pelo servidor, e o PeerJS nem é baixado."""
     a, b = montar_sala(t)
     t.confere(a.evaluate("typeof Peer === 'undefined'") and b.evaluate("typeof Peer === 'undefined'"), "sem PeerJS")
-    resposta = a.evaluate("game.ans.n")
+    palavra = resposta(a)
+    t.igual(a.evaluate("game.ans.n"), "", "nem o anfitrião tem a palavra: ela fica no servidor")
     t.igual(b.evaluate("game.ans.n"), "", "o convidado não recebe a resposta antes do fim")
-    t.palpitar(a, t.outra_palavra(a))
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("game.g.length === 1", timeout=4000)
-    t.palpitar(b, t.outra_palavra(b, exceto=[resposta, b.evaluate("game.g[0]")]))
+    t.palpitar(b, t.outra_palavra(b, exceto=[palavra, b.evaluate("game.g[0]")]))
     a.wait_for_function("game.g.length === 2", timeout=4000)
     t.igual(a.evaluate("game.e"), b.evaluate("game.e"), "as cores são as mesmas nos dois aparelhos")
-    t.palpitar(a, resposta, esperar=3500)
-    t.igual(b.evaluate("game.ans.n"), resposta, "no fim, o convidado recebe a resposta")
+    t.palpitar(a, palavra, esperar=3500)
+    b.wait_for_function(f"game.ans.n === '{palavra}'", timeout=4000)
+    t.igual(a.evaluate("game.ans.n"), palavra, "no fim, a palavra vem do servidor")
 
 
 def teste_versus_pelo_servidor_de_salas(t):
     a, b = montar_sala(t, "versus")
-    resposta = a.evaluate("game.ans.n")
-    t.palpitar(a, t.outra_palavra(a))                     # vez do anfitrião
+    palavra = resposta(a)
+    t.palpitar(a, t.outra_palavra(a, exceto=[palavra]))   # vez do anfitrião
     b.wait_for_function("game.g.length === 1 && game.coop.turn === 1", timeout=4000)
-    t.palpitar(b, resposta, esperar=3500)                 # vez do convidado: acerta
+    t.palpitar(b, palavra, esperar=3500)                  # vez do convidado: acerta
     a.wait_for_function("game.vs.roundOver", timeout=4000)
     t.confere(b.evaluate("game.vs.roundOver"), "a rodada acabou para os dois")
     t.igual(a.evaluate("game.vs.bs"), b.evaluate("game.vs.bs"), "placar igual nos dois aparelhos")
@@ -88,7 +105,7 @@ def teste_convidado_cai_e_volta(t):
     # a volta é rápida (o servidor está sempre lá): basta ver a conexão nova aberta
     b.wait_for_function("!isReconnecting() && connection && connection.open && connection !== __velha", timeout=10000)
     a.wait_for_function("!isReconnecting()", timeout=5000)
-    t.palpitar(a, t.outra_palavra(a))
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("game.g.length === 1", timeout=4000)
 
 
@@ -99,7 +116,7 @@ def teste_anfitriao_cai_e_volta(t):
     a.wait_for_function("isReconnecting()", timeout=4000)
     a.wait_for_function("!isReconnecting()", timeout=12000)
     b.wait_for_function("!isReconnecting() && connection && connection.open", timeout=12000)
-    t.palpitar(a, t.outra_palavra(a))                     # a partida segue (vez do anfitrião)
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))                     # a partida segue (vez do anfitrião)
     b.wait_for_function("game.g.length === 1", timeout=4000)
 
 
@@ -114,7 +131,7 @@ def teste_sala_que_nao_existe(t):
 def teste_servidor_de_salas_fora_do_ar(t):
     b = aparelho(t, url=f"ws://127.0.0.1:{_porta_livre()}")
     abrir_online(b, "coop", "Beto")
-    b.click("[data-host]")
+    criar(b)
     b.wait_for_function("document.querySelector('#cst').textContent.includes('Sem conexão com o servidor de salas')", timeout=5000)
 
 
@@ -135,7 +152,7 @@ def teste_criar_sala_sem_resposta_desiste(t):
     a = aparelho(t)
     a.evaluate("JOIN_WAIT.ms = 1200; window.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} }; 0")
     abrir_online(a, "coop", "Ana")
-    a.click("[data-host]")
+    criar(a)
     a.wait_for_function("document.querySelector('#cst').textContent.includes('Não deu para criar a sala')", timeout=4000)
 
 
@@ -148,6 +165,8 @@ def teste_politica_de_seguranca_libera_o_servidor_de_salas(t):
     url = re.search(r"url: '([^']*)'", config.split("const ROOMS")[1]).group(1)
     conectar = re.search(r"connect-src ([^;]*);", pagina).group(1).split()
     t.confere(not url or url in conectar, f"{url} está no connect-src do index.html")
+    http = url.replace("wss://", "https://")
+    t.confere(not url or http in conectar, f"{http} (lista de salas abertas) também está no connect-src")
 
 
 def teste_tema_da_vez_acompanha_o_palpite(t):
@@ -155,14 +174,14 @@ def teste_tema_da_vez_acompanha_o_palpite(t):
     a, b = aparelho(t), aparelho(t)
     b.evaluate("store.set('looks', ['dourado']); store.set('skin', 'dourado'); applySkin('dourado')")
     abrir_online(a, "coop", "Ana")
-    a.click("[data-host]")
+    criar(a)
     a.wait_for_selector("#croom .code")
     abrir_online(b, "coop", "Beto")
     b.fill("#jcode", a.inner_text("#croom .code"))
     b.click("[data-join]")
     a.wait_for_function("isOnline()", timeout=5000)
     a.wait_for_timeout(1200)
-    t.palpitar(a, t.outra_palavra(a))
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     a.wait_for_function("game.coop.turn === 1", timeout=4000)
     t.igual(a.evaluate("document.documentElement.dataset.skin"), "dourado", "a tela do anfitrião fica no tema do convidado")
     t.confere(a.evaluate("!!document.querySelector('.decor-dourado')"), "com o cenário dele")
@@ -183,7 +202,7 @@ def teste_sair_da_sala_pelo_botao(t):
     """O botão "Sair da sala" fica na linha de informações e encerra a sala para os dois."""
     a, b = montar_sala(t)
     t.confere(b.is_visible("#info [data-leave-room]"), "o botão aparece no online")
-    t.palpitar(a, t.outra_palavra(a))
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("game.g.length === 1", timeout=4000)
     b.click("#info [data-leave-room]")
     b.wait_for_selector("#md [data-leave-yes]")              # partida em andamento: confirma antes
@@ -197,7 +216,7 @@ def teste_tempo_aparece_no_online(t):
     a, b = aparelho(t), aparelho(t)
     a.evaluate("coopRules = { ...coopRules, custom: true, timer: 'game', tGame: 120 }; store.set('coop', coopRules)")
     abrir_online(a, "coop", "Ana")
-    a.click("[data-host]")
+    criar(a)
     a.wait_for_selector("#croom .code")
     abrir_online(b, "coop", "Beto")
     b.fill("#jcode", a.inner_text("#croom .code"))
@@ -218,7 +237,7 @@ def teste_sala_parada_fecha_por_inatividade(t):
         url = f"ws://127.0.0.1:{porta}"
         a, b = aparelho(t, url), aparelho(t, url)
         abrir_online(a, "coop", "Ana")
-        a.click("[data-host]")
+        criar(a)
         a.wait_for_selector("#croom .code")
         abrir_online(b, "coop", "Beto")
         b.fill("#jcode", a.inner_text("#croom .code"))
@@ -241,14 +260,14 @@ def teste_troca_de_tema_na_vez_cruza_os_cenarios(t):
     a, b = aparelho(t), aparelho(t)
     b.evaluate("store.set('looks', ['dourado']); store.set('skin', 'dourado'); applySkin('dourado')")
     abrir_online(a, "coop", "Ana")
-    a.click("[data-host]")
+    criar(a)
     a.wait_for_selector("#croom .code")
     abrir_online(b, "coop", "Beto")
     b.fill("#jcode", a.inner_text("#croom .code"))
     b.click("[data-join]")
     a.wait_for_function("isOnline()", timeout=5000)
     a.wait_for_timeout(1200)
-    t.palpitar(a, t.outra_palavra(a), esperar=0)
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]), esperar=0)
     a.wait_for_function("game.coop.turn === 1", timeout=4000)
     t.confere(a.evaluate("!!document.querySelector('.skin-decor.decor-out')"), "o cenário anterior ainda está saindo")
     a.wait_for_timeout(900)
@@ -265,7 +284,7 @@ def teste_conta_do_outro_jogador_abre_cartao_e_amizade(t):
     a.evaluate("window.accessToken = async () => 'teste:' + profile.nome + ':' + profile.codigo")
     b.evaluate("window.accessToken = async () => 'teste:Amiga:AMG234'")
     abrir_online(a, "coop", "Ana")
-    a.click("[data-host]")
+    criar(a)
     a.wait_for_selector("#croom .code")
     abrir_online(b, "coop", "Visitante")
     b.fill("#jcode", a.inner_text("#croom .code"))
@@ -273,7 +292,7 @@ def teste_conta_do_outro_jogador_abre_cartao_e_amizade(t):
     a.wait_for_function("isOnline() && game.coop.names[1] === 'Amiga'", timeout=6000)
     b.wait_for_function("isOnline() && game.coop.names[1] === 'Amiga' && game.coop.names[0] === 'Raphael'", timeout=6000)
     a.wait_for_timeout(800)
-    t.palpitar(a, t.outra_palavra(a))                          # agora é a vez da Amiga: o nome dela vira botão
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))                          # agora é a vez da Amiga: o nome dela vira botão
     a.wait_for_selector("#lens [data-opp-card]")
     a.click("#lens [data-opp-card]")
     a.wait_for_selector("#md [data-card-friend]")
@@ -285,27 +304,27 @@ def teste_conta_do_outro_jogador_abre_cartao_e_amizade(t):
 def teste_convidado_recarrega_e_volta_para_a_sala(t):
     """O convidado recarrega a página (como o celular faz ao trocar de app) e volta sozinho para a mesma partida."""
     a, b = montar_sala(t)
-    t.palpitar(a, t.outra_palavra(a))
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("game.g.length === 1", timeout=4000)
     b.reload()
     b.wait_for_function("typeof isOnline === 'function' && isOnline() && connection && connection.open && !isReconnecting()", timeout=15000)
     t.igual(b.evaluate("game.g.length"), 1, "a partida continua do mesmo ponto")
     a.wait_for_function("!isReconnecting()", timeout=8000)
-    t.palpitar(b, t.outra_palavra(b, exceto=[a.evaluate("game.ans.n"), b.evaluate("game.g[0]")]))   # vez do convidado
+    t.palpitar(b, t.outra_palavra(b, exceto=[resposta(a), b.evaluate("game.g[0]")]))   # vez do convidado
     a.wait_for_function("game.g.length === 2", timeout=4000)
 
 
 def teste_anfitriao_recarrega_e_volta_para_a_sala(t):
     """O anfitrião recarrega: a sala e a partida voltam, e o convidado reconecta."""
     a, b = montar_sala(t)
-    resposta = a.evaluate("game.ans.n")
-    t.palpitar(a, t.outra_palavra(a))
+    palavra = resposta(a)
+    t.palpitar(a, t.outra_palavra(a, exceto=[palavra]))
     b.wait_for_function("game.g.length === 1", timeout=4000)
     a.reload()
     a.wait_for_function("typeof isOnline === 'function' && isOnline() && !isReconnecting() && connection && connection.open", timeout=15000)
-    t.igual(a.evaluate("game.ans.n"), resposta, "a mesma palavra")
+    t.igual(resposta(a), palavra, "a mesma partida no servidor")
     b.wait_for_function("!isReconnecting() && connection && connection.open", timeout=10000)
-    t.palpitar(b, t.outra_palavra(b, exceto=[resposta, b.evaluate("game.g[0]")]))
+    t.palpitar(b, t.outra_palavra(b, exceto=[palavra, b.evaluate("game.g[0]")]))
     a.wait_for_function("game.g.length === 2", timeout=4000)
 
 
@@ -323,7 +342,7 @@ def teste_aviso_de_sua_vez_com_a_aba_escondida(t):
     """Com a aba escondida, chegar a sua vez faz o título piscar "Sua vez!"; ao voltar, para."""
     a, b = montar_sala(t)
     b.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })")
-    t.palpitar(a, t.outra_palavra(a))
+    t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("document.title.startsWith('Sua vez')", timeout=4000)
     b.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))")
     t.igual(b.evaluate("document.title"), "Letrada", "voltou à aba: o título volta ao normal")
@@ -343,12 +362,12 @@ def teste_reacoes_rapidas(t):
 def teste_revanche_precisa_dos_dois_e_conta_o_placar(t):
     """No fim, "Nova partida" é um pedido: começa quando os dois pedem, e a sala guarda o placar."""
     a, b = montar_sala(t)
-    t.palpitar(a, a.evaluate("game.ans.n"), esperar=3500)          # acertam juntos
+    t.palpitar(a, resposta(a), esperar=3500)                       # acertam juntos
     a.wait_for_selector("#md [data-new]")
     b.wait_for_selector("#md [data-new]")
     t.confere("1 de 1" in t.texto_modal(a), "placar da sala na janela do anfitrião")
     b.wait_for_function("document.querySelector('#md')?.textContent.includes('1 de 1')", timeout=4000)
-    primeira = a.evaluate("game.ans.n")
+    primeira = resposta(a)
     b.click("#md [data-new]")
     b.wait_for_function("document.querySelector('#md [data-new]')?.disabled", timeout=3000)
     t.confere("Esperando" in b.inner_text("#md [data-new]"), "quem pediu espera")
@@ -357,5 +376,42 @@ def teste_revanche_precisa_dos_dois_e_conta_o_placar(t):
     a.click("#md [data-new]")
     a.wait_for_function("!game.over && game.g.length === 0", timeout=4000)
     b.wait_for_function("!game.over && game.g.length === 0", timeout=4000)
-    t.confere(a.evaluate("game.ans.n") != primeira or True, "nova palavra")
+    a.wait_for_function("!!game.arb", timeout=4000)
+    t.confere(resposta(a) != primeira, "nova palavra sorteada no servidor")
     t.igual(b.evaluate("game.coop.tally && game.coop.tally.n"), 1, "o placar segue para a próxima partida")
+
+
+def teste_salas_abertas_e_partida_rapida(t):
+    """Com conta, a partida rápida abre uma sala aberta; ela aparece na lista de quem procura e some quando enche."""
+    a, b, c = aparelho(t), aparelho(t), aparelho(t)
+    a.evaluate("profile = { nome: 'Myusei', nome_escolhido: true, codigo: 'ABC234' }; window.accessToken = async () => 'teste:Myusei:ABC234'")
+    abrir_online(a, "coop", "")
+    a.click("#md [data-create-room]")
+    t.confere(a.locator("#md [data-open-room]").count() == 1, "com conta aparece a opção de sala aberta")
+    a.click("#md [data-online-back]")
+    a.click("#md [data-quick]")                                   # ninguém esperando: abre uma sala aberta
+    a.wait_for_function("roomCode !== '' && document.querySelector('#cst').textContent.includes('esperando')", timeout=8000)
+    abrir_online(b, "coop", "Beto")
+    b.click("#md [data-create-room]")
+    t.confere(b.locator("#md [data-open-room]").count() == 0, "sem conta, não abre sala aberta")
+    b.click("#md [data-online-back]")
+    b.wait_for_selector("#lobby [data-join-open]", timeout=12000)
+    t.confere("Myusei" in b.inner_text("#lobby"), "a sala do Myusei aparece na lista")
+    b.click("#md [data-quick]")                                   # partida rápida entra na sala aberta
+    b.wait_for_function("isOnline()", timeout=8000)
+    a.wait_for_function("isOnline()", timeout=8000)
+    abrir_online(c, "coop", "Caio")
+    c.wait_for_timeout(1500)
+    t.confere(c.locator("#lobby [data-join-open]").count() == 0, "sala cheia sai da lista")
+
+
+def teste_dicas_vem_do_servidor(t):
+    """Com a palavra no servidor, as dicas de letra e de eliminar vêm de lá e acertam."""
+    a, b = montar_sala(t)
+    palavra = resposta(a)
+    a.click("[data-hint='letter']") if a.locator("[data-hint='letter']").count() else a.evaluate("useHint('letter')")
+    a.wait_for_function("Object.keys(game.rev).length === 1", timeout=4000)
+    i, letra = a.evaluate("Object.entries(game.rev)[0]")
+    t.igual(letra, palavra[int(i)], "a letra revelada é a da palavra do servidor")
+    t.igual(a.evaluate("game.ans.n"), "", "e a palavra continua só no servidor")
+    b.wait_for_function("Object.keys(game.rev).length === 1", timeout=4000)

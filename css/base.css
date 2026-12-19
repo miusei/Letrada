@@ -432,6 +432,59 @@ button:focus-visible {
 :root[data-motion] .react-pop {
   animation: fade 0.2s ease;
 }
+/* online: salas abertas (lista do saguão na janela de sala) */
+.box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.btn.btn-sm {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.lobby {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  max-height: 164px;
+  overflow-y: auto;
+}
+.lobby .note {
+  margin: 0;
+}
+.lobby-room {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--face);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lobby-room small {
+  grid-row: 2;
+  color: var(--mute);
+  font-size: 12px;
+}
+.lobby-room span {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  color: var(--ok);
+  font-weight: 700;
+  font-size: 13px;
+}
+.lobby-room:hover {
+  border-color: var(--mute);
+}
 /* online: "Sair da sala" no fim da linha de informações */
 .info-leave {
   margin-left: 6px;

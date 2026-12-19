@@ -17,7 +17,16 @@ SUPABASE_CHAVE = "sb_publishable_ABLuJY1pnhE8V07XSD8M6A_sAaSXBZW"
 name = "SALAS"
 class_name = "Sala"
 
+# o saguão: lista de salas abertas (uma instância só)
+[[durable_objects.bindings]]
+name = "SAGUAO"
+class_name = "Saguao"
+
 # SQLite: o tipo de Durable Object que funciona no plano grátis
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Sala"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Saguao"]

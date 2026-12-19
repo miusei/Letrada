@@ -8,11 +8,27 @@
  */
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, definirPerfil, INATIVIDADE_MS } from '../src/regras.js';
+import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, definirPerfil, esperando, INATIVIDADE_MS } from '../src/regras.js';
+import { entradaValida, listar } from '../src/saguao.js';
+import { pedido as pedidoAoArbitro } from '../src/arbitro.js';
+
+const jogos = new Map();     // código → partida guardada pelo árbitro
 
 const salas = new Map();     // código → Set de clientes
 const relogios = new Map();  // código → { criada, ativa }
 const inatividade = Number(process.argv[3] || 0);
+const publicas = new Map();  // código → { modo, info } das salas abertas
+const saguao = new Map();    // código → entrada da lista
+
+/** O mesmo que a sala faz no servidor de verdade: entra na lista esperando, sai cheia ou fechada. */
+function atualizarSaguao(codigo, fechando = false) {
+  const publica = publicas.get(codigo);
+  if (!publica) return;
+  const perfil = fechando ? null : esperando(ambiente(codigo));
+  if (!perfil) { saguao.delete(codigo); if (fechando) publicas.delete(codigo); return; }
+  const e = entradaValida({ codigo, modo: publica.modo, nome: perfil.nome, info: publica.info, desde: relogios.get(codigo)?.criada }, Date.now());
+  if (e) saguao.set(codigo, e);
+}
 
 function ambiente(codigo) {
   const lista = salas.get(codigo) || salas.set(codigo, new Set()).get(codigo);
@@ -34,7 +50,24 @@ function quadro(opcode, dados) {
   return Buffer.concat([cab, dados]);
 }
 
-const servidor = createServer((req, res) => { res.writeHead(200); res.end('servidor de salas local'); });
+const servidor = createServer((req, res) => {
+  const url = new URL(req.url, 'http://local');
+  // só no servidor local: os testes consultam a palavra sorteada pelo árbitro (para poder acertar)
+  if (url.pathname === '/teste/resposta') {
+    const jogo = jogos.get(url.searchParams.get('codigo'));
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(jogo ? jogo.respostas.map(r => r.n) : []));
+    return;
+  }
+  if (url.pathname === '/salas') {
+    const modo = ['coop', 'versus'].includes(url.searchParams.get('modo')) ? url.searchParams.get('modo') : '';
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify(listar([...saguao.values()], { modo, agora: Date.now() })));
+    return;
+  }
+  res.writeHead(200);
+  res.end('servidor de salas local');
+});
 servidor.on('upgrade', (req, socket) => {
   const pedido = lerPedido(new URL(req.url, 'http://local'));
   if (!pedido) { socket.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
@@ -60,14 +93,19 @@ servidor.on('upgrade', (req, socket) => {
     cliente.aberto = false;
     const mudou = fechar(amb, cliente);
     salas.get(pedido.codigo)?.delete(cliente);
-    if (mudou === 'vazia') relogios.delete(pedido.codigo);
+    if (mudou === 'vazia') {
+      // como no servidor de verdade: sai da lista na hora e a partida fica guardada por 1 minuto
+      atualizarSaguao(pedido.codigo, true);
+      setTimeout(() => { if (!salas.get(pedido.codigo)?.size) { relogios.delete(pedido.codigo); jogos.delete(pedido.codigo); } }, 60000);
+    }
     else if (mudou === 'sozinho' && relogios.has(pedido.codigo)) relogios.get(pedido.codigo).sozinhoDesde = Date.now();
   };
   salas.get(pedido.codigo).add(cliente);
   const mudou = abrir(amb, cliente, pedido);
   const agora = Date.now();
   if (salas.get(pedido.codigo).size === 1 || !relogios.has(pedido.codigo)) relogios.set(pedido.codigo, { criada: agora, ativa: agora });
-  if (mudou === 'convidado-entrou') delete relogios.get(pedido.codigo).sozinhoDesde;
+  if (mudou === 'convidado-entrou') { delete relogios.get(pedido.codigo).sozinhoDesde; atualizarSaguao(pedido.codigo); }
+  if (pedido.papel === 'anfitriao' && pedido.publica) publicas.set(pedido.codigo, { modo: pedido.publica, info: pedido.info });
 
   let resto = Buffer.alloc(0), partes = [];
   socket.on('data', pedaco => {
@@ -96,9 +134,17 @@ servidor.on('upgrade', (req, socket) => {
           if (texto.startsWith('{"_":"conta"')) {
             const [marca, nome, codigo] = String(JSON.parse(texto).token || '').split(':');
             if (marca === 'teste') definirPerfil(amb, cliente, { nome, codigo });
+            atualizarSaguao(pedido.codigo);
             continue;
           }
-          mensagem(amb, cliente, texto);
+          if (texto.startsWith('{"_":"arbitro"')) {
+            if (cliente.info?.papel !== 'anfitriao') continue;
+            const { resposta, jogo } = pedidoAoArbitro(JSON.parse(texto), jogos.get(pedido.codigo) || null);
+            if (jogo !== undefined) jogos.set(pedido.codigo, jogo);
+            cliente.enviar(JSON.stringify(resposta));
+          } else {
+            mensagem(amb, cliente, texto);
+          }
           if (contaComoAtividade(texto)) relogios.get(pedido.codigo).ativa = Date.now();
         }
       }
@@ -114,7 +160,10 @@ if (inatividade) {
     for (const [codigo, relogio] of relogios) {
       const agora = Date.now();
       const atraso = INATIVIDADE_MS - inatividade;
-      if (!verificar(ambiente(codigo), { agora, criada: relogio.criada, ativa: relogio.ativa - atraso, sozinhoDesde: relogio.sozinhoDesde })) relogios.delete(codigo);
+      if (!verificar(ambiente(codigo), { agora, criada: relogio.criada, ativa: relogio.ativa - atraso, sozinhoDesde: relogio.sozinhoDesde })) {
+        atualizarSaguao(codigo, true);
+        relogios.delete(codigo);
+      }
     }
   }, 200);
 }

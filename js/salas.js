@@ -16,8 +16,24 @@ const roomServerOn = () => !!(typeof ROOMS !== 'undefined' && ROOMS.url);
 /** Id aleatório deste aparelho na sala (letras minúsculas e números). */
 const randomRoomId = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 
-/** Endereço do WebSocket de uma sala. */
-const roomSocketUrl = (code, role, id) => `${ROOMS.url.replace(/\/$/, '')}/sala/${code}?papel=${role}&id=${id}`;
+/** Endereço do WebSocket de uma sala (extra: sala aberta, { publica, info }). */
+const roomSocketUrl = (code, role, id, extra) => `${ROOMS.url.replace(/\/$/, '')}/sala/${code}?papel=${role}&id=${id}`
+  + (extra && extra.publica ? `&publica=${extra.publica}&info=${encodeURIComponent(extra.info || '')}` : '');
+
+/** Endereço comum (https) do servidor de salas, para ler o saguão. */
+const roomServerHttp = () => ROOMS.url.replace(/^ws/, 'http').replace(/\/$/, '');
+
+/** Salas abertas esperando alguém (de um modo): [{ codigo, modo, nome, info, desde }]. */
+async function fetchOpenRooms(kind) {
+  if (!roomServerOn()) return [];
+  try {
+    const r = await fetch(`${roomServerHttp()}/salas?modo=${kind}`, { cache: 'no-store' });
+    const list = r.ok ? await r.json() : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
 
 /** O código da sala sai do fim do id usado no PeerJS ("palpite-jogo-ABC12"). */
 const roomCodeFromPeerId = id => String(id).slice(-5);
@@ -69,9 +85,10 @@ class RoomServerConnection extends RoomEvents {
  * da sala ABC12; sem id, é um convidado que entra com connect().
  */
 class RoomServerPeer extends RoomEvents {
-  constructor(id, clientId) {
+  constructor(id, clientId, extra) {
     super();
     this.isHost = !!id;
+    this.extra = extra || null;            // sala aberta (só o anfitrião, com conta)
     this.id = id || randomRoomId();
     // o mesmo nas reconexões (e depois de recarregar a página): o servidor reconhece quem volta
     this.clientId = clientId || randomRoomId();
@@ -86,7 +103,7 @@ class RoomServerPeer extends RoomEvents {
   openHost() {
     const code = roomCodeFromPeerId(this.id);
     let refused = false;
-    const ws = openRoomSocket(roomSocketUrl(code, 'anfitriao', this.clientId), m => {
+    const ws = openRoomSocket(roomSocketUrl(code, 'anfitriao', this.clientId, this.extra), m => {
       if (m._ === 'aberta') {
         this.disconnected = false;
         sendRoomAccount(ws);
@@ -105,6 +122,9 @@ class RoomServerPeer extends RoomEvents {
         if (conn) { this.guests.delete(m.de); conn.drop(); }
       } else if (m._ === 'dados') {
         this.guests.get(m.de)?.emit('data', m.d);
+      } else if (m._ === 'arbitro') {
+        const done = this.asks && this.asks.get(m.q);
+        if (done) { this.asks.delete(m.q); done(m); }
       } else if (m._ === 'perfil') {
         const conn = this.guests.get(m.de);
         if (conn) { conn.profile = m.perfil; conn.emit('profile', m.perfil); }
@@ -121,6 +141,21 @@ class RoomServerPeer extends RoomEvents {
       this.emit('disconnected');
     });
     this.ws = ws;
+  }
+
+  /**
+   * Anfitrião: pede algo ao árbitro do servidor (sortear, conferir, letra, eliminar, revelar).
+   * Devolve a resposta; sem resposta em 6 s, falha (quem pediu decide o que fazer).
+   */
+  ask(request) {
+    this.asks = this.asks || new Map();
+    const q = (this.askSeq = (this.askSeq || 0) + 1);
+    return new Promise((resolve, reject) => {
+      if (!this.ws || this.ws.readyState !== 1) return reject(new Error('sem conexão'));
+      const timer = setTimeout(() => { this.asks.delete(q); reject(new Error('sem resposta')); }, 6000);
+      this.asks.set(q, answer => { clearTimeout(timer); resolve(answer); });
+      this.sendHost({ _: 'arbitro', q, ...request });
+    });
   }
 
   sendHost(obj) {

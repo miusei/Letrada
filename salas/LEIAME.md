@@ -66,7 +66,8 @@ nesta pasta é publicada sozinha pelo GitHub.
 - Se o convidado sai ou cai e não volta em **1 minuto**, a sala fecha (o jogo do anfitrião já
   desiste em 30 s; o servidor cobre a aba esquecida aberta). Se o anfitrião sai, os
   convidados caem na hora e o jogo deles desiste em 30 s se ele não voltar.
-- Sala sem ninguém some na hora e o código fica livre.
+- Sala sem ninguém sai da lista de salas abertas na hora; a partida fica guardada por mais
+  **1 minuto** (para quem recarregou a página voltar) e depois tudo some e o código fica livre.
 - A sala confere isso de minuto em minuto (um "alarme" do Durable Object). Os dois jogadores
   recebem o motivo ("Sala encerrada: …") e o jogo não tenta reconectar.
 - Os limites ficam em `src/regras.js` (`INATIVIDADE_MS`, `DURACAO_MAX_MS`, `SAIDA_MS`).
@@ -84,10 +85,19 @@ nesta pasta é publicada sozinha pelo GitHub.
 (`teste/servidor-local.mjs`) e joga partidas de verdade entre dois navegadores, com quedas
 e reconexões. `node salas/teste/regras.test.mjs` testa só as regras.
 
+## Palavra protegida e salas abertas
+
+- **Árbitro** (`src/arbitro.js`): o servidor sorteia a palavra, confere os palpites, dá as dicas
+  e só revela no fim. Conferir não grava nada; sortear e revelar gravam uma vez por partida.
+  As respostas ficam em `src/respostas.js`, gerado por `node ferramentas/respostas_servidor.mjs`.
+- **Saguão** (`src/saguao.js` e o Durable Object `Saguao`): a lista de salas abertas, lida em
+  `GET /salas?modo=coop|versus` pelo jogo (só com a janela à vista, de 6 em 6 s).
+- **Contas**: o jogo manda a sessão (`{_: 'conta', token}`); a sala confere chamando
+  `meu_perfil` no Supabase com o token do jogador e a chave pública (`SUPABASE_URL` e
+  `SUPABASE_CHAVE` no `wrangler.toml`). Nenhuma chave secreta fica aqui.
+
 ## Próximos passos
 
 1. Depois de uma semana com o servidor no ar sem problema: tirar o PeerJS do jogo
    (`loadPeerJs`, `PEERJS_URLS` e `makePeer` em `js/online.js`; `mock_peerjs.js` nos testes).
-2. Salas abertas e partida rápida (salas públicas, só com conta e apelido do ranking).
-3. Fase 2: o servidor sorteia a palavra e confere os palpites (a palavra não fica em nenhum aparelho).
 Ideia em aberto, sem decisão: torneio ao vivo (todos jogando ao mesmo tempo). Não fazer sem conversar antes.

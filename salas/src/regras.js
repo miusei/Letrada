@@ -40,14 +40,23 @@ const ID = /^[a-z0-9]{6,24}$/;
 
 /**
  * Confere o endereço pedido: /sala/CODIGO?papel=anfitriao|convidado&id=xxxxxx.
- * Devolve { codigo, papel, id } ou null.
+ * O anfitrião pode pedir sala aberta: &publica=coop|versus&info=resumo das regras.
+ * Devolve { codigo, papel, id, publica, info } ou null.
  */
 export function lerPedido(url) {
   const m = /^\/sala\/([^/]+)$/.exec(url.pathname);
   const papel = url.searchParams.get('papel');
   const id = url.searchParams.get('id') || '';
   if (!m || !CODIGO.test(m[1]) || !ID.test(id) || (papel !== 'anfitriao' && papel !== 'convidado')) return null;
-  return { codigo: m[1], papel, id };
+  const publica = papel === 'anfitriao' && ['coop', 'versus'].includes(url.searchParams.get('publica')) ? url.searchParams.get('publica') : '';
+  return { codigo: m[1], papel, id, publica, info: publica ? String(url.searchParams.get('info') || '').slice(0, 60) : '' };
+}
+
+/** A sala aberta está esperando alguém (anfitrião com conta e sem convidado)? Devolve o perfil dele ou null. */
+export function esperando(amb) {
+  const anfitriao = doPapel(amb, 'anfitriao')[0];
+  if (!anfitriao || doPapel(amb, 'convidado').length) return null;
+  return amb.info(anfitriao).perfil || null;
 }
 
 const doPapel = (amb, papel, fora) => amb.sockets().filter(s => s !== fora && amb.info(s)?.papel === papel);

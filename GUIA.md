@@ -62,7 +62,7 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Salas online (regras em `salas/src/regras.js`, mensagens em `PEER_ERRORS` de `js/online.js`):
   fecham com 10 min sem jogada (o ping de cada segundo não conta), com 30 min de duração, e
   quando o convidado sai ou cai e não volta em 1 min (o jogo já desiste em 30 s). Sala sem
-  ninguém some na hora e libera o código. O jogo não tenta reconectar numa sala fechada assim.
+  ninguém sai da lista na hora e some (com a partida guardada no árbitro) depois de 1 min. O jogo não tenta reconectar numa sala fechada assim.
 - Online: "Sair da sala" fica na linha de informações (`#info`), com confirmação se a partida
   já começou. O nome na sala, se ficou o padrão "Jogador", vira o apelido da conta
   (`onlineDisplayName`). Na troca de vez, os cenários se cruzam (`.decor-out`, 0,6 s) e as
@@ -79,6 +79,18 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Reações: só emojis fixos (`REACTIONS`), uma a cada 1,5 s; sem texto livre (nada a moderar).
 - Revanche: no online, "Nova partida"/"Revanche" é pedido; começa quando os dois pedem
   (`rematchVotes`). O placar da sala fica em `game.coop.tally` (o anfitrião conta).
+- Palavra protegida (`salas/src/arbitro.js`): com o servidor de salas, nem o anfitrião tem a
+  palavra. O servidor sorteia (`game.arb` = id da partida lá), confere cada palpite
+  (`arbitratedGuess` → `applyGuessResults`), dá as dicas de letra e de eliminar
+  (`arbitratedHint` → `completeHint`) e só revela no fim (`revealArbitrated`); pedir a palavra
+  encerra a partida lá. As respostas do servidor saem de `palavras.json` e `js/dados.js` por
+  `node ferramentas/respostas_servidor.mjs` (rode de novo quando as listas mudarem). Sem
+  resposta ao sortear, a partida segue com a palavra do aparelho, como antes.
+- Salas abertas e partida rápida: só quem tem conta abre sala aberta (o nome na lista é o
+  apelido conferido). O saguão (`salas/src/saguao.js`, Durable Object `Saguao`) recebe aviso da
+  sala só quando ela entra, enche ou fecha; o jogo lê a lista de 6 em 6 s só com a janela à vista.
+- Janela de sala curta: "Jogar agora" (partida rápida e salas abertas), "Entrar com código" e
+  "Criar uma sala", que abre uma tela à parte com as regras (`showCreateRoom`).
 - Com `ROOMS.url` vazio o online usa o PeerJS; preenchido, o servidor de salas. Os dois têm a
   mesma cara em `online.js` (`makePeer`), então coop e versus não sabem por onde passam.
 - Temas de data são únicos por ano (Natal 2026 ≠ Natal 2027). Para um tema novo de data: entrada em
@@ -102,7 +114,7 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 ```
 sh ferramentas/checar.sh               # eslint + prettier (segundos)
 sh ferramentas/checar.sh online        # + testes de uma área
-sh ferramentas/checar.sh tudo          # + todos os testes em 3 filas (~7 min)
+sh ferramentas/checar.sh tudo          # + todos os testes em 3 filas (~10 min)
 python ferramentas/foto.py --tema dourado --escuro --palpites PRATO --recorte 0,180,390,420
 python ferramentas/medir.py abertura   # tempo para abrir no 4G e 3G
 python ferramentas/medir.py fluidez    # quadros por segundo de cada tema

@@ -47,7 +47,19 @@ let joinTimer = null;     // desiste de entrar numa sala que não responde
 const JOIN_WAIT = { ms: 20000 };   // objeto: os testes encurtam o prazo
 
 /** Cria o "Peer": servidor de salas próprio, se configurado, ou PeerJS. */
-const makePeer = id => (roomServerOn() ? new RoomServerPeer(id) : new Peer(id));
+const makePeer = (id, extra) => (roomServerOn() ? new RoomServerPeer(id, null, extra) : new Peer(id));
+
+/** Dá para abrir sala aberta (pública)? Só com o servidor de salas próprio e com conta. */
+const canOpenPublicRoom = () => roomServerOn() && !!accountNick();
+
+/** Resumo das regras para a lista de salas abertas ("Clássico · 5 letras · 2 palavras"). */
+function publicRoomInfo(kind) {
+  const r = kind === 'versus' ? versusRules : coopRules;
+  const parts = [WORD_SOURCES[r.src] ? WORD_SOURCES[r.src].name : '', r.len === 'auto' ? 'qualquer tamanho' : `${r.len} letras`];
+  if (r.words > 1) parts.push(`${r.words} palavras`);
+  if (r.custom && (r.timer && r.timer !== 'off')) parts.push('com tempo');
+  return parts.filter(Boolean).join(' · ');
+}
 
 /** Carrega o que a sala precisa (o PeerJS vem de fora; o servidor próprio não precisa de nada). */
 const loadRoomTransport = () => (roomServerOn() ? Promise.resolve() : loadPeerJs());
@@ -71,6 +83,9 @@ function sendMessage(message) {
 function syncState() {
   if (!isHost()) return;
   if (!game.over) rematchVotes = [false, false];     // começou outra partida: pedidos de revanche zeram
+  // servidor de salas: a palavra é sorteada lá no começo e só volta no fim
+  if (usesArbiter() && !game.over && !game.arbTried && !game.g.length) { game.arbTried = true; arbitrateNewGame(); }
+  if (game.over && game.arb && !game.revealed && !game.revealing) revealArbitrated();
   sendMessage({ t: 'state', G: stateForGuest() });
   saveOnlineSession();
 }
@@ -209,6 +224,111 @@ function stopTitleBlink() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && titleBlink) stopTitleBlink(); });
 
 /* =====================================================================
+   PALAVRA PROTEGIDA (árbitro do servidor de salas: salas/src/arbitro.js)
+   O anfitrião não sabe a palavra: o servidor sorteia (game.arb = id da partida
+   lá), confere cada palpite, dá as dicas de letra e de eliminar e só revela no
+   fim. Sem resposta do servidor ao sortear, a partida segue com a palavra
+   sorteada no aparelho, como antes.
+   ===================================================================== */
+const usesArbiter = () => isHost() && roomServerOn() && !!peer && typeof peer.ask === 'function';
+
+/** Começo da partida: troca a palavra sorteada aqui pela do servidor (sem trazê-la). */
+async function arbitrateNewGame() {
+  const g = game;
+  animating = true;
+  let r = null;
+  try { r = await peer.ask({ p: 'sortear', src: g.src, len: g.L, words: boardCount() }); } catch (e) { /* segue sem árbitro */ }
+  if (game !== g) return;
+  if (r && !r.erro && r.L === g.L) {
+    const hidden = ctx => ({ w: '', n: '', ...(ctx ? { ctx } : {}) });
+    g.arb = r.id;
+    g.ans = hidden(r.ctx[0]);
+    if (g.xa) g.xa = g.xa.map((_, i) => hidden(r.ctx[i + 1]));
+  }
+  animating = false;
+  render();
+  syncState();
+}
+
+/** Palpite conferido no servidor: só as cores voltam. */
+async function arbitratedGuess(player, boards, fromRemote) {
+  const g = game, guess = g.cur, open = [...Array(boards).keys()].filter(b => !isSolved(b));
+  animating = true;
+  $('#board').classList.add('wait');
+  let r = null;
+  try { r = await peer.ask({ p: 'conferir', id: g.arb, g: guess, b: open }); } catch (e) { /* sem resposta */ }
+  $('#board').classList.remove('wait');
+  animating = false;
+  if (game !== g || g.over) return;
+  if (!r || r.erro || !Array.isArray(r.r) || r.r.length !== open.length) {
+    const message = 'Sem resposta do servidor de salas. Tente de novo.';
+    return fromRemote ? sendMessage({ t: 'err', msg: message }) : toast(message, 2400);
+  }
+  g.cur = guess;
+  applyGuessResults(player, boards, [...Array(boards).keys()].map(b => (open.includes(b) ? r.r[open.indexOf(b)] : null)));
+}
+
+/** Dica de letra ou de eliminar letras, vinda do servidor. */
+async function arbitratedHint(kind, fromRemote, player, prefix, before) {
+  const g = game;
+  const reply = message => (fromRemote ? sendMessage({ t: 'err', msg: message }) : toast(message));
+  let effect = '';
+  animating = true;
+  try {
+    if (kind === 'letter') {
+      const known = knownPositions();
+      const free = [...Array(g.L).keys()].filter(i => !known.has(i));
+      if (!free.length) { animating = false; return reply('Todas as posições já são conhecidas'); }
+      const r = await peer.ask({ p: 'letra', id: g.arb, livres: free });
+      if (game !== g || !r || r.erro) throw new Error();
+      g.rev[r.i] = r.n;
+      g.log.push(`${prefix}${r.i + 1}ª letra: ${r.w}`);
+      effect = `${r.i + 1}ª letra: ${r.w}`;
+    } else {
+      const states = keyboardStates();
+      const r = await peer.ask({ p: 'eliminar', id: g.arb, cinzas: Object.keys(states).filter(ch => states[ch] === 'a') });
+      if (game !== g || !r || r.erro) throw new Error();
+      if (!r.letras.length) { animating = false; return reply('Não há mais letras para eliminar'); }
+      g.elim.push(...r.letras);
+      g.log.push(`${prefix ? prefix + 'sem' : 'Sem'} ${r.letras.join(', ')}`);
+      effect = `Sem ${r.letras.join(', ')}`;
+      flashKeys(r.letras);
+    }
+  } catch (e) {
+    animating = false;
+    return reply('Sem resposta do servidor de salas. Tente de novo.');
+  }
+  animating = false;
+  completeHint(effect, player, prefix, before);
+}
+
+/** Fim da partida: a palavra vem do servidor (e a partida fecha lá). */
+async function revealArbitrated() {
+  const g = game;
+  g.revealing = true;
+  try {
+    const r = await peer.ask({ p: 'revelar', id: g.arb });
+    if (r && Array.isArray(r.respostas)) {
+      g.ans = { ...g.ans, ...r.respostas[0] };
+      if (g.xa) g.xa = g.xa.map((x, i) => ({ ...x, ...(r.respostas[i + 1] || {}) }));
+      g.revealed = true;
+    }
+  } catch (e) { /* sem resposta: a janela de fim fica sem a palavra */ }
+  delete g.revealing;
+  if (game !== g) return;
+  refreshEndWindow();
+  syncState();
+}
+
+/** Janela de fim aberta sem a palavra: redesenha quando ela chega. */
+function refreshEndWindow() {
+  if (!game || !game.over || !isModalOpen()) return;
+  if (game.vs ? $('#md [data-next], #md [data-new]') : $('#md .end-btns')) {
+    if (game.vs) showRoundEnd(); else showGameEnd();
+  }
+}
+
+/* =====================================================================
    VOLTAR À SALA DEPOIS DE RECARREGAR
    No celular, trocar de app pode descarregar a página. A sala, o papel, o id
    deste aparelho no servidor e a partida ficam na sessionStorage (só desta aba)
@@ -320,14 +440,15 @@ function setRoomStatus(text) {
   if (el) el.textContent = text;
 }
 
-/** Cria uma sala e espera o convidado. */
-async function hostRoom(kind) {
+/** Cria uma sala e espera o convidado. publica: aparece em "Salas abertas" (precisa de conta). */
+async function hostRoom(kind, { publica = false } = {}) {
   setRoomStatus('Criando sala…');
   hostingMode = kind;
   try { await loadRoomTransport(); } catch (e) { return setRoomStatus('Sem internet para carregar o modo online.'); }
   leaveOnline(true);
   const code = Array.from({ length: 5 }, () => randomItem([...ROOM_CODE_CHARS])).join('');
-  try { peer = makePeer(roomPeerId(code)); } catch (e) { return setRoomStatus(peerErrorMessage()); }
+  const extra = publica && canOpenPublicRoom() ? { publica: kind, info: publicRoomInfo(kind) } : null;
+  try { peer = makePeer(roomPeerId(code), extra); } catch (e) { return setRoomStatus(peerErrorMessage()); }
   // sem resposta do servidor (rede que bloqueia, servidor fora do ar): não fica em "Criando sala…" para sempre
   const creatingPeer = peer;
   joinTimer = setTimeout(() => {
@@ -342,8 +463,41 @@ async function hostRoom(kind) {
     showRoomCode(code);
     setRoomStatus('');
   });
-  peer.on('error', e => (e.type === 'unavailable-id' ? hostRoom(kind) : isOnline() ? null : setRoomStatus(peerErrorMessage(e))));
+  peer.on('error', e => (e.type === 'unavailable-id' ? hostRoom(kind, { publica }) : isOnline() ? null : setRoomStatus(peerErrorMessage(e))));
+  if (extra) peer.on('open', () => setRoomStatus(`Sala aberta ${code}: esperando alguém entrar…`));
   bindHostConnections(peer);
+}
+
+/* =====================================================================
+   SALAS ABERTAS E PARTIDA RÁPIDA
+   A lista vem do saguão do servidor de salas (salas/src/saguao.js). Ela só é
+   lida com a janela à vista, de 6 em 6 segundos, para não pesar no servidor.
+   ===================================================================== */
+const LOBBY_REFRESH_MS = 6000;
+let lobbyTimer = null;
+
+/** Desenha a lista de salas abertas na janela (e agenda a próxima leitura). */
+async function refreshLobby(kind) {
+  clearTimeout(lobbyTimer);
+  const box = $('#lobby');
+  if (!box) return;                                 // a janela fechou: para de ler
+  if (!document.hidden) {
+    const rooms = (await fetchOpenRooms(kind)).filter(r => r.codigo !== roomCode);
+    if (!$('#lobby')) return;
+    box.innerHTML = rooms.length
+      ? rooms.map(r => `<button class="lobby-room" data-join-open="${escapeHtml(r.codigo)}"><b>${escapeHtml(r.nome)}</b><small>${escapeHtml(r.info || '')}</small><span>Entrar</span></button>`).join('')
+      : '<p class="note">Nenhuma sala aberta agora.</p>';
+  }
+  lobbyTimer = setTimeout(() => refreshLobby(kind), LOBBY_REFRESH_MS);
+}
+
+/** Partida rápida: entra na sala aberta mais antiga; sem nenhuma, abre uma (com conta) e espera. */
+async function quickMatch(kind) {
+  setRoomStatus('Procurando uma partida…');
+  const rooms = (await fetchOpenRooms(kind)).filter(r => r.codigo !== roomCode);
+  if (rooms.length) return joinRoom(rooms[0].codigo);
+  if (canOpenPublicRoom()) return hostRoom(kind, { publica: true });
+  setRoomStatus('Nenhuma sala aberta agora. Com sua conta, a partida rápida abre uma e espera alguém; sem conta, crie uma sala e mande o código.');
 }
 
 /** Anfitrião: recebe o convidado (o mesmo voltando substitui a conexão; outra pessoa encontra a sala cheia). */
@@ -608,6 +762,7 @@ const MESSAGE_HANDLERS = {
     if (previous && previous.over && !game.over) closeModal();   // começou outra rodada
     animating = game.anim >= 0;
     render();
+    if (previous && previous.over && game.over && !previous.ans.n && game.ans.n) refreshEndWindow();   // a palavra chegou do servidor
     if (!game.over && game.coop.turn === myIndex && previousTurn !== myIndex && previous) notifyMyTurn();
     // mostra o fim só uma vez, depois que a animação terminou no anfitrião
     if (game.over && game.anim < 0 && !(previous && previous.over && previous.anim < 0)) finishGame();
