@@ -8,7 +8,7 @@
  *
  * Publicação e configuração: salas/LEIAME.md.
  */
-import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, VERIFICAR_MS } from './regras.js';
+import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, VERIFICAR_MS, SAIDA_MS } from './regras.js';
 
 export class Sala {
   constructor(ctx) {
@@ -27,12 +27,13 @@ export class Sala {
     if (!pedido) return new Response('pedido inválido', { status: 400 });
     const [cliente, servidor] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(servidor);
-    abrir(this.amb, servidor, pedido);
+    const mudou = abrir(this.amb, servidor, pedido);
     // relógio da sala: quando foi criada e a última jogada (guardados, porque a sala hiberna)
     const agora = Date.now();
     const novaSala = this.ctx.getWebSockets().length === 1 || !(await this.ctx.storage.get('criada'));
     if (novaSala) await this.ctx.storage.put({ criada: agora, ativa: agora });
     else if (pedido.papel === 'anfitriao') await this.ctx.storage.put('ativa', agora);
+    if (mudou === 'convidado-entrou') await this.ctx.storage.delete('sozinhoDesde');   // voltou ou chegou alguém
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(agora + VERIFICAR_MS);
     return new Response(null, { status: 101, webSocket: cliente });
   }
@@ -48,15 +49,28 @@ export class Sala {
   }
 
   async alarm() {
-    const { criada, ativa } = Object.fromEntries(await this.ctx.storage.get(['criada', 'ativa']));
-    const continua = verificar(this.amb, { agora: Date.now(), criada: criada || Date.now(), ativa: ativa || Date.now() });
+    const { criada, ativa, sozinhoDesde } = Object.fromEntries(await this.ctx.storage.get(['criada', 'ativa', 'sozinhoDesde']));
+    const continua = verificar(this.amb, { agora: Date.now(), criada: criada || Date.now(), ativa: ativa || Date.now(), sozinhoDesde });
     if (continua) await this.ctx.storage.setAlarm(Date.now() + VERIFICAR_MS);
     else await this.ctx.storage.deleteAll();   // sala vazia ou encerrada: o código fica livre de novo
   }
 
-  webSocketClose(ws) { fechar(this.amb, ws); }
+  webSocketClose(ws) { return this.saiu(ws); }
 
-  webSocketError(ws) { fechar(this.amb, ws); }
+  webSocketError(ws) { return this.saiu(ws); }
+
+  /** Alguém saiu: sala vazia some na hora; anfitrião sozinho espera SAIDA_MS pela volta. */
+  async saiu(ws) {
+    const mudou = fechar(this.amb, ws);
+    if (mudou === 'vazia') {
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();       // o código fica livre de novo
+    } else if (mudou === 'sozinho') {
+      const agora = Date.now();
+      await this.ctx.storage.put('sozinhoDesde', agora);
+      await this.ctx.storage.setAlarm(agora + SAIDA_MS + 1000);
+    }
+  }
 }
 
 export default {

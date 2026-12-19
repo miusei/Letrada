@@ -246,10 +246,16 @@ function setSkinColors(id) {
  * cenário (por exemplo, quando "Reduzir animações" muda).
  */
 async function setSkinDecor(kind, force = false) {
-  const old = document.querySelector('.skin-decor');
+  const old = document.querySelector('.skin-decor:not(.decor-out)');
   if (old && old.dataset.kind === kind && !force) return;
-  if (themeFxStop) { themeFxStop(); themeFxStop = null; }
-  if (old) old.remove();
+  const stopOld = themeFxStop;
+  themeFxStop = null;
+  if (old) {
+    // o cenário antigo some devagar enquanto o novo aparece (vez no online, troca de tema)
+    const fade = !motionReduced() && !force;
+    old.classList.add('decor-out');
+    setTimeout(() => { old.remove(); if (stopOld) stopOld(); }, fade ? 600 : 0);
+  } else if (stopOld) stopOld();
   if (!kind) return;
   const layer = document.createElement('div');
   layer.className = `skin-decor decor-${kind}`;
@@ -575,7 +581,7 @@ function showSettings(tab) {
     a11y = { ...options, cb: !!options.cb };
     store.set('a11y', a11y);
     applyAccessibility();
-    if (motionChanged) { const fx = document.querySelector('.skin-decor'); if (fx) setSkinDecor(fx.dataset.kind, true); }   // efeitos: parado ↔ animado
+    if (motionChanged) { const fx = document.querySelector('.skin-decor:not(.decor-out)'); if (fx) setSkinDecor(fx.dataset.kind, true); }   // efeitos: parado ↔ animado
     if (button.dataset.sw === 'vib' && c.vib) vibrate(40);
     if (game) renderKeys();
     draw();

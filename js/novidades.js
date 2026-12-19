@@ -22,7 +22,8 @@ const NOVIDADES = [
       'Caiu a internet no meio da partida? Ao voltar, você entra de novo na mesma sala sozinho.',
       'Novo botão "Sair da sala", sempre à mão durante a partida online.',
       'Com conta, seu apelido já aparece como nome na sala.',
-      'Salas sem nenhuma jogada por 10 minutos fecham sozinhas.',
+      'A sala fecha sozinha quando um jogador sai, quando ninguém joga por 10 minutos ou depois de 30 minutos de partida.',
+      'Na troca de vez, o tema de um jogador se desfaz suavemente no do outro.',
     ],
   },
   {

@@ -54,11 +54,20 @@ servidor.on('upgrade', (req, socket) => {
     },
   };
   let saiu = false;
-  const sair = () => { if (saiu) return; saiu = true; cliente.aberto = false; fechar(amb, cliente); salas.get(pedido.codigo)?.delete(cliente); };
+  const sair = () => {
+    if (saiu) return;
+    saiu = true;
+    cliente.aberto = false;
+    const mudou = fechar(amb, cliente);
+    salas.get(pedido.codigo)?.delete(cliente);
+    if (mudou === 'vazia') relogios.delete(pedido.codigo);
+    else if (mudou === 'sozinho' && relogios.has(pedido.codigo)) relogios.get(pedido.codigo).sozinhoDesde = Date.now();
+  };
   salas.get(pedido.codigo).add(cliente);
-  abrir(amb, cliente, pedido);
+  const mudou = abrir(amb, cliente, pedido);
   const agora = Date.now();
   if (salas.get(pedido.codigo).size === 1 || !relogios.has(pedido.codigo)) relogios.set(pedido.codigo, { criada: agora, ativa: agora });
+  if (mudou === 'convidado-entrou') delete relogios.get(pedido.codigo).sozinhoDesde;
 
   let resto = Buffer.alloc(0), partes = [];
   socket.on('data', pedaco => {
@@ -99,7 +108,7 @@ if (inatividade) {
     for (const [codigo, relogio] of relogios) {
       const agora = Date.now();
       const atraso = INATIVIDADE_MS - inatividade;
-      if (!verificar(ambiente(codigo), { agora, criada: relogio.criada, ativa: relogio.ativa - atraso })) relogios.delete(codigo);
+      if (!verificar(ambiente(codigo), { agora, criada: relogio.criada, ativa: relogio.ativa - atraso, sozinhoDesde: relogio.sozinhoDesde })) relogios.delete(codigo);
     }
   }, 200);
 }

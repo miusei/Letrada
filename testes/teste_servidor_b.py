@@ -531,9 +531,11 @@ def teste_temas_animados_tem_versao_parada(t):
     t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-natal .sleigh')).opacity"), "1", "parado, o trenó fica estacionado na frente da lua")
     pg.evaluate("a11y.motion = false; applyAccessibility(); store.set('skin', 'anonovo'); applySkin('anonovo')")
     pg.wait_for_selector(".decor-anonovo .burst", state="attached")
+    pg.wait_for_selector(".decor-natal", state="detached")      # o anterior some devagar (0,6 s)
     t.igual(pg.evaluate("document.querySelectorAll('.decor-natal').length"), 0, "trocar de tema tira o cenário anterior")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-anonovo .burst').length") == 5, "fogos no Ano Novo")
     pg.evaluate("store.set('skin', 'classico'); applySkin('classico')")
+    pg.wait_for_timeout(800)
     t.igual(pg.evaluate("document.querySelectorAll('.skin-decor').length"), 0, "Clássico: limpo, sem cenário")
 
 

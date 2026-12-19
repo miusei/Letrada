@@ -686,12 +686,29 @@
     opacity: 0;
   }
 }
+/* o cenário que sai some enquanto o novo entra (cruzam por 0,6 s) */
+.skin-decor.decor-out {
+  animation: decor-out 0.6s ease both;
+}
+@keyframes decor-out {
+  to {
+    opacity: 0;
+  }
+}
 
 /* online: a tela troca de tema na vez de cada um; a cor do fundo muda devagar */
 :root.turn-theme body {
   transition:
     background-color 0.5s,
     color 0.5s;
+}
+:root.turn-theme .key,
+:root.turn-theme .topbar,
+:root.turn-theme .bar .turn {
+  transition:
+    background-color 0.5s,
+    color 0.5s,
+    border-color 0.5s;
 }
 /* online: verde ou amarelo de um jogador apagado no fundo do tema do outro: contorno nas casas */
 :root.turn-ring .tile.c,

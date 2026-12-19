@@ -62,10 +62,14 @@ nesta pasta é publicada sozinha pelo GitHub.
 - Sala em que ninguém joga por **10 minutos** fecha sozinha (os sinais de vida, a cada segundo,
   não contam; jogada, digitação e afins contam). Vale também para quem cria a sala e fica
   esperando sem ninguém entrar.
-- Nenhuma sala passa de **3 horas**.
+- Nenhuma sala passa de **30 minutos**.
+- Se o convidado sai ou cai e não volta em **1 minuto**, a sala fecha (o jogo do anfitrião já
+  desiste em 30 s; o servidor cobre a aba esquecida aberta). Se o anfitrião sai, os
+  convidados caem na hora e o jogo deles desiste em 30 s se ele não voltar.
+- Sala sem ninguém some na hora e o código fica livre.
 - A sala confere isso de minuto em minuto (um "alarme" do Durable Object). Os dois jogadores
   recebem o motivo ("Sala encerrada: …") e o jogo não tenta reconectar.
-- Os limites ficam em `src/regras.js` (`INATIVIDADE_MS`, `DURACAO_MAX_MS`).
+- Os limites ficam em `src/regras.js` (`INATIVIDADE_MS`, `DURACAO_MAX_MS`, `SAIDA_MS`).
 
 ## Limites do plano grátis
 

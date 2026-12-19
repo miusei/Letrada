@@ -59,6 +59,15 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - O servidor de salas só repassa mensagens; a sala existe enquanto o anfitrião está conectado
   (não guarda estado próprio, por causa da hibernação). Regras em `salas/src/regras.js`, que
   não depende da Cloudflare e é a mesma do servidor local dos testes.
+- Salas online (regras em `salas/src/regras.js`, mensagens em `PEER_ERRORS` de `js/online.js`):
+  fecham com 10 min sem jogada (o ping de cada segundo não conta), com 30 min de duração, e
+  quando o convidado sai ou cai e não volta em 1 min (o jogo já desiste em 30 s). Sala sem
+  ninguém some na hora e libera o código. O jogo não tenta reconectar numa sala fechada assim.
+- Online: "Sair da sala" fica na linha de informações (`#info`), com confirmação se a partida
+  já começou. O nome na sala, se ficou o padrão "Jogador", vira o apelido da conta
+  (`onlineDisplayName`). Na troca de vez, os cenários se cruzam (`.decor-out`, 0,6 s) e as
+  cores do fundo e do teclado mudam em 0,5 s; com "Reduzir animações", troca direto.
+- Quem muda a vez sem redesenhar a tela inteira chama `syncTurnLook()` (o tema da vez).
 - Com `ROOMS.url` vazio o online usa o PeerJS; preenchido, o servidor de salas. Os dois têm a
   mesma cara em `online.js` (`makePeer`), então coop e versus não sabem por onde passam.
 - Temas de data são únicos por ano (Natal 2026 ≠ Natal 2027). Para um tema novo de data: entrada em

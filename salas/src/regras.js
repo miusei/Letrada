@@ -16,7 +16,8 @@
  * Mensagens do servidor (campo "_"):
  *   aberta              você entrou (anfitrião: a sala é sua; convidado: achou a sala)
  *   erro   tipo         peer-unavailable (sala não existe), unavailable-id (código em uso), cheia,
- *                       sala-inativa (ninguém jogou por INATIVIDADE_MS), sala-tempo (passou de DURACAO_MAX_MS)
+ *                       sala-inativa (ninguém jogou por INATIVIDADE_MS), sala-tempo (passou de DURACAO_MAX_MS),
+ *                       sala-saiu (o outro jogador saiu e não voltou em SAIDA_MS)
  *   entrou de           (para o anfitrião) um convidado chegou
  *   saiu   de           (para o anfitrião) um convidado saiu ou caiu
  *   dados  [de] d       mensagem do outro jogador
@@ -27,7 +28,9 @@
 
 export const MAX_CONVIDADOS = 3;
 export const INATIVIDADE_MS = 10 * 60 * 1000;   // sala sem jogada (só sinais de vida) por 10 min fecha
-export const DURACAO_MAX_MS = 3 * 60 * 60 * 1000; // e nenhuma sala passa de 3 horas
+export const DURACAO_MAX_MS = 30 * 60 * 1000;   // e nenhuma sala passa de 30 minutos
+export const SAIDA_MS = 60 * 1000;              // convidado que saiu ou caiu e não voltou em 1 min: a sala fecha
+                                                // (o jogo já desiste em 30 s; isto cobre aba esquecida aberta)
 export const VERIFICAR_MS = 60 * 1000;          // de quanto em quanto tempo a sala confere isso
 export const MAX_MENSAGEM = 256 * 1024;     // um estado de partida tem poucos KB
 const CODIGO = /^[A-Z0-9]{5}$/;
@@ -67,6 +70,7 @@ export function abrir(amb, ws, { papel, id }) {
   if (mesmos.length) amb.enviar(anfitriao, { _: 'saiu', de: id });   // a conexão velha conta como saída
   amb.enviar(ws, { _: 'aberta' });
   amb.enviar(anfitriao, { _: 'entrou', de: id });
+  return 'convidado-entrou';
 }
 
 function recusar(amb, ws, tipo) {
@@ -93,7 +97,10 @@ export function mensagem(amb, ws, texto) {
   }
 }
 
-/** Um socket saiu (fechou, caiu ou deu erro). */
+/**
+ * Um socket saiu (fechou, caiu ou deu erro). Devolve o que mudou na sala:
+ * 'vazia' (ninguém ficou), 'sozinho' (o anfitrião ficou sem convidado) ou nada.
+ */
 export function fechar(amb, ws) {
   const eu = amb.info(ws);
   if (!eu || eu.papel === 'recusado' || eu.saiu) return;
@@ -101,12 +108,14 @@ export function fechar(amb, ws) {
   if (eu.papel === 'anfitriao') {
     // sem anfitrião não há sala: os convidados caem e tentam voltar sozinhos
     if (!doPapel(amb, 'anfitriao', ws).length) doPapel(amb, 'convidado', ws).forEach(s => amb.fechar(s, 4002, 'anfitriao saiu'));
-    return;
+    return amb.sockets().some(s => s !== ws) ? undefined : 'vazia';
   }
   // só avisa se este era mesmo o socket do convidado (não um substituído)
   const anfitriao = doPapel(amb, 'anfitriao', ws)[0];
   const outro = doPapel(amb, 'convidado', ws).some(s => amb.info(s).id === eu.id);
   if (anfitriao && !outro) amb.enviar(anfitriao, { _: 'saiu', de: eu.id });
+  if (!anfitriao) return amb.sockets().some(s => s !== ws) ? undefined : 'vazia';
+  return doPapel(amb, 'convidado', ws).length ? undefined : 'sozinho';
 }
 
 /**
@@ -123,18 +132,21 @@ export function contaComoAtividade(texto) {
 }
 
 /**
- * Confere a sala (chamado de minuto em minuto). Fecha tudo se ninguém joga há
- * INATIVIDADE_MS ou se a sala passou de DURACAO_MAX_MS. Devolve true se a sala continua.
+ * Confere a sala (chamado de minuto em minuto e quando o convidado sai). Fecha tudo se
+ * ninguém joga há INATIVIDADE_MS, se a sala passou de DURACAO_MAX_MS ou se o anfitrião
+ * está sozinho há SAIDA_MS (o convidado saiu e não voltou). Devolve true se a sala continua.
  */
-export function verificar(amb, { agora, ativa, criada }) {
+export function verificar(amb, { agora, ativa, criada, sozinhoDesde = 0 }) {
   const sockets = amb.sockets();
   if (!sockets.length) return false;
-  const tipo = agora - criada > DURACAO_MAX_MS ? 'sala-tempo' : agora - ativa > INATIVIDADE_MS ? 'sala-inativa' : '';
+  const tipo = agora - criada > DURACAO_MAX_MS ? 'sala-tempo'
+    : agora - ativa > INATIVIDADE_MS ? 'sala-inativa'
+      : sozinhoDesde && agora - sozinhoDesde > SAIDA_MS ? 'sala-saiu' : '';
   if (!tipo) return true;
   sockets.forEach(s => {
     amb.marcar(s, { ...amb.info(s), papel: 'recusado' });   // ninguém avisa "saiu" nesse fechamento
     amb.enviar(s, { _: 'erro', tipo });
-    amb.fechar(s, tipo === 'sala-tempo' ? 4006 : 4005, tipo);
+    amb.fechar(s, { 'sala-tempo': 4006, 'sala-inativa': 4005, 'sala-saiu': 4007 }[tipo], tipo);
   });
   return false;
 }

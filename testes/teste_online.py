@@ -99,7 +99,7 @@ def teste_cenario_muda_com_a_vez_no_online(t):
     t.igual(a.evaluate("document.getElementById('board').dataset.turnLook"), outro, "trocou a vez: troca o cenário")
     t.confere(a.locator("#board .turn-look-tag").count() == 1, "mostra de quem é a vez")
     a.evaluate("store.set('turnLook', false); turnLookKey = '-'; syncTurnLook()")
-    t.confere(a.evaluate("!document.getElementById('board').dataset.turnLook && !document.querySelector('.decor-dourado, .decor-prancheta')"),
+    t.confere(a.evaluate("!document.getElementById('board').dataset.turnLook && !document.querySelector('.decor-dourado:not(.decor-out), .decor-prancheta:not(.decor-out)')"),
               "desligado em Aparência: volta ao próprio tema")
     t.confere(a.evaluate("!['dourado', 'prancheta'].includes(document.documentElement.dataset.skin) && document.documentElement.style.getPropertyValue('--ok') === ''"),
               "com as próprias cores")

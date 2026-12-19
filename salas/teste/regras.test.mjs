@@ -3,7 +3,7 @@
  * que cada socket recebeu. Rodar: node salas/teste/regras.test.mjs
  */
 import assert from 'node:assert/strict';
-import { abrir, mensagem, fechar, lerPedido, MAX_CONVIDADOS, contaComoAtividade, verificar, INATIVIDADE_MS, DURACAO_MAX_MS } from '../src/regras.js';
+import { abrir, mensagem, fechar, lerPedido, MAX_CONVIDADOS, contaComoAtividade, verificar, INATIVIDADE_MS, DURACAO_MAX_MS, SAIDA_MS } from '../src/regras.js';
 
 function sala() {
   const lista = [];
@@ -92,6 +92,31 @@ assert.equal(contaComoAtividade(JSON.stringify({ para: 'x', d: { t: 'guess' } })
   const t0 = 1e12;
   assert.equal(verificar(amb, { agora: t0 + DURACAO_MAX_MS + 1, criada: t0, ativa: t0 + DURACAO_MAX_MS }), false, 'longa demais fecha');
   assert.deepEqual(ultimo(a), { _: 'erro', tipo: 'sala-tempo' });
+}
+
+// convidado que saiu e não voltou; sala vazia
+{
+  const lista = [];
+  const amb = {
+    sockets: () => lista.filter(s => s.aberto),
+    info: s => s.info,
+    marcar: (s, info) => { s.info = info; },
+    enviar: (s, obj) => s.recebeu.push(obj),
+    fechar: (s, codigo) => { s.aberto = false; s.codigo = codigo; },
+  };
+  const entrar = (papel, id) => { const s = { aberto: true, recebeu: [] }; lista.push(s); return [s, abrir(amb, s, { papel, id })]; };
+  const [a] = entrar('anfitriao', 'anfitr1');
+  const [c, evento] = entrar('convidado', 'convid1');
+  assert.equal(evento, 'convidado-entrou');
+  c.aberto = false;
+  assert.equal(fechar(amb, c), 'sozinho', 'o anfitrião ficou sozinho');
+  const t0 = 1e12;
+  assert.equal(verificar(amb, { agora: t0 + SAIDA_MS - 1000, criada: t0, ativa: t0, sozinhoDesde: t0 }), true, 'ainda dá tempo de voltar');
+  assert.equal(verificar(amb, { agora: t0 + SAIDA_MS + 1000, criada: t0, ativa: t0 + SAIDA_MS, sozinhoDesde: t0 }), false, 'não voltou: fecha');
+  assert.deepEqual(ultimo(a), { _: 'erro', tipo: 'sala-saiu' });
+  const [a2] = entrar('anfitriao', 'anfitr2');
+  a2.aberto = false;
+  assert.equal(fechar(amb, a2), 'vazia', 'ninguém ficou: a sala some');
 }
 
 console.log('regras das salas: ok');

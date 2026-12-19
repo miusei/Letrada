@@ -234,3 +234,22 @@ def teste_sala_parada_fecha_por_inatividade(t):
         t.confere(not a.evaluate("isReconnecting()") and not b.evaluate("isReconnecting()"), "e não fica tentando reconectar")
     finally:
         srv.kill()
+
+
+def teste_troca_de_tema_na_vez_cruza_os_cenarios(t):
+    """Na troca de vez, o cenário anterior some devagar enquanto o novo entra (com animação ligada)."""
+    a, b = aparelho(t), aparelho(t)
+    b.evaluate("store.set('looks', ['dourado']); store.set('skin', 'dourado'); applySkin('dourado')")
+    abrir_online(a, "coop", "Ana")
+    a.click("[data-host]")
+    a.wait_for_selector("#croom .code")
+    abrir_online(b, "coop", "Beto")
+    b.fill("#jcode", a.inner_text("#croom .code"))
+    b.click("[data-join]")
+    a.wait_for_function("isOnline()", timeout=5000)
+    a.wait_for_timeout(1200)
+    t.palpitar(a, t.outra_palavra(a), esperar=0)
+    a.wait_for_function("game.coop.turn === 1", timeout=4000)
+    t.confere(a.evaluate("!!document.querySelector('.skin-decor.decor-out')"), "o cenário anterior ainda está saindo")
+    a.wait_for_timeout(900)
+    t.igual(a.evaluate("document.querySelectorAll('.skin-decor').length"), 1, "depois fica só o novo")

@@ -115,10 +115,11 @@ const PEER_ERRORS = {
   'browser-incompatible': 'Este navegador não suporta o modo online.',
   'cheia': 'Sala cheia.',
   'sala-inativa': 'Sala encerrada: ninguém jogou por 10 minutos.',
-  'sala-tempo': 'Sala encerrada: cada sala dura no máximo 3 horas.',
+  'sala-tempo': 'Sala encerrada: cada sala dura no máximo 30 minutos.',
+  'sala-saiu': 'Sala encerrada: o outro jogador saiu.',
 };
 /** O servidor fechou a sala de vez (não adianta tentar reconectar). */
-const ROOM_CLOSED_ERRORS = ['sala-inativa', 'sala-tempo'];
+const ROOM_CLOSED_ERRORS = ['sala-inativa', 'sala-tempo', 'sala-saiu'];
 /** Mensagem para um erro de conexão do PeerJS. */
 const peerErrorMessage = error => PEER_ERRORS[error && error.type]
   || 'Não foi possível conectar. O modo online precisa do jogo publicado (GitHub Pages) e de internet.';
