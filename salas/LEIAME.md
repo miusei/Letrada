@@ -44,7 +44,9 @@ const ROOMS = {
 };
 ```
 
-e sai uma versão nova do jogo (passo a passo em `GUIA.md`). Daí em diante, toda mudança
+o mesmo endereço entra no `connect-src` da política de segurança no `index.html` (sem isso o
+navegador bloqueia a conexão e a sala fica em "Criando sala…"; um teste de `teste_salas.py`
+confere), e sai uma versão nova do jogo (passo a passo em `GUIA.md`). Daí em diante, toda mudança
 nesta pasta é publicada sozinha pelo GitHub.
 
 ## Segurança

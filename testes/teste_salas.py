@@ -138,3 +138,14 @@ def teste_criar_sala_sem_resposta_desiste(t):
     abrir_online(a, "coop", "Ana")
     a.click("[data-host]")
     a.wait_for_function("document.querySelector('#cst').textContent.includes('Não deu para criar a sala')", timeout=4000)
+
+
+def teste_politica_de_seguranca_libera_o_servidor_de_salas(t):
+    """A política de segurança da página (connect-src) precisa liberar o endereço de ROOMS.url.
+    Os outros testes desligam essa política, então sem este o online quebraria só no site."""
+    import re
+    config = open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8").read()
+    pagina = open(os.path.join(RAIZ, "index.html"), encoding="utf-8").read()
+    url = re.search(r"url: '([^']*)'", config.split("const ROOMS")[1]).group(1)
+    conectar = re.search(r"connect-src ([^;]*);", pagina).group(1).split()
+    t.confere(not url or url in conectar, f"{url} está no connect-src do index.html")
