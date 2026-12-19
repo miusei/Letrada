@@ -84,7 +84,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { console: 'readonly', Response: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly' },
+      globals: { console: 'readonly', Response: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', WebSocket: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly' },
     },
     rules,
   },
