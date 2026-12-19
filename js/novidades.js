@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-19 17',
+    titulo: 'Online mais firme',
+    itens: [
+      'As salas online agora passam por um servidor próprio: conectam no 4G, no Wi-Fi do trabalho ou da faculdade e em qualquer rede.',
+      'Caiu a internet no meio da partida? Ao voltar, você entra de novo na mesma sala sozinho.',
+    ],
+  },
+  {
     data: '2026-12-18 8',
     titulo: 'Sábado de folga',
     itens: [

@@ -123,3 +123,9 @@ def teste_regras_do_servidor_de_salas(t):
     """As regras do servidor (sala cheia, código em uso, repasse…) passam nos testes próprios, sem navegador."""
     r = subprocess.run(["node", os.path.join(RAIZ, "salas", "teste", "regras.test.mjs")], capture_output=True, text=True)
     t.confere(r.returncode == 0, f"regras das salas: {r.stderr.strip()[-400:]}")
+
+
+def teste_jogo_aponta_para_o_servidor_de_salas(t):
+    """O jogo publicado usa o servidor de salas (wss://), não o PeerJS."""
+    config = open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8").read()
+    t.confere("url: 'wss://letrada-salas." in config, "ROOMS.url com o endereço do servidor de salas")

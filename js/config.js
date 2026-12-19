@@ -56,7 +56,7 @@ const SERVER = {
    não conecta em algumas redes). Passo a passo em salas/LEIAME.md.
    ===================================================================== */
 const ROOMS = {
-  url: '',
+  url: 'wss://letrada-salas.letrada.workers.dev',
 };
 
 /* =====================================================================

@@ -6,6 +6,7 @@ fixar a data e conferir resultados. Se a página tiver qualquer erro de
 JavaScript, o teste falha automaticamente.
 """
 import os
+import re
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 MOCK_PEERJS = open(os.path.join(PASTA, "mock_peerjs.js"), encoding="utf-8").read()
@@ -23,6 +24,12 @@ def data_fixa(iso):
       static now(){{return base+(R.now()-t0);}}}}
     window.Date=F;}})();"""
 
+
+
+def _sem_servidor_de_salas(rota):
+    """Entrega o config.js com ROOMS.url vazio (o online dos testes não sai da máquina)."""
+    resposta = rota.fetch()
+    rota.fulfill(response=resposta, body=re.sub(r"url: 'wss://[^']*'", "url: ''", resposta.text()))
 
 class Falhou(AssertionError):
     pass
@@ -47,6 +54,9 @@ class Teste:
         if armazenamento:
             ctx.add_init_script(armazenamento)
         ctx.add_init_script(MOCK_SUPABASE)        # nenhum teste fala com o servidor de verdade
+        # nem com o servidor de salas de verdade: o online usa o PeerJS de mentira, e
+        # teste_salas.py aponta ROOMS.url para o servidor de salas local
+        ctx.route("**/js/config.js", _sem_servidor_de_salas)
         self.contextos.append(ctx)
         return ctx
 
