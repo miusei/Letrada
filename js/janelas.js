@@ -545,6 +545,7 @@ function showOnlineSetup(kind) {
     return;
   }
   const c = editableRules(kind);
+  if (!c.me || c.me === 'Jogador') c.me = onlineDisplayName();   // com conta, já vem o apelido
   const draw = () => {
     const createdRoom = $('#croom')?.innerHTML;   // mantém o código da sala ao redesenhar
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>

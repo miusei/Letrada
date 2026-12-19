@@ -2,13 +2,17 @@
  * Servidor de salas local, só para os testes: as mesmas regras do servidor
  * da Cloudflare (src/regras.js) atrás de um WebSocket feito à mão, sem
  * nenhum pacote (o ambiente de testes não instala nada).
- * Uso: node salas/teste/servidor-local.mjs PORTA
+ * Uso: node salas/teste/servidor-local.mjs PORTA [INATIVIDADE_MS]
+ * Com INATIVIDADE_MS, a sala confere a inatividade a cada 200 ms com esse limite
+ * (no servidor de verdade: 10 min, conferido de minuto em minuto).
  */
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { abrir, mensagem, fechar, lerPedido } from '../src/regras.js';
+import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, INATIVIDADE_MS } from '../src/regras.js';
 
 const salas = new Map();     // código → Set de clientes
+const relogios = new Map();  // código → { criada, ativa }
+const inatividade = Number(process.argv[3] || 0);
 
 function ambiente(codigo) {
   const lista = salas.get(codigo) || salas.set(codigo, new Set()).get(codigo);
@@ -53,6 +57,8 @@ servidor.on('upgrade', (req, socket) => {
   const sair = () => { if (saiu) return; saiu = true; cliente.aberto = false; fechar(amb, cliente); salas.get(pedido.codigo)?.delete(cliente); };
   salas.get(pedido.codigo).add(cliente);
   abrir(amb, cliente, pedido);
+  const agora = Date.now();
+  if (salas.get(pedido.codigo).size === 1 || !relogios.has(pedido.codigo)) relogios.set(pedido.codigo, { criada: agora, ativa: agora });
 
   let resto = Buffer.alloc(0), partes = [];
   socket.on('data', pedaco => {
@@ -73,12 +79,29 @@ servidor.on('upgrade', (req, socket) => {
       if (opcode === 9) { socket.write(quadro(10, dados)); continue; }
       if (opcode === 1 || opcode === 0) {
         partes.push(dados);
-        if (fin) { const texto = Buffer.concat(partes).toString('utf8'); partes = []; if (cliente.aberto) mensagem(amb, cliente, texto); }
+        if (fin) {
+          const texto = Buffer.concat(partes).toString('utf8');
+          partes = [];
+          if (!cliente.aberto) continue;
+          mensagem(amb, cliente, texto);
+          if (contaComoAtividade(texto)) relogios.get(pedido.codigo).ativa = Date.now();
+        }
       }
     }
   });
   socket.on('close', sair);
   socket.on('error', sair);
 });
+
+// inatividade: o tempo "ativa" é recuado para simular o limite curto com as mesmas regras
+if (inatividade) {
+  setInterval(() => {
+    for (const [codigo, relogio] of relogios) {
+      const agora = Date.now();
+      const atraso = INATIVIDADE_MS - inatividade;
+      if (!verificar(ambiente(codigo), { agora, criada: relogio.criada, ativa: relogio.ativa - atraso })) relogios.delete(codigo);
+    }
+  }, 200);
+}
 
 servidor.listen(Number(process.argv[2] || 8788), '127.0.0.1', () => console.log('pronto'));

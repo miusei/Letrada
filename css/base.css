@@ -327,6 +327,21 @@ button:focus-visible {
   white-space: nowrap;
   margin-left: auto;
 }
+/* online: "Sair da sala" no fim da linha de informações */
+.info-leave {
+  margin-left: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.info-leave:hover {
+  border-color: var(--mute);
+}
 [hidden] {
   display: none !important;
 }

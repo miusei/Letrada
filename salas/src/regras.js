@@ -15,7 +15,8 @@
  *
  * Mensagens do servidor (campo "_"):
  *   aberta              você entrou (anfitrião: a sala é sua; convidado: achou a sala)
- *   erro   tipo         peer-unavailable (sala não existe), unavailable-id (código em uso), cheia
+ *   erro   tipo         peer-unavailable (sala não existe), unavailable-id (código em uso), cheia,
+ *                       sala-inativa (ninguém jogou por INATIVIDADE_MS), sala-tempo (passou de DURACAO_MAX_MS)
  *   entrou de           (para o anfitrião) um convidado chegou
  *   saiu   de           (para o anfitrião) um convidado saiu ou caiu
  *   dados  [de] d       mensagem do outro jogador
@@ -25,6 +26,9 @@
  */
 
 export const MAX_CONVIDADOS = 3;
+export const INATIVIDADE_MS = 10 * 60 * 1000;   // sala sem jogada (só sinais de vida) por 10 min fecha
+export const DURACAO_MAX_MS = 3 * 60 * 60 * 1000; // e nenhuma sala passa de 3 horas
+export const VERIFICAR_MS = 60 * 1000;          // de quanto em quanto tempo a sala confere isso
 export const MAX_MENSAGEM = 256 * 1024;     // um estado de partida tem poucos KB
 const CODIGO = /^[A-Z0-9]{5}$/;
 const ID = /^[a-z0-9]{6,24}$/;
@@ -103,4 +107,34 @@ export function fechar(amb, ws) {
   const anfitriao = doPapel(amb, 'anfitriao', ws)[0];
   const outro = doPapel(amb, 'convidado', ws).some(s => amb.info(s).id === eu.id);
   if (anfitriao && !outro) amb.enviar(anfitriao, { _: 'saiu', de: eu.id });
+}
+
+/**
+ * A mensagem conta como atividade? O sinal de vida (ping, a cada segundo) não conta:
+ * só jogada, digitação, chat e afins mantêm a sala aberta.
+ */
+export function contaComoAtividade(texto) {
+  try {
+    const m = JSON.parse(texto);
+    return !(m && m.d && m.d.t === 'ping');
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Confere a sala (chamado de minuto em minuto). Fecha tudo se ninguém joga há
+ * INATIVIDADE_MS ou se a sala passou de DURACAO_MAX_MS. Devolve true se a sala continua.
+ */
+export function verificar(amb, { agora, ativa, criada }) {
+  const sockets = amb.sockets();
+  if (!sockets.length) return false;
+  const tipo = agora - criada > DURACAO_MAX_MS ? 'sala-tempo' : agora - ativa > INATIVIDADE_MS ? 'sala-inativa' : '';
+  if (!tipo) return true;
+  sockets.forEach(s => {
+    amb.marcar(s, { ...amb.info(s), papel: 'recusado' });   // ninguém avisa "saiu" nesse fechamento
+    amb.enviar(s, { _: 'erro', tipo });
+    amb.fechar(s, tipo === 'sala-tempo' ? 4006 : 4005, tipo);
+  });
+  return false;
 }

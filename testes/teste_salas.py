@@ -149,3 +149,88 @@ def teste_politica_de_seguranca_libera_o_servidor_de_salas(t):
     url = re.search(r"url: '([^']*)'", config.split("const ROOMS")[1]).group(1)
     conectar = re.search(r"connect-src ([^;]*);", pagina).group(1).split()
     t.confere(not url or url in conectar, f"{url} está no connect-src do index.html")
+
+
+def teste_tema_da_vez_acompanha_o_palpite(t):
+    """Depois do palpite, a tela do anfitrião troca para o tema de quem joga agora (o convidado)."""
+    a, b = aparelho(t), aparelho(t)
+    b.evaluate("store.set('looks', ['dourado']); store.set('skin', 'dourado'); applySkin('dourado')")
+    abrir_online(a, "coop", "Ana")
+    a.click("[data-host]")
+    a.wait_for_selector("#croom .code")
+    abrir_online(b, "coop", "Beto")
+    b.fill("#jcode", a.inner_text("#croom .code"))
+    b.click("[data-join]")
+    a.wait_for_function("isOnline()", timeout=5000)
+    a.wait_for_timeout(1200)
+    t.palpitar(a, t.outra_palavra(a))
+    a.wait_for_function("game.coop.turn === 1", timeout=4000)
+    t.igual(a.evaluate("document.documentElement.dataset.skin"), "dourado", "a tela do anfitrião fica no tema do convidado")
+    t.confere(a.evaluate("!!document.querySelector('.decor-dourado')"), "com o cenário dele")
+
+
+def teste_nome_vem_do_apelido_da_conta(t):
+    """Com conta e o nome ainda no padrão, a sala usa o apelido do ranking."""
+    a = aparelho(t)
+    a.evaluate("profile = { nome: 'Myusei', nome_escolhido: true }")
+    abrir_online(a, "coop", "Jogador")
+    t.igual(a.evaluate("onlineDisplayName()"), "Myusei", "o nome padrão vira o apelido")
+    a.evaluate("closeModal(); coopRules.me = 'Rapha'")
+    t.igual(a.evaluate("onlineDisplayName()"), "Rapha", "o nome digitado vale mais")
+
+
+def teste_sair_da_sala_pelo_botao(t):
+    """O botão "Sair da sala" fica na linha de informações e encerra a sala para os dois."""
+    a, b = montar_sala(t)
+    t.confere(b.is_visible("#info [data-leave-room]"), "o botão aparece no online")
+    t.palpitar(a, t.outra_palavra(a))
+    b.wait_for_function("game.g.length === 1", timeout=4000)
+    b.click("#info [data-leave-room]")
+    b.wait_for_selector("#md [data-leave-yes]")              # partida em andamento: confirma antes
+    b.click("#md [data-leave-yes]")
+    b.wait_for_function("!isOnline() && mode === 'classic'", timeout=4000)
+    a.wait_for_function("!isOnline()", timeout=6000)
+
+
+def teste_tempo_aparece_no_online(t):
+    """Com tempo nas regras, os dois aparelhos mostram o relógio e a barra."""
+    a, b = aparelho(t), aparelho(t)
+    a.evaluate("coopRules = { ...coopRules, custom: true, timer: 'game', tGame: 120 }; store.set('coop', coopRules)")
+    abrir_online(a, "coop", "Ana")
+    a.click("[data-host]")
+    a.wait_for_selector("#croom .code")
+    abrir_online(b, "coop", "Beto")
+    b.fill("#jcode", a.inner_text("#croom .code"))
+    b.click("[data-join]")
+    b.wait_for_function("isOnline()", timeout=5000)
+    b.wait_for_timeout(1500)
+    for nome, pg in (("anfitrião", a), ("convidado", b)):
+        t.confere(pg.is_visible("#clock") and ":" in pg.inner_text("#clock"), f"relógio visível no {nome}")
+
+
+def teste_sala_parada_fecha_por_inatividade(t):
+    """Sala em que ninguém joga fecha sozinha e os dois ficam sabendo (limite curto no servidor local)."""
+    porta = _porta_livre()
+    srv = subprocess.Popen(["node", os.path.join(RAIZ, "salas", "teste", "servidor-local.mjs"), str(porta), "2500"],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        srv.stdout.readline()
+        url = f"ws://127.0.0.1:{porta}"
+        a, b = aparelho(t, url), aparelho(t, url)
+        abrir_online(a, "coop", "Ana")
+        a.click("[data-host]")
+        a.wait_for_selector("#croom .code")
+        abrir_online(b, "coop", "Beto")
+        b.fill("#jcode", a.inner_text("#croom .code"))
+        b.click("[data-join]")
+        b.wait_for_function("isOnline()", timeout=5000)
+        for pg in (a, b):
+            pg.evaluate("(() => { const o = window.toast; window.__avisos = []; window.toast = (m, d) => { __avisos.push(m); return o(m, d); }; })()")
+        # os sinais de vida (a cada segundo) não contam: sem jogada, a sala fecha
+        a.wait_for_function("!isOnline()", timeout=8000)
+        b.wait_for_function("!isOnline()", timeout=8000)
+        for nome, pg in (("anfitrião", a), ("convidado", b)):
+            t.confere(any("ninguém jogou" in m for m in pg.evaluate("__avisos")), f"o {nome} fica sabendo que a sala fechou por inatividade")
+        t.confere(not a.evaluate("isReconnecting()") and not b.evaluate("isReconnecting()"), "e não fica tentando reconectar")
+    finally:
+        srv.kill()

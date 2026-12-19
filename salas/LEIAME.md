@@ -57,6 +57,16 @@ nesta pasta é publicada sozinha pelo GitHub.
   ganhar outro endereço (domínio próprio, por exemplo), acrescente lá.
 - O endereço `wss://…workers.dev` é público, como o do Supabase.
 
+## Salas paradas e salas longas
+
+- Sala em que ninguém joga por **10 minutos** fecha sozinha (os sinais de vida, a cada segundo,
+  não contam; jogada, digitação e afins contam). Vale também para quem cria a sala e fica
+  esperando sem ninguém entrar.
+- Nenhuma sala passa de **3 horas**.
+- A sala confere isso de minuto em minuto (um "alarme" do Durable Object). Os dois jogadores
+  recebem o motivo ("Sala encerrada: …") e o jogo não tenta reconectar.
+- Os limites ficam em `src/regras.js` (`INATIVIDADE_MS`, `DURACAO_MAX_MS`).
+
 ## Limites do plano grátis
 
 - 100.000 requisições por dia (zera às 21h de Brasília). Abrir uma conexão conta 1; cada

@@ -3,7 +3,7 @@
  * que cada socket recebeu. Rodar: node salas/teste/regras.test.mjs
  */
 import assert from 'node:assert/strict';
-import { abrir, mensagem, fechar, lerPedido, MAX_CONVIDADOS } from '../src/regras.js';
+import { abrir, mensagem, fechar, lerPedido, MAX_CONVIDADOS, contaComoAtividade, verificar, INATIVIDADE_MS, DURACAO_MAX_MS } from '../src/regras.js';
 
 function sala() {
   const lista = [];
@@ -69,6 +69,29 @@ assert.equal(lerPedido(new URL('https://x/sala/ABC12?papel=convidado&id=a')), nu
   assert.equal(extras[1].aberto, false, 'o anfitrião pode desligar um convidado');
   amb.fechar(a, 1000);
   assert.equal(volta.aberto, false, 'sem anfitrião, os convidados caem');
+}
+
+// inatividade e duração máxima
+assert.equal(contaComoAtividade(JSON.stringify({ d: { t: 'ping' } })), false, 'sinal de vida não conta');
+assert.equal(contaComoAtividade(JSON.stringify({ para: 'x', d: { t: 'guess' } })), true, 'jogada conta');
+{
+  const { amb, entrar } = sala();
+  const a = entrar('anfitriao', 'anfitr1');
+  const c = entrar('convidado', 'convid1');
+  const t0 = 1e12;
+  assert.equal(verificar(amb, { agora: t0 + INATIVIDADE_MS - 1000, criada: t0, ativa: t0 }), true, 'antes do limite continua');
+  assert.equal(verificar(amb, { agora: t0 + INATIVIDADE_MS + 1000, criada: t0, ativa: t0 }), false, 'parada demais fecha');
+  assert.deepEqual(ultimo(a), { _: 'erro', tipo: 'sala-inativa' });
+  assert.deepEqual(ultimo(c), { _: 'erro', tipo: 'sala-inativa' });
+  assert.equal(a.aberto || c.aberto, false, 'todos saem');
+  assert.equal(a.recebeu.some(m => m._ === 'saiu'), false, 'sem aviso de "saiu" nesse fechamento');
+}
+{
+  const { amb, entrar } = sala();
+  const a = entrar('anfitriao', 'anfitr1');
+  const t0 = 1e12;
+  assert.equal(verificar(amb, { agora: t0 + DURACAO_MAX_MS + 1, criada: t0, ativa: t0 + DURACAO_MAX_MS }), false, 'longa demais fecha');
+  assert.deepEqual(ultimo(a), { _: 'erro', tipo: 'sala-tempo' });
 }
 
 console.log('regras das salas: ok');

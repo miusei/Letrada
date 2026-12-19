@@ -228,6 +228,12 @@ $('#ann').addEventListener('click', e => {
   if (go) { closeAnnouncementBar(); runAnnouncementAction(go.dataset.annGo); }
   if (e.target.closest('a.ann-go')) closeAnnouncementBar();
 });
+$('#info').addEventListener('click', e => {
+  if (!e.target.closest('[data-leave-room]')) return;
+  const leave = () => MODAL_ACTIONS.leave();
+  if (matchInProgress()) confirmLeaveMatch(leave);
+  else leave();
+});
 $('#lens').addEventListener('click', e => {
   if (e.target.closest('[data-go-classic]')) setMode('classic');
   if (e.target.closest('[data-tour-list]')) showTournaments();

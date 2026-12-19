@@ -816,6 +816,7 @@ function afterGuessRevealed(player, solved) {
   }
   if (game.tm && game.tm.limit) game.tm.mleft = game.tm.limit;
   renderBoard(); renderBar(); renderKeys(); renderHints();
+  syncTurnLook();                       // a vez mudou: o tema da vez acompanha (sem redesenhar a tela inteira)
   if (game.over) finishGame();
   saveGame();
   syncState();

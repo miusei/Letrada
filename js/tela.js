@@ -192,6 +192,8 @@ function renderBar() {
     + (game.custom ? ' · Personalizado' : '')
     + (game.coop ? ' · ' + source.name : '')
     + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
+  // online: botão de sair da sala sempre à mão (no coop e no versus)
+  if (isOnline()) $('#info').insertAdjacentHTML('beforeend', ' <button class="info-leave" data-leave-room>Sair da sala</button>');
 }
 
 /** Placar do versus (pontos ou rodadas de cada jogador). */

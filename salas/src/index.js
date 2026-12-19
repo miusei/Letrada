@@ -8,7 +8,7 @@
  *
  * Publicação e configuração: salas/LEIAME.md.
  */
-import { abrir, mensagem, fechar, lerPedido } from './regras.js';
+import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, VERIFICAR_MS } from './regras.js';
 
 export class Sala {
   constructor(ctx) {
@@ -28,10 +28,31 @@ export class Sala {
     const [cliente, servidor] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(servidor);
     abrir(this.amb, servidor, pedido);
+    // relógio da sala: quando foi criada e a última jogada (guardados, porque a sala hiberna)
+    const agora = Date.now();
+    const novaSala = this.ctx.getWebSockets().length === 1 || !(await this.ctx.storage.get('criada'));
+    if (novaSala) await this.ctx.storage.put({ criada: agora, ativa: agora });
+    else if (pedido.papel === 'anfitriao') await this.ctx.storage.put('ativa', agora);
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(agora + VERIFICAR_MS);
     return new Response(null, { status: 101, webSocket: cliente });
   }
 
-  webSocketMessage(ws, texto) { mensagem(this.amb, ws, typeof texto === 'string' ? texto : ''); }
+  async webSocketMessage(ws, texto) {
+    texto = typeof texto === 'string' ? texto : '';
+    mensagem(this.amb, ws, texto);
+    // grava a atividade no máximo a cada 30 s (cada gravação conta no plano)
+    if (contaComoAtividade(texto) && Date.now() - (this.gravouEm || 0) > 30000) {
+      this.gravouEm = Date.now();
+      await this.ctx.storage.put('ativa', this.gravouEm);
+    }
+  }
+
+  async alarm() {
+    const { criada, ativa } = Object.fromEntries(await this.ctx.storage.get(['criada', 'ativa']));
+    const continua = verificar(this.amb, { agora: Date.now(), criada: criada || Date.now(), ativa: ativa || Date.now() });
+    if (continua) await this.ctx.storage.setAlarm(Date.now() + VERIFICAR_MS);
+    else await this.ctx.storage.deleteAll();   // sala vazia ou encerrada: o código fica livre de novo
+  }
 
   webSocketClose(ws) { fechar(this.amb, ws); }
 

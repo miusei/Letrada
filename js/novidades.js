@@ -20,6 +20,9 @@ const NOVIDADES = [
     itens: [
       'As salas online agora passam por um servidor próprio: conectam no 4G, no Wi-Fi do trabalho ou da faculdade e em qualquer rede.',
       'Caiu a internet no meio da partida? Ao voltar, você entra de novo na mesma sala sozinho.',
+      'Novo botão "Sair da sala", sempre à mão durante a partida online.',
+      'Com conta, seu apelido já aparece como nome na sala.',
+      'Salas sem nenhuma jogada por 10 minutos fecham sozinhas.',
     ],
   },
   {

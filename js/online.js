@@ -114,7 +114,11 @@ const PEER_ERRORS = {
   'server-error': 'Servidor de salas indisponível.',
   'browser-incompatible': 'Este navegador não suporta o modo online.',
   'cheia': 'Sala cheia.',
+  'sala-inativa': 'Sala encerrada: ninguém jogou por 10 minutos.',
+  'sala-tempo': 'Sala encerrada: cada sala dura no máximo 3 horas.',
 };
+/** O servidor fechou a sala de vez (não adianta tentar reconectar). */
+const ROOM_CLOSED_ERRORS = ['sala-inativa', 'sala-tempo'];
 /** Mensagem para um erro de conexão do PeerJS. */
 const peerErrorMessage = error => PEER_ERRORS[error && error.type]
   || 'Não foi possível conectar. O modo online precisa do jogo publicado (GitHub Pages) e de internet.';
@@ -186,7 +190,7 @@ async function joinRoom(typedCode) {
     myIndex = 1;
     roomCode = code;
     bindConnection(outgoing);
-    outgoing.on('open', () => outgoing.send({ t: 'hi', name: coopRules.me, v: appVersion && appVersion.versao, look: myLook() }));
+    outgoing.on('open', () => outgoing.send({ t: 'hi', name: onlineDisplayName(), v: appVersion && appVersion.versao, look: myLook() }));
   });
 }
 
@@ -249,7 +253,7 @@ function retryConnection() {
       if (connection?.open || !isReconnecting()) return attempt.close();
       connection = attempt;
       bindConnection(attempt);
-      attempt.send({ t: 'hi', name: coopRules.me, back: 1 });
+      attempt.send({ t: 'hi', name: onlineDisplayName(), back: 1 });
     });
   }
   retryTimer = setTimeout(retryConnection, RETRY_INTERVAL_MS);
@@ -275,6 +279,20 @@ function bindPeerEvents(p) {
   p.on('disconnected', () => {
     if (p === peer && !p.destroyed) setTimeout(() => { try { p.reconnect(); } catch (e) { /* tenta de novo depois */ } }, 1000);
   });
+  // o servidor fechou a sala (parada demais ou longa demais): sai sem tentar reconectar
+  p.on('error', e => {
+    if (p !== peer || !ROOM_CLOSED_ERRORS.includes(e && e.type)) return;
+    if (isOnline()) return abandonOnlineGame(PEER_ERRORS[e.type]);
+    leaveOnline(true);
+    setRoomStatus(PEER_ERRORS[e.type]);
+  });
+}
+
+/** Nome mostrado para o outro jogador: o digitado ou, se ficou o padrão, o apelido da conta. */
+function onlineDisplayName() {
+  const typed = (coopRules.me || '').trim();
+  const nick = typeof profile !== 'undefined' && profile && profile.nome_escolhido && profile.nome;
+  return typed && typed !== 'Jogador' ? typed : nick || typed || 'Jogador';
 }
 
 /**
