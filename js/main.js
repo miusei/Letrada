@@ -209,7 +209,7 @@ async function boot(hotData) {
   setTimeout(loadMeanings, 4000);          // verbetes (~150 KB) depois que o jogo já abriu
   wordsLoading = loadExternalData().catch(() => {}).then(onWordsLoaded);
   startApp(hotData);
-  startSideAd();                           // espaço de anúncio do painel lateral, no computador
+  startAds();                              // anúncios: bloqueador e espaço do painel lateral (publicidade.js)
   afterMove();
   moveToNewSite();                         // aberto por um endereço antigo: vai para o oficial
 }

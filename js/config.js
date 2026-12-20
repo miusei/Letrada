@@ -76,13 +76,13 @@ const SITE = {
    slot: o número da unidade de anúncio "display" criada no AdSense
      (Anúncios → Por unidade de anúncio). Vazio = nenhum anúncio aparece.
    gapMs: um mesmo lugar só pede anúncio novo depois desse tempo.
-   supportersFree: quem tem a insígnia de Apoiador não vê anúncios.
+   supportersFree: quem tem a insígnia de Apoiador não vê anúncios (em planejamento: desligado).
    ===================================================================== */
 const ADS = {
   client: 'ca-pub-4063759559656648',
   slot: '',
   gapMs: 60000,
-  supportersFree: true,
+  supportersFree: false,
 };
 
 /* =====================================================================

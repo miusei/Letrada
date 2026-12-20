@@ -857,3 +857,35 @@ textarea {
   text-transform: uppercase;
   color: var(--mute);
 }
+.ad-note p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mute);
+  text-align: center;
+}
+.ad-note .linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ok);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.adblock-notice {
+  text-align: center;
+}
+.adblock-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 4px auto 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 14%, var(--surf));
+  color: var(--ok);
+  font-size: 26px;
+}
+.adblock-notice .btns {
+  justify-content: center;
+}

@@ -72,8 +72,10 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   cartão "Publicidade" abaixo das janelas de fim de partida, estatísticas e ranking (`modalAd`),
   e o espaço do painel lateral no computador. Nunca em menus cheios de botões, perto do teclado
   ou do tabuleiro no celular, nem trocando sozinho: um lugar só pede anúncio novo quando a
-  pessoa reabre a janela e depois de `ADS.gapMs`. Quem tem o tema do Apoiador não vê anúncios.
-  Recarregar a página para gerar anúncios novos é proibido (infla exibições). O Google só aceita CSP com nonce: o index.html usa um nonce
+  pessoa reabre a janela e depois de `ADS.gapMs`. Apoiador sem anúncios: em planejamento (`ADS.supportersFree`, desligado).
+  Recarregar a página para gerar anúncios novos é proibido (infla exibições).
+  Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
+  vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce
   fixo com 'strict-dynamic' e toda tag de script precisa dele (o teste de segurança confere).
 - Endereço oficial: `https://jogueletrada.com.br/` (`SITE` em `js/config.js`; DNS no Registro.br
   apontando para o GitHub Pages). O antigo, `miusei.github.io/Letrada`, leva ao novo com o

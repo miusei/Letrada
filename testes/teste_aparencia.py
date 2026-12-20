@@ -309,7 +309,7 @@ def teste_anuncios_so_nas_janelas_de_leitura(t):
     pg.evaluate("closeModal(); adState.last = {}; showStats()")
     pg.wait_for_timeout(100)
     t.igual(pg.evaluate("window.__pedidos"), 2, "passado o intervalo, um novo")
-    pg.evaluate("closeModal(); store.set('looks', ['dourado']); adState.last = {}; showStats()")
+    pg.evaluate("closeModal(); ADS.supportersFree = true; store.set('looks', ['dourado']); adState.last = {}; showStats()")
     pg.wait_for_timeout(100)
     t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "quem apoia não vê anúncio")
 
@@ -337,3 +337,42 @@ def teste_anuncio_do_painel_lateral_so_no_computador(t):
         pg.evaluate("window.adsbygoogle = { push() {} }; ADS.slot = '123'; startSideAd()")     # como ao abrir o jogo
         visivel = pg.evaluate("!document.getElementById('sideAd').hidden && document.getElementById('sideAd').offsetParent !== null")
         t.igual(visivel, esperado, f"painel lateral com anúncio em {largura}px")
+
+
+def teste_bloqueador_de_anuncios_avisa_uma_vez_e_depois_so_no_lugar_do_anuncio(t):
+    """Com bloqueador: um aviso amigável uma única vez; depois, só uma linha onde estaria o anúncio."""
+    pg = t.pagina(t.contexto(largura=1280, altura=800))
+    pg.evaluate("closeModal(); delete window.adsbygoogle; ADS.slot = '123'; adState.last = {}")
+    pg.evaluate("adBlocked = detectAdBlock(); if (adBlocked) showAdBlockNotice(); startSideAd()")
+    t.confere("bloqueador" in t.texto_modal(pg), "aviso amigável")
+    t.confere("só desta vez" in t.texto_modal(pg), "diz que não volta")
+    pg.click("#md [data-close]")
+    pg.evaluate("showAdBlockNotice()")
+    t.confere(not pg.evaluate("isModalOpen()"), "não aparece de novo")
+    t.confere("libere o jogo" in pg.inner_text("#sideAd"), "painel lateral: só a linha discreta")
+    pg.evaluate("showStats()")
+    pg.wait_for_timeout(100)
+    t.confere("libere o jogo" in pg.inner_text("#mdAd") and not pg.query_selector("#mdAd ins"), "nas janelas: a linha, sem anúncio")
+    pg.click("#mdAd [data-ad-support]")
+    t.confere("Apoie o Letrada" in t.texto_modal(pg), "a linha leva ao apoio")
+
+
+def teste_aviso_do_bloqueador_espera_a_partida_acabar(t):
+    """O aviso nunca aparece no meio de uma partida."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); setMode('classic')")
+    t.palpitar(pg, "TERMO" if pg.evaluate("game.L") == 5 else "A" * pg.evaluate("game.L"), esperar=400)
+    pg.evaluate("delete window.adsbygoogle; ADS.slot = '123'; showAdBlockNotice()")
+    t.confere(not pg.evaluate("isModalOpen()"), "no meio da partida, nada")
+
+
+def teste_bloqueador_que_esconde_elementos_ou_finge_o_script(t):
+    """Pega também os filtros que só escondem elementos (isca) e os que trocam o script por um falso."""
+    pg = t.pagina(t.contexto(largura=1280, altura=800))
+    pg.evaluate("closeModal(); window.adsbygoogle = { loaded: true, push() {} }; ADS.slot = '123'; adState.last = {}")
+    t.confere(not pg.evaluate("detectAdBlock()"), "script carregado e nada escondido: sem bloqueador")
+    pg.evaluate("const s = document.createElement('style'); s.textContent = '.adsbox { display: none !important; }'; document.head.append(s)")
+    t.confere(pg.evaluate("detectAdBlock()"), "filtro que esconde a isca: bloqueador")
+    pg.evaluate("document.head.lastElementChild.remove(); adBlocked = false; window.AD_PROCESS_MS = 0; showStats()")
+    pg.wait_for_timeout(6500)                       # o script falso não marca a unidade
+    t.confere("libere o jogo" in pg.inner_text("#mdAd") or "bloqueador" in t.texto_modal(pg), "script falso: troca o anúncio pela linha")
