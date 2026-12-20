@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-20 19',
+    titulo: 'Temas liberados e frases explicadas',
+    itens: [
+      'Ganhou uma insígnia que libera um tema? Agora o aviso conta qual tema foi liberado, onde ele fica e já deixa usar na hora.',
+      'No Modo Frase, o fim da partida explica o que a frase quer dizer.',
+    ],
+  },
+  {
     data: '2026-12-20 17',
     titulo: 'Modo Frase, imagem e lembrete',
     itens: [

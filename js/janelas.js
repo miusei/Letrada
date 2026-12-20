@@ -116,7 +116,7 @@ function showGameEnd() {
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
     ${phrase && game.won ? '' : answersHtml(!game.won)}
-    ${phrase ? `<div class="frase-fim">${phraseStripHtml(true)}<p class="sub">${escapeHtml(phraseOrigin())}</p></div>` : ''}
+    ${phrase ? `<div class="frase-fim">${phraseStripHtml(true)}<p class="sub">${escapeHtml(phraseOrigin())}</p>${phraseMeaning() ? `<p class="frase-sig"><b>O que quer dizer:</b> ${escapeHtml(phraseMeaning())}</p>` : ''}</div>` : ''}
     ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div class="u-center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
     ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
     ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}

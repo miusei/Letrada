@@ -506,8 +506,7 @@ async function checkDailyGuess(guess, allGuesses) {
 async function celebrateNewBadges(list) {
   try { profile = await rpc('meu_perfil'); applyBadgePerks(); syncAdFree(); } catch (e) { /* aparece ao abrir de novo */ }
   list.forEach((b, i) => setTimeout(() => {
-    const skin = b.visual && SKINS.find(s => s.id === b.visual);
-    toast(`${b.icone} Você ganhou a insígnia ${b.nome}!${skin ? ` O tema ${skin.name} foi liberado em Aparência.` : ''}`, 4200);
+    toast(`${b.icone} Você ganhou a insígnia ${b.nome}!`, 4200);   // o tema liberado ganha janela própria (avisos.js)
   }, 3800 + i * 4400));
 }
 

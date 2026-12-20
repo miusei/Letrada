@@ -90,6 +90,7 @@ const MODAL_ACTIONS = {
   },
   helpMore: () => { showHelp(true); },
   share: () => shareResult(),
+  unlockTry: (button, data) => useUnlockedLook(data.unlockTry),
   shareImage: () => shareResultImage(),
   new: () => { if (isOnline()) return requestRematch(); closeModal(); newGame(game.mode); },
   next: () => { closeModal(); nextRound(); },

@@ -25,6 +25,7 @@ def teste_todas_as_frases_tem_palavras_para_jogar(t):
     poucas = pg.evaluate("FRASES.filter(f => phraseTargets(phraseWords(f[0])).length < 2).map(f => f[0])")
     t.igual(poucas, [], "frases com menos de duas palavras jogáveis")
     t.confere(pg.evaluate("FRASES.length") >= 60, "lista com frases suficientes")
+    t.igual(pg.evaluate("FRASES.filter(f => !f[2] || f[2].length < 15).map(f => f[0])"), [], "toda frase tem o significado")
 
 
 def teste_frase_avanca_palavra_por_palavra_e_mostra_a_frase(t):
@@ -36,13 +37,21 @@ def teste_frase_avanca_palavra_por_palavra_e_mostra_a_frase(t):
     t.confere("_" in faixa and "ÁGUA" not in faixa.upper() and "PEDRA" not in faixa.upper(), f"as palavras-alvo ficam escondidas: {faixa!r}")
     t.confere(pg.evaluate("document.querySelector('#lens .gap.now') !== null"), "a palavra da vez fica marcada")
     for i in range(alvos):
-        t.palpitar(pg, pg.evaluate("game.ans.n"), esperar=3800)
+        pg.keyboard.type(pg.evaluate("game.ans.n"))
+        pg.keyboard.press("Enter")
+        visto = []
+        for _ in range(19):                                   # durante a troca não aparece "Nova partida"
+            pg.wait_for_timeout(200)
+            visto.append(pg.evaluate("!document.querySelector('#hAgain').hidden && document.querySelector('#hAgain').textContent"))
+        if i < alvos - 1:
+            t.confere(not any(visto), f"sem botão de nova partida entre as palavras: {visto}")
         if i < alvos - 1:
             t.igual(pg.evaluate("game.frase.i"), i + 1, "depois de acertar, vem a próxima palavra")
             t.confere(not pg.evaluate("game.over"), "a partida continua")
     pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').innerText.includes('Frase completa')", timeout=6000)
     texto = t.texto_modal(pg)
     t.confere("Água mole em pedra dura" in texto and "Ditado popular" in texto, f"no fim aparece a frase inteira: {texto[:200]!r}")
+    t.confere("O que quer dizer: Com insistência" in texto, "e o que ela quer dizer")
     compartilhado = pg.evaluate("shareText()")
     t.confere(compartilhado.startswith(f"Letrada · Frase · {alvos}/{alvos} palavras · {alvos} palpites"), compartilhado)
     t.confere("ÁGUA" not in compartilhado.upper() and "PEDRA" not in compartilhado.upper(), "o texto não entrega a frase")
@@ -194,3 +203,43 @@ def teste_lembrete_bloqueado_explica(t):
     pg.wait_for_timeout(600)
     t.confere("bloqueadas" in pg.inner_text("#rmMsg"), "avisa que as notificações estão bloqueadas")
     t.confere(pg.evaluate("__push.endpoint") not in _lembretes(pg), "nada vai para o servidor")
+
+
+def teste_tema_liberado_por_insignia_avisa_uma_vez(t):
+    """Tema novo por insígnia ganha aviso próprio (fora da partida); o que já tinha num aparelho novo não."""
+    pg = t.pagina()
+    pg.evaluate("store.del('looksAvisados'); profile = { insignias: [{ v: 'dourado' }] }; applyBadgePerks()")
+    pg.wait_for_timeout(300)
+    t.confere(not pg.evaluate("isModalOpen()"), "aparelho novo: o tema que já tinha não é anunciado")
+    t.palpitar(pg, t.outra_palavra(pg))
+    pg.evaluate("profile = { insignias: [{ v: 'dourado' }, { v: 'aurora' }] }; applyBadgePerks()")
+    pg.wait_for_timeout(600)
+    t.confere(not pg.evaluate("isModalOpen()"), "no meio da partida, espera")
+    for _ in range(pg.evaluate("availableRows() - game.g.length")):
+        t.palpitar(pg, t.outra_palavra(pg))
+    pg.wait_for_timeout(1200)
+    pg.evaluate("closeModal()")
+    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').innerText.includes('Tema novo')", timeout=8000)
+    texto = t.texto_modal(pg)
+    t.confere("O tema Aurora foi liberado" in texto and "Configurações → Geral → Aparência → Temas" in texto, texto[:200])
+    pg.click("#md [data-close]")
+    pg.evaluate("applyBadgePerks()")
+    pg.wait_for_timeout(3500)
+    t.confere(not pg.evaluate("isModalOpen()"), "avisa uma vez só")
+
+
+def teste_prancheta_letra_vira_tinta_ao_enviar(t):
+    """No tema Prancheta, a letra a lápis (Caveat) vira a letra do jogo no meio do giro, uma por uma."""
+    ctx = t.contexto(armazenamento="localStorage.setItem('palpite:seen','true');localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));localStorage.setItem('palpite:looks',JSON.stringify(['prancheta']));")
+    pg = t.pagina(ctx)
+    pg.evaluate("store.set('skin', 'prancheta'); store.set('seasonOff', (seasonalSkin() || {}).key || ''); applySkin('prancheta')")
+    pg.wait_for_timeout(500)
+    pg.keyboard.type(t.outra_palavra(pg))
+    pg.keyboard.press("Enter")
+    fonte = "[...document.querySelectorAll('#board .row')[0].children].map(e => getComputedStyle(e).fontFamily.split(',')[0].replace(/\"/g, ''))"
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('#board .row .tile')).animationName"), "bp-ink", "o giro da Prancheta é o da tinta")
+    pg.wait_for_timeout(700)
+    agora = pg.evaluate(fonte)
+    t.confere(agora[0] != "Caveat" and agora[-1] == "Caveat", f"no meio do giro, as primeiras já a tinta e as últimas ainda a lápis: {agora}")
+    pg.wait_for_timeout(2800)
+    t.confere("Caveat" not in pg.evaluate(fonte), "depois do giro, tudo a tinta")

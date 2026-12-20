@@ -166,6 +166,37 @@
     transform: rotateX(0);
   }
 }
+/* giro do tema Prancheta: metade a lápis (Caveat), metade a tinta (css/temas/prancheta.css) */
+@keyframes bp-ink {
+  0% {
+    transform: rotateX(0);
+    background: transparent;
+    color: light-dark(#4a5f75, #b9cbe0);
+    border-color: var(--mute);
+    border-style: dashed;
+    font:
+      700 calc(var(--t) * 0.62) / 1 Caveat,
+      cursive;
+  }
+  49% {
+    transform: rotateX(90deg);
+    background: transparent;
+    color: light-dark(#4a5f75, #b9cbe0);
+    border-color: var(--mute);
+    border-style: dashed;
+    font:
+      700 calc(var(--t) * 0.62) / 1 Caveat,
+      cursive;
+  }
+  51% {
+    transform: rotateX(90deg);
+    text-shadow: 0 0 7px currentColor;
+  }
+  100% {
+    transform: rotateX(0);
+    text-shadow: 0 0 0 transparent;
+  }
+}
 @keyframes shake {
   20%,
   60% {
@@ -405,4 +436,12 @@
 }
 .frase-fim .sub {
   margin-top: 4px;
+}
+.frase-fim .frase-sig {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
 }

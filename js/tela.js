@@ -414,6 +414,7 @@ function announceNewRows() {
  */
 function nextStepAction() {
   if (!game.over || game.anim >= 0) return null;
+  if (game.frase && game.won && game.frase.feitas.length < game.frase.alvos.length) return null;   // Modo Frase: vem a próxima palavra
   if (game.mode === 'torneio' && game.tor) {
     const t = game.tor;
     if (t.kind === 'chave') return { label: 'Ver a chave', run: () => showBracket(t.codigo) };

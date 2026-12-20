@@ -64,7 +64,8 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   que abre as Configurações; o "Quer mais? Clássico" continua embaixo.
 - Prancheta: depois de desenhar, a mesa continua viva (régua T, encaixes, compasso, esquadro,
   lápis, réguas que procuram), só com transform e opacity; parada, tudo quieto e no lugar.
-  Só dela: palpite em andamento a lápis (Caveat), carimbo "Projeto aprovado" na vitória
+  Só dela: palpite em andamento a lápis (Caveat), que vira tinta letra por letra no giro ao
+  enviar (`bp-ink`, a letra muda no meio do giro), carimbo "Projeto aprovado" na vitória
   (`showStamp`, com Rev. = nº de vitórias) e a prancha assinada com o apelido e o ID da conta.
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
@@ -148,7 +149,13 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   (com autor). Nunca filmes, músicas, jogos, séries ou livros protegidos. Cada palavra de 4 a 8
   letras aceita como palpite vira um tabuleiro (até 5, as mais longas), na ordem da frase; as
   curtas já vêm à mostra. Acertou, vem a próxima (`advancePhrase`); errou uma, acaba e mostra a
-  frase. Frase nova: uma linha em `FRASES`; o teste confere que tem pelo menos 2 palavras jogáveis.
+  frase. Frase nova: uma linha em `FRASES` ([texto, origem, significado escrito por nós]); o
+  teste confere que tem pelo menos 2 palavras jogáveis e o significado. No fim aparece a frase
+  inteira, a origem e "O que quer dizer". Entre uma palavra e outra não aparece "Nova partida"
+  (`nextStepAction` devolve null).
+- Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar
+  agora"), junto do aviso da insígnia ou numa janela própria, nunca no meio da partida
+  (`noteUnlockedLooks` em `js/avisos.js`, lista em `looksAvisados`). Aparelho novo só anota.
 - Compartilhar como imagem (`js/imagem.js`): cartão 1080×1350 com as cores do tema de quem
   joga, placar e quadradinhos, sem letras (não entrega a palavra). Web Share com arquivo no
   celular; sem ele, baixa o PNG.

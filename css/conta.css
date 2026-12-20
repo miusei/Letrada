@@ -868,3 +868,33 @@
   font-style: normal;
   font-weight: 700;
 }
+
+/* tema liberado por insígnia: aviso com as cores do tema e onde encontrar */
+.look-unlock {
+  margin: 14px 0 4px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surf);
+  text-align: center;
+}
+.look-unlock p {
+  margin: 6px 0 0;
+}
+.look-unlock .btn {
+  margin-top: 12px;
+}
+.look-unlock-sw {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.look-unlock-sw span {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--lkc);
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 4px var(--lkc);
+}

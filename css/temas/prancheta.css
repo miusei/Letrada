@@ -211,6 +211,18 @@
   }
 }
 
+/* ao enviar, a letra vira tinta: a primeira metade do giro ainda mostra o lápis (Caveat,
+   tracejado) e a segunda chega com a letra do jogo, com a tinta se assentando */
+:root[data-skin="prancheta"]:not([data-anim="maquina"]):not([data-anim="caligrafia"]) #board .row.flip .tile {
+  animation-name: bp-ink;
+}
+:root[data-skin="prancheta"][data-anim="padrao"] #board .row.flip .tile.c {
+  animation-name: bp-ink, ok-ring;
+}
+:root[data-skin="prancheta"][data-anim="padrao"] #board .row.flip .tile.p {
+  animation-name: bp-ink, p-nudge;
+}
+/* @keyframes bp-ink fica em css/tabuleiro.css, junto do giro normal (é o mesmo giro, não um efeito contínuo) */
 /* carimbo da vitória: "Projeto aprovado", com a revisão (nº de vitórias) e a data */
 .stamp.stamp-plan {
   width: 210px;

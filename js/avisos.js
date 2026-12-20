@@ -229,11 +229,70 @@ function toggleBadge(id) {
   chooseBadges([...shown, id]);
 }
 
+/** Temas liberados por insígnia que a pessoa ainda não foi avisada (mostrados uma vez só). */
+let pendingLookNews = [];
+
+/**
+ * Compara os temas liberados agora com os já avisados ('looksAvisados'). Na primeira vez
+ * (aparelho novo ou versão anterior) só anota, para não anunciar o que a pessoa já tinha.
+ */
+function noteUnlockedLooks(looks) {
+  if (!profile) return;
+  const known = store.get('looksAvisados', null);
+  store.set('looksAvisados', [...new Set([...(known || []), ...looks])]);
+  if (!known) return;
+  const fresh = looks.filter(id => !known.includes(id) && SKINS.some(s => s.id === id) && !pendingLookNews.includes(id));
+  if (!fresh.length) return;
+  pendingLookNews.push(...fresh);
+  setTimeout(() => showUnlockedLooksWhenFree(), 0);   // se vier junto com o aviso da insígnia, entra nele
+}
+
+/** Parte da janela que conta o tema liberado e onde ele fica (e já tira da fila). */
+function unlockedLooksHtml() {
+  const skins = pendingLookNews.map(id => SKINS.find(s => s.id === id)).filter(Boolean);
+  pendingLookNews = [];
+  if (!skins.length) return '';
+  const names = skins.map(s => `<b>${escapeHtml(s.name)}</b>`).join(skins.length === 2 ? ' e ' : ', ');
+  return `<div class="look-unlock">
+      <div class="look-unlock-sw">${skins.map(s => `<span style="--lkc:${safeColor(s.mark)}"></span>`).join('')}</div>
+      <p>${skins.length > 1 ? `Os temas ${names} foram liberados` : `O tema ${names} foi liberado`} para você.</p>
+      <p class="note">Fica em <b>Configurações → Geral → Aparência → Temas</b>.</p>
+      <button class="btn btn-block" data-unlock-try="${escapeHtml(skins[0].id)}">Usar ${skins.length > 1 ? `o ${escapeHtml(skins[0].name)}` : 'agora'}</button>
+    </div>`;
+}
+
+/** Janela própria para o tema liberado (quando não veio junto de outro aviso). */
+function showUnlockedLooksWhenFree(tries = 0, freeBefore = false) {
+  if (!pendingLookNews.length) return;
+  // nunca no meio da partida; e a tela precisa estar livre em duas olhadas seguidas
+  // (logo depois do último palpite a janela do resultado ainda vai abrir)
+  const free = !isModalOpen() && !animating && !(game && !game.over && game.g.length);
+  if (!free || !freeBefore) {
+    if (tries < 200) setTimeout(() => showUnlockedLooksWhenFree(tries + 1, free), 1500);
+    return;
+  }
+  const body = unlockedLooksHtml();
+  if (!body) return;
+  openModal(`<h2>Tema novo! 🎨</h2>${body}<div class="btns"><button class="btn pri" data-close>Depois</button></div>`);
+}
+
+/** "Usar agora": troca para o tema liberado. */
+function useUnlockedLook(id) {
+  if (!lookAvailable(id)) return showThemes();
+  const season = seasonalSkin();
+  if (season) store.set('seasonOff', id === season.id ? '' : season.key);
+  if (!season || id !== season.id) store.set('skin', id);
+  applySkin(id);
+  closeModal();
+  toast('Tema trocado. Para mudar de novo: Configurações → Aparência', 3200);
+}
+
 /** Efeitos das insígnias no próprio jogo: aparências liberadas e a cor da casa selecionada. */
 function applyBadgePerks() {
   const root = document.documentElement;
   const looks = profile && profile.insignias ? [...new Set(profile.insignias.map(o => o.v).filter(Boolean))] : [];
   store.set('looks', looks);
+  noteUnlockedLooks(looks);
   applySkin(currentSkin());
   const color = profile && profile.selo && isHexColor(profile.selo.c) ? profile.selo.c : null;
   if (color) { root.style.setProperty('--selc', color); root.dataset.seloUi = ''; }
@@ -251,7 +310,8 @@ function showNoticesWhenFree(list, tries = 0) {
     ${prizes.map(a => `<p class="prize">${escapeHtml(a.texto)}</p>`).join('')}
     ${prizes.length && penalties.length ? '<h3>Moderação</h3>' : ''}
     ${penalties.map(a => `<p>${escapeHtml(a.texto)}</p>`).join('')}
-    ${prizes.length ? '<p class="note">Escolha quais insígnias aparecem ao lado do seu nome em Configurações → Geral.</p>' : ''}
+    ${prizes.length ? '<p class="note">Escolha quais insígnias aparecem ao lado do seu nome em Configurações → Sua conta.</p>' : ''}
+    ${prizes.length ? unlockedLooksHtml() : ''}
     ${penalties.length ? '<p class="note">Se achar que foi um engano, mande uma mensagem em Configurações → Sobre → Enviar sugestão ou erro.</p>' : ''}
     <div class="btns"><button class="btn pri" data-close>${penalties.length ? 'Entendi' : 'Oba!'}</button></div>`);
   noticesSeen(list.map(a => a.id));
