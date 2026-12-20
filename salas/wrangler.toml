@@ -22,6 +22,15 @@ class_name = "Sala"
 name = "SAGUAO"
 class_name = "Saguao"
 
+# o lembrete diário da Palavra do dia (uma instância só; src/lembretes.js)
+[[durable_objects.bindings]]
+name = "LEMBRETES"
+class_name = "Lembretes"
+
+# de hora em hora: avisa quem escolheu aquela hora para o lembrete
+[triggers]
+crons = ["0 * * * *"]
+
 # SQLite: o tipo de Durable Object que funciona no plano grátis
 [[migrations]]
 tag = "v1"
@@ -30,3 +39,7 @@ new_sqlite_classes = ["Sala"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Saguao"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Lembretes"]

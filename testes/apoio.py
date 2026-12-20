@@ -5,11 +5,15 @@ o jogo num navegador de verdade (Chromium, via Playwright), digitar palpites,
 fixar a data e conferir resultados. Se a página tiver qualquer erro de
 JavaScript, o teste falha automaticamente.
 """
+import atexit
+import json
 import os
 import re
+import socket
+import subprocess
+import urllib.request
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
-MOCK_PEERJS = open(os.path.join(PASTA, "mock_peerjs.js"), encoding="utf-8").read()
 MOCK_SUPABASE = open(os.path.join(os.path.dirname(__file__), "mock_supabase.js"), encoding="utf-8").read()
 
 # Jogador que já conhece o jogo: sem "Como jogar" e sem aviso de novidades.
@@ -26,10 +30,27 @@ def data_fixa(iso):
 
 
 
+_sala_local = {}
+
+
+def servidor_de_salas_local():
+    """Endereço (ws://) de um servidor de salas local, com as mesmas regras do da Cloudflare
+    (salas/teste/servidor-local.mjs). Sobe um só por execução, na primeira vez que um teste pede."""
+    if "url" not in _sala_local:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            porta = s.getsockname()[1]
+        proc = subprocess.Popen(["node", os.path.join(os.path.dirname(PASTA), "salas", "teste", "servidor-local.mjs"), str(porta)],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        atexit.register(proc.kill)
+        proc.stdout.readline()                       # "pronto"
+        _sala_local["url"] = f"ws://127.0.0.1:{porta}"
+    return _sala_local["url"]
+
+
 def _servidor_de_salas(url):
-    """Entrega o config.js com ROOMS.url trocado (vazio: o online dos testes usa o PeerJS de mentira;
-    ou o servidor de salas local de teste_salas.py) e sem a unidade de anúncio (os testes de
-    anúncio põem uma de mentira). Nada sai da máquina."""
+    """Entrega o config.js com ROOMS.url trocado (vazio: sem modo online; ou um servidor de salas
+    local) e sem a unidade de anúncio (os testes de anúncio põem uma de mentira). Nada sai da máquina."""
     def trocar(rota):
         resposta = rota.fetch()
         texto = re.sub(r"url: 'wss://[^']*'", f"url: '{url}'", resposta.text())
@@ -54,13 +75,12 @@ class Teste:
         ctx = self.navegador.new_context(viewport={"width": largura, "height": altura}, bypass_csp=True, **opcoes)
         if data:
             ctx.add_init_script(data_fixa(data))
-        if online:
-            ctx.add_init_script(MOCK_PEERJS)
+        if online and not salas:
+            salas = servidor_de_salas_local()        # o online passa pelo servidor de salas local
         if armazenamento:
             ctx.add_init_script(armazenamento)
         ctx.add_init_script(MOCK_SUPABASE)        # nenhum teste fala com o servidor de verdade
-        # nem com o servidor de salas de verdade: o online usa o PeerJS de mentira, e
-        # teste_salas.py aponta ROOMS.url para o servidor de salas local
+        # nem com o servidor de salas de verdade: online=True aponta ROOMS.url para um servidor local
         ctx.route("**/js/config.js", _servidor_de_salas(salas))
         self.contextos.append(ctx)
         return ctx
@@ -98,6 +118,11 @@ class Teste:
     def resposta(pg, tabuleiro=0):
         if pg.evaluate("game.mode === 'daily' && game.srv"):      # Palavra do dia: está no servidor (de mentira)
             return pg.evaluate("__mockSrv.answerFor(game.day).n")
+        if pg.evaluate("!!(game.arb && !game.over)"):            # online: só o árbitro do servidor de salas sabe
+            base = pg.evaluate("ROOMS.url").replace("ws://", "http://")
+            codigo = pg.evaluate("roomCode || (game.coop && game.coop.room)")
+            with urllib.request.urlopen(f"{base}/teste/resposta?codigo={codigo}") as r:
+                return (json.load(r) or [""])[tabuleiro]
         return pg.evaluate(f"boardAnswer({tabuleiro}).n")
 
     @staticmethod

@@ -12,7 +12,7 @@ não garante.
   (Worker e Durable Object), `wrangler.toml` (configuração), `teste/` (testes e um servidor
   local que os testes do jogo usam).
 - **No jogo:** `js/salas.js` conversa com o servidor; `ROOMS.url` em `js/config.js` liga o uso.
-  Com `ROOMS.url` vazio, o jogo continua usando o PeerJS.
+  Com `ROOMS.url` vazio, o modo online fica indisponível (o PeerJS foi retirado em 20/12/2026).
 
 ## Colocar no ar (uma vez)
 
@@ -77,7 +77,26 @@ nesta pasta é publicada sozinha pelo GitHub.
 - 100.000 requisições por dia (zera às 21h de Brasília). Abrir uma conexão conta 1; cada
   20 mensagens recebidas pelo servidor contam 1. Uma partida gasta poucas dezenas.
 - Se um dia passar do limite, as salas param até zerar. O plano pago dos Workers resolve.
-- Acompanhe em **Workers & Pages → letrada-salas → Metrics**.
+- Acompanhe em **Workers & Pages → letrada-salas → Metrics**. O painel do jogo (Sistema →
+  Limites grátis) mostra uma estimativa contada pelo próprio servidor (`src/uso.js`): o saguão
+  soma as consultas à lista na memória e grava no máximo 1 vez por minuto; cada sala avisa uma
+  vez só, quando fecha (conexões, mensagens e minutos). Endereço: `/uso` (só para os sites de `ORIGENS`).
+
+## Lembrete diário (Web Push)
+
+- `src/lembretes.js` (regras, sem depender da Cloudflare) e o Durable Object `Lembretes`
+  (`src/index.js`, uma instância, SQLite). O jogo manda a inscrição do navegador e a hora
+  (`/lembrete/inscrever`), avisa quando jogou o dia (`/lembrete/jogou`) e pode desligar
+  (`/lembrete/remover`); `/lembrete/chave` dá a chave pública.
+- O cron de hora em hora (`[triggers]` no `wrangler.toml`) chama `scheduled`, que pede ao
+  Durable Object para avisar quem escolheu aquela hora e não jogou ainda, em lotes de 40 (cada
+  aviso é uma chamada de rede; o plano grátis permite 50 por vez) com um alarme por lote.
+- O aviso vai **vazio** (sem criptografia, sem dados): o `sw.js` do jogo monta o texto.
+  Aviso devolvido como cancelado (404/410) apaga a inscrição.
+- As chaves VAPID nascem sozinhas no primeiro uso e ficam só no armazenamento do Durable
+  Object. Ninguém precisa criar nem colar chave. Se um dia as chaves forem apagadas, as
+  inscrições antigas param de funcionar e cada pessoa liga o lembrete de novo.
+- Só aceita endereços dos serviços de aviso dos navegadores (Google, Mozilla, Apple, Microsoft).
 
 ## Testar sem publicar
 
@@ -98,6 +117,4 @@ e reconexões. `node salas/teste/regras.test.mjs` testa só as regras.
 
 ## Próximos passos
 
-1. Depois de uma semana com o servidor no ar sem problema: tirar o PeerJS do jogo
-   (`loadPeerJs`, `PEERJS_URLS` e `makePeer` em `js/online.js`; `mock_peerjs.js` nos testes).
 Ideia em aberto, sem decisão: torneio ao vivo (todos jogando ao mesmo tempo). Não fazer sem conversar antes.

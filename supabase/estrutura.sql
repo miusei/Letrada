@@ -2501,6 +2501,7 @@ begin
     'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
     'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
     'contas_vencendo', case when privado.sou_admin() then privado.contas_vencendo() else '[]'::jsonb end,
+    'erros_novos', case when privado.sou_admin() then privado.erros_novos() else 0 end,
     'dono', privado.sou_admin());
 end $$;
 
@@ -2519,6 +2520,10 @@ begin
     'palavras_do_dia', (select count(*) from privado.palavras_do_dia),
     'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
     'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
+    -- usuários ativos no mês (o plano grátis do Supabase conta até 50 mil) e visitas de hoje
+    'usuarios_mes', (select count(*) from auth.users u where u.last_sign_in_at > now() - interval '30 days' and not coalesce(u.is_anonymous, false)),
+    'visitas_hoje', (select count(*) from privado.visitas v where v.dia = privado.hoje()),
+    'visitas_mes', (select count(distinct v.visitante) from privado.visitas v where v.dia > privado.hoje() - 30),
     'agora', now());
 end $$;
 
@@ -2896,6 +2901,8 @@ begin
   -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
   delete from privado.registro_equipe where quando < now() - interval '1 year';
   delete from privado.avisos where visto and criado < now() - interval '90 days';
+  -- erros do jogo 30 dias depois da última vez
+  delete from privado.erros_jogo where ultimo < now() - interval '30 days';
   -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
   delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
 end $$;
@@ -3246,6 +3253,101 @@ begin
 end $$;
 
 /* ---------------------------------------------------------------------
+   ERROS DO JOGO: o jogo avisa sozinho quando dá erro de programação
+   (mensagem, arquivo e linha, versão e tipo de aparelho; nada da pessoa).
+   Iguais se juntam numa linha por versão (contador). Só o dono vê, no
+   painel → Erros. Somem 30 dias depois da última vez.
+   --------------------------------------------------------------------- */
+
+create table if not exists privado.erros_jogo (
+  id bigint generated always as identity primary key,
+  assinatura text not null,
+  versao text not null,
+  mensagem text not null,
+  onde text not null default '',
+  vezes int not null default 1,
+  aparelhos jsonb not null default '{}'::jsonb,
+  primeiro timestamptz not null default now(),
+  ultimo timestamptz not null default now(),
+  resolvido boolean not null default false,
+  unique (assinatura, versao)
+);
+alter table privado.erros_jogo enable row level security;
+create index if not exists erros_jogo_ultimo on privado.erros_jogo (ultimo);
+
+-- Chamado pelo jogo (sem conta também). Limites: textos curtos, 300 erros diferentes por dia.
+create or replace function public.registrar_erro(mensagem text, onde text, versao text, aparelho text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_msg text := left(regexp_replace(coalesce(mensagem, ''), '\s+', ' ', 'g'), 300);
+  v_onde text := left(coalesce(onde, ''), 200);
+  v_ver text := case when versao ~ '^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$' then versao else 'desconhecida' end;
+  v_apar text := coalesce(nullif(left(regexp_replace(coalesce(aparelho, ''), '[^A-Za-z ·]', '', 'g'), 40), ''), 'Outro');
+  v_assin text;
+begin
+  if btrim(v_msg) = '' then return; end if;
+  -- números mudam de um aparelho para outro (posição, tamanho): não separam erros iguais
+  v_assin := md5(regexp_replace(v_msg, '[0-9]+', '#', 'g') || '|' || regexp_replace(v_onde, ':[0-9]+:[0-9]+$', ''));
+  if not exists (select 1 from privado.erros_jogo e where e.assinatura = v_assin and e.versao = v_ver)
+     and (select count(*) from privado.erros_jogo e where e.primeiro > now() - interval '1 day') >= 300 then
+    return;
+  end if;
+  insert into privado.erros_jogo as e (assinatura, versao, mensagem, onde, aparelhos)
+  values (v_assin, v_ver, v_msg, v_onde, jsonb_build_object(v_apar, 1))
+  on conflict on constraint erros_jogo_assinatura_versao_key do update
+    set vezes = least(e.vezes + 1, 1000000), ultimo = now(), onde = excluded.onde,
+        aparelhos = case when jsonb_typeof(e.aparelhos -> v_apar) is null and (select count(*) from jsonb_object_keys(e.aparelhos)) >= 12
+                         then e.aparelhos
+                         else jsonb_set(e.aparelhos, array[v_apar], to_jsonb(least(coalesce((e.aparelhos ->> v_apar)::int, 0) + 1, 1000000))) end;
+end $$;
+
+-- Erros dos últimos 30 dias, juntos pela assinatura (todas as versões), mais recentes primeiro (só o dono).
+create or replace function public.admin_erros() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object('itens', (
+    select coalesce(jsonb_agg(x order by x.resolvido, x.ultimo desc), '[]'::jsonb) from (
+      select e.assinatura, (array_agg(e.mensagem order by e.ultimo desc))[1] as mensagem,
+             (array_agg(e.onde order by e.ultimo desc))[1] as onde, sum(e.vezes)::bigint as vezes,
+             jsonb_agg(jsonb_build_object('versao', e.versao, 'vezes', e.vezes) order by e.ultimo desc) as versoes,
+             min(e.primeiro) as primeiro, max(e.ultimo) as ultimo, bool_and(e.resolvido) as resolvido,
+             (select coalesce(jsonb_object_agg(a.k, a.s), '{}'::jsonb) from (
+                select j.key as k, sum(j.value::bigint) as s from privado.erros_jogo e2, jsonb_each_text(e2.aparelhos) j
+                 where e2.assinatura = e.assinatura group by j.key) a) as aparelhos
+        from privado.erros_jogo e
+       group by e.assinatura
+       order by bool_and(e.resolvido), max(e.ultimo) desc
+       limit 100) x),
+    'novos', privado.erros_novos());
+end $$;
+
+-- Quantos erros diferentes, ainda não resolvidos, apareceram nas últimas 24 h.
+create or replace function privado.erros_novos() returns int
+language sql stable security definer set search_path = '' as $$
+  select count(distinct e.assinatura)::int from privado.erros_jogo e where not e.resolvido and e.ultimo > now() - interval '24 hours'
+$$;
+
+-- Marcar um erro (todas as versões) como resolvido ou não; ou apagar os resolvidos (só o dono).
+create or replace function public.admin_erro(assinatura text, acao text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  n int;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if acao = 'apagar_resolvidos' then
+    delete from privado.erros_jogo e where e.resolvido;
+    get diagnostics n = row_count;
+    return jsonb_build_object('ok', true, 'apagados', n);
+  end if;
+  if acao not in ('resolver', 'reabrir') then return jsonb_build_object('erro', 'dados'); end if;
+  update privado.erros_jogo e set resolvido = (acao = 'resolver') where e.assinatura = admin_erro.assinatura;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+/* ---------------------------------------------------------------------
    PERMISSÕES
    Por padrão o Supabase deixa qualquer um chamar funções novas; aqui
    fica só o necessário.
@@ -3274,7 +3376,8 @@ do $$ begin
     public.votar(int, int, uuid),
     public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
     public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
-    public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas()
+    public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
+    public.registrar_erro(text, text, text, text), public.admin_erros(), public.admin_erro(text, text)
     from public, anon, authenticated';
 
   -- sem conta
@@ -3283,7 +3386,7 @@ do $$ begin
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
     public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int), public.cartao_codigo(text),
     public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid),
-    public.preco_apoio() to anon, authenticated';
+    public.preco_apoio(), public.registrar_erro(text, text, text, text) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
@@ -3300,5 +3403,6 @@ do $$ begin
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text),
     public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
     public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
-    public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas() to authenticated';
+    public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
+    public.admin_erros(), public.admin_erro(text, text) to authenticated';
 end $$;

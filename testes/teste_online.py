@@ -1,4 +1,4 @@
-"""Modo online entre duas abas, com um PeerJS de mentira (sem internet nem servidor)."""
+"""Modo online entre duas abas, pelo servidor de salas local (mesmas regras do da Cloudflare)."""
 
 
 def montar_sala(t, tipo, palavras=1):
@@ -26,7 +26,7 @@ def montar_sala(t, tipo, palavras=1):
 
 def teste_coop_online_sincroniza(t):
     a, b = montar_sala(t, "coop")
-    resposta = a.evaluate("game.ans.n")
+    resposta = t.resposta(a)
     t.igual(b.evaluate("game.ans.n"), "", "o convidado não recebe a resposta antes do fim (não dá para espiar)")
     t.palpitar(a, t.outra_palavra(a))
     t.igual(b.evaluate("game.g.length"), 1, "o palpite do anfitrião deveria aparecer para o convidado")
@@ -39,7 +39,7 @@ def teste_coop_online_sincroniza(t):
 
 def teste_versus_online_com_duas_palavras(t):
     a, b = montar_sala(t, "versus", palavras=2)
-    respostas = a.evaluate("allAnswers().map(x => x.n)")
+    respostas = [t.resposta(a, 0), t.resposta(a, 1)]
     t.igual(b.evaluate("document.querySelectorAll('#board .bd').length"), 2, "tabuleiros que o convidado vê")
     t.palpitar(a, respostas[0])
     t.palpitar(b, respostas[1], esperar=3500)
@@ -138,8 +138,7 @@ def teste_entrar_em_sala_que_nao_responde_desiste(t):
     """Entrar numa sala que não responde não fica em "Conectando…" para sempre: avisa e libera tentar de novo."""
     ctx = t.contexto(online=True)
     pg = t.pagina(ctx)
-    pg.evaluate("""(() => { JOIN_WAIT.ms = 1500;
-      Peer.prototype.connect = function () { return { open: false, on() {}, send() {}, close() {} }; }; })()""")
+    pg.evaluate("JOIN_WAIT.ms = 1500; window.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} }; 0")
     pg.click("[data-more]")
     pg.click("[data-view=coop]")
     pg.click("[data-view=online-coop]")

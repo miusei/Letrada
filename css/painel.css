@@ -1174,3 +1174,41 @@ td.acoes {
 td.acoes .btn + .btn {
   margin-left: 4px;
 }
+/* erros do jogo */
+table.erros td {
+  vertical-align: top;
+}
+table.erros tr.feito td {
+  opacity: 0.55;
+}
+table.erros .mono {
+  font-size: 12px;
+  word-break: break-all;
+}
+/* limites grátis */
+.limites {
+  display: grid;
+  gap: 10px;
+}
+.limite {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.2fr) 2fr auto;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+.limite .meta-bar {
+  margin: 0;
+}
+.limite.alerta b {
+  color: var(--danger);
+}
+@media (max-width: 640px) {
+  .limite {
+    grid-template-columns: 1fr auto;
+  }
+  .limite .meta-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}

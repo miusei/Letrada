@@ -193,4 +193,36 @@ assert.equal(contaComoAtividade(JSON.stringify({ para: 'x', d: { t: 'guess' } })
   assert.equal(pedido({ _: 'arbitro', q: 8, p: 'conferir', id: jogo.id, g: palavra, b: [0] }, r.jogo).resposta.erro, 'acabou', 'depois de revelar, não confere mais');
 }
 
+// lembrete diário
+{
+  const { agoraEmBrasilia, inscricaoValida, criarChaves, autorizacao, avisar } = await import('../src/lembretes.js');
+  const { somarUso, diaDeUso } = await import('../src/uso.js');
+  assert.deepEqual(agoraEmBrasilia(Date.UTC(2026, 11, 9, 3, 0)), { dia: 1, hora: 0 }, 'meia-noite de Brasília do dia 1');
+  assert.deepEqual(agoraEmBrasilia(Date.UTC(2026, 11, 10, 2, 59)), { dia: 1, hora: 23 }, 'ainda dia 1 às 23h');
+  assert.ok(inscricaoValida({ endpoint: 'https://fcm.googleapis.com/fcm/send/abc', hora: 19 }));
+  assert.ok(inscricaoValida({ endpoint: 'https://web.push.apple.com/QAbc', hora: 0 }));
+  assert.equal(inscricaoValida({ endpoint: 'https://exemplo.com/x', hora: 19 }), null, 'só serviços de aviso conhecidos');
+  assert.equal(inscricaoValida({ endpoint: 'http://fcm.googleapis.com/x', hora: 19 }), null, 'só https');
+  assert.equal(inscricaoValida({ endpoint: 'https://fcm.googleapis.com/x', hora: 24 }), null, 'hora de 0 a 23');
+  const chaves = await criarChaves();
+  assert.equal(atob(chaves.publica.replace(/-/g, '+').replace(/_/g, '/')).length, 65, 'chave pública no formato do navegador');
+  const cab = await autorizacao(chaves, 'https://fcm.googleapis.com/fcm/send/abc');
+  const [, jwt, k] = cab.match(/^vapid t=([^,]+), k=(.+)$/);
+  const [h, c, a] = jwt.split('.');
+  const de64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0));
+  const corpo = JSON.parse(new TextDecoder().decode(de64(c)));
+  assert.equal(corpo.aud, 'https://fcm.googleapis.com', 'aud é a origem do serviço');
+  const publica = await crypto.subtle.importKey('raw', de64(k), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publica, de64(a), new TextEncoder().encode(`${h}.${c}`)), 'assinatura confere');
+  const pedidos = [];
+  const falso = status => async (url, op) => { pedidos.push({ url, op }); return { status, ok: status < 300 }; };
+  assert.equal(await avisar(chaves, 'https://fcm.googleapis.com/x', falso(201)), 'ok');
+  assert.equal(pedidos[0].op.method, 'POST', 'aviso é POST');
+  assert.equal(pedidos[0].op.body, undefined, 'aviso vai vazio');
+  assert.equal(await avisar(chaves, 'https://fcm.googleapis.com/x', falso(410)), 'sumiu');
+  assert.equal(await avisar(chaves, 'https://fcm.googleapis.com/x', falso(500)), 'falhou');
+  assert.deepEqual(somarUso({ salas: 1 }, { salas: 1, mensagens: 30, bobagem: 5, listas: -3 }), { salas: 2, mensagens: 30 }, 'uso soma só os campos conhecidos');
+  assert.equal(diaDeUso(Date.UTC(2026, 11, 20, 2, 0)), '2026-12-19', 'dia do uso em Brasília');
+}
+
 console.log('regras das salas: ok');

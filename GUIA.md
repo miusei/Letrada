@@ -16,7 +16,10 @@ a passo de publicação. Os detalhes ficam em `README.md`, `BOAS-PRATICAS.md`,
 | Avisos e enquetes | `js/avisos.js` |
 | Progresso, atualização, novidades, sugestões, apoio (Pix) | `js/servicos.js` |
 | Online (salas, coop, versus) | `js/online.js` |
-| Conexão com o servidor de salas (imita o PeerJS por WebSocket) | `js/salas.js` |
+| Modo Frase (lista de frases e a troca palavra a palavra) | `js/frase.js` |
+| Compartilhar como imagem | `js/imagem.js` |
+| Lembrete diário (notificação) | `js/lembrete.js` + `salas/src/lembretes.js` + `push` no `sw.js` |
+| Conexão com o servidor de salas (WebSocket, com a cara de Peer/DataConnection) | `js/salas.js` |
 | Servidor de salas na Cloudflare (regras, Worker, publicação) | `salas/` (veja `salas/LEIAME.md`) |
 | Chamadas ao servidor | `js/servidor.js` |
 | Conquistas / modos secretos / animações / convites | `js/conquistas.js`, `js/efeitos.js`, `js/animacoes.js`, `js/convites.js` |
@@ -138,8 +141,32 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   sala só quando ela entra, enche ou fecha; o jogo lê a lista de 6 em 6 s só com a janela à vista.
 - Janela de sala curta: "Jogar agora" (partida rápida e salas abertas), "Entrar com código" e
   "Criar uma sala", que abre uma tela à parte com as regras (`showCreateRoom`).
-- Com `ROOMS.url` vazio o online usa o PeerJS; preenchido, o servidor de salas. Os dois têm a
-  mesma cara em `online.js` (`makePeer`), então coop e versus não sabem por onde passam.
+- O online passa só pelo servidor de salas (o PeerJS foi retirado em 20/12/2026). Com `ROOMS.url`
+  vazio o modo online fica indisponível. `makePeer` (online.js) devolve um `RoomServerPeer`
+  (salas.js), com a cara de Peer/DataConnection; os testes usam o servidor de salas local.
+- Modo Frase (`js/frase.js`): ditados, expressões populares e trechos de obras em domínio público
+  (com autor). Nunca filmes, músicas, jogos, séries ou livros protegidos. Cada palavra de 4 a 8
+  letras aceita como palpite vira um tabuleiro (até 5, as mais longas), na ordem da frase; as
+  curtas já vêm à mostra. Acertou, vem a próxima (`advancePhrase`); errou uma, acaba e mostra a
+  frase. Frase nova: uma linha em `FRASES`; o teste confere que tem pelo menos 2 palavras jogáveis.
+- Compartilhar como imagem (`js/imagem.js`): cartão 1080×1350 com as cores do tema de quem
+  joga, placar e quadradinhos, sem letras (não entrega a palavra). Web Share com arquivo no
+  celular; sem ele, baixa o PNG.
+- Lembrete diário: opcional, desligado de início (Configurações → Geral → Lembrete diário).
+  A inscrição fica no servidor de salas (Cloudflare, `Lembretes`), não no Supabase; o cron de
+  hora em hora avisa quem escolheu a hora e ainda não jogou. O aviso chega vazio e o texto
+  sai do `sw.js` (nº da Palavra do dia pela data de Brasília: se `DAILY.start` mudar, mude
+  `DIA_1` no `sw.js` e em `salas/src/lembretes.js`). Chaves VAPID nascem e ficam na
+  Cloudflare; nada para configurar. No iPhone só com o jogo na tela de início.
+- Erros automáticos (`js/servidor.js`, "ERROS AUTOMÁTICOS"): erro de programação em arquivo do
+  jogo vai para `registrar_erro` (mensagem, arquivo:linha, versão, tipo de aparelho; nada da
+  pessoa), no máximo 5 por sessão e 20 por dia por aparelho; falhas de rede ficam de fora. No
+  servidor, iguais se juntam por versão e somem 30 dias depois. Painel → Erros do jogo (só o
+  dono) e aviso em "Precisa de atenção" quando aparece erro novo em 24 h. Depois de publicar a
+  correção, marque "Resolvido".
+- Painel → Sistema → Limites grátis: banco e contas ativas (Supabase) e pedidos do dia ao
+  servidor de salas (estimativa dele mesmo, `/uso`), contra os planos grátis. É alerta, não a
+  conta oficial.
 - Temas de data são únicos por ano (Natal 2026 ≠ Natal 2027). Para um tema novo de data: entrada em
   `SKINS` (com `event` = 1º dia, `exclusive`, `badge`), linha em `SEASONAL_SKINS` (`js/aparencia.js`),
   cores em `css/datas.css`, cenário em `js/temas/<id>.js` + `css/temas/<id>.css`, insígnia com as

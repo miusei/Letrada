@@ -16,6 +16,7 @@
 
 const ICONS = {
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   book: '<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4M9 7h6"/>',
   megaphone: '<path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1zM17 8a5 5 0 0 1 0 8M7 15l1 5h3l-1-5"/>',
   trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4"/>',
@@ -193,7 +194,7 @@ function renderBar() {
   if (game.vs) renderScoreboard();
   else renderLengthOrTurn();
   const source = WORD_SOURCES[game.src];
-  const showsLength = !game.vs && !game.coop && game.mode !== 'daily' && game.mode !== 'torneio';   // o seletor já diz o tamanho
+  const showsLength = !game.vs && !game.coop && game.mode !== 'daily' && game.mode !== 'torneio' && !game.frase;   // o seletor já diz o tamanho
   $('#info').textContent = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `${game.L} letras · `) + attemptsText(availableRows())   // diminui quando uma dica gasta uma tentativa
     + (game.custom ? ' · Personalizado' : '')
     + (game.coop ? ' · ' + source.name : '')
@@ -239,6 +240,10 @@ const rankHintWanted = () => serverEnabled() && !signedIn() && !hasSavedSession(
 /** Linha abaixo dos modos: tamanho da palavra, vez do coop ou etiqueta do torneio. */
 function renderLengthOrTurn() {
   const el = $('#lens');
+  if (game.frase) {                         // Modo Frase: a frase com as palavras descobertas (frase.js)
+    el.innerHTML = phraseStripHtml();
+    return;
+  }
   if (game.mode === 'daily') {
     el.innerHTML = `<div class="daily-row"><div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>nº ${game.day}</b>`
       + (game.over ? ` · nova em <b data-countdown></b>` : '') + `</span></div>${rankHintWanted() ? RANK_HINT : ''}</div>`

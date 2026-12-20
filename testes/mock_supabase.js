@@ -357,12 +357,42 @@
       return { denuncias: Object.values(st.players).filter(p => (p.den || []).length).length, mensagens: (st.msgs || []).filter(m => !m.lida && !m.resolvida).length,
         pessoas_hoje: Object.values(st.visits || {}).filter(v => v.dia === today()).length, partidas_hoje: 0, contas: Object.keys(st.players).length,
         torneios_abertos: (st.tours || []).filter(t => new Date(t.inicio) <= now && now <= new Date(t.fim)).length, torneios_breve: 0,
-        avisos_no_ar: this.anuncios().length, dias_restantes: 1000, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null, contas_vencendo: isOwner() ? (this.admin_contas_fixas().contas || []).filter(c => c.renova && c.renova <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)).map(c => ({ nome: c.nome, valor: c.valor, renova: c.renova, dias: Math.round((new Date(c.renova) - new Date(new Date().toISOString().slice(0, 10))) / 864e5) })) : [], dono: isOwner() };
+        avisos_no_ar: this.anuncios().length, dias_restantes: 1000, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null, erros_novos: isOwner() ? this.admin_erros().novos : 0, contas_vencendo: isOwner() ? (this.admin_contas_fixas().contas || []).filter(c => c.renova && c.renova <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)).map(c => ({ nome: c.nome, valor: c.valor, renova: c.renova, dias: Math.round((new Date(c.renova) - new Date(new Date().toISOString().slice(0, 10))) / 864e5) })) : [], dono: isOwner() };
     },
     admin_sistema() {
       if (!isOwner()) return { erro: 'sem_permissao' };
       return { banco_bytes: 12 * 1048576, tabelas: [{ nome: 'jogadores', linhas: Object.keys(st.players).length, bytes: 65536 }],
-        dias_restantes: 1000, palavras_do_dia: 1103, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null };
+        dias_restantes: 1000, palavras_do_dia: 1103, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null,
+        usuarios_mes: Object.keys(st.players).length, visitas_hoje: Object.values(st.visits || {}).filter(v => v.dia === today()).length,
+        visitas_mes: new Set(Object.values(st.visits || {}).map(v => v.visitante)).size };
+    },
+    registrar_erro({ mensagem, onde, versao, aparelho }) {
+      st.erros = st.erros || [];
+      const ver = /^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$/.test(versao || '') ? versao : 'desconhecida';
+      const assinatura = String(mensagem).replace(/[0-9]+/g, '#') + '|' + String(onde).replace(/:[0-9]+:[0-9]+$/, '');
+      let e = st.erros.find(x => x.assinatura === assinatura && x.versao === ver);
+      if (!e) st.erros.push(e = { assinatura, versao: ver, mensagem, onde, vezes: 0, aparelhos: {}, primeiro: new Date().toISOString(), resolvido: false });
+      e.vezes++; e.ultimo = new Date().toISOString(); e.aparelhos[aparelho] = (e.aparelhos[aparelho] || 0) + 1;
+      save(); return null;
+    },
+    admin_erros() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const grupos = {};
+      for (const e of st.erros || []) {
+        const g = grupos[e.assinatura] = grupos[e.assinatura] || { assinatura: e.assinatura, mensagem: e.mensagem, onde: e.onde, vezes: 0, versoes: [], aparelhos: {}, primeiro: e.primeiro, ultimo: e.ultimo, resolvido: true };
+        g.vezes += e.vezes; g.versoes.push({ versao: e.versao, vezes: e.vezes }); g.resolvido = g.resolvido && e.resolvido;
+        if (e.ultimo > g.ultimo) g.ultimo = e.ultimo;
+        for (const [k, v] of Object.entries(e.aparelhos)) g.aparelhos[k] = (g.aparelhos[k] || 0) + v;
+      }
+      const itens = Object.values(grupos).sort((a, b) => (a.resolvido - b.resolvido) || b.ultimo.localeCompare(a.ultimo));
+      return { itens, novos: itens.filter(g => !g.resolvido).length };
+    },
+    admin_erro({ assinatura, acao }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      if (acao === 'apagar_resolvidos') { const antes = (st.erros || []).length; st.erros = (st.erros || []).filter(e => !e.resolvido); save(); return { ok: true, apagados: antes - st.erros.length }; }
+      const lista = (st.erros || []).filter(e => e.assinatura === assinatura);
+      if (!lista.length) return { erro: 'nao_encontrado' };
+      lista.forEach(e => { e.resolvido = acao === 'resolver'; }); save(); return { ok: true };
     },
     admin_limpeza_agora() { if (!isOwner()) return { erro: 'sem_permissao' }; st.limpeza = new Date().toISOString(); save(); return { ok: true }; },
     admin_palavra_do_dia({ deslocamento }) { return isOwner() ? { numero: today() + deslocamento, palavra: 'teste' } : { erro: 'sem_permissao' }; },

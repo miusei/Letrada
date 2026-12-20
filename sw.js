@@ -1,9 +1,9 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.45.0';
+const VERSAO = 'letrada-1.46.0';
 const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/base.css', 'css/tabuleiro.css', 'css/janelas.css', 'css/apoio.css', 'css/momentos.css', 'css/conta.css', 'css/torneios.css', 'css/extras.css', 'css/animacoes.css', 'css/datas.css', 'css/privacidade.css',
-  'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
+  'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/frase.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/imagem.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/lembrete.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];
 
 // Cópia guardada vem primeiro: abrir o jogo de novo é quase instantâneo, até no 3G.
@@ -14,6 +14,23 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO)
     .then(c => c.addAll(ARQUIVOS.map(f => new Request(f, { cache: 'reload' }))))
     .then(() => self.skipWaiting()));
+});
+
+// Lembrete diário (js/lembrete.js): o aviso chega vazio e o texto é montado aqui.
+const DIA_1 = Date.UTC(2026, 11, 9);   // Palavra do dia nº 1 (DAILY.start em js/config.js)
+self.addEventListener('push', e => {
+  const numero = Math.floor((Date.now() - 3 * 3600000 - DIA_1) / 86400000) + 1;   // Brasília: UTC−3
+  e.waitUntil(self.registration.showNotification('Letrada', {
+    body: `A Palavra do dia nº ${numero} está esperando por você.`,
+    icon: 'icones/letrada-192.png', badge: 'icones/letrada-maskable-192.png', tag: 'palavra-do-dia', data: { url: './' },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(janelas => {
+    const aberta = janelas.find(j => new URL(j.url).origin === location.origin);
+    return aberta ? aberta.focus() : self.clients.openWindow('./');
+  }));
 });
 
 self.addEventListener('activate', e => {

@@ -89,9 +89,12 @@ function showGameEnd() {
   const finalPlayer = coop && game.won ? playerName(game.who[game.g.length - 1]) : '';
   const guessesBy = i => game.who.filter(w => w === i).length;
   const title = game.reason === 'time' ? 'Tempo esgotado'
+    : game.frase && game.won ? 'Frase completa!'
     : game.won ? (coop ? 'Vocês acertaram!' : 'Você acertou!') : 'Não foi dessa vez';
   const multi = isMulti();
-  const summary = (game.won ? `Em ${game.g.length} de ${availableRows()} tentativas`
+  const phrase = game.frase;
+  const summary = (phrase ? `${phrase.feitas.length} de ${phrase.alvos.length} palavras · ${plural(phrase.palpites, 'palpite', 'palpites')}${game.won ? '' : ' · a palavra era'}`
+    : game.won ? `Em ${game.g.length} de ${availableRows()} tentativas`
     : multi ? `Acertou ${solvedCount()} de ${boardCount()} palavras` : 'A resposta era')
     + (game.hints ? ` · ${game.hints} dica${game.hints > 1 ? 's' : ''}` : '')
     + (finalPlayer ? ` · palpite final de ${escapeHtml(finalPlayer)}` : '');
@@ -112,7 +115,8 @@ function showGameEnd() {
   if (daily) details += collectionNudge();
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
-    ${answersHtml(!game.won)}
+    ${phrase && game.won ? '' : answersHtml(!game.won)}
+    ${phrase ? `<div class="frase-fim">${phraseStripHtml(true)}<p class="sub">${escapeHtml(phraseOrigin())}</p></div>` : ''}
     ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div class="u-center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
     ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
     ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
@@ -120,6 +124,7 @@ function showGameEnd() {
     ${details}
     ${serverEnabled() ? `<button class="nudge report-nudge" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}? Avisar</button>` : ''}
     ${supportNudge()}
+    <button class="nudge share-image" data-share-image>${svgIcon(ICONS.image)}Compartilhar como imagem</button>
     <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
   modalAd('fim');
   updateCountdowns();
@@ -170,6 +175,7 @@ function showRoundEnd() {
 
 /** Texto para compartilhar com os quadradinhos coloridos. */
 function shareText() {
+  if (game.frase) return phraseShareText();
   const squares = { c: '🟩', p: '🟨', a: '⬛' };
   const players = game.coop ? ` (${game.coop.names.join(' e ')})` : '';
   const score = `${game.won ? game.g.length : 'X'}/${availableRows()}${game.hard ? '*' : ''}`;   // * = modo difícil
@@ -644,6 +650,7 @@ function showModesMenu(view = 'root') {
   if (view === 'root') {
     openModal(`<h2>Outros modos</h2><div class="ml">
       ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
+      ${menuItem('data-pick="frase"', MODES.find(m => m.id === 'frase').icon, 'Frase', MODES.find(m => m.id === 'frase').desc, mode === 'frase' ? CHECKMARK : '')}
       ${menuItem('data-view="multi"', MODES.find(m => m.id === 'quadra').icon, 'Várias palavras', mode === 'dupla' || mode === 'quadra' ? `Jogando: ${modeName(mode)}` : 'Dupla e Quadra', CHEVRON)}
       ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
       ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Disputa por pontos, melhor de 3 ou deathmatch', mode === 'versus' ? CHECKMARK : CHEVRON)}

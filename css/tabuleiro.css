@@ -368,3 +368,41 @@
     padding: 4px 0;
   }
 }
+
+/* Modo Frase: a frase acima do tabuleiro, com as palavras descobertas */
+.frase-strip {
+  margin: 2px auto 0;
+  max-width: 520px;
+  padding: 0 12px;
+  text-align: center;
+  font:
+    500 15px/1.5 Inter,
+    sans-serif;
+  color: var(--mute);
+}
+.frase-strip .fw.ok {
+  color: var(--ink);
+  font-weight: 700;
+}
+.frase-strip .gap {
+  letter-spacing: 2px;
+  color: var(--mute);
+}
+.frase-strip .gap.now {
+  color: var(--ok);
+  font-weight: 700;
+}
+.frase-fim {
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surf);
+  text-align: center;
+}
+.frase-fim .frase-strip {
+  font-size: 17px;
+  color: var(--ink);
+}
+.frase-fim .sub {
+  margin-top: 4px;
+}

@@ -1,9 +1,9 @@
 /**
  * Letrada — multijogador online.
  *
- * Liga os aparelhos pelo servidor de salas próprio (salas.js, quando ROOMS.url
- * está preenchido em config.js) ou, sem ele, pelo PeerJS (WebRTC, ligação direta).
- * Os dois têm a mesma cara (Peer e DataConnection), então o resto não muda.
+ * Liga os aparelhos pelo servidor de salas próprio (salas.js, endereço em ROOMS.url
+ * de config.js). A conexão tem a cara de Peer e DataConnection, como a antiga
+ * ligação direta (PeerJS, já retirada), então o resto não depende de como ela é feita.
  * Quem cria a sala é o anfitrião (myIndex 0) e decide tudo: avalia palpites,
  * conta o tempo e envia o estado completo da partida ao convidado (myIndex 1).
  * O convidado só envia ações: digitação, palpite, dica, nova rodada.
@@ -23,18 +23,14 @@
  * Depende de: util.js, jogo.js
  */
 
-const PEERJS_URLS = [
-  'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-  'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
-];
 const RECONNECT_WINDOW_MS = 30000;
 const RETRY_INTERVAL_MS = 2500;
 const SILENCE_LIMIT_MS = 9000;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sem I, L, O, 0 e 1, que se confundem
-/** Identificador da sala no servidor do PeerJS. */
+/** Identificador da sala no servidor de salas (o código fica no fim). */
 const roomPeerId = code => 'palpite-jogo-' + code;
 
-let peer = null;          // conexão PeerJS deste aparelho
+let peer = null;          // conexão deste aparelho com o servidor de salas
 let connection = null;    // canal de dados com o outro jogador
 let myIndex = 0;          // 0 = anfitrião, 1 = convidado
 let roomCode = '';
@@ -46,10 +42,10 @@ let retryTimer = null;
 let joinTimer = null;     // desiste de entrar numa sala que não responde
 const JOIN_WAIT = { ms: 20000 };   // objeto: os testes encurtam o prazo
 
-/** Cria o "Peer": servidor de salas próprio, se configurado, ou PeerJS. */
-const makePeer = (id, extra) => (roomServerOn() ? new RoomServerPeer(id, null, extra) : new Peer(id));
+/** Cria a conexão com o servidor de salas (salas.js). */
+const makePeer = (id, extra) => new RoomServerPeer(id, null, extra);
 
-/** Dá para abrir sala aberta (pública)? Só com o servidor de salas próprio e com conta. */
+/** Dá para abrir sala aberta (pública)? Só com conta. */
 const canOpenPublicRoom = () => roomServerOn() && !!accountNick();
 
 /** Resumo das regras para a lista de salas abertas ("Clássico · 5 letras · 2 palavras"). */
@@ -61,8 +57,8 @@ function publicRoomInfo(kind) {
   return parts.filter(Boolean).join(' · ');
 }
 
-/** Carrega o que a sala precisa (o PeerJS vem de fora; o servidor próprio não precisa de nada). */
-const loadRoomTransport = () => (roomServerOn() ? Promise.resolve() : loadPeerJs());
+/** O modo online precisa do endereço do servidor de salas (ROOMS.url). */
+const loadRoomTransport = () => (roomServerOn() ? Promise.resolve() : Promise.reject(new Error('sem servidor de salas')));
 
 const isOnline = () => !!(game && game.coop && game.coop.type === 'online');
 const isHost = () => isOnline() && myIndex === 0;
@@ -405,18 +401,6 @@ function sendTyping() {
    SALAS
    ===================================================================== */
 
-/** Carrega o PeerJS só quando alguém abre o modo online. */
-function loadPeerJs() {
-  if (window.Peer) return Promise.resolve();
-  return PEERJS_URLS.reduce((attempt, url) => attempt.catch(() => new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = url;
-    script.onload = resolve;
-    script.onerror = reject;
-    document.head.append(script);
-  })), Promise.reject());
-}
-
 const PEER_ERRORS = {
   'peer-unavailable': 'Sala não encontrada. Confira o código.',
   'unavailable-id': 'Código em uso, tente de novo.',
@@ -430,9 +414,9 @@ const PEER_ERRORS = {
 };
 /** O servidor fechou a sala de vez (não adianta tentar reconectar). */
 const ROOM_CLOSED_ERRORS = ['sala-inativa', 'sala-tempo', 'sala-saiu'];
-/** Mensagem para um erro de conexão do PeerJS. */
+/** Mensagem para um erro de conexão com o servidor de salas. */
 const peerErrorMessage = error => PEER_ERRORS[error && error.type]
-  || 'Não foi possível conectar. O modo online precisa do jogo publicado (GitHub Pages) e de internet.';
+  || 'Não foi possível conectar ao servidor de salas. Confira a internet e tente de novo.';
 
 /** Texto de situação na janela de sala. */
 function setRoomStatus(text) {
@@ -444,7 +428,7 @@ function setRoomStatus(text) {
 async function hostRoom(kind, { publica = false } = {}) {
   setRoomStatus('Criando sala…');
   hostingMode = kind;
-  try { await loadRoomTransport(); } catch (e) { return setRoomStatus('Sem internet para carregar o modo online.'); }
+  try { await loadRoomTransport(); } catch (e) { return setRoomStatus('O modo online está indisponível no momento.'); }
   leaveOnline(true);
   const code = Array.from({ length: 5 }, () => randomItem([...ROOM_CODE_CHARS])).join('');
   const extra = publica && canOpenPublicRoom() ? { publica: kind, info: publicRoomInfo(kind) } : null;
@@ -525,7 +509,7 @@ async function joinRoom(typedCode) {
   const code = typedCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 5) return setRoomStatus('O código tem 5 letras ou números.');
   setRoomStatus('Conectando…');
-  try { await loadRoomTransport(); } catch (e) { return setRoomStatus('Sem internet para carregar o modo online.'); }
+  try { await loadRoomTransport(); } catch (e) { return setRoomStatus('O modo online está indisponível no momento.'); }
   leaveOnline(true);
   try { peer = makePeer(); } catch (e) { return setRoomStatus(peerErrorMessage()); }
   // sem resposta (código errado, sala fechada ou rede que bloqueia a ligação direta): não fica em "Conectando…" para sempre

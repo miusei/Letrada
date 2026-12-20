@@ -1,0 +1,196 @@
+"""Modo Frase, compartilhar como imagem, lembrete diário, erros automáticos e limites grátis."""
+import json
+import urllib.request
+
+from teste_servidor import DIA, entrar, _ir_para, _abrir_painel
+
+
+def _frase(t, pg, id_=None):
+    """Abre o Modo Frase (com uma frase escolhida, se pedir)."""
+    pg.wait_for_function("fullDictionary", timeout=15000)
+    pg.evaluate("closeModal(); setMode('frase')")
+    if id_ is not None:
+        pg.evaluate(f"""(() => {{ const alvos = phraseTargets(phraseWords(FRASES[{id_}][0]));
+          game.frase = {{ id: {id_}, i: 0, alvos, feitas: [], palpites: 0 }}; game.maxH = alvos.length; setPhraseWord(0); render(); }})()""")
+    pg.wait_for_timeout(300)
+
+
+def teste_todas_as_frases_tem_palavras_para_jogar(t):
+    """Cada frase da lista precisa de pelo menos duas palavras jogáveis (com a lista completa)."""
+    pg = t.pagina()
+    pg.wait_for_function("fullDictionary", timeout=15000)
+    pg.evaluate("loadExtraLength(7); loadExtraLength(8)")
+    pg.wait_for_function("loadedLengths.has(7) && loadedLengths.has(8) && fullDictionary.size > 0", timeout=15000)
+    pg.wait_for_timeout(1500)
+    poucas = pg.evaluate("FRASES.filter(f => phraseTargets(phraseWords(f[0])).length < 2).map(f => f[0])")
+    t.igual(poucas, [], "frases com menos de duas palavras jogáveis")
+    t.confere(pg.evaluate("FRASES.length") >= 60, "lista com frases suficientes")
+
+
+def teste_frase_avanca_palavra_por_palavra_e_mostra_a_frase(t):
+    pg = t.pagina()
+    _frase(t, pg, 0)                                         # "Água mole em pedra dura tanto bate até que fura"
+    alvos = pg.evaluate("game.frase.alvos.length")
+    t.confere(alvos >= 2, "a frase tem várias palavras para descobrir")
+    faixa = pg.inner_text(".frase-strip")
+    t.confere("_" in faixa and "ÁGUA" not in faixa.upper() and "PEDRA" not in faixa.upper(), f"as palavras-alvo ficam escondidas: {faixa!r}")
+    t.confere(pg.evaluate("document.querySelector('#lens .gap.now') !== null"), "a palavra da vez fica marcada")
+    for i in range(alvos):
+        t.palpitar(pg, pg.evaluate("game.ans.n"), esperar=3800)
+        if i < alvos - 1:
+            t.igual(pg.evaluate("game.frase.i"), i + 1, "depois de acertar, vem a próxima palavra")
+            t.confere(not pg.evaluate("game.over"), "a partida continua")
+    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').innerText.includes('Frase completa')", timeout=6000)
+    texto = t.texto_modal(pg)
+    t.confere("Água mole em pedra dura" in texto and "Ditado popular" in texto, f"no fim aparece a frase inteira: {texto[:200]!r}")
+    compartilhado = pg.evaluate("shareText()")
+    t.confere(compartilhado.startswith(f"Letrada · Frase · {alvos}/{alvos} palavras · {alvos} palpites"), compartilhado)
+    t.confere("ÁGUA" not in compartilhado.upper() and "PEDRA" not in compartilhado.upper(), "o texto não entrega a frase")
+    t.igual(pg.evaluate("store.get('stats').frase.wins"), 1, "vitória conta nas estatísticas do modo")
+
+
+def teste_frase_errada_acaba_e_continua_depois_de_recarregar(t):
+    pg = t.pagina()
+    _frase(t, pg, 0)
+    t.palpitar(pg, pg.evaluate("game.ans.n"), esperar=3800)
+    pg.reload()
+    pg.wait_for_function(t.PRONTO, timeout=15000)
+    t.igual(pg.evaluate("game.mode === 'frase' && game.frase.i"), 1, "recarregar continua na mesma palavra da frase")
+    for _ in range(pg.evaluate("availableRows()")):
+        t.palpitar(pg, t.outra_palavra(pg))
+    pg.wait_for_timeout(1500)
+    texto = t.texto_modal(pg)
+    t.confere("Não foi dessa vez" in texto and "1 de" in texto and "a palavra era" in texto, f"fim com a palavra: {texto[:160]!r}")
+    t.confere("Água mole em pedra dura" in texto, "mostra a frase inteira")
+
+
+def teste_frase_no_menu_de_modos(t):
+    pg = t.pagina()
+    pg.click("[data-more]")
+    pg.click("#md [data-pick=frase]")
+    pg.wait_for_timeout(500)
+    t.igual(pg.evaluate("game.mode"), "frase", "o menu Outros modos abre o Modo Frase")
+    t.confere(pg.is_visible(".frase-strip"), "a frase aparece acima do tabuleiro")
+    t.confere(not pg.is_visible("#lens .chip, #lens [data-len]"), "sem seletor de tamanho")
+
+
+def teste_compartilhar_como_imagem(t):
+    pg = t.pagina()
+    for _ in range(pg.evaluate("availableRows()")):
+        t.palpitar(pg, t.outra_palavra(pg))
+    pg.wait_for_timeout(1200)
+    t.confere(pg.is_visible("#md [data-share-image]"), "o fim da partida oferece compartilhar como imagem")
+    tamanho = pg.evaluate("drawShareImage().then(c => [c.width, c.height])")
+    t.igual(tamanho, [1080, 1350], "imagem no tamanho de post")
+    cores = pg.evaluate("""drawShareImage().then(c => { const d = c.getContext('2d').getImageData(540, 5, 1, 1).data; return [d[0], d[1], d[2]]; })""")
+    fundo = pg.evaluate("getComputedStyle(document.body).backgroundColor")
+    t.confere(f"{cores[0]}, {cores[1]}, {cores[2]}" in fundo, f"fundo com a cor do tema ({cores} × {fundo})")
+    with pg.expect_download() as baixado:
+        pg.click("#md [data-share-image]")
+    t.confere(baixado.value.suggested_filename.endswith(".png"), "sem compartilhar arquivos, baixa o PNG")
+
+
+def teste_erro_do_jogo_vai_para_o_painel(t):
+    """Erro de programação vai sozinho para o servidor (uma vez por erro, com limite) e o dono vê no painel."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    pg.evaluate("appVersion = { versao: '1.46.0' }")
+    for _ in range(3):                                                             # o mesmo erro (em js/frase.js) vai uma vez só
+        pg.evaluate("setTimeout(phraseStripHtml, 0)")
+    pg.evaluate("setTimeout(() => { const g = game; game = null; setTimeout(() => { game = g; }); shareGrids(); }, 0)")   # js/imagem.js
+    pg.evaluate("setTimeout(() => { throw new Error('de fora'); }, 0)")           # código que não é do jogo: fica de fora
+    pg.wait_for_timeout(800)
+    t.erros.clear()                                                                # os erros foram de propósito
+    erros = pg.evaluate("__mockSrv.state.erros || []")
+    t.igual(sorted(e["onde"].split(":")[0] for e in erros), ["js/frase.js", "js/imagem.js"], f"dois erros do jogo, cada um uma vez: {erros}")
+    t.confere(all(e["versao"] == "1.46.0" and e["vezes"] == 1 for e in erros), f"versão e contagem: {erros}")
+    t.confere(all(" · " in list(e["aparelhos"])[0] for e in erros), "tipo de aparelho")
+    pg.evaluate("reportError('TypeError: Failed to fetch', 'js/servidor.js:1:1')")  # falha de rede não é erro do código
+    pg.evaluate("for (let i = 0; i < 10; i++) reportError('mais um ' + 'abcdefghij'[i], 'js/tela.js:1:1')")
+    pg.wait_for_timeout(500)
+    t.igual(len(pg.evaluate("__mockSrv.state.erros")), 5, "no máximo 5 erros por sessão")
+
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx)
+    _ir_para(painel, "erros")
+    painel.wait_for_timeout(600)
+    texto = painel.inner_text("#conteudo")
+    t.confere("Erros do jogo" in texto and "1.46.0" in texto, f"painel lista os erros: {texto[:200]!r}")
+    painel.click("[data-erro-acao=resolver] >> nth=0")
+    painel.wait_for_timeout(500)
+    t.confere(painel.is_visible("[data-erro-acao=reabrir]"), "marcar como resolvido")
+    painel.click("[data-erros-limpar]")
+    painel.wait_for_timeout(500)
+    t.igual(painel.locator("[data-erro-acao=reabrir]").count(), 0, "apaga os resolvidos")
+
+
+def teste_limites_gratis_no_painel(t):
+    ctx = t.contexto(data=DIA, online=True)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    pg.evaluate("fetch(ROOMS.url.replace(/^ws/, 'http') + '/salas')")              # uma consulta à lista conta como uso
+    pg.wait_for_timeout(300)
+    painel = _abrir_painel(t, ctx)
+    _ir_para(painel, "sistema")
+    painel.wait_for_function("document.querySelector('#conteudo').textContent.includes('Limites grátis')", timeout=6000)
+    texto = painel.inner_text("#conteudo")
+    t.confere("de 500 MB" in texto and "de 50.000" in texto, f"limites do Supabase: {texto[:300]!r}")
+    t.confere("Pedidos hoje ao servidor de salas" in texto and "de 100.000" in texto, "uso do servidor de salas")
+    t.confere(painel.locator(".limite").count() >= 4, "uma barra por limite")
+
+
+_ASSINAR = """(() => {
+  window.__push = { endpoint: 'https://fcm.googleapis.com/fcm/send/teste' + Math.random().toString(36).slice(2) };
+  window.Notification = { permission: 'default', requestPermission: async () => (Notification.permission = 'granted') };
+  window.PushManager = function () {};
+  const pm = { _s: null, getSubscription: async () => pm._s,
+    subscribe: async o => { if (!(o.applicationServerKey instanceof Uint8Array) || o.applicationServerKey.length !== 65) throw new Error('chave');
+      pm._s = { endpoint: __push.endpoint, unsubscribe: async () => { pm._s = null; return true; } }; return pm._s; } };
+  Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve({ pushManager: pm }), controller: null,
+    register: async () => ({}), getRegistration: async () => null, addEventListener() {} } });
+})()"""
+
+
+def _lembretes(pg):
+    base = pg.evaluate("ROOMS.url").replace("ws://", "http://")
+    with urllib.request.urlopen(f"{base}/teste/lembretes") as r:
+        return json.load(r)
+
+
+def teste_lembrete_diario_liga_avisa_que_jogou_e_desliga(t):
+    ctx = t.contexto(online=True)                     # data de verdade: o servidor confere o dia de hoje
+    ctx.add_init_script(_ASSINAR)
+    pg = t.pagina(ctx)
+    endpoint = pg.evaluate("__push.endpoint")
+    pg.evaluate("showSettings('geral')")
+    t.confere("Lembrete diário" in t.texto_modal(pg), "a opção fica em Configurações → Geral")
+    pg.click("#md [data-reminder]")
+    pg.select_option("#rmHour", "20")
+    pg.click("#md [data-rm-on]")
+    pg.wait_for_function("document.querySelector('#rmMsg') && document.querySelector('#rmMsg').textContent.includes('20h')", timeout=6000)
+    inscricoes = _lembretes(pg)
+    t.igual(inscricoes.get(endpoint, {}).get("hora"), 20, f"inscrição no servidor com a hora: {inscricoes}")
+    t.igual(pg.evaluate("store.get('lembrete').hora"), 20, "lembra a escolha no aparelho")
+
+    pg.evaluate("closeModal(); setMode('daily')")
+    pg.wait_for_timeout(600)
+    t.palpitar(pg, t.resposta(pg), esperar=4000)
+    pg.wait_for_timeout(800)
+    t.confere(_lembretes(pg)[endpoint]["jogou"] > 0, "jogou a de hoje: o lembrete de hoje não toca")
+
+    pg.evaluate("closeModal(); showReminder()")
+    pg.click("#md [data-rm-off]")
+    pg.wait_for_timeout(600)
+    t.confere(endpoint not in _lembretes(pg), "desligar apaga a inscrição")
+    t.igual(pg.evaluate("store.get('lembrete', null)"), None, "e esquece a escolha")
+
+
+def teste_lembrete_bloqueado_explica(t):
+    ctx = t.contexto(online=True)
+    ctx.add_init_script(_ASSINAR.replace("(Notification.permission = 'granted')", "(Notification.permission = 'denied')"))
+    pg = t.pagina(ctx)
+    pg.evaluate("showReminder()")
+    pg.click("#md [data-rm-on]")
+    pg.wait_for_timeout(600)
+    t.confere("bloqueadas" in pg.inner_text("#rmMsg"), "avisa que as notificações estão bloqueadas")
+    t.confere(pg.evaluate("__push.endpoint") not in _lembretes(pg), "nada vai para o servidor")

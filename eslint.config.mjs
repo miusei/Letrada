@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const BROWSER = ['window', 'document', 'navigator', 'location', 'localStorage', 'sessionStorage', 'history', 'screen',
   'fetch', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame',
-  'console', 'alert', 'confirm', 'prompt', 'URL', 'URLSearchParams', 'Blob', 'FileReader', 'Image', 'Audio', 'AudioContext',
+  'console', 'alert', 'confirm', 'prompt', 'URL', 'URLSearchParams', 'Blob', 'File', 'FileReader', 'Image', 'Audio', 'AudioContext',
   'webkitAudioContext', 'ResizeObserver', 'MutationObserver', 'IntersectionObserver', 'CustomEvent', 'Event', 'KeyboardEvent',
   'getComputedStyle', 'matchMedia', 'performance', 'crypto', 'atob', 'btoa', 'TextEncoder', 'TextDecoder', 'Intl',
   'structuredClone', 'queueMicrotask', 'caches', 'self', 'clients', 'indexedDB', 'Notification', 'HTMLElement', 'Node',
@@ -71,7 +71,7 @@ export default [
   },
   {
     files: ['js/painel/*.js'],        // o painel é uma página à parte: enxerga o config.js e os próprios arquivos
-    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly', ...sharedGlobals('js/painel') } },
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly', ROOMS: 'readonly', ...sharedGlobals('js/painel') } },
     rules,
   },
   {
@@ -85,7 +85,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { console: 'readonly', Response: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', WebSocket: 'readonly', fetch: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly', setInterval: 'readonly' },
+      globals: { console: 'readonly', Response: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', WebSocket: 'readonly', fetch: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly', setInterval: 'readonly', crypto: 'readonly', btoa: 'readonly', atob: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly' },
     },
     rules,
   },

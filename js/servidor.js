@@ -101,6 +101,68 @@ function visitorId() {
   return id;
 }
 
+/* =====================================================================
+   ERROS AUTOMÁTICOS
+   Erro de programação no jogo vai sozinho para o painel → Erros (mensagem,
+   arquivo e linha, versão e tipo de aparelho; nada da pessoa). Só erros dos
+   arquivos do próprio jogo, poucos por sessão e por dia.
+   ===================================================================== */
+const ERROR_REPORT = { perSession: 5, perDay: 20 };
+const ERROR_IGNORED = /^Script error\.?$|ResizeObserver loop|Failed to fetch|NetworkError|Load failed|network error|AbortError|The operation was aborted/i;
+const reportedErrors = new Set();
+
+/** Tipo de aparelho e navegador, curto ("Android · Chrome"). */
+function deviceLabel() {
+  const ua = navigator.userAgent || '';
+  const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPhone'
+    : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux|CrOS/.test(ua) ? 'Linux' : 'Outro';
+  const browser = /SamsungBrowser/.test(ua) ? 'Samsung' : /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera'
+    : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Outro';
+  return `${os} · ${browser}`;
+}
+
+/** "js/tela.js:120:8" a partir de um endereço do próprio jogo; vazio se o arquivo é de fora. */
+function errorWhere(file, line, col) {
+  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+  if (!file || !String(file).startsWith(base)) return '';
+  return `${String(file).slice(base.length).split(/[?#]/)[0] || 'index.html'}:${line || 0}:${col || 0}`;
+}
+
+/** A primeira linha da pilha que é de um arquivo do jogo (para erros de promessas). */
+function errorWhereFromStack(stack) {
+  const m = String(stack || '').match(/(https?:\/\/[^\s)]+?):(\d+):(\d+)/g) || [];
+  for (const item of m) {
+    const [, file, line, col] = item.match(/^(.*):(\d+):(\d+)$/);
+    const where = errorWhere(file, line, col);
+    if (where) return where;
+  }
+  return '';
+}
+
+/** Manda um erro para o painel, respeitando os limites. */
+function reportError(message, where) {
+  message = String(message || '').slice(0, 300);
+  if (!serverEnabled() || !message || !where || ERROR_IGNORED.test(message)) return;
+  const key = `${message}|${where}`;
+  if (reportedErrors.has(key) || reportedErrors.size >= ERROR_REPORT.perSession) return;
+  const day = todayNumber(), count = store.get('errosDia', { d: 0, n: 0 });
+  const sent = count.d === day ? count.n : 0;
+  if (sent >= ERROR_REPORT.perDay) return;
+  reportedErrors.add(key);
+  store.set('errosDia', { d: day, n: sent + 1 });
+  rpc('registrar_erro', { mensagem: message, onde: where, versao: (appVersion && appVersion.versao) || '', aparelho: deviceLabel() }).catch(() => {});
+}
+
+window.addEventListener('error', e => {
+  if (e.error === undefined && !e.message) return;            // falha ao carregar imagem ou script: não é erro do código
+  reportError(e.message, errorWhere(e.filename, e.lineno, e.colno));
+});
+window.addEventListener('unhandledrejection', e => {
+  const r = e.reason;
+  if (!(r instanceof Error)) return;
+  reportError(`${r.name}: ${r.message}`, errorWhereFromStack(r.stack));
+});
+
 /** Conta esta visita (uma vez por dia por aparelho). */
 function registerVisit() {
   const day = todayNumber();

@@ -90,6 +90,7 @@ const MODAL_ACTIONS = {
   },
   helpMore: () => { showHelp(true); },
   share: () => shareResult(),
+  shareImage: () => shareResultImage(),
   new: () => { if (isOnline()) return requestRematch(); closeModal(); newGame(game.mode); },
   next: () => { closeModal(); nextRound(); },
   exit: () => { closeModal(); setMode('classic'); },
@@ -155,7 +156,7 @@ function startApp(hotData) {
   const saved = (hotData && hotData.G) || store.get('game', null);
   // O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
   // Quem estava no meio de uma partida (ou recarregou para atualizar) continua de onde parou.
-  const midGame = saved && !saved.over && saved.mode === mode && saved.g && saved.g.length > 0;
+  const midGame = saved && !saved.over && saved.mode === mode && saved.g && (saved.g.length > 0 || !!(saved.frase && saved.frase.feitas.length));
   if (!(hotData && hotData.G) && !midGame && dailyAvailable() && isSoloMode(mode)) {
     mode = dailyDoneToday() ? (mode === 'daily' ? 'classic' : mode) : 'daily';
   }

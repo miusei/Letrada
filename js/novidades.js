@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-20 17',
+    titulo: 'Modo Frase, imagem e lembrete',
+    itens: [
+      'Modo Frase, em Outros modos: descubra um ditado ou uma frase conhecida, uma palavra por vez. Cada acerto entra na frase e ajuda na próxima.',
+      'No fim da partida, "Compartilhar como imagem" cria um cartão com o seu resultado nas cores do seu tema, sem entregar a palavra.',
+      'Lembrete diário, em Configurações: um aviso por dia, na hora que você escolher, só se ainda não jogou a Palavra do dia.',
+    ],
+  },
+  {
     data: '2026-12-20 15',
     titulo: 'Sem anúncios para sempre',
     itens: [

@@ -37,6 +37,7 @@ const MODES = [
   { id: 'daily', name: 'Palavra do dia', short: 'Do dia' },
   { id: 'dupla', name: 'Dupla', words: 2, desc: 'Duas palavras com os mesmos palpites', icon: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/>' },
   { id: 'quadra', name: 'Quadra', words: 4, desc: 'Quatro palavras de uma vez', icon: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>' },
+  { id: 'frase', name: 'Frase', desc: 'Complete ditados e frases conhecidas, uma palavra por vez', icon: '<path d="M4 7h16M4 12h10M4 17h7"/><path d="M15 17h5"/>' },
   { id: 'food', name: 'Comidas', theme: true, desc: 'Frutas, pratos, doces e bebidas', icon: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>' },
   { id: 'places', name: 'Lugares', theme: true, desc: 'Países, capitais, estados e cidades', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"/>' },
   { id: 'names', name: 'Nomes', theme: true, lock: true, desc: 'Nomes de pessoas', icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>' },
@@ -331,6 +332,7 @@ function newGame(modeId = mode, players) {
   queueIntro('new');                            // as casas entram numa onda (animacoes.js)
   if (!isSoloMode(modeId) && isGuest() && !players) return sendMessage({ t: 'new' });
   if (modeId === 'daily') return newDailyGame();
+  if (modeId === 'frase') return newPhraseGame();      // frase.js
   if (modeId === 'versus') return startMatch(players || game.coop);
 
   let options;
@@ -500,7 +502,7 @@ function onWordsLoaded() {
     else render();
     return;
   }
-  if (game.fb && !game.over && !game.g.length && !game.coop && !game.vs && game.mode !== 'daily') {
+  if (game.fb && !game.over && !game.g.length && !game.coop && !game.vs && game.mode !== 'daily' && !(game.frase && game.frase.feitas.length)) {
     const { cur, pos } = game;
     newGame(game.mode);
     if (cur.length === game.L) { game.cur = cur; game.pos = pos; }
@@ -824,6 +826,7 @@ function afterGuessRevealed(player, solved) {
   if (game.tm && game.tm.limit) game.tm.mleft = game.tm.limit;
   renderBoard(); renderBar(); renderKeys(); renderHints();
   syncTurnLook();                       // a vez mudou: o tema da vez acompanha (sem redesenhar a tela inteira)
+  if (game.over && game.frase && game.won && advancePhrase()) return syncState();   // Modo Frase: vem a próxima palavra
   if (game.over) finishGame();
   saveGame();
   syncState();
@@ -901,6 +904,7 @@ function onMoveTimeout() {
 
 /** Efeitos de fim: vibração, comemoração, estatísticas e janela de resultado. */
 function finishGame() {
+  if (game.frase) finishPhrase();
   if (game.coop && !game.vs) countRoomResult();
   recordSocial();
   vibrate(game.won ? [30, 60, 30, 60, 120] : 250);
@@ -930,6 +934,7 @@ function finishGame() {
   checkAchievements();                              // conquistas novas aparecem num aviso
   queueProgressSync();                              // com conta Google: guarda na nuvem
   if (game.mode === 'daily') { saveGame(); renderModes(); renderSide(); }   // tira o aviso de "ainda não jogou hoje"
+  if (game.mode === 'daily' && game.day === todayNumber()) reminderPlayed(game.day);   // o lembrete de hoje não toca
   setTimeout(showGameEnd, delay);
 }
 

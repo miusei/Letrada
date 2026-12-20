@@ -19,6 +19,7 @@ secao({
     const pendencias = [];
     if (pode('apelidos') && v.denuncias) pendencias.push(['moderacao', `${plural(v.denuncias, 'apelido denunciado', 'apelidos denunciados')} esperando decisão`]);
     if (pode('mensagens') && v.mensagens) pendencias.push(['mensagens', `${plural(v.mensagens, 'mensagem nova', 'mensagens novas')} de jogadores`]);
+    if (v.dono && v.erros_novos) pendencias.push(['erros', `${plural(v.erros_novos, 'erro novo', 'erros novos')} no jogo nas últimas 24 h`]);
     if (v.dono && v.dias_restantes < DIAS_ALERTA_PALAVRAS) pendencias.push(['sistema', `Faltam ${v.dias_restantes} dias de Palavras do dia: faça a continuação`]);
     const semLimpeza = diasDesde(v.ultima_limpeza);
     if (v.dono && (semLimpeza === null || semLimpeza > 2)) pendencias.push(['sistema', semLimpeza === null ? 'A limpeza diária ainda não rodou (confira o Cron do Supabase)' : `A limpeza diária não roda há ${semLimpeza} dias`]);

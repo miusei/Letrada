@@ -2,7 +2,7 @@
 
 Sobe o servidor local (salas/teste/servidor-local.mjs), que usa as mesmas
 regras do servidor da Cloudflare, e liga dois "aparelhos" (contextos do
-navegador separados) por ele. Sem PeerJS e sem internet.
+navegador separados) por ele. Sem internet.
 """
 import atexit
 import os
@@ -71,7 +71,7 @@ def montar_sala(t, tipo="coop"):
 
 
 def teste_coop_pelo_servidor_de_salas(t):
-    """Os dois jogam juntos passando pelo servidor, e o PeerJS nem é baixado."""
+    """Os dois jogam juntos passando pelo servidor de salas."""
     a, b = montar_sala(t)
     t.confere(a.evaluate("typeof Peer === 'undefined'") and b.evaluate("typeof Peer === 'undefined'"), "sem PeerJS")
     palavra = resposta(a)
@@ -142,7 +142,7 @@ def teste_regras_do_servidor_de_salas(t):
 
 
 def teste_jogo_aponta_para_o_servidor_de_salas(t):
-    """O jogo publicado usa o servidor de salas (wss://), não o PeerJS."""
+    """O jogo publicado usa o servidor de salas (wss://)."""
     config = open(os.path.join(RAIZ, "js", "config.js"), encoding="utf-8").read()
     t.confere("url: 'wss://letrada-salas." in config, "ROOMS.url com o endereço do servidor de salas")
 

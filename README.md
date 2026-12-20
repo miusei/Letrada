@@ -21,13 +21,16 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/util.js` | Funções de apoio (normalizar palavras, avisos, armazenamento) |
 | `js/dados.js` | Listas embutidas (usadas se os arquivos .json faltarem) e o tema Lugares |
 | `js/jogo.js` | Regras: sorteio, avaliação, dicas, rodadas, relógios, estatísticas e coleção de palavras |
-| `js/online.js` | Multijogador online (PeerJS) com reconexão |
+| `js/frase.js` | Modo Frase: lista de ditados e frases e a troca de palavra a palavra |
+| `js/online.js` | Multijogador online (pelo servidor de salas) com reconexão |
 | `js/tela.js` | Tela principal: barra de modos, placar, tabuleiro, teclado, tema da vez no online |
 | `js/janelas.js` | Janelas, Como jogar, estatísticas, coleção, formulários e menu de modos |
+| `js/imagem.js` | Compartilhar o resultado como imagem (cartão PNG com as cores do tema) |
 | `js/aparencia.js` | Configurações, acessibilidade, temas (`SKINS`), efeitos dos temas, prévia e sons |
 | `js/torneios.js` | Conta, apelido, ranking e torneios |
 | `js/avisos.js` | Avisos para todos e enquetes |
 | `js/servicos.js` | Guardar progresso, atualização, novidades, sugestões e apoio |
+| `js/lembrete.js` | Lembrete diário da Palavra do dia (notificação, opcional) |
 | `js/animacoes.js` | Animações de entrada (abrir, nova partida, trocar letras), erro, acerto e troca de tema |
 | `js/efeitos.js` | Efeitos das palavras secretas: modos temporários e temas escondidos (a lista fica só no código) |
 | `js/conquistas.js` | Conquistas: metas pessoais calculadas no aparelho (inclui as secretas) |
@@ -134,5 +137,5 @@ O código próprio do Letrada é de Raphael V. (Myusei), com todos os direitos r
 - Frequência de palavras: [FrequencyWords](https://github.com/hermitdave/FrequencyWords), de Hermit Dave, a partir do OpenSubtitles — [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - O `palavras.json` é derivado dessas duas listas, com alterações descritas em `LICENCAS/LEIAME.txt`, e é distribuído sob as mesmas licenças. O script que o gera está em `ferramentas/gera_palavras.py`.
 - QR Code: "QRCode for JavaScript", de Kazuhiko Arase (MIT), na versão do qrcode-terminal (Apache 2.0).
-- PeerJS (MIT) e as fontes Fraunces, Lexend, Inter, Caveat e JetBrains Mono (OFL) e Special Elite (Apache 2.0) são carregados de fora, não fazem parte do repositório.
+- As fontes Fraunces, Lexend, Inter, Caveat e JetBrains Mono (OFL) e Special Elite (Apache 2.0) são carregados de fora, não fazem parte do repositório.
 - Verbetes: [Wikcionário](https://pt.wiktionary.org), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), com cortes (detalhes em `LICENCAS/LEIAME.txt`).

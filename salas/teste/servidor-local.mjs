@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
 import { abrir, mensagem, fechar, lerPedido, contaComoAtividade, verificar, definirPerfil, esperando, INATIVIDADE_MS } from '../src/regras.js';
 import { entradaValida, listar } from '../src/saguao.js';
 import { pedido as pedidoAoArbitro } from '../src/arbitro.js';
+import { agoraEmBrasilia, inscricaoValida, criarChaves } from '../src/lembretes.js';
+import { somarUso, diaDeUso } from '../src/uso.js';
 
 const jogos = new Map();     // código → partida guardada pelo árbitro
 
@@ -19,6 +21,25 @@ const relogios = new Map();  // código → { criada, ativa }
 const inatividade = Number(process.argv[3] || 0);
 const publicas = new Map();  // código → { modo, info } das salas abertas
 const saguao = new Map();    // código → entrada da lista
+const inscricoes = new Map(); // lembrete diário: endpoint → { hora, jogou }
+const uso = { dia: diaDeUso() };
+const chaves = await criarChaves();
+
+/** Lembrete diário: as mesmas validações do Durable Object Lembretes (sem enviar nada). */
+function lembrete(acao, corpo) {
+  const hoje = agoraEmBrasilia().dia;
+  if (acao === 'chave') return { chave: chaves.publica };
+  if (acao === 'inscrever') {
+    const c = inscricaoValida(corpo);
+    if (!c) return null;
+    const antes = inscricoes.get(c.endpoint);
+    inscricoes.set(c.endpoint, { hora: c.hora, jogou: Math.max(antes ? antes.jogou : 0, Number(corpo.jogou) === hoje ? hoje : 0) });
+    return 'ok';
+  }
+  if (acao === 'remover') { inscricoes.delete(corpo.endpoint); return 'ok'; }
+  if (acao === 'jogou' && inscricoes.has(corpo.endpoint) && Number(corpo.dia) === hoje) { inscricoes.get(corpo.endpoint).jogou = hoje; return 'ok'; }
+  return null;
+}
 
 /** O mesmo que a sala faz no servidor de verdade: entra na lista esperando, sai cheia ou fechada. */
 function atualizarSaguao(codigo, fechando = false) {
@@ -59,7 +80,30 @@ const servidor = createServer((req, res) => {
     res.end(JSON.stringify(jogo ? jogo.respostas.map(r => r.n) : []));
     return;
   }
+  if (url.pathname === '/teste/lembretes') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(Object.fromEntries(inscricoes)));
+    return;
+  }
+  if (url.pathname.startsWith('/lembrete/')) {
+    let corpo = '';
+    req.on('data', p => { corpo += p; });
+    req.on('end', () => {
+      let dados = {};
+      try { dados = JSON.parse(corpo || '{}'); } catch (e) { /* inválido */ }
+      const r = lembrete(url.pathname.slice('/lembrete/'.length), dados);
+      res.writeHead(r ? 200 : 400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(typeof r === 'string' ? r : JSON.stringify(r));
+    });
+    return;
+  }
+  if (url.pathname === '/uso') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify({ dias: [uso], lembretes: { inscricoes: inscricoes.size, enviados: {} } }));
+    return;
+  }
   if (url.pathname === '/salas') {
+    somarUso(uso, { listas: 1 });
     const modo = ['coop', 'versus'].includes(url.searchParams.get('modo')) ? url.searchParams.get('modo') : '';
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify(listar([...saguao.values()], { modo, agora: Date.now() })));
@@ -96,6 +140,7 @@ servidor.on('upgrade', (req, socket) => {
     if (mudou === 'vazia') {
       // como no servidor de verdade: sai da lista na hora e a partida fica guardada por 1 minuto
       atualizarSaguao(pedido.codigo, true);
+      somarUso(uso, { salas: 1, conexoes: 2 });
       setTimeout(() => { if (!salas.get(pedido.codigo)?.size) { relogios.delete(pedido.codigo); jogos.delete(pedido.codigo); } }, 60000);
     }
     else if (mudou === 'sozinho' && relogios.has(pedido.codigo)) relogios.get(pedido.codigo).sozinhoDesde = Date.now();

@@ -1,7 +1,7 @@
 /**
  * Letrada — salas no servidor próprio (Cloudflare; código em salas/).
  *
- * Imita a parte do PeerJS que online.js usa (Peer e DataConnection), mas
+ * Tem a mesma cara de Peer e DataConnection do antigo PeerJS (é o que online.js usa), mas
  * por WebSocket: o servidor repassa as mensagens entre os aparelhos, então
  * a sala conecta em qualquer rede (4G, Wi-Fi de empresa…), sem depender da
  * ligação direta entre os aparelhos.
@@ -35,10 +35,10 @@ async function fetchOpenRooms(kind) {
   }
 }
 
-/** O código da sala sai do fim do id usado no PeerJS ("palpite-jogo-ABC12"). */
+/** O código da sala sai do fim do id da sala ("palpite-jogo-ABC12"). */
 const roomCodeFromPeerId = id => String(id).slice(-5);
 
-/** Eventos no estilo do PeerJS (on/emit). */
+/** Eventos no estilo on/emit. */
 class RoomEvents {
   constructor() { this.handlers = {}; }
   on(name, fn) { (this.handlers[name] = this.handlers[name] || []).push(fn); }

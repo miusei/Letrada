@@ -26,22 +26,69 @@ secao({
 /** Bytes em KB/MB legível. */
 const tamanho = b => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const LIMITE_BANCO_GRATIS = 500 * 1048576;   // plano grátis do Supabase: 500 MB de banco
+/* Planos grátis (conferidos em dez/2026): Supabase 500 MB de banco e 50 mil usuários ativos por
+   mês; Cloudflare Workers 100 mil pedidos por dia e Durable Objects 100 mil pedidos por dia (cada
+   20 mensagens de WebSocket contam como 1). */
+const LIMITES = { usuariosMes: 50000, pedidosDia: 100000 };
+
+/** Uma linha de limite: nome, barra e "x de y". */
+function limiteHtml(nome, usado, limite, detalhe) {
+  const parte = limite ? usado / limite : 0;
+  return `<div class="limite${parte > 0.8 ? ' alerta' : ''}"><span>${esc(nome)}</span>
+    <div class="meta-bar" role="img" aria-label="${Math.round(parte * 100)}%"><i style="width:${Math.min(100, Math.max(parte ? 1 : 0, parte * 100)).toFixed(1)}%"></i></div>
+    <b>${esc(detalhe || `${Math.round(usado).toLocaleString('pt-BR')} de ${limite.toLocaleString('pt-BR')}`)}</b></div>`;
+}
+
+/** Uso do servidor de salas (estimativa contada por ele mesmo; salas/src/uso.js). */
+async function usoDasSalas() {
+  if (!ROOMS.url) return null;
+  try {
+    const r = await fetch(`${ROOMS.url.replace(/^ws/, 'http').replace(/\/$/, '')}/uso`, { cache: 'no-store' });
+    return r.ok ? await r.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Bloco "Limites grátis": quanto do plano grátis de cada servidor está em uso. */
+function limitesHtml(s, uso) {
+  const hoje = uso && uso.dias && uso.dias[0] ? uso.dias[0] : {};
+  const n = k => Number(hoje[k] || 0);
+  const pedidosWorker = n('listas') + n('conexoes');
+  const pedidosObjetos = n('listas') + n('conexoes') + Math.ceil(n('mensagens') / 20) + n('salas');
+  const avisos = uso && uso.lembretes ? uso.lembretes : null;
+  const enviadosHoje = avisos ? Math.max(0, ...Object.entries(avisos.enviados || {}).map(([, v]) => Number(v))) : 0;
+  return `<div class="limites">
+      ${limiteHtml('Banco (Supabase)', s.banco_bytes, LIMITE_BANCO_GRATIS, `${tamanho(s.banco_bytes)} de 500 MB`)}
+      ${limiteHtml('Contas ativas no mês (Supabase)', s.usuarios_mes || 0, LIMITES.usuariosMes)}
+      ${uso ? `${limiteHtml('Pedidos hoje ao servidor de salas', pedidosWorker, LIMITES.pedidosDia)}
+      ${limiteHtml('Pedidos hoje às salas (Durable Objects)', pedidosObjetos, LIMITES.pedidosDia)}` : '<p class="note">O servidor de salas não respondeu agora; o uso dele aparece quando ele voltar.</p>'}
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>${Number(s.visitas_hoje || 0).toLocaleString('pt-BR')}</b><span>aparelhos hoje · ${Number(s.visitas_mes || 0).toLocaleString('pt-BR')} em 30 dias</span></div>
+      ${uso ? `<div class="kpi"><b>${n('salas')}</b><span>salas online hoje · ${n('minutos')} min no total</span></div>` : ''}
+      ${avisos ? `<div class="kpi"><b>${Number(avisos.inscricoes || 0).toLocaleString('pt-BR')}</b><span>com lembrete diário ligado · ${enviadosHoje} avisos no último dia</span></div>` : ''}
+    </div>
+    ${uso && uso.dias && uso.dias.length > 1 ? `<div class="scroll"><table class="log"><thead><tr><th>Dia</th><th>Salas</th><th>Conexões</th><th>Mensagens</th><th>Consultas à lista</th></tr></thead><tbody>
+      ${uso.dias.slice(0, 7).map(d => `<tr><td>${esc(String(d.dia).split('-').reverse().join('/'))}</td><td>${Number(d.salas || 0)}</td><td>${Number(d.conexoes || 0)}</td><td>${Number(d.mensagens || 0).toLocaleString('pt-BR')}</td><td>${Number(d.listas || 0).toLocaleString('pt-BR')}</td></tr>`).join('')}
+    </tbody></table></div>` : ''}
+    <p class="note">Contas do próprio jogo, sem acesso às da Cloudflare e do Supabase: servem de alerta. O tráfego de saída (5 GB/mês no Supabase) e o tempo de processamento não entram; a conta oficial fica no site de cada um.</p>`;
+}
 
 secao({
   id: 'sistema', grupo: 'Sistema', nome: 'Sistema', icone: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   ver: dono,
   async carregar() {
-    const { data: s, error } = await chamar('admin_sistema');
+    const [{ data: s, error }, uso] = await Promise.all([chamar('admin_sistema'), usoDasSalas()]);
     if (error || !s || s.erro) return falhou('o sistema', error);
-    const uso = s.banco_bytes / LIMITE_BANCO_GRATIS;
     const fimLista = new Date(Date.now() + s.dias_restantes * 864e5).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     mostrar(`${cabecalho('Sistema', 'Saúde do servidor, a lista de Palavras do dia e ferramentas de manutenção.')}
       ${bloco('Servidor', `<div class="kpis">
-          <div class="kpi${uso > 0.8 ? ' alerta' : ''}"><b>${tamanho(s.banco_bytes)}</b><span>de banco usados · ${Math.round(uso * 100)}% dos 500 MB do plano grátis</span></div>
           <div class="kpi"><b>${quando(s.ultima_limpeza)}</b><span>última limpeza diária</span></div>
           <div class="kpi"><b>${quando(s.ultima_copia)}</b><span>última cópia baixada pelo painel</span></div>
         </div>
         <div class="row"><button class="btn" data-limpeza>Rodar a limpeza agora</button><span class="note">Apaga dados vencidos e entrega prêmios de torneios que acabaram. Roda sozinha todo dia às 4h15.</span></div>`)}
+      ${bloco('Limites grátis', limitesHtml(s, uso))}
       ${bloco('Palavra do dia', `<div class="kpis">
           <div class="kpi${s.dias_restantes < DIAS_ALERTA_PALAVRAS ? ' alerta' : ''}"><b>${s.dias_restantes}</b><span>dias restantes na lista (até ${fimLista})</span></div>
           <div class="kpi"><b>${s.palavras_do_dia}</b><span>palavras na lista</span></div>

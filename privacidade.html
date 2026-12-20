@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Política de segurança: só carrega scripts do próprio site e das duas CDNs das bibliotecas, e só conversa com o servidor do jogo e o do modo online. Se trocar o servidor (SERVER em js/config.js), troque o endereço aqui também. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co https://0.peerjs.com wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Política de privacidade — Letrada</title>
 <meta name="theme-color" content="#faf6ee">
@@ -14,7 +14,7 @@
 <main>
   <a class="voltar" href="./">← Voltar ao jogo</a>
   <h1>Política de privacidade</h1>
-  <p class="sub">Letrada · atualizada em 20 de dezembro de 2026 (anúncios, apoios e salas online)</p>
+  <p class="sub">Letrada · atualizada em 20 de dezembro de 2026 (anúncios, apoios, salas online, erros e lembretes)</p>
 
   <p>O Letrada é um jogo de adivinhar palavras feito por Raphael V. (Myusei). Esta página explica, em linguagem simples, quais dados o jogo usa e por quê. A ideia é guardar o mínimo possível.</p>
 
@@ -25,6 +25,8 @@
     <li>Na Palavra do dia, o jogo envia ao servidor os palpites daquela partida, para saber as cores. Os palpites não são gravados; só o resultado (acertou ou não, e em quantas tentativas) entra numa contagem anônima.</li>
     <li>Para sabermos quantas pessoas jogam e quantas voltam, o jogo cria no seu aparelho um <b>código aleatório</b>, sem nome, e-mail ou qualquer dado seu, e avisa o servidor uma vez por dia que ele abriu o jogo. Esses registros são apagados depois de 90 dias.</li>
     <li>Ao usar “Guardar progresso”, o arquivo ou código gerado fica com você.</li>
+    <li>Se acontecer um <b>erro de programação</b> no jogo, ele avisa o servidor sozinho com a mensagem do erro, o arquivo e a linha do código, a versão do jogo e o tipo de aparelho (por exemplo, “Android · Chrome”). Nada sobre você vai junto, nem o código aleatório. Esses registros somem 30 dias depois da última vez que o erro aconteceu.</li>
+    <li>O <b>lembrete diário</b> é opcional e começa desligado. Se você ligar, o navegador cria um endereço de notificação (do serviço de avisos do próprio navegador, como o do Google, da Mozilla ou da Apple), que guardamos com a hora escolhida e o último dia jogado, para avisar só quando você ainda não jogou. O aviso chega vazio e o texto é montado no seu aparelho. Ao desligar, o endereço é apagado.</li>
   </ul>
 
   <h2>Entrando com Google</h2>
@@ -64,7 +66,7 @@
     <li><b>Supabase</b> (servidor do ranking e das contas), em data center em São Paulo.</li>
     <li><b>GitHub Pages</b> hospeda o site; como qualquer site, o GitHub pode registrar dados técnicos de acesso (como endereço IP).</li>
     <li><b>Google Fonts</b> fornece as fontes do jogo.</li>
-    <li>No modo <b>online</b>, as mensagens da partida passam pelo servidor de salas do jogo (Cloudflare), que só as repassa e guarda a palavra da rodada enquanto a sala existe; nada fica gravado depois que a sala fecha. Na falta dele, os aparelhos se conectam diretamente, com a ajuda de um servidor público do PeerJS.</li>
+    <li>No modo <b>online</b>, as mensagens da partida passam pelo servidor de salas do jogo (Cloudflare), que só as repassa e guarda a palavra da rodada enquanto a sala existe; nada fica gravado depois que a sala fecha. O mesmo servidor guarda as inscrições do lembrete diário e uma contagem diária, sem nada de ninguém, de quantas salas, conexões e mensagens houve.</li>
     <li><b>Google AdSense</b> mostra os anúncios (veja “Anúncios”).</li>
   </ul>
 

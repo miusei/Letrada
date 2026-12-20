@@ -692,6 +692,26 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select pg_temp.ok(public.admin_aparencia_salvar('xyz', 'Xyz', null, current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'sem_permissao', 'só o dono cria aparência');
 select pg_temp.ok(public.admin_sistema() ->> 'erro' = 'sem_permissao', 'só o dono vê o sistema');
+-- erros do jogo: sem conta registra; iguais juntam; só o dono vê e resolve
+reset role; set role anon;
+select public.registrar_erro('TypeError: x is null', 'js/tela.js:10:5', '1.46.0', 'Android · Chrome');
+select public.registrar_erro('TypeError: x is null', 'js/tela.js:10:7', '1.46.0', 'iPhone · Safari');
+select public.registrar_erro('TypeError: x is null', 'js/tela.js:11:2', 'bobagem<script>', 'Android · Chrome');
+select public.registrar_erro('', 'js/a.js:1:1', '1.46.0', 'Android');
+reset role;
+select pg_temp.ok((select count(*) from privado.erros_jogo) = 2 and (select vezes from privado.erros_jogo where versao = '1.46.0') = 2
+                  and (select versao from privado.erros_jogo where versao <> '1.46.0') = 'desconhecida', 'erros iguais juntam por versão; versão estranha vira desconhecida');
+select pg_temp.ok((select aparelhos from privado.erros_jogo where versao = '1.46.0') = '{"Android · Chrome": 1, "iPhone · Safari": 1}'::jsonb, 'conta por aparelho');
+set role authenticated;
+select pg_temp.ok(public.admin_erros() ->> 'erro' = 'sem_permissao' and public.admin_erro('x', 'resolver') ->> 'erro' = 'sem_permissao', 'só o dono vê os erros');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
+select pg_temp.ok(jsonb_array_length(public.admin_erros() -> 'itens') = 1 and (public.admin_erros() -> 'itens' -> 0 ->> 'vezes')::int = 3
+                  and (public.admin_erros() ->> 'novos')::int = 1 and (public.admin_visao() ->> 'erros_novos')::int = 1, 'painel junta as versões e conta os novos');
+select pg_temp.ok(public.admin_erro(public.admin_erros() -> 'itens' -> 0 ->> 'assinatura', 'resolver') ->> 'ok' = 'true', 'marca como resolvido');
+select pg_temp.ok((public.admin_erros() ->> 'novos')::int = 0 and (public.admin_erros() -> 'itens' -> 0 ->> 'resolvido')::boolean, 'resolvido sai dos novos');
+select pg_temp.ok((public.admin_erro('', 'apagar_resolvidos') ->> 'apagados')::int = 2, 'apaga os resolvidos');
+select pg_temp.ok(jsonb_array_length(public.admin_erros() -> 'itens') = 0, 'lista vazia depois de apagar');
+select pg_temp.ok((public.admin_sistema() ->> 'usuarios_mes') is not null and (public.admin_sistema() ->> 'visitas_mes') is not null, 'sistema mostra uso para os limites grátis');
 -- torneio com palavras escolhidas, edição e encerramento
 reset role;
 select set_config('t.pv', (select string_agg(n, ',') from (select n from privado.palavras_validas order by n limit 2) x), false);
@@ -743,7 +763,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
                                    'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao', 'cartao_codigo',
-                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar', 'preco_apoio')
+                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar', 'preco_apoio', 'registrar_erro')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
 -- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated

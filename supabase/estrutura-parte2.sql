@@ -1011,6 +1011,7 @@ begin
     'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
     'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
     'contas_vencendo', case when privado.sou_admin() then privado.contas_vencendo() else '[]'::jsonb end,
+    'erros_novos', case when privado.sou_admin() then privado.erros_novos() else 0 end,
     'dono', privado.sou_admin());
 end $$;
 
@@ -1029,6 +1030,10 @@ begin
     'palavras_do_dia', (select count(*) from privado.palavras_do_dia),
     'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
     'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
+    -- usuários ativos no mês (o plano grátis do Supabase conta até 50 mil) e visitas de hoje
+    'usuarios_mes', (select count(*) from auth.users u where u.last_sign_in_at > now() - interval '30 days' and not coalesce(u.is_anonymous, false)),
+    'visitas_hoje', (select count(*) from privado.visitas v where v.dia = privado.hoje()),
+    'visitas_mes', (select count(distinct v.visitante) from privado.visitas v where v.dia > privado.hoje() - 30),
     'agora', now());
 end $$;
 
@@ -1406,6 +1411,8 @@ begin
   -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
   delete from privado.registro_equipe where quando < now() - interval '1 year';
   delete from privado.avisos where visto and criado < now() - interval '90 days';
+  -- erros do jogo 30 dias depois da última vez
+  delete from privado.erros_jogo where ultimo < now() - interval '30 days';
   -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
   delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
 end $$;

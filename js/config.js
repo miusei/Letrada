@@ -52,8 +52,7 @@ const SERVER = {
 /* =====================================================================
    SALAS ONLINE (Cloudflare)
    Endereço do servidor de salas (pasta salas/), começando com wss://.
-   Vazio: o online usa o PeerJS (ligação direta entre os aparelhos, que
-   não conecta em algumas redes). Passo a passo em salas/LEIAME.md.
+   Vazio: o modo online fica indisponível. Passo a passo em salas/LEIAME.md.
    ===================================================================== */
 const ROOMS = {
   url: 'wss://letrada-salas.letrada.workers.dev',
