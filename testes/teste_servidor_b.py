@@ -1,6 +1,7 @@
 """Testes do servidor (segunda parte; os ajudantes ficam em teste_servidor.py).
 Divididos em dois arquivos para a suíte rodar em paralelo."""
 import json  # noqa: F401
+import re
 
 from apoio import JA_JOGOU  # noqa: F401
 from teste_servidor import DIA, entrar, _outro_jogador, _ir_para, _abrir_painel, XSS  # noqa: F401
@@ -145,7 +146,16 @@ def teste_seguranca_paginas_tem_politica_e_painel_nao_abre_em_moldura(t):
     for pagina in ("index.html", "painel.html", "privacidade.html"):
         pg.goto(t.url.replace("index.html", "") + pagina)
         csp = pg.evaluate("document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]')?.content || ''")
-        t.confere("script-src 'self'" in csp and "object-src 'none'" in csp and "unsafe-eval" not in csp, f"CSP em {pagina}")
+        if pagina == "index.html":
+            # o jogo tem anúncios: o Google só aceita a política com nonce ('strict-dynamic'); toda tag <script> leva o nonce
+            nonce = re.search(r"'nonce-([^']+)'", csp)
+            t.confere(nonce and "'strict-dynamic'" in csp and "object-src 'none'" in csp, f"CSP com nonce em {pagina}")
+            estaticos = pg.evaluate(f"[...document.querySelectorAll('script')].filter(s => s.nonce !== {nonce.group(1)!r} && s.outerHTML.includes('nonce=')).length")
+            t.igual(estaticos, 0, "o nonce das tags confere com o da política")
+            html = open("index.html", encoding="utf-8").read()
+            t.igual(len(re.findall(r"<script(?![^>]*nonce=)", html)), 0, "toda tag <script> do index.html tem o nonce")
+        else:
+            t.confere("script-src 'self'" in csp and "object-src 'none'" in csp and "unsafe-eval" not in csp, f"CSP em {pagina}")
         t.igual(pg.evaluate("document.querySelectorAll('script:not([src])').length"), 0, f"sem script embutido em {pagina}")
     pg.goto(t.url)
     pg.evaluate("""(() => { const f = document.createElement('iframe'); f.id = 'fr'; f.src = 'painel.html'; document.body.append(f); })()""")

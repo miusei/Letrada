@@ -2,8 +2,10 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<!-- Política de segurança: só carrega scripts do próprio site e das duas CDNs das bibliotecas, e só conversa com o servidor do jogo e o do modo online. Se trocar o servidor (SERVER em js/config.js), troque o endereço aqui também. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co https://0.peerjs.com wss://0.peerjs.com wss://letrada-salas.letrada.workers.dev https://letrada-salas.letrada.workers.dev https://jogueletrada.com.br; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<!-- Política de segurança. Scripts: só os marcados com o nonce abaixo (os do jogo e o do AdSense) e o que eles carregarem ('strict-dynamic'), como o Google exige para os anúncios. O nonce é fixo porque o site é estático: a proteção vem de o jogo nunca pôr HTML de fora na página sem escapar. Toda tag de script desta página precisa do atributo nonce. Conexões, imagens e molduras de https ficam liberadas para os anúncios. Se trocar o servidor (SERVER em js/config.js), troque o endereço aqui também. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'nonce-rw-SHeHGdO9mSzXlI9fPhyTD' 'strict-dynamic' 'self' https: 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co https://0.peerjs.com wss://0.peerjs.com wss://letrada-salas.letrada.workers.dev https://letrada-salas.letrada.workers.dev https://jogueletrada.com.br https:; frame-src https:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<!-- Anúncios (Google AdSense) -->
+<script async nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4063759559656648" crossorigin="anonymous"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="author" content="Raphael V. (Myusei)">
 <meta name="theme-color" content="#faf6ee">
@@ -65,24 +67,24 @@
 
 <!-- Ordem importa: cada arquivo usa o que os anteriores definem. -->
 <!-- "defer": os scripts baixam todos juntos enquanto a página é lida e rodam na ordem abaixo (no celular, abre bem mais rápido) -->
-<script src="js/util.js" defer></script>
-<script src="js/config.js" defer></script>
-<script src="js/novidades.js" defer></script>
-<script src="js/dados.js" defer></script>
-<script src="js/jogo.js" defer></script>
-<script src="js/salas.js" defer></script>
-<script src="js/online.js" defer></script>
-<script src="js/servidor.js" defer></script>
-<script src="js/tela.js" defer></script>
-<script src="js/janelas.js" defer></script>
-<script src="js/aparencia.js" defer></script>
-<script src="js/torneios.js" defer></script>
-<script src="js/avisos.js" defer></script>
-<script src="js/servicos.js" defer></script>
-<script src="js/animacoes.js" defer></script>
-<script src="js/efeitos.js" defer></script>
-<script src="js/conquistas.js" defer></script>
-<script src="js/convites.js" defer></script>
-<script src="js/main.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/util.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/config.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/novidades.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/dados.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/jogo.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/salas.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/online.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/servidor.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/tela.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/janelas.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/aparencia.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/torneios.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/avisos.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/servicos.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/animacoes.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/efeitos.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/conquistas.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/convites.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/main.js" defer></script>
 </body>
 </html>

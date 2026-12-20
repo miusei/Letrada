@@ -65,7 +65,11 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   (`showStamp`, com Rev. = nº de vitórias) e a prancha assinada com o apelido e o ID da conta.
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
-- Anúncios poderão existir no futuro (não há regra contra).
+- Anúncios: Google AdSense, editor `ca-pub-4063759559656648` (script no `<head>` do index.html e
+  `ads.txt` na raiz). Regra do Raphael: nada intrusivo (sem pop-up, sem anúncio que cubra o jogo ou
+  redirecione), então os "anúncios automáticos" de tela cheia e âncora ficam desligados no AdSense
+  e os espaços são escolhidos no código. O Google só aceita CSP com nonce: o index.html usa um nonce
+  fixo com 'strict-dynamic' e toda tag de script precisa dele (o teste de segurança confere).
 - Endereço oficial: `https://jogueletrada.com.br/` (`SITE` em `js/config.js`; DNS no Registro.br
   apontando para o GitHub Pages). O antigo, `miusei.github.io/Letrada`, leva ao novo com o
   progresso junto (servicos.js, "Mudança de endereço"): só na primeira ida, compactado depois do
