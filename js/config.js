@@ -72,6 +72,20 @@ const SITE = {
 };
 
 /* =====================================================================
+   PUBLICIDADE (Google AdSense) — js/publicidade.js
+   slot: o número da unidade de anúncio "display" criada no AdSense
+     (Anúncios → Por unidade de anúncio). Vazio = nenhum anúncio aparece.
+   gapMs: um mesmo lugar só pede anúncio novo depois desse tempo.
+   supportersFree: quem tem a insígnia de Apoiador não vê anúncios.
+   ===================================================================== */
+const ADS = {
+  client: 'ca-pub-4063759559656648',
+  slot: '',
+  gapMs: 60000,
+  supportersFree: true,
+};
+
+/* =====================================================================
    PALAVRA DO DIA
    Todo mundo recebe a mesma palavra no mesmo dia (horário de Brasília,
    em qualquer fuso). A palavra fica só no servidor, numa ordem secreta;

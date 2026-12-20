@@ -68,7 +68,12 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Anúncios: Google AdSense, editor `ca-pub-4063759559656648` (script no `<head>` do index.html e
   `ads.txt` na raiz). Regra do Raphael: nada intrusivo (sem pop-up, sem anúncio que cubra o jogo ou
   redirecione), então os "anúncios automáticos" de tela cheia e âncora ficam desligados no AdSense
-  e os espaços são escolhidos no código. O Google só aceita CSP com nonce: o index.html usa um nonce
+  e os espaços são escolhidos no código (`js/publicidade.js`, número da unidade em `ADS.slot`):
+  cartão "Publicidade" abaixo das janelas de fim de partida, estatísticas e ranking (`modalAd`),
+  e o espaço do painel lateral no computador. Nunca em menus cheios de botões, perto do teclado
+  ou do tabuleiro no celular, nem trocando sozinho: um lugar só pede anúncio novo quando a
+  pessoa reabre a janela e depois de `ADS.gapMs`. Quem tem o tema do Apoiador não vê anúncios.
+  Recarregar a página para gerar anúncios novos é proibido (infla exibições). O Google só aceita CSP com nonce: o index.html usa um nonce
   fixo com 'strict-dynamic' e toda tag de script precisa dele (o teste de segurança confere).
 - Endereço oficial: `https://jogueletrada.com.br/` (`SITE` em `js/config.js`; DNS no Registro.br
   apontando para o GitHub Pages). O antigo, `miusei.github.io/Letrada`, leva ao novo com o

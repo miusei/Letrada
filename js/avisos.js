@@ -462,10 +462,13 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
     ? `<div class="seg rk-scope"><button data-scope="todos" aria-pressed="${!friendsOnly}">Todos</button><button data-scope="amigos" aria-pressed="${friendsOnly}">Amigos</button></div>` : '';
   const footer = serverEnabled() && !signedIn()
     ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn u-fixed" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
-  const draw = body => openModal(`<h2>Ranking da Palavra do dia</h2>
+  const draw = body => {
+    openModal(`<h2>Ranking da Palavra do dia</h2>
     <div class="seg">${tabs}</div>${scope}
     <div id="rkBody">${body}</div>
     <p class="note">${RANKING_NOTES[kind]}</p>${footer}`, true);
+    modalAd('ranking');
+  };
   draw('<p class="note loading">Carregando…</p>');
   $('#md').onclick = event => {
     const button = event.target.closest('button[data-rank]');

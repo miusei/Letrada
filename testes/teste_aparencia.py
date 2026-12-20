@@ -274,3 +274,66 @@ def teste_neon_tem_cenario_tambem_no_celular(t):
     pg.wait_for_selector(".decor-neon .tube", state="attached", timeout=8000)
     rodando = pg.evaluate("[...document.querySelectorAll('.decor-neon *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).display !== 'none').length")
     t.igual(rodando, 0, "parado, nada se mexe")
+
+
+ANUNCIO_DE_MENTIRA = """
+  ADS.slot = '123'; window.__pedidos = 0;
+  window.adsbygoogle = { push() { window.__pedidos++; } };
+"""
+
+
+def teste_anuncios_so_nas_janelas_de_leitura(t):
+    """Anúncio só no fim da partida, nas estatísticas e no ranking, num cartão abaixo da janela; nada nos menus."""
+    pg = t.pagina()
+    pg.evaluate("closeModal()")
+    pg.evaluate(ANUNCIO_DE_MENTIRA)
+    pg.evaluate("showSettings()")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "Configurações: sem anúncio")
+    pg.evaluate("closeModal(); showStats()")
+    pg.wait_for_timeout(100)
+    t.confere(not pg.evaluate("document.getElementById('mdAd').hidden"), "Estatísticas: com anúncio")
+    t.igual(pg.inner_text("#mdAd .ad-label"), "PUBLICIDADE", "com a legenda")
+    t.igual(pg.evaluate("window.__pedidos"), 1, "um pedido")
+    pg.evaluate("window.__ins = document.querySelector('#mdAd ins')")
+    pg.click("#md [data-stats-tab=conquistas]")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.querySelector('#mdAd ins') === window.__ins"), "trocar de aba mantém o mesmo anúncio")
+    t.igual(pg.evaluate("window.__pedidos"), 1, "sem pedir outro")
+    pg.evaluate("showHelp()")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "Como jogar: sem anúncio")
+    pg.evaluate("closeModal(); showStats()")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "reabrir logo depois não pede anúncio novo")
+    pg.evaluate("closeModal(); adState.last = {}; showStats()")
+    pg.wait_for_timeout(100)
+    t.igual(pg.evaluate("window.__pedidos"), 2, "passado o intervalo, um novo")
+    pg.evaluate("closeModal(); store.set('looks', ['dourado']); adState.last = {}; showStats()")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "quem apoia não vê anúncio")
+
+
+def teste_anuncio_do_fim_fica_abaixo_dos_botoes_e_sem_numero_nada_aparece(t):
+    """Sem o número da unidade, nada aparece; com ele, o fim da partida tem o cartão separado da janela."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); setMode('classic')")
+    t.palpitar(pg, t.resposta(pg), esperar=0)
+    pg.wait_for_selector("#md [data-new]", timeout=8000)
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "sem ADS.slot: nada")
+    pg.evaluate(ANUNCIO_DE_MENTIRA)
+    pg.evaluate("adState.last = {}; showGameEnd()")
+    pg.wait_for_timeout(100)
+    caixa = pg.evaluate("""(() => { const md = document.getElementById('md').getBoundingClientRect(), ad = document.getElementById('mdAd').getBoundingClientRect();
+      return {visivel: !document.getElementById('mdAd').hidden, abaixo: ad.top >= md.bottom, cabe: ad.bottom <= innerHeight}; })()""")
+    t.igual(caixa, {"visivel": True, "abaixo": True, "cabe": True}, "cartão abaixo da janela, dentro da tela")
+
+
+def teste_anuncio_do_painel_lateral_so_no_computador(t):
+    """No computador, um espaço no painel lateral; no celular, nenhum anúncio na tela do jogo."""
+    for largura, esperado in ((1280, True), (390, False)):
+        pg = t.pagina(t.contexto(largura=largura, altura=800))
+        pg.evaluate("window.adsbygoogle = { push() {} }; ADS.slot = '123'; startSideAd()")     # como ao abrir o jogo
+        visivel = pg.evaluate("!document.getElementById('sideAd').hidden && document.getElementById('sideAd').offsetParent !== null")
+        t.igual(visivel, esperado, f"painel lateral com anúncio em {largura}px")

@@ -821,3 +821,39 @@ textarea {
   stroke-width: 2.2;
   stroke-linecap: round;
 }
+
+/* Publicidade (js/publicidade.js): cartão abaixo da janela, separado dos botões, e espaço no
+   painel lateral do computador. Altura fixa: o anúncio nunca empurra nada de lugar. */
+.ov {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+@media (min-width: 600px) {
+  .ov {
+    justify-content: center;
+  }
+}
+.ov:has(.md-ad:not([hidden])) .md {
+  max-height: calc(100% - 150px);
+}
+.md-ad {
+  width: 100%;
+  max-width: 440px;
+  padding: 8px 10px 10px;
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+.side-ad {
+  margin-top: 16px;
+}
+.ad-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mute);
+}

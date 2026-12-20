@@ -24,6 +24,7 @@ function openModal(html, keepHandler) {
   panel.innerHTML = CLOSE_BUTTON + html;
   if (keepHandler) panel.scrollTop = scroll;
   $('#ov').classList.add('on');
+  onModalChange();                     // anúncio: só as janelas de leitura pedem (publicidade.js)
 }
 
 /** Fecha a janela aberta (e solta o tratador de cliques dela). */
@@ -31,6 +32,7 @@ function closeModal() {
   $('#md').onclick = null;
   clearLookPreview();
   $('#ov').classList.remove('on');
+  onModalChange();
   placeToasts();                       // um aviso que ainda está na tela desce para cima do tabuleiro
 }
 
@@ -119,6 +121,7 @@ function showGameEnd() {
     ${serverEnabled() ? `<button class="nudge report-nudge" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}? Avisar</button>` : ''}
     ${supportNudge()}
     <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
+  modalAd('fim');
   updateCountdowns();
   if (isOnline()) updateRematchUI();     // a outra pessoa pode já ter pedido para jogar de novo
 }
@@ -161,6 +164,7 @@ function showRoundEnd() {
     ${answersHtml()}${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}${multi ? '' : verbeteHtml(game.ans)}
     <h3>${heading}</h3><div class="rsl">${row(0)}${row(1)}</div>${v.matchOver ? roomTallyHtml() : ''}
     <div class="btns">${buttons}</div>`);
+  modalAd('fim');
   if (v.matchOver && isOnline()) updateRematchUI();
 }
 
@@ -327,6 +331,7 @@ function showCollectionWord(day) {
 function showStats(tab) {
   if (tab === 'conquistas') {
     openModal(`<h2>Estatísticas</h2>${statsTabs('conquistas')}<div class="stab-body">${achievementsHtml()}</div>`);
+    modalAd('estatisticas');
     $('#md').onclick = event => {
       const t = event.target.closest('[data-stats-tab]');
       if (t) showStats(t.dataset.statsTab);
@@ -335,6 +340,7 @@ function showStats(tab) {
   }
   if (tab === 'colecao') {
     openModal(`<h2>Estatísticas</h2>${statsTabs('colecao')}<div class="stab-body">${collectionHtml()}</div>`);
+    modalAd('estatisticas');
     $('#md').onclick = event => {
       const t = event.target.closest('[data-stats-tab]');
       if (t) return showStats(t.dataset.statsTab);
@@ -356,6 +362,7 @@ function showStats(tab) {
     <div class="u-mt16" id="stBody">${statsHtml(selected)}</div>
     ${serverEnabled() ? `<button class="btn btn-block u-mt16" data-ranking>${svgIcon(ICONS.trophy)}Ranking da Palavra do dia</button>` : ''}
     <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
+  modalAd('estatisticas');
   $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
   $('#md').onclick = event => {
     const t = event.target.closest('[data-stats-tab]');
