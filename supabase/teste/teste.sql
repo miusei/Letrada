@@ -256,6 +256,15 @@ select pg_temp.ok(public.preco_apoio() ->> 'promo' is null, 'promoção futura a
 select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true', 'tira a promoção');
 select pg_temp.ok((public.admin_apoios() ->> 'quantos')::int = 2 and (public.admin_apoios() ->> 'sem_anuncios')::int = 1
                   and (public.admin_apoios() ->> 'total')::numeric = 24.99, 'painel: totais dos apoios');
+-- contas a pagar: mensais, anuais e únicas, comparadas com a receita
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Servidor', 25, 'mensal') ->> 'ok' = 'true', 'conta mensal');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Domínio', 40, 'anual') ->> 'ok' = 'true', 'conta anual');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'x', 40, 'anual') ->> 'erro' = 'descricao', 'conta pede nome');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Teste', 40, 'semanal') ->> 'erro' = 'dados', 'recorrência inválida');
+select pg_temp.ok(jsonb_array_length(public.admin_contas_fixas() -> 'contas') = 2
+                  and (public.admin_contas_fixas() ->> 'receita_mes')::numeric = 24.99, 'contas e receita do mês');
+select pg_temp.ok(public.admin_conta_fixa_apagar((select (c ->> 'id')::bigint from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Servidor')) ->> 'ok' = 'true', 'apaga conta');
+
 -- finanças: anúncios do mês, custos, meta e o efeito das promoções
 select pg_temp.ok(public.admin_financas_salvar('anuncios', current_date, 12.5) ->> 'ok' = 'true', 'lança o AdSense do mês');
 select pg_temp.ok(public.admin_financas_salvar('anuncios', current_date, 13.75) ->> 'ok' = 'true', 'lançar de novo substitui');
@@ -279,6 +288,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2
 select pg_temp.ok(public.admin_apoio_registrar(current_setting('t.c3'), 50) ->> 'erro' = 'sem_permissao', 'só o dono registra apoio');
 select pg_temp.ok(public.admin_apoios() ->> 'erro' = 'sem_permissao', 'só o dono vê os apoios');
 select pg_temp.ok(public.admin_financas() ->> 'erro' = 'sem_permissao' and public.admin_financas_salvar('custo', current_date, 1, 'x') ->> 'erro' = 'sem_permissao', 'só o dono vê e mexe nas finanças');
+select pg_temp.ok(public.admin_contas_fixas() ->> 'erro' = 'sem_permissao', 'só o dono vê as contas a pagar');
 select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '["apelidos", "insignias"]', 'moderador: apelidos e insígnias');
 select pg_temp.ok(public.admin_equipe() ->> 'erro' = 'sem_permissao', 'moderador não mexe na equipe');
 select pg_temp.ok(public.admin_mensagens(false) ->> 'erro' = 'sem_permissao', 'moderador sem a permissão de mensagens');

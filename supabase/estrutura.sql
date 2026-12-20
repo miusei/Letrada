@@ -3143,6 +3143,72 @@ begin
 end $$;
 
 /* ---------------------------------------------------------------------
+   CONTAS A PAGAR (só o dono): serviços que o jogo precisa manter (mensais,
+   anuais ou de uma vez só). O painel compara com a receita e mostra quanto
+   falta para cobrir cada grupo.
+   --------------------------------------------------------------------- */
+
+create table if not exists privado.contas_fixas (
+  id bigint generated always as identity primary key,
+  nome text not null check (char_length(nome) between 2 and 60),
+  valor numeric(10, 2) not null check (valor > 0 and valor < 1000000),
+  recorrencia text not null check (recorrencia in ('mensal', 'anual', 'unico')),
+  criado timestamptz not null default now()
+);
+alter table privado.contas_fixas enable row level security;
+
+-- Cria (id vazio) ou edita uma conta a pagar.
+create or replace function public.admin_conta_fixa_salvar(id bigint, nome text, valor numeric, recorrencia text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_nome text := btrim(coalesce(admin_conta_fixa_salvar.nome, ''));
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if char_length(v_nome) not between 2 and 60 then return jsonb_build_object('erro', 'descricao'); end if;
+  if admin_conta_fixa_salvar.valor is null or admin_conta_fixa_salvar.valor <= 0 or admin_conta_fixa_salvar.valor >= 1000000 then
+    return jsonb_build_object('erro', 'valor');
+  end if;
+  if admin_conta_fixa_salvar.recorrencia not in ('mensal', 'anual', 'unico') then return jsonb_build_object('erro', 'dados'); end if;
+  if admin_conta_fixa_salvar.id is null then
+    insert into privado.contas_fixas (nome, valor, recorrencia) values (v_nome, round(admin_conta_fixa_salvar.valor, 2), admin_conta_fixa_salvar.recorrencia);
+  else
+    update privado.contas_fixas c set nome = v_nome, valor = round(admin_conta_fixa_salvar.valor, 2), recorrencia = admin_conta_fixa_salvar.recorrencia
+     where c.id = admin_conta_fixa_salvar.id;
+    if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_conta_fixa_apagar(id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  delete from privado.contas_fixas c where c.id = admin_conta_fixa_apagar.id;
+  if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- O que o painel compara com as contas: receita do mês, do ano e o lucro acumulado.
+create or replace function public.admin_contas_fixas() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_mes timestamp := date_trunc('month', now() at time zone 'America/Sao_Paulo');
+  v_ano timestamp := date_trunc('year', now() at time zone 'America/Sao_Paulo');
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'contas', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'valor', c.valor, 'recorrencia', c.recorrencia)
+                 order by c.recorrencia, c.valor desc), '[]') from privado.contas_fixas c),
+    'receita_mes', (select coalesce(sum(a.valor), 0) from privado.apoios a where a.quando at time zone 'America/Sao_Paulo' >= v_mes)
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia = v_mes::date),
+    'receita_ano', (select coalesce(sum(a.valor), 0) from privado.apoios a where a.quando at time zone 'America/Sao_Paulo' >= v_ano)
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia >= v_ano::date),
+    'lucro_total', (select coalesce(sum(a.valor), 0) from privado.apoios a)
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios')
+                   - (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'custo'));
+end $$;
+
+/* ---------------------------------------------------------------------
    PERMISSÕES
    Por padrão o Supabase deixa qualquer um chamar funções novas; aqui
    fica só o necessário.
@@ -3170,7 +3236,8 @@ do $$ begin
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]),
     public.votar(int, int, uuid),
     public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
-    public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas()
+    public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
+    public.admin_conta_fixa_salvar(bigint, text, numeric, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas()
     from public, anon, authenticated';
 
   -- sem conta
@@ -3195,5 +3262,6 @@ do $$ begin
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text),
     public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
-    public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas() to authenticated';
+    public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
+    public.admin_conta_fixa_salvar(bigint, text, numeric, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas() to authenticated';
 end $$;

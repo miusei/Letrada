@@ -1129,3 +1129,39 @@ details summary {
   height: 100%;
   background: var(--ok);
 }
+/* contas a pagar: quanto falta para cobrir cada grupo */
+.cobres {
+  display: grid;
+  gap: 10px;
+}
+.cobre {
+  display: grid;
+  grid-template-columns: 230px 1fr 230px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.cobre > div:first-child {
+  display: flex;
+  flex-direction: column;
+}
+.cobre > span {
+  text-align: right;
+}
+.cobre.ok {
+  border-color: color-mix(in srgb, var(--ok) 50%, var(--line));
+}
+.cobre.ok > span {
+  color: var(--ok);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .cobre {
+    grid-template-columns: 1fr;
+  }
+  .cobre > span {
+    text-align: left;
+  }
+}

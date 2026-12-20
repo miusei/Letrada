@@ -81,6 +81,8 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   apoios, preço/promoção, o que o AdSense pagou por mês, custos, lucro, meta, previsão (só com
   3 meses completos de receita, como faixa) e o efeito de cada promoção (`privado.financas`,
   `privado.promocoes`). Os valores são só os registrados ali; o painel não lê banco nem AdSense.
+  Contas a pagar (`privado.contas_fixas`: mensal, anual ou uma vez): mensais × receita do mês,
+  anuais × receita do ano, as de uma vez × lucro acumulado; mostra "faltam R$ X" ou "✓ coberto".
   Recarregar a página para gerar anúncios novos é proibido (infla exibições).
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
   vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce

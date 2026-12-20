@@ -642,6 +642,17 @@
     admin_financas_apagar({ id }) {
       st.financas = (st.financas || []).filter(f => f.id !== id); save(); return { ok: true };
     },
+    admin_contas_fixas() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const fin = this.admin_financas(), mes = fin.meses[fin.meses.length - 1];
+      return { contas: st.contas || [], receita_mes: mes.apoios + mes.anuncios,
+        receita_ano: fin.meses.filter(m => m.mes.slice(0, 4) === mes.mes.slice(0, 4)).reduce((t, m) => t + m.apoios + m.anuncios, 0),
+        lucro_total: fin.meses.reduce((t, m) => t + m.apoios + m.anuncios - m.custos, 0) };
+    },
+    admin_conta_fixa_salvar({ nome, valor, recorrencia }) {
+      (st.contas = st.contas || []).push({ id: Date.now() + Math.random(), nome, valor, recorrencia }); save(); return { ok: true };
+    },
+    admin_conta_fixa_apagar({ id }) { st.contas = (st.contas || []).filter(c => c.id !== id); save(); return { ok: true }; },
     admin_apoio_meta({ meta }) { st.meta = meta || null; save(); return { ok: true }; },
     admin_apoios() {
       if (!isOwner()) return { erro: 'sem_permissao' };

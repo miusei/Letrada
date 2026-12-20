@@ -25,6 +25,38 @@ function previsao(meses) {
   return { min: Math.min(...receitas), max: Math.max(...receitas), media: receitas.reduce((a, b) => a + b, 0) / receitas.length };
 }
 
+const RECORRENCIAS = { mensal: 'Mensal', anual: 'Anual', unico: 'Uma vez' };
+
+/** Uma linha "faltam X" ou "✓ coberto" para um grupo de contas a pagar. */
+function cobertura(rotulo, precisa, tem, base) {
+  if (!precisa) return '';
+  const falta = precisa - tem;
+  return `<div class="cobre${falta <= 0 ? ' ok' : ''}"><div><b>${rotulo}: ${reais(precisa)}</b><span class="note">${base}: ${reais(tem)}</span></div>
+    <div class="meta-bar"><i style="width:${Math.min(100, (100 * Math.max(0, tem)) / precisa)}%"></i></div>
+    <span>${falta <= 0 ? `✓ coberto${falta < 0 ? ` (sobram ${reais(-falta)})` : ''}` : `faltam <b>${reais(falta)}</b>`}</span></div>`;
+}
+
+/** Contas a pagar: lista, formulário e quanto falta para cobrir cada grupo. */
+function contasHtml(cf) {
+  const soma = tipo => cf.contas.filter(c => c.recorrencia === tipo).reduce((t, c) => t + c.valor, 0);
+  const mensal = soma('mensal'), anual = soma('anual'), unico = soma('unico');
+  const linhas = cf.contas.map(c => `<tr><td>${esc(c.nome)}</td><td>${RECORRENCIAS[c.recorrencia]}</td><td>${reais(c.valor)}</td>
+    <td>${c.recorrencia === 'anual' ? `${reais(c.valor / 12)}/mês` : c.recorrencia === 'mensal' ? `${reais(c.valor)}/mês` : '—'}</td>
+    <td><button class="btn sm" data-conta-apagar="${c.id}" title="Apagar">×</button></td></tr>`).join('');
+  return `${cf.contas.length ? `<div class="cobres">
+      ${cobertura('Mensais', mensal, cf.receita_mes, 'receita deste mês')}
+      ${cobertura('Anuais', anual, cf.receita_ano, 'receita neste ano')}
+      ${cobertura('De uma vez', unico, cf.lucro_total, 'lucro acumulado')}
+    </div>
+    <p class="note">Por mês, para manter tudo: <b>${reais(mensal + anual / 12)}</b> (as mensais mais 1/12 das anuais).</p>
+    <div class="scroll"><table class="log"><thead><tr><th>Conta</th><th>Tipo</th><th>Valor</th><th>Por mês</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+    : '<p class="note">Cadastre o que o jogo precisa pagar (domínio, Play Store, servidor...) para ver quanto falta para cobrir.</p>'}
+    <div class="row" id="novaConta"><input type="text" maxlength="60" placeholder="Conta, ex.: Domínio" aria-label="Nome da conta" data-conta-nome>
+      <input type="text" inputmode="decimal" placeholder="Valor" aria-label="Valor da conta" data-conta-valor>
+      <select data-conta-tipo aria-label="De quanto em quanto tempo">${Object.entries(RECORRENCIAS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
+      <button class="btn sm" data-conta-salvar>Adicionar</button></div>`;
+}
+
 /** Gráfico mês a mês: apoios e anúncios empilhados; o custo aparece como uma marca. */
 function graficoMeses(meses) {
   const max = Math.max(1, ...meses.map(m => Math.max(m.apoios + m.anuncios, m.custos)));
@@ -43,8 +75,9 @@ secao({
   id: 'apoios', grupo: 'Geral', nome: 'Apoios', icone: '<path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/>',
   ver: dono,
   async carregar() {
-    const [{ data: a, error }, { data: f, error: error2 }] = await Promise.all([chamar('admin_apoios'), chamar('admin_financas')]);
-    if (error || error2 || !a || a.erro || !f || f.erro) return falhou('os apoios', error || error2);
+    const [{ data: a, error }, { data: f, error: error2 }, { data: cf, error: error3 }] =
+      await Promise.all([chamar('admin_apoios'), chamar('admin_financas'), chamar('admin_contas_fixas')]);
+    if (error || error2 || error3 || !a || a.erro || !f || f.erro || !cf || cf.erro) return falhou('os apoios', error || error2 || error3);
     const c = a.config || {}, agora = a.agora || {}, meses = f.meses || [];
     const mes = meses[meses.length - 1] || { apoios: 0, anuncios: 0, custos: 0 };
     const receitaMes = mes.apoios + mes.anuncios, lucroMes = receitaMes - mes.custos;
@@ -76,6 +109,7 @@ secao({
         </div>${meta}
         <div class="row" id="metaMes"><label class="fld inline">Meta do mês (R$) <input type="text" inputmode="decimal" value="${f.meta ? esc(String(f.meta).replace('.', ',')) : ''}" placeholder="vazio = sem meta" data-meta></label>
           <button class="btn sm" data-meta-salvar>Salvar meta</button></div>`)}
+      ${bloco('Contas a pagar', contasHtml(cf))}
       ${bloco('Previsão', prev ? `<p>Próximo mês: entre <b>${reais(prev.min)}</b> e <b>${reais(prev.max)}</b> de receita (média dos últimos ${MESES_PARA_PREVER} meses: ${reais(prev.media)}).</p>
           <p class="note">É uma estimativa pelos meses anteriores: um apoio grande ou uma promoção mudam bastante.</p>`
         : `<p class="note">A previsão aparece quando houver ${MESES_PARA_PREVER} meses completos com receita (apoios ou anúncios lançados).</p>`)}
@@ -155,6 +189,15 @@ secao({
       const valor = numero(campo('[data-custo-valor]'));
       if (!campo('[data-custo-dia]') || !campo('[data-custo-desc]') || !(valor > 0)) return alert('Escreva a data, o que é e o valor.');
       return this.salvar('admin_financas_salvar', { tipo: 'custo', dia: campo('[data-custo-dia]'), valor, descricao: campo('[data-custo-desc]') });
+    }
+    if ('contaSalvar' in d) {
+      const valor = numero(campo('[data-conta-valor]'));
+      if (campo('[data-conta-nome]').length < 2 || !(valor > 0)) return alert('Escreva o nome da conta e o valor.');
+      return this.salvar('admin_conta_fixa_salvar', { id: null, nome: campo('[data-conta-nome]'), valor, recorrencia: $('[data-conta-tipo]').value });
+    }
+    if (d.contaApagar) {
+      if (!confirm('Tirar esta conta da lista?')) return;
+      return this.salvar('admin_conta_fixa_apagar', { id: +d.contaApagar });
     }
     if (d.lancApagar) {
       if (!confirm('Apagar este lançamento?')) return;
