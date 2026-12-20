@@ -83,6 +83,9 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   `privado.promocoes`). Os valores são só os registrados ali; o painel não lê banco nem AdSense.
   Contas a pagar (`privado.contas_fixas`: mensal, anual ou uma vez): mensais × receita do mês,
   anuais × receita do ano, as de uma vez × lucro acumulado; mostra "faltam R$ X" ou "✓ coberto".
+  Cada conta tem data de renovação (mensal/anual avançam sozinhas) e comentário; a partir de 7
+  dias antes aparece em destaque e em "Precisa de atenção" na Visão geral (só o dono recebe).
+  Promoção: dá para digitar a porcentagem ou o preço; um calcula o outro enquanto digita.
   Recarregar a página para gerar anúncios novos é proibido (infla exibições).
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
   vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce

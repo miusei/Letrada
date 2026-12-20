@@ -2500,6 +2500,7 @@ begin
     'dias_restantes', privado.dias_restantes(),
     'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
     'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
+    'contas_vencendo', case when privado.sou_admin() then privado.contas_vencendo() else '[]'::jsonb end,
     'dono', privado.sou_admin());
 end $$;
 
@@ -3156,23 +3157,57 @@ create table if not exists privado.contas_fixas (
   criado timestamptz not null default now()
 );
 alter table privado.contas_fixas enable row level security;
+-- data de renovação (mensal e anual: qualquer vencimento, o próximo é calculado; uma vez: o dia de pagar)
+alter table privado.contas_fixas add column if not exists vence date;
+alter table privado.contas_fixas add column if not exists comentario text check (char_length(comentario) <= 200);   -- anotação livre (login, plano, onde paga...)
+
+-- Próxima renovação a partir de hoje (Brasília). Mensal e anual avançam sozinhas; a de uma vez fica na data (pode já ter passado).
+create or replace function privado.proxima_renovacao(p_vence date, p_recorrencia text) returns date
+language sql stable set search_path = '' as $$
+  select case
+    when p_vence is null then null
+    when p_recorrencia = 'unico' then p_vence
+    else (select (p_vence + (n || case when p_recorrencia = 'mensal' then ' months' else ' years' end)::interval)::date
+            from generate_series(0, 1200) n
+           where (p_vence + (n || case when p_recorrencia = 'mensal' then ' months' else ' years' end)::interval)::date
+                 >= (now() at time zone 'America/Sao_Paulo')::date
+           order by n limit 1)
+  end
+$$;
+
+-- Contas que renovam nos próximos 7 dias (ou de uma vez já vencidas), para o aviso do painel.
+create or replace function privado.contas_vencendo() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('nome', x.nome, 'valor', x.valor, 'renova', x.renova,
+                                               'dias', x.renova - (now() at time zone 'America/Sao_Paulo')::date) order by x.renova), '[]')
+    from (select c.nome, c.valor, privado.proxima_renovacao(c.vence, c.recorrencia) as renova from privado.contas_fixas c) x
+   where x.renova is not null and x.renova <= (now() at time zone 'America/Sao_Paulo')::date + 7
+$$;
 
 -- Cria (id vazio) ou edita uma conta a pagar.
-create or replace function public.admin_conta_fixa_salvar(id bigint, nome text, valor numeric, recorrencia text) returns jsonb
+drop function if exists public.admin_conta_fixa_salvar(bigint, text, numeric, text);
+drop function if exists public.admin_conta_fixa_salvar(bigint, text, numeric, text, date);
+create or replace function public.admin_conta_fixa_salvar(id bigint, nome text, valor numeric, recorrencia text, vence date default null,
+                                                          comentario text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_nome text := btrim(coalesce(admin_conta_fixa_salvar.nome, ''));
+  v_obs text := nullif(btrim(coalesce(admin_conta_fixa_salvar.comentario, '')), '');
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   if char_length(v_nome) not between 2 and 60 then return jsonb_build_object('erro', 'descricao'); end if;
   if admin_conta_fixa_salvar.valor is null or admin_conta_fixa_salvar.valor <= 0 or admin_conta_fixa_salvar.valor >= 1000000 then
     return jsonb_build_object('erro', 'valor');
   end if;
-  if admin_conta_fixa_salvar.recorrencia not in ('mensal', 'anual', 'unico') then return jsonb_build_object('erro', 'dados'); end if;
+  if admin_conta_fixa_salvar.recorrencia not in ('mensal', 'anual', 'unico') or char_length(v_obs) > 200 then
+    return jsonb_build_object('erro', 'dados');
+  end if;
   if admin_conta_fixa_salvar.id is null then
-    insert into privado.contas_fixas (nome, valor, recorrencia) values (v_nome, round(admin_conta_fixa_salvar.valor, 2), admin_conta_fixa_salvar.recorrencia);
+    insert into privado.contas_fixas (nome, valor, recorrencia, vence, comentario)
+    values (v_nome, round(admin_conta_fixa_salvar.valor, 2), admin_conta_fixa_salvar.recorrencia, admin_conta_fixa_salvar.vence, v_obs);
   else
-    update privado.contas_fixas c set nome = v_nome, valor = round(admin_conta_fixa_salvar.valor, 2), recorrencia = admin_conta_fixa_salvar.recorrencia
+    update privado.contas_fixas c set nome = v_nome, valor = round(admin_conta_fixa_salvar.valor, 2), recorrencia = admin_conta_fixa_salvar.recorrencia,
+                                      vence = admin_conta_fixa_salvar.vence, comentario = v_obs
      where c.id = admin_conta_fixa_salvar.id;
     if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
   end if;
@@ -3197,8 +3232,10 @@ declare
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return jsonb_build_object(
-    'contas', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'valor', c.valor, 'recorrencia', c.recorrencia)
+    'contas', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'valor', c.valor, 'recorrencia', c.recorrencia,
+                 'vence', c.vence, 'renova', privado.proxima_renovacao(c.vence, c.recorrencia), 'comentario', c.comentario)
                  order by c.recorrencia, c.valor desc), '[]') from privado.contas_fixas c),
+    'hoje', (now() at time zone 'America/Sao_Paulo')::date,
     'receita_mes', (select coalesce(sum(a.valor), 0) from privado.apoios a where a.quando at time zone 'America/Sao_Paulo' >= v_mes)
                    + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia = v_mes::date),
     'receita_ano', (select coalesce(sum(a.valor), 0) from privado.apoios a where a.quando at time zone 'America/Sao_Paulo' >= v_ano)
@@ -3237,7 +3274,7 @@ do $$ begin
     public.votar(int, int, uuid),
     public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
     public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
-    public.admin_conta_fixa_salvar(bigint, text, numeric, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas()
+    public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas()
     from public, anon, authenticated';
 
   -- sem conta
@@ -3263,5 +3300,5 @@ do $$ begin
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text),
     public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
     public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
-    public.admin_conta_fixa_salvar(bigint, text, numeric, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas() to authenticated';
+    public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas() to authenticated';
 end $$;

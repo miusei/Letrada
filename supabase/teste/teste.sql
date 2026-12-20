@@ -258,10 +258,16 @@ select pg_temp.ok((public.admin_apoios() ->> 'quantos')::int = 2 and (public.adm
                   and (public.admin_apoios() ->> 'total')::numeric = 24.99, 'painel: totais dos apoios');
 -- contas a pagar: mensais, anuais e únicas, comparadas com a receita
 select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Servidor', 25, 'mensal') ->> 'ok' = 'true', 'conta mensal');
-select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Domínio', 40, 'anual') ->> 'ok' = 'true', 'conta anual');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Domínio', 40, 'anual', (current_date - interval '1 year' + interval '3 days')::date) ->> 'ok' = 'true', 'conta anual com renovação');
+select pg_temp.ok((select (c ->> 'renova')::date = (current_date + 3) from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Domínio'),
+                  'a renovação anual avança para a próxima data');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Hospedagem', 10, 'mensal', (current_date - interval '2 months' + interval '20 days')::date, 'plano básico') ->> 'ok' = 'true', 'conta mensal com data e comentário');
+select pg_temp.ok((select c ->> 'comentario' = 'plano básico' from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Hospedagem'), 'comentário guardado');
+select pg_temp.ok((public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Domínio", "dias": 3}]'
+                  and not (public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Hospedagem"}]', 'aviso só do que renova em até 7 dias');
 select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'x', 40, 'anual') ->> 'erro' = 'descricao', 'conta pede nome');
 select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Teste', 40, 'semanal') ->> 'erro' = 'dados', 'recorrência inválida');
-select pg_temp.ok(jsonb_array_length(public.admin_contas_fixas() -> 'contas') = 2
+select pg_temp.ok(jsonb_array_length(public.admin_contas_fixas() -> 'contas') = 3
                   and (public.admin_contas_fixas() ->> 'receita_mes')::numeric = 24.99, 'contas e receita do mês');
 select pg_temp.ok(public.admin_conta_fixa_apagar((select (c ->> 'id')::bigint from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Servidor')) ->> 'ok' = 'true', 'apaga conta');
 
@@ -289,6 +295,7 @@ select pg_temp.ok(public.admin_apoio_registrar(current_setting('t.c3'), 50) ->> 
 select pg_temp.ok(public.admin_apoios() ->> 'erro' = 'sem_permissao', 'só o dono vê os apoios');
 select pg_temp.ok(public.admin_financas() ->> 'erro' = 'sem_permissao' and public.admin_financas_salvar('custo', current_date, 1, 'x') ->> 'erro' = 'sem_permissao', 'só o dono vê e mexe nas finanças');
 select pg_temp.ok(public.admin_contas_fixas() ->> 'erro' = 'sem_permissao', 'só o dono vê as contas a pagar');
+select pg_temp.ok(public.admin_visao() -> 'contas_vencendo' = '[]', 'a equipe não vê o aviso das contas');
 select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '["apelidos", "insignias"]', 'moderador: apelidos e insígnias');
 select pg_temp.ok(public.admin_equipe() ->> 'erro' = 'sem_permissao', 'moderador não mexe na equipe');
 select pg_temp.ok(public.admin_mensagens(false) ->> 'erro' = 'sem_permissao', 'moderador sem a permissão de mensagens');

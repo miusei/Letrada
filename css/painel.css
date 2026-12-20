@@ -1165,3 +1165,12 @@ details summary {
     text-align: left;
   }
 }
+tr.perto td {
+  background: color-mix(in srgb, var(--mid) 14%, transparent);
+}
+td.acoes {
+  white-space: nowrap;
+}
+td.acoes .btn + .btn {
+  margin-left: 4px;
+}

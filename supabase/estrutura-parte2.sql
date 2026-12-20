@@ -1010,6 +1010,7 @@ begin
     'dias_restantes', privado.dias_restantes(),
     'ultima_limpeza', (select c.atualizado from privado.config c where c.chave = 'ultima_limpeza'),
     'ultima_copia', (select c.atualizado from privado.config c where c.chave = 'ultima_copia'),
+    'contas_vencendo', case when privado.sou_admin() then privado.contas_vencendo() else '[]'::jsonb end,
     'dono', privado.sou_admin());
 end $$;
 

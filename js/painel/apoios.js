@@ -25,7 +25,40 @@ function previsao(meses) {
   return { min: Math.min(...receitas), max: Math.max(...receitas), media: receitas.reduce((a, b) => a + b, 0) / receitas.length };
 }
 
+/**
+ * Promoção, enquanto digita: pela porcentagem calcula o preço, pelo preço calcula a porcentagem,
+ * e mostra o desconto (o que aparece no jogo é a porcentagem arredondada).
+ */
+function atualizarDesconto(e) {
+  const box = e.target.closest('#precoApoio');
+  if (!box) return;
+  const campoPreco = box.querySelector('[data-promo]'), campoPct = box.querySelector('[data-promo-pct]');
+  const preco = numero(box.querySelector('[data-preco]').value);
+  if (e.target === campoPct) {
+    const pct = numero(campoPct.value);
+    campoPreco.value = pct > 0 && pct < 100 && preco > 0 ? (Math.round(preco * (100 - pct)) / 100).toFixed(2).replace('.', ',') : '';
+  } else if (e.target === campoPreco || e.target.matches('[data-preco]')) {
+    const promo = numero(campoPreco.value);
+    campoPct.value = promo > 0 && preco > promo ? desconto(promo, preco) : '';
+  }
+  const promo = numero(campoPreco.value);
+  $('#descontoPromo').textContent = promo > 0 && preco > promo ? `−${desconto(promo, preco)}% · ${reais(promo)}` : promo ? 'mais caro que o preço normal' : '';
+}
+// em tempo real, a cada tecla (o painel só avisa as seções no "change")
+document.addEventListener('input', atualizarDesconto);
+
 const RECORRENCIAS = { mensal: 'Mensal', anual: 'Anual', unico: 'Uma vez' };
+const DIAS_AVISO_CONTA = 7;              // a conta aparece em destaque (e na Visão geral) a partir de 7 dias antes
+let contaEditando = null;                // conta a pagar aberta no formulário para editar
+const dataBR = d => d.split('-').reverse().join('/');
+const diasAte = (data, hoje) => Math.round((new Date(data) - new Date(hoje)) / 864e5);
+
+/** "renova em 3 dias", "renova hoje", "venceu há 2 dias" (para a Visão geral e a tabela). */
+function quandoRenova(dias, unico) {
+  if (dias < 0) return `venceu há ${plural(-dias, 'dia', 'dias')}`;
+  const verbo = unico ? 'vence' : 'renova';
+  return dias === 0 ? `${verbo} hoje` : dias === 1 ? `${verbo} amanhã` : `${verbo} em ${dias} dias`;
+}
 
 /** Uma linha "faltam X" ou "✓ coberto" para um grupo de contas a pagar. */
 function cobertura(rotulo, precisa, tem, base) {
@@ -40,21 +73,32 @@ function cobertura(rotulo, precisa, tem, base) {
 function contasHtml(cf) {
   const soma = tipo => cf.contas.filter(c => c.recorrencia === tipo).reduce((t, c) => t + c.valor, 0);
   const mensal = soma('mensal'), anual = soma('anual'), unico = soma('unico');
-  const linhas = cf.contas.map(c => `<tr><td>${esc(c.nome)}</td><td>${RECORRENCIAS[c.recorrencia]}</td><td>${reais(c.valor)}</td>
-    <td>${c.recorrencia === 'anual' ? `${reais(c.valor / 12)}/mês` : c.recorrencia === 'mensal' ? `${reais(c.valor)}/mês` : '—'}</td>
-    <td><button class="btn sm" data-conta-apagar="${c.id}" title="Apagar">×</button></td></tr>`).join('');
+  const linhas = cf.contas.map(c => {
+    const dias = c.renova ? diasAte(c.renova, cf.hoje) : null, perto = dias !== null && dias <= DIAS_AVISO_CONTA;
+    return `<tr${perto ? ' class="perto"' : ''}><td>${esc(c.nome)}${c.comentario ? `<br><small class="note">${esc(c.comentario)}</small>` : ''}</td>
+      <td>${RECORRENCIAS[c.recorrencia]}</td><td>${reais(c.valor)}</td>
+      <td>${c.recorrencia === 'anual' ? `${reais(c.valor / 12)}/mês` : c.recorrencia === 'mensal' ? `${reais(c.valor)}/mês` : '—'}</td>
+      <td>${c.renova ? `${dataBR(c.renova)}${perto ? ` <b>· ${quandoRenova(dias, c.recorrencia === 'unico')}</b>` : ''}` : '—'}</td>
+      <td class="acoes"><button class="btn sm" data-conta-editar="${c.id}" title="Editar">✎</button><button class="btn sm" data-conta-apagar="${c.id}" title="Apagar">×</button></td></tr>`;
+  }).join('');
+  const e = cf.contas.find(c => c.id === contaEditando) || null;
   return `${cf.contas.length ? `<div class="cobres">
       ${cobertura('Mensais', mensal, cf.receita_mes, 'receita deste mês')}
       ${cobertura('Anuais', anual, cf.receita_ano, 'receita neste ano')}
       ${cobertura('De uma vez', unico, cf.lucro_total, 'lucro acumulado')}
     </div>
     <p class="note">Por mês, para manter tudo: <b>${reais(mensal + anual / 12)}</b> (as mensais mais 1/12 das anuais).</p>
-    <div class="scroll"><table class="log"><thead><tr><th>Conta</th><th>Tipo</th><th>Valor</th><th>Por mês</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
+    <div class="scroll"><table class="log"><thead><tr><th>Conta</th><th>Tipo</th><th>Valor</th><th>Por mês</th><th>Próxima renovação</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>`
     : '<p class="note">Cadastre o que o jogo precisa pagar (domínio, Play Store, servidor...) para ver quanto falta para cobrir.</p>'}
-    <div class="row" id="novaConta"><input type="text" maxlength="60" placeholder="Conta, ex.: Domínio" aria-label="Nome da conta" data-conta-nome>
-      <input type="text" inputmode="decimal" placeholder="Valor" aria-label="Valor da conta" data-conta-valor>
-      <select data-conta-tipo aria-label="De quanto em quanto tempo">${Object.entries(RECORRENCIAS).map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select>
-      <button class="btn sm" data-conta-salvar>Adicionar</button></div>`;
+    <h3>${e ? `Editando: ${esc(e.nome)}` : 'Nova conta'}</h3>
+    <div class="row" id="novaConta"><input type="text" maxlength="60" placeholder="Conta, ex.: Domínio" aria-label="Nome da conta" value="${e ? esc(e.nome) : ''}" data-conta-nome>
+      <input type="text" inputmode="decimal" placeholder="Valor" aria-label="Valor da conta" value="${e ? esc(String(e.valor).replace('.', ',')) : ''}" data-conta-valor>
+      <select data-conta-tipo aria-label="De quanto em quanto tempo">${Object.entries(RECORRENCIAS).map(([v, n]) => `<option value="${v}"${e && e.recorrencia === v ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <label class="fld inline">Renova em <input type="date" value="${e && e.vence ? esc(e.vence) : ''}" data-conta-vence></label></div>
+    <div class="row"><input type="text" maxlength="200" placeholder="Comentário (opcional): plano, login, onde paga..." aria-label="Comentário" value="${e && e.comentario ? esc(e.comentario) : ''}" data-conta-obs>
+      <button class="btn sm pri" data-conta-salvar>${e ? 'Salvar' : 'Adicionar'}</button>${e ? '<button class="btn sm" data-conta-cancelar>Cancelar</button>' : ''}</div>
+    <p class="note">Mensal e anual: qualquer data de renovação serve, a próxima é calculada sozinha. Uma vez: o dia de pagar.
+      A partir de ${DIAS_AVISO_CONTA} dias antes, a conta aparece em destaque aqui e em "Precisa de atenção" na Visão geral.</p>`;
 }
 
 /** Gráfico mês a mês: apoios e anúncios empilhados; o custo aparece como uma marca. */
@@ -140,7 +184,8 @@ secao({
       ${bloco('Preço de "sem anúncios"', `<p class="note">Agora: ${reais(agora.preco)}${promoNoAr}.</p>
         <div class="row" id="precoApoio">
           <label class="fld inline">Preço normal <input type="text" inputmode="decimal" value="${esc(String(c.preco || 19.99).replace('.', ','))}" data-preco></label>
-          <label class="fld inline">Preço na promoção (R$) <input type="text" inputmode="decimal" placeholder="vazio = sem promoção" value="${c.promo ? esc(String(c.promo).replace('.', ',')) : ''}" data-promo></label>
+          <label class="fld inline">Desconto (%) <input type="text" inputmode="decimal" placeholder="ex.: 25" value="${c.promo ? desconto(c.promo, c.preco) : ''}" data-promo-pct></label>
+          <label class="fld inline">ou preço na promoção (R$) <input type="text" inputmode="decimal" placeholder="vazio = sem promoção" value="${c.promo ? esc(String(c.promo).replace('.', ',')) : ''}" data-promo></label>
           <span class="note" id="descontoPromo">${c.promo ? `−${desconto(c.promo, c.preco)}%` : ''}</span>
           <label class="fld inline">de <input type="date" value="${esc(c.promo_de || '')}" data-promo-de></label>
           <label class="fld inline">até <input type="date" value="${esc(c.promo_ate || '')}" data-promo-ate></label>
@@ -152,12 +197,7 @@ secao({
         <tbody>${linhas}</tbody></table></div>` : '<p class="note">Nenhum apoio registrado ainda.</p>')}`);
   },
   enter(e) { if (e.target.closest('#novoApoio')) this.registrar(); },
-  /** Ao digitar o preço da promoção, mostra a porcentagem de desconto (é ela que aparece no jogo). */
-  mudar(e) {
-    if (!e.target.closest('#precoApoio')) return;
-    const box = $('#precoApoio'), preco = numero(box.querySelector('[data-preco]').value), promo = numero(box.querySelector('[data-promo]').value);
-    $('#descontoPromo').textContent = promo > 0 && preco > promo ? `−${desconto(promo, preco)}%` : '';
-  },
+  mudar(e) { atualizarDesconto(e); },
   async registrar() {
     const box = $('#novoApoio'), codigo = box.querySelector('[data-apoio-id]').value.trim();
     const valor = numero(box.querySelector('[data-apoio-valor]').value);
@@ -193,7 +233,16 @@ secao({
     if ('contaSalvar' in d) {
       const valor = numero(campo('[data-conta-valor]'));
       if (campo('[data-conta-nome]').length < 2 || !(valor > 0)) return alert('Escreva o nome da conta e o valor.');
-      return this.salvar('admin_conta_fixa_salvar', { id: null, nome: campo('[data-conta-nome]'), valor, recorrencia: $('[data-conta-tipo]').value });
+      const id = contaEditando;
+      contaEditando = null;
+      return this.salvar('admin_conta_fixa_salvar', { id, nome: campo('[data-conta-nome]'), valor, recorrencia: $('[data-conta-tipo]').value,
+        vence: campo('[data-conta-vence]') || null, comentario: campo('[data-conta-obs]') || null });
+    }
+    if (d.contaEditar || 'contaCancelar' in d) {
+      contaEditando = d.contaEditar ? +d.contaEditar : null;
+      await this.carregar();
+      if (contaEditando) $('#novaConta').scrollIntoView({ block: 'center' });
+      return;
     }
     if (d.contaApagar) {
       if (!confirm('Tirar esta conta da lista?')) return;

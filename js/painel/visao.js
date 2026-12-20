@@ -24,6 +24,9 @@ secao({
     if (v.dono && (semLimpeza === null || semLimpeza > 2)) pendencias.push(['sistema', semLimpeza === null ? 'A limpeza diária ainda não rodou (confira o Cron do Supabase)' : `A limpeza diária não roda há ${semLimpeza} dias`]);
     const semCopia = diasDesde(v.ultima_copia);
     if (v.dono && (semCopia === null || semCopia > DIAS_ALERTA_COPIA)) pendencias.push(['sistema', semCopia === null ? 'Nenhuma cópia de segurança baixada pelo painel ainda' : `Última cópia de segurança há ${semCopia} dias`]);
+    for (const c of v.contas_vencendo || []) {             // só o dono recebe (contas a pagar, aba Apoios)
+      pendencias.push(['apoios', `${c.nome} ${quandoRenova(c.dias, false)} (${reais(c.valor)})`]);
+    }
     mostrar(`${cabecalho('Visão geral', 'O que está acontecendo no Letrada agora e o que precisa de você.')}
       ${bloco('Precisa de atenção', pendencias.length
         ? `<ul class="todo">${pendencias.map(([ir, texto]) => `<li><button data-ir="${ir}">${esc(texto)}${icone('<path d="M9 6l6 6-6 6"/>')}</button></li>`).join('')}</ul>`

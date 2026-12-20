@@ -357,7 +357,7 @@
       return { denuncias: Object.values(st.players).filter(p => (p.den || []).length).length, mensagens: (st.msgs || []).filter(m => !m.lida && !m.resolvida).length,
         pessoas_hoje: Object.values(st.visits || {}).filter(v => v.dia === today()).length, partidas_hoje: 0, contas: Object.keys(st.players).length,
         torneios_abertos: (st.tours || []).filter(t => new Date(t.inicio) <= now && now <= new Date(t.fim)).length, torneios_breve: 0,
-        avisos_no_ar: this.anuncios().length, dias_restantes: 1000, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null, dono: isOwner() };
+        avisos_no_ar: this.anuncios().length, dias_restantes: 1000, ultima_limpeza: st.limpeza || null, ultima_copia: st.copia || null, contas_vencendo: isOwner() ? (this.admin_contas_fixas().contas || []).filter(c => c.renova && c.renova <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)).map(c => ({ nome: c.nome, valor: c.valor, renova: c.renova, dias: Math.round((new Date(c.renova) - new Date(new Date().toISOString().slice(0, 10))) / 864e5) })) : [], dono: isOwner() };
     },
     admin_sistema() {
       if (!isOwner()) return { erro: 'sem_permissao' };
@@ -645,12 +645,19 @@
     admin_contas_fixas() {
       if (!isOwner()) return { erro: 'sem_permissao' };
       const fin = this.admin_financas(), mes = fin.meses[fin.meses.length - 1];
-      return { contas: st.contas || [], receita_mes: mes.apoios + mes.anuncios,
+      const hoje = new Date().toISOString().slice(0, 10);
+      const renova = c => { if (!c.vence) return null; if (c.recorrencia === 'unico') return c.vence;
+        const d = new Date(c.vence + 'T12:00:00Z'); while (d.toISOString().slice(0, 10) < hoje) { if (c.recorrencia === 'mensal') d.setUTCMonth(d.getUTCMonth() + 1); else d.setUTCFullYear(d.getUTCFullYear() + 1); }
+        return d.toISOString().slice(0, 10); };
+      return { hoje, contas: (st.contas || []).map(c => ({ ...c, renova: renova(c) })), receita_mes: mes.apoios + mes.anuncios,
         receita_ano: fin.meses.filter(m => m.mes.slice(0, 4) === mes.mes.slice(0, 4)).reduce((t, m) => t + m.apoios + m.anuncios, 0),
         lucro_total: fin.meses.reduce((t, m) => t + m.apoios + m.anuncios - m.custos, 0) };
     },
-    admin_conta_fixa_salvar({ nome, valor, recorrencia }) {
-      (st.contas = st.contas || []).push({ id: Date.now() + Math.random(), nome, valor, recorrencia }); save(); return { ok: true };
+    admin_conta_fixa_salvar({ id, nome, valor, recorrencia, vence, comentario }) {
+      st.contas = st.contas || [];
+      const conta = { id: id || Date.now() + Math.random(), nome, valor, recorrencia, vence: vence || null, comentario: comentario || null };
+      if (id) st.contas = st.contas.map(c => (c.id === id ? conta : c)); else st.contas.push(conta);
+      save(); return { ok: true };
     },
     admin_conta_fixa_apagar({ id }) { st.contas = (st.contas || []).filter(c => c.id !== id); save(); return { ok: true }; },
     admin_apoio_meta({ meta }) { st.meta = meta || null; save(); return { ok: true }; },
