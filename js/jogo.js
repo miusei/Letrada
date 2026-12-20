@@ -930,8 +930,7 @@ function finishGame() {
     return setTimeout(showTournamentStep, delay);
   }
   recordStats();
-  // vitória aberta com uma palavra cheia de vogais (conquista oculta, conquistas.js)
-  if (game.won && VOWEL_OPENERS.includes(game.g[0]) && !game.coop && !game.custom) store.set('aureo', store.get('aureo', 0) + 1);
+  recordVowelOpener();
   if (game.mode === 'daily') addToCollection(game.day, game.won, game.ans);
   checkAchievements();                              // conquistas novas aparecem num aviso
   queueProgressSync();                              // com conta Google: guarda na nuvem

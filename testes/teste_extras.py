@@ -249,17 +249,23 @@ def teste_conquista_secreta_de_quem_abre_com_aureo(t):
     pg = t.pagina()
     t.confere("Abre-alas" not in pg.evaluate("achievementsHtml()") and pg.evaluate("achievementsHtml()").count("???") == pg.evaluate("ACHIEVEMENTS.filter(a => a.secret && !a.hidden).length"),
               "oculta: nem o ??? aparece antes de conquistar")
-    t.igual(pg.evaluate("game.L"), 5, "Clássico de 5 letras")
-    pg.evaluate("store.set('aureo', VOWEL_OPENER_GOAL - 2)")
-    t.palpitar(pg, "AUDIO" if t.resposta(pg) != "AUDIO" else "UNIAO")
-    t.palpitar(pg, t.resposta(pg), esperar=3500)
-    pg.wait_for_timeout(2500)
-    t.igual(pg.evaluate("store.get('aureo', 0)"), pg.evaluate("VOWEL_OPENER_GOAL - 1"), "conta a vitória aberta com uma das palavras")
-    t.confere(not pg.evaluate("savedAchievements()['s-aureo']"), "ainda falta uma")
-    pg.evaluate("closeModal(); newGame('classic')")
-    pg.wait_for_timeout(600)
-    t.palpitar(pg, "AUREO" if t.resposta(pg) != "AUREO" else "OUVIA")
-    t.palpitar(pg, t.resposta(pg), esperar=3500)
-    pg.wait_for_timeout(2500)
-    t.confere(pg.evaluate("savedAchievements()['s-aureo'][0]"), "ganha a conquista secreta")
+
+    def vencer(abertura):
+        if t.resposta(pg) == abertura:
+            abertura = "OUVIA"
+        t.palpitar(pg, abertura)
+        t.palpitar(pg, t.resposta(pg), esperar=3500)
+        pg.wait_for_timeout(2500)
+        pg.evaluate("closeModal(); newGame('classic')")
+        pg.wait_for_timeout(600)
+
+    pg.evaluate("store.set('abreAlas', { seq: VOWEL_OPENER_GOAL - 2, best: VOWEL_OPENER_GOAL - 2 })")
+    vencer("AUDIO")
+    t.igual(pg.evaluate("store.get('abreAlas').seq"), pg.evaluate("VOWEL_OPENER_GOAL - 1"), "vitória aberta com uma das palavras soma")
+    vencer(t.outra_palavra(pg, exceto=pg.evaluate("VOWEL_OPENERS") + [t.resposta(pg)]))
+    t.igual(pg.evaluate("store.get('abreAlas').seq"), 0, "abrir com outra palavra zera a sequência")
+    t.confere(not pg.evaluate("savedAchievements()['s-aureo']"), "sem a conquista")
+    pg.evaluate("store.set('abreAlas', { seq: VOWEL_OPENER_GOAL - 1, best: VOWEL_OPENER_GOAL - 1 })")
+    vencer("AUREO")
+    t.confere(pg.evaluate("savedAchievements()['s-aureo'][0]"), "10 seguidas: ganha a conquista")
     t.confere("Abre-alas" in pg.evaluate("achievementsHtml()") and "👀" in pg.evaluate("achievementsHtml()"), "depois aparece, com os olhinhos")

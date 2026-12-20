@@ -23,6 +23,19 @@
 const VOWEL_OPENERS = ['AUREO', 'AUDIO', 'UNIAO', 'OUVIA', 'APOIE', 'ODEIA', 'OUSEI', 'UREIA', 'RAIOU', 'ATEOU', 'ZOEIA', 'MEIAO'];
 const VOWEL_OPENER_GOAL = 10;
 
+/**
+ * Sequência de vitórias seguidas abertas com uma dessas palavras ('abreAlas' = {seq, best}).
+ * Qualquer outra partida solo que conta (derrota ou abertura diferente) zera a sequência.
+ * Coop, versus, partidas personalizadas, com efeito secreto e o Modo Frase não mexem nela.
+ */
+function recordVowelOpener() {
+  if (game.coop || game.vs || game.custom || game.fx || game.frase) return;
+  const s = { seq: 0, best: 0, ...store.get('abreAlas', {}) };
+  s.seq = game.won && VOWEL_OPENERS.includes(game.g[0]) ? s.seq + 1 : 0;
+  s.best = Math.max(s.best, s.seq);
+  store.set('abreAlas', s);
+}
+
 /** Nome e cor de cada nível (do 1º ao 6º). */
 const ACHIEVEMENT_TIERS = [
   { name: 'Bronze', color: '#b87333' },
@@ -109,7 +122,7 @@ const ACHIEVEMENTS = [
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
   { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [VOWEL_OPENER_GOAL],
-    value: c => c.aureo, desc: g => `Venceu ${g} partidas abrindo com uma palavra cheia de vogais` },
+    value: c => c.abreAlas, desc: g => `Venceu ${g} partidas seguidas abrindo com uma palavra cheia de vogais` },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
 ];
@@ -121,7 +134,7 @@ function achievementContext() {
     social: store.get('social', {}),
     won: parseCollection().filter(e => e.won).length,
     found: word => (secrets.found.includes(word) ? 1 : 0),
-    aureo: store.get('aureo', 0),
+    abreAlas: store.get('abreAlas', {}).best || 0,
   };
 }
 

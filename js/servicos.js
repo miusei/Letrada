@@ -13,7 +13,7 @@
    segredos, aparência, ajustes) vai junto e substitui o que houver.
    ===================================================================== */
 
-const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'conquistas', 'social', 'secrets', 'aureo', 'theme', 'skin', 'anim', 'sound', 'a11y',
+const BACKUP_KEYS = ['stats', 'daily', 'colecao', 'conquistas', 'social', 'secrets', 'abreAlas', 'theme', 'skin', 'anim', 'sound', 'a11y',
   'solo', 'coop', 'vs', 'lens', 'mode', 'seen', 'newsSeen'];
 const BACKUP_PREFIX = 'LETRADA1.';
 
