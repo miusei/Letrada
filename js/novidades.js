@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-20 13',
+    titulo: 'Anúncios discretos',
+    itens: [
+      'Para o Letrada continuar gratuito, vão aparecer alguns anúncios, sempre fora da partida: abaixo do resultado, das estatísticas e do ranking, e no painel lateral do computador.',
+      'Nenhum anúncio abre por cima do jogo, aparece no meio da partida ou troca sozinho.',
+    ],
+  },
+  {
     data: '2026-12-20',
     titulo: 'Prancheta com assinatura',
     itens: [

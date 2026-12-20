@@ -28,10 +28,12 @@ def data_fixa(iso):
 
 def _servidor_de_salas(url):
     """Entrega o config.js com ROOMS.url trocado (vazio: o online dos testes usa o PeerJS de mentira;
-    ou o servidor de salas local de teste_salas.py). Nada sai da máquina."""
+    ou o servidor de salas local de teste_salas.py) e sem a unidade de anúncio (os testes de
+    anúncio põem uma de mentira). Nada sai da máquina."""
     def trocar(rota):
         resposta = rota.fetch()
-        rota.fulfill(response=resposta, body=re.sub(r"url: 'wss://[^']*'", f"url: '{url}'", resposta.text()))
+        texto = re.sub(r"url: 'wss://[^']*'", f"url: '{url}'", resposta.text())
+        rota.fulfill(response=resposta, body=re.sub(r"slot: '[0-9]*'", "slot: ''", texto))
     return trocar
 
 class Falhou(AssertionError):

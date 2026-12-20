@@ -33,7 +33,7 @@ def _aparelho(t, novo_no_ar=True, scripts=(), **opcoes):
             resposta = r.fetch(url=base + caminho)
             corpo = resposta.body()
             if caminho.split("?")[0].endswith("js/config.js"):     # como nos outros testes: sem servidor de salas
-                corpo = re.sub(r"url: 'wss://[^']*'", "url: ''", resposta.text()).encode()
+                corpo = re.sub(r"slot: '[0-9]*'", "slot: ''", re.sub(r"url: 'wss://[^']*'", "url: ''", resposta.text())).encode()
             r.fulfill(response=resposta, body=corpo)
         return rota
 
