@@ -224,3 +224,18 @@ def teste_coracao_de_apoio_aparece_no_topo_do_celular(t):
               return {coracao: !!document.querySelector('#bSupport').offsetParent, folga: icones[0].left - nome.right >= 2,
                       cabe: icones[icones.length - 1].right <= bar.right + 0.5}; })()""")
             t.igual(medidas, {"coracao": True, "folga": True, "cabe": True}, f"topo em {largura}px com o tema {tema}")
+
+
+def teste_prancheta_continua_viva_e_para_quando_pedido(t):
+    """A Prancheta segue animada depois de desenhar (régua T, encaixes, compasso, lápis); parada, nada se mexe."""
+    pg = t.pagina(t.contexto(largura=1280, altura=720))
+    pg.evaluate("closeModal(); setSkinColors('prancheta'); setSkinDecor('prancheta', true)")
+    pg.wait_for_selector(".decor-prancheta .tsquare", state="attached", timeout=8000)
+    vivas = pg.evaluate("""[...document.querySelectorAll('.decor-prancheta *')].filter(e => getComputedStyle(e).animationIterationCount.includes('infinite'))
+      .map(e => (e.className.baseVal ?? e.className).split(' ')[0])""")
+    for parte in ("tsquare", "mark", "arm", "setsq", "pencil", "scan"):
+        t.confere(parte in vivas, f"{parte} deveria ficar animado ({vivas})")
+    pg.evaluate("a11y.motion = true; applyAccessibility(); setSkinDecor('prancheta', true)")
+    pg.wait_for_selector(".decor-prancheta .tsquare", state="attached", timeout=8000)
+    rodando = pg.evaluate("[...document.querySelectorAll('.decor-prancheta *')].filter(e => getComputedStyle(e).animationName !== 'none').length")
+    t.igual(rodando, 0, "parada, nada se mexe")

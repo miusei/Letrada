@@ -233,3 +233,13 @@ def teste_conquistas_com_amigos(t):
     t.igual(pg.evaluate("store.get('social')"), {"jogos": 2, "versus": 0, "coop": 1}, "contadores das partidas com amigos")
     ganhas = pg.evaluate("store.get('conquistas')")
     t.confere("parceria" in ganhas and "equipe" in ganhas and "duelista" not in ganhas, f"conquistas com amigos: {list(ganhas)}")
+
+
+def teste_aviso_do_ranking_para_quem_esta_sem_conta(t):
+    """Sem conta, a Palavra do dia avisa de leve que o ranking precisa dela; tocar abre as Configurações."""
+    pg = t.pagina(inicio=True)
+    t.igual(pg.evaluate("game.mode"), "daily", "abre na Palavra do dia")
+    t.confere("para o ranking" in pg.inner_text("#lens") and "sem limite" in pg.inner_text("#lens"), "aviso ao lado do número, sem tirar o convite do Clássico")
+    pg.click("#lens [data-rank-login]")
+    t.confere(pg.query_selector("#md [data-login]") is not None, "abre onde se entra com a conta")
+    pg.evaluate("closeModal()")

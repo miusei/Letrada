@@ -226,12 +226,16 @@ function updateCountdowns() {
   nodes.forEach(node => { node.textContent = text; });
 }
 
+/** Aviso discreto na Palavra do dia, ao lado do número, para quem está sem conta: o ranking precisa dela. */
+const RANK_HINT = '<button class="more-link rank-hint" data-rank-login title="Para aparecer no ranking, entre com sua conta"><b>Entre</b> para o ranking →</button>';
+const rankHintWanted = () => serverEnabled() && !signedIn();
+
 /** Linha abaixo dos modos: tamanho da palavra, vez do coop ou etiqueta do torneio. */
 function renderLengthOrTurn() {
   const el = $('#lens');
   if (game.mode === 'daily') {
-    el.innerHTML = `<div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>nº ${game.day}</b>`
-      + (game.over ? ` · nova em <b data-countdown></b>` : '') + '</span></div>'
+    el.innerHTML = `<div class="daily-row"><div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>nº ${game.day}</b>`
+      + (game.over ? ` · nova em <b data-countdown></b>` : '') + `</span></div>${rankHintWanted() ? RANK_HINT : ''}</div>`
       + (game.over ? '' : '<button class="more-link" data-go-classic>Quer mais? <b>Clássico</b>, sem limite →</button>');
     updateCountdowns();
     return;

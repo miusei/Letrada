@@ -111,6 +111,7 @@ const MODAL_ACTIONS = {
   logout: () => signOut(),
   nick: () => showNickname(false),
   friends: () => showFriends(),
+  accountOpen: () => showAccount(),
   delacct: () => confirmDeleteAccount(),
   restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
   reset: () => confirmResetStats(),
@@ -254,6 +255,7 @@ $('#sb').addEventListener('click', openOpponentCard);
 $('#lens').addEventListener('click', openOpponentCard);
 $('#lens').addEventListener('click', e => {
   if (e.target.closest('[data-go-classic]')) setMode('classic');
+  if (e.target.closest('[data-rank-login]')) showSettings('geral');
   if (e.target.closest('[data-tour-list]')) showTournaments();
 });
 applyAccessibility();

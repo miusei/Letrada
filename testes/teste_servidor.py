@@ -70,6 +70,7 @@ def teste_sair_e_apagar_conta(t):
     pg = t.pagina(data=DIA)
     entrar(t, pg)
     pg.click("#bSet")
+    pg.click("#md [data-account-open]")
     pg.click("[data-delacct]")
     pg.click("[data-delacct-yes]")
     pg.wait_for_timeout(600)
@@ -96,6 +97,7 @@ def teste_denunciar_apelido_no_ranking(t):
       s.games['50:' + __mockSrv.today()] = {jogador: 50, dia: __mockSrv.today(), palpites: ['TERMO'], ganhou: true, inicio: Date.now(), segundos: 30}; })()""")
     entrar(t, pg)
     pg.click("#bSet")
+    pg.click("#md [data-account-open]")
     pg.click("[data-ranking]")
     pg.wait_for_timeout(500)
     pg.click("[data-report='50']")
@@ -204,6 +206,7 @@ def teste_id_publico_no_perfil_e_busca_no_painel(t):
     pg.wait_for_timeout(300)
     codigo = pg.evaluate("profile.codigo")
     t.confere(("#" + codigo) in t.texto_modal(pg), "o ID aparece nas Configurações")
+    pg.click("#md [data-account-open]")
     pg.click("[data-copy-id]")
     pg.wait_for_timeout(300)
     t.confere(codigo in pg.inner_text("#toasts"), "copiar o ID (ou mostrar para copiar à mão)")
@@ -265,6 +268,7 @@ def teste_regras_do_apelido(t):
     t.confere(pg.evaluate("profile.nome.startsWith('Sr(a)')"), "o apelido virou fofo")
     pg.evaluate("closeModal()")
     pg.click("#bSet")
+    pg.click("#md [data-account-open]")
     pg.click("[data-nick]")
     pg.fill("#nick", "Primeiro")                    # quem ficou com apelido fofo escolhe outro na hora
     pg.click("[data-nick-save]")
@@ -290,6 +294,8 @@ def teste_amigos(t):
     pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = [{de: 60, para: 1}]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
     entrar(t, pg)
     pg.click("#bSet")
+    t.igual(pg.inner_text("#md [data-account-open] .badge"), "1", "contador de pedidos no cartão da conta")
+    pg.click("#md [data-account-open]")
     t.confere("Amigos 1" in t.texto_modal(pg).replace("\n", " "), "contador de pedidos no botão Amigos")
     pg.click("[data-friends]")
     pg.wait_for_timeout(400)
@@ -450,6 +456,7 @@ def teste_equipe_insignias_e_avisos(t):
     t.confere("🏆" in t.texto_modal(pg), "insígnia ao lado do nome nas Configurações")
     t.confere(pg.query_selector("#md .staff-link") is None, "quem não é da equipe não vê o atalho do painel")
     t.confere(pg.query_selector("#md .badge-card") is None, "as insígnias ficam numa janela própria")
+    pg.click("#md [data-account-open]")
     pg.click("#md [data-badge-picker]")
     pg.wait_for_selector("#md .badge-grid")
     t.confere(pg.locator("#md .badge-card.on .bpos").first.inner_text() == "1", "a escolhida mostra a ordem")
@@ -464,6 +471,7 @@ def teste_equipe_insignias_e_avisos(t):
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "dourado", "aparência exclusiva em uso")
     pg.evaluate("closeModal()")
     pg.click("#bSet")
+    pg.click("#md [data-account-open]")
     pg.click("#md [data-ranking]")
     pg.wait_for_timeout(500)
     t.confere(pg.query_selector("#md .selo-i[title='Moderador']") is not None, "Amiga aparece com a insígnia de Moderador no ranking")
@@ -486,6 +494,7 @@ def teste_atalho_do_painel_para_a_equipe(t):
     entrar(t, pg)
     pg.evaluate("closeModal()")
     pg.click("#bSet")
+    pg.click("#md [data-account-open]")
     link = pg.query_selector("#md .staff-link")
     t.confere(link is not None and link.get_attribute("href") == "painel.html", "atalho para o painel nas Configurações")
 
@@ -518,3 +527,21 @@ def teste_aparencia_exclusiva_bloqueada_sem_insignia(t):
 
 
 XSS = '<img src=x onerror="window.__xss=1"><b>X</b>'
+
+
+def teste_conta_numa_janela_propria(t):
+    """Com conta, a aba Geral mostra um cartão curto; perfil, amigos, insígnias e sair ficam em "Sua conta"."""
+    pg = t.pagina(data=DIA)
+    entrar(t, pg)
+    pg.click("#bSet")
+    t.confere(pg.query_selector("#md [data-account-open]") is not None and pg.query_selector("#md [data-logout]") is None,
+              "Geral mostra só o cartão da conta")
+    pg.click("#md [data-account-open]")
+    texto = t.texto_modal(pg)
+    t.confere("Sua conta" in texto and "Amigos" in texto and "Sair" in texto, f"a janela tem tudo da conta: {texto[:160]!r}")
+    pg.click("#md [data-friends]")
+    pg.wait_for_timeout(400)
+    pg.click("#md [data-settings-back]")
+    t.confere("Sua conta" in t.texto_modal(pg), "voltar de Amigos leva a Sua conta")
+    pg.click("#md [data-settings-back]")
+    t.confere(pg.query_selector("#md [data-stab]") is not None, "e de lá para as Configurações")

@@ -482,7 +482,7 @@ def teste_amigos_online(t):
     linhas = pg.eval_on_selector_all("#md ul.friends li", "els => els.map(e => e.innerText)")
     t.confere("Amiga" in linhas[0] and "online" in linhas[0], f"quem está online aparece primeiro: {linhas}")
     t.confere("visto há 2 h" in linhas[1], f"o outro mostra quando foi visto: {linhas}")
-    pg.evaluate("closeModal(); settingsTab = 'geral'; showSettings()")
+    pg.evaluate("closeModal(); showAccount()")
     pg.click("#md [data-online-sw]")
     pg.wait_for_timeout(400)
     t.igual(pg.evaluate("profile.mostrar_online"), False, "desligou o online")

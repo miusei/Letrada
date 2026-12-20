@@ -1,6 +1,9 @@
 // Efeito do tema Prancheta (insígnia Beta tester): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Mesa de projeto: as linhas-guia se desenham, réguas nas bordas marcam onde está o dedo
-// ou o mouse, e anotações a lápis aparecem nas margens. Parado, tudo já vem desenhado.
+// ou o mouse, e anotações a lápis aparecem nas margens. Depois a mesa continua viva: a régua T
+// desliza devagar, os pontos de encaixe piscam, as réguas procuram sozinhas quando ninguém
+// aponta, o braço do compasso gira, o esquadro balança e o lápis passeia pelas notas.
+// Tudo só com transform e opacity. Parado, tudo já vem desenhado e quieto.
 
 /** Notas a lápis nas margens (só em telas largas, onde sobra espaço). */
 const BLUEPRINT_NOTES = [
@@ -34,9 +37,13 @@ THEME_FX.prancheta = {
     const notes = BLUEPRINT_NOTES.map((n, i) =>
       `<span class="note" style="--x:${n.x}vw;--y:${n.y}%;--r:${n.r}deg;--dl:${(2.2 + i * 0.9).toFixed(1)}s">${n.text}</span>`).join('');
     layer.innerHTML = `${blueprintSvg()}
-      <span class="compass"><svg viewBox="0 0 100 100"><circle pathLength="1" cx="50" cy="50" r="44"/><path d="M50 50 L84 22"/></svg><em>R 44</em></span>
+      <span class="tsquare"><i></i></span>
+      <span class="compass"><svg viewBox="0 0 100 100"><circle pathLength="1" cx="50" cy="50" r="44"/><g class="arm"><path d="M50 50 L84 22"/><circle class="tip" cx="84" cy="22" r="2.2"/></g></svg><em>R 44</em></span>
+      <span class="setsq"><svg viewBox="0 0 100 100"><path d="M6 94 L94 94 L6 6 Z"/><path class="cut" d="M24 80 L62 80 L24 42 Z"/></svg></span>
       ${notes}
+      <span class="pencil"><svg viewBox="0 0 40 40"><path class="body" d="M8 32 L28 12 L34 18 L14 38 Z"/><path class="lead" d="M8 32 L6 40 L14 38"/><path class="cap" d="M28 12 L31 9 L37 15 L34 18"/></svg></span>
       <span class="ruler ruler-x"></span><span class="ruler ruler-y"></span>
+      <span class="scan scan-x"></span><span class="scan scan-y"></span>
       <span class="cursor cursor-x"></span><span class="cursor cursor-y"></span>`;
     rulerNumbers(layer);
     // as réguas acompanham o mouse ou o dedo, como num programa de desenho

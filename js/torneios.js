@@ -33,6 +33,33 @@ function accountHtml() {
   </div>`;
 }
 
+/**
+ * Cartão curto da conta no alto das Configurações (com conta). Tudo o que é da conta (perfil,
+ * amigos, insígnias, apelido, sair) fica na janela "Sua conta", para a aba Geral não crescer.
+ */
+function accountCardHtml() {
+  if (!serverEnabled() || !signedIn()) return accountHtml();
+  const name = profile ? nameHtml(profile.nome, profile.selo) : 'Carregando…';
+  const id = profile && profile.codigo ? `#${escapeHtml(profile.codigo)} · ` : '';
+  return `<button class="acct-card" data-account-open data-account>
+    <span class="acct-card-txt"><b>${name}</b><small>${id}Perfil, amigos, insígnias e conta</small></span>
+    ${friendRequests ? `<span class="badge" aria-label="${plural(friendRequests, 'pedido de amizade', 'pedidos de amizade')}">${friendRequests}</span>` : ''}${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`;
+}
+
+/** Janela "Sua conta": tudo o que é da conta, num lugar só. */
+function showAccount() {
+  if (!signedIn()) return showSettings('geral');
+  openModal(`${settingsBackLink()}<h2>Sua conta</h2><div data-account-view>${accountHtml()}</div>`, true);
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (button && 'onlineSw' in button.dataset) toggleOnlineStatus(button);   // convites.js
+    else if (button && 'settingsBack' in button.dataset) showSettings('geral');
+  };
+}
+
+/** Volta das telas da conta (amigos, insígnias, apelido): para "Sua conta" ou, sem conta, Configurações. */
+const showAccountHome = () => (signedIn() ? showAccount() : showSettings());
+
 /** Insígnias que aparecem agora (ids, na ordem). */
 function shownBadgeIds() {
   if (!profile || !profile.selo) return [];

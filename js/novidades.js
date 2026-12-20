@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-19 24',
+    titulo: 'Conta num lugar só e Prancheta mais viva',
+    itens: [
+      'Tudo o que é da sua conta (perfil, amigos, insígnias, apelido e sair) agora fica na janela "Sua conta", e as Configurações ficaram mais curtas.',
+      'O tema Prancheta ganhou vida: régua T deslizando, compasso girando, esquadro, lápis passeando pelas notas e pontos de encaixe piscando.',
+      'Na Palavra do dia, quem está sem conta vê um aviso discreto de como aparecer no ranking.',
+    ],
+  },
+  {
     data: '2026-12-19 23',
     titulo: 'Endereço novo e temas mais organizados',
     itens: [

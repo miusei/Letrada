@@ -14,6 +14,46 @@
 .acct b {
   font-weight: 600;
 }
+/* Configurações → Geral: a conta num cartão curto que abre "Sua conta" */
+.acct-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 4px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surf);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 0.15s;
+}
+.acct-card:hover {
+  border-color: var(--mute);
+}
+.acct-card-txt {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.acct-card-txt b {
+  font-weight: 600;
+}
+.acct-card-txt small {
+  color: var(--mute);
+  font-size: 12.5px;
+}
+.acct-card > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  color: var(--mute);
+}
 .acct-btns {
   display: flex;
   gap: 8px;
@@ -140,6 +180,12 @@
   color: var(--mute);
   cursor: pointer;
   white-space: nowrap;
+}
+.daily-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .more-link b {
   color: var(--ink);

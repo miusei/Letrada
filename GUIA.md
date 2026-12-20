@@ -53,6 +53,12 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   para quem não tem: dá para ver a prévia, e tocar explica e leva ao apoio (`showSupporterLook`).
 - Janela de apoio cabe numa tela só: aviso da insígnia no começo, QR Code que encolhe com a
   altura da tela. O coração de apoio fica no topo também no celular (ícones encolhem em `css/apoio.css`).
+- Conta: com conta, a aba Geral mostra só um cartão (`accountCardHtml`); tudo da conta fica em
+  "Sua conta" (`showAccount`), e as telas dela voltam para lá (`showAccountHome`).
+- Palavra do dia sem conta: aviso discreto "Entre para o ranking" ao lado do número (`RANK_HINT`),
+  que abre as Configurações; o "Quer mais? Clássico" continua embaixo.
+- Prancheta: depois de desenhar, a mesa continua viva (régua T, encaixes, compasso, esquadro,
+  lápis, réguas que procuram), só com transform e opacity; parada, tudo quieto e no lugar.
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).

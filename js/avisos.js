@@ -213,7 +213,7 @@ function showBadgePicker() {
     ['Equipe e conquistas', options.filter(o => !isDate(o))],
     ['Datas comemorativas', options.filter(isDate)],
   ].filter(([, list]) => list.length);
-  openModal(`${settingsBackLink()}<h2>Insígnias</h2>
+  openModal(`${settingsBackLink('data-settings-back', 'Sua conta')}<h2>Insígnias</h2>
     <p class="note">Toque para escolher até 3 para aparecer ao lado do seu nome. A primeira dá a cor. Tocar de novo tira.</p>
     ${groups.map(([title, list]) => `<div class="look-group"><h4>${title} <span>${list.length}</span></h4><div class="badge-grid">${list.map(card).join('')}</div></div>`).join('')}
     <button class="btn btn-block u-mt16" data-selo="0"${shown.length ? '' : ' disabled'}>Não mostrar nenhuma</button>`, true);
@@ -261,6 +261,7 @@ function showNoticesWhenFree(list, tries = 0) {
 function renderAccountViews() {
   if (!isModalOpen()) return;
   if ($('#md .badge-grid')) showBadgePicker();
+  else if ($('#md [data-account-view]')) showAccount();
   else if ($('#md [data-account]')) showSettings();
   else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
 }
@@ -274,7 +275,7 @@ function showNickname(first) {
       <p>${escapeHtml(nicknameWaitText(profile.troca_em))}</p>
       <p class="note">Para o ranking ficar fácil de acompanhar, cada um troca o apelido no máximo uma vez a cada 30 dias.</p>
       <div class="btns"><button class="btn pri" data-settings-back>Voltar</button></div>`, true);
-    $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+    $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showAccountHome(); };
     return;
   }
   const rule = first
@@ -296,19 +297,19 @@ function showNickname(first) {
     if (r.trocado) {
       openModal(`<h2>Esse apelido não pode 🙈</h2>
         <p>Apelidos com palavrões, ofensas ou nomes reservados não entram no ranking. Por enquanto, você ficou como <b>${escapeHtml(r.nome)}</b>.</p>
-        <p class="note">Dá para escolher outro quando quiser, em Configurações → Mudar apelido.</p>
+        <p class="note">Dá para escolher outro quando quiser, em Configurações → Sua conta → Mudar apelido.</p>
         <div class="btns"><button class="btn pri" data-keep>Entendi</button></div>`);
       return;
     }
     toast('Apelido salvo');
-    if (first) closeModal(); else showSettings();
+    if (first) closeModal(); else showAccountHome();
   };
   input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') save(); });
   $('#md').onclick = event => {
     const data = (event.target.closest('button') || {}).dataset;
     if (!data) return;
     if ('nickSave' in data) save();
-    else if ('settingsBack' in data) showSettings();
+    else if ('settingsBack' in data) showAccountHome();
   };
 }
 
@@ -342,7 +343,7 @@ function confirmDeleteAccount() {
     const data = (event.target.closest('button') || {}).dataset;
     if (!data) return;
     if ('delacctYes' in data) deleteAccount();
-    else if ('settingsBack' in data) showSettings();
+    else if ('settingsBack' in data) showAccountHome();
   };
 }
 
@@ -398,7 +399,7 @@ function confirmReport(id, name, kind) {
 /** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */
 async function showFriends() {
   const id = profile && profile.codigo ? profile.codigo : '';
-  const draw = (body, error = '') => openModal(`${settingsBackLink()}<h2>Amigos</h2>
+  const draw = (body, error = '') => openModal(`${settingsBackLink('data-settings-back', 'Sua conta')}<h2>Amigos</h2>
     <p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>
     ${id ? `<button class="acct-id big" data-copy-id>Seu ID: #${escapeHtml(id)} <span aria-hidden="true">⧉</span></button>` : ''}
     <div class="row-add"><input id="fid" class="inp" placeholder="ID do amigo" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn pri" data-fadd>Adicionar</button></div>
@@ -439,7 +440,7 @@ async function showFriends() {
     else if (data.fdecline) { await answerFriend(data.fdecline, false); refresh(); }
     else if (data.fremove) { await removeFriend(data.fremove); refresh(); }
     else if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js
-    else if ('settingsBack' in data) showSettings();
+    else if ('settingsBack' in data) showAccountHome();
   };
   refresh();
 }

@@ -105,7 +105,8 @@ function showGameEnd() {
   const daily = game.mode === 'daily';
   if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note u-center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
   const mainButton = daily ? '<button class="btn pri" data-exit>Ir para o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
-  if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>`;
+  if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>`
+    + (signedIn() ? '' : '<p class="note rank-note">Para aparecer no ranking, entre com sua conta em Configurações. É rápido e opcional.</p>');
   if (daily) details += collectionNudge();
   openModal(`<h2>${title}</h2>
     <div class="sub">${summary}</div>
@@ -624,8 +625,8 @@ const menuItem = (attrs, icon, title, desc, trailing) =>
 const backButton = (view, label) =>
   `<button class="backb" data-view="${view}">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}${label}</button>`;
 /** "‹ Configurações" no alto da janela (o mesmo voltar das outras telas); attr = o data-* que a janela trata. */
-const settingsBackLink = (attr = 'data-settings-back') =>
-  `<button class="backb" ${attr}>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Configurações</button>`;
+const settingsBackLink = (attr = 'data-settings-back', label = 'Configurações') =>
+  `<button class="backb" ${attr}>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}${label}</button>`;
 
 /**
  * Menu "Outros modos" e seus submenus.

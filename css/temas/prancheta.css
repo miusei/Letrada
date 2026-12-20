@@ -86,13 +86,9 @@
 .decor-prancheta .note {
   display: none;
 }
-/* no celular, sem espaço livre: ficam só as réguas, as linhas e as cantoneiras */
-.decor-prancheta .mark {
-  display: none;
-}
+/* no celular, sem espaço livre: ficam as réguas, as linhas, os pontos de encaixe e a régua T */
 @media (min-width: 1000px) {
-  .decor-prancheta .compass,
-  .decor-prancheta .mark {
+  .decor-prancheta .compass {
     display: block;
   }
   .decor-prancheta .note {
@@ -223,6 +219,222 @@
   }
 }
 
+/* ---------- a mesa continua viva (só transform e opacity) ---------- */
+
+/* pontos de encaixe das linhas piscam como num programa de desenho */
+.decor-prancheta .mark {
+  display: block;
+  animation:
+    bp-fade 0.5s ease var(--dl) forwards,
+    bp-snap 3.4s ease-in-out calc(var(--dl) + 0.8s) infinite;
+}
+
+/* régua T: desliza devagar de cima a baixo, por trás do tabuleiro */
+.decor-prancheta .tsquare {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  opacity: 0;
+  animation:
+    bp-fade-soft 1.2s ease 2.6s forwards,
+    bp-slide 26s ease-in-out 2.6s infinite alternate;
+  will-change: transform;
+}
+.decor-prancheta .tsquare i {
+  inset: 0;
+  border-top: 1px solid var(--pen-soft);
+  border-bottom: 1px solid var(--pen-soft);
+  background-color: color-mix(in srgb, var(--pen) 5%, transparent);
+  background-image: linear-gradient(90deg, var(--pen-soft) 1px, transparent 1px);
+  background-size: 12px 7px;
+  background-repeat: repeat-x;
+}
+
+/* réguas procuram sozinhas quando ninguém aponta */
+.decor-prancheta .scan {
+  background: #e0533d;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.decor-prancheta .scan-x {
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 13px;
+  animation: bp-scan-x 11s ease-in-out 3s infinite alternate;
+}
+.decor-prancheta .scan-y {
+  top: 0;
+  left: 0;
+  width: 13px;
+  height: 1px;
+  animation: bp-scan-y 14s ease-in-out 3.5s infinite alternate;
+}
+.decor-prancheta:not(.pointing) .scan {
+  opacity: 0.55;
+}
+
+/* compasso: o braço gira devagar, a ponta marca o arco */
+.decor-prancheta .compass .arm {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: bp-spin 24s linear 4.2s infinite;
+}
+.decor-prancheta .compass .tip {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.8;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  animation: none;
+}
+
+/* esquadro no canto, balançando de leve (telas largas) */
+.decor-prancheta .setsq {
+  display: none;
+  right: 4vw;
+  bottom: 6vh;
+  width: clamp(80px, 9vw, 130px);
+  aspect-ratio: 1;
+  color: var(--pen);
+  opacity: 0;
+  animation:
+    bp-fade-soft 1s ease 3.2s forwards,
+    bp-sway 9s ease-in-out 3.2s infinite alternate;
+}
+.decor-prancheta .setsq svg {
+  width: 100%;
+  overflow: visible;
+}
+.decor-prancheta .setsq path {
+  fill: color-mix(in srgb, var(--pen) 7%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+  stroke-opacity: 0.55;
+}
+.decor-prancheta .setsq .cut {
+  fill: var(--bg);
+}
+
+/* lápis: passeia pelas notas da margem (telas largas) */
+.decor-prancheta .pencil {
+  display: none;
+  top: 0;
+  left: 0;
+  width: 30px;
+  color: var(--pencil);
+  opacity: 0;
+}
+.decor-prancheta .pencil svg {
+  width: 100%;
+  overflow: visible;
+  animation: bp-scribble 0.6s ease-in-out infinite alternate;
+}
+.decor-prancheta .pencil path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.decor-prancheta .pencil .body {
+  fill: color-mix(in srgb, #e3ad3c 55%, transparent);
+}
+@media (min-width: 1000px) {
+  .decor-prancheta .setsq,
+  .decor-prancheta .pencil {
+    display: block;
+  }
+  .decor-prancheta .pencil {
+    animation:
+      bp-fade 0.6s ease 2s forwards,
+      bp-tour 22s ease-in-out 2s infinite;
+  }
+}
+
+@keyframes bp-fade-soft {
+  to {
+    opacity: 0.7;
+  }
+}
+@keyframes bp-snap {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes bp-slide {
+  from {
+    transform: translateY(16vh);
+  }
+  to {
+    transform: translateY(84vh);
+  }
+}
+@keyframes bp-scan-x {
+  from {
+    transform: translateX(14px);
+  }
+  to {
+    transform: translateX(calc(100vw - 14px));
+  }
+}
+@keyframes bp-scan-y {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: translateY(calc(100vh - 14px));
+  }
+}
+@keyframes bp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes bp-sway {
+  from {
+    transform: rotate(-7deg) translateY(4px);
+  }
+  to {
+    transform: rotate(5deg) translateY(-6px);
+  }
+}
+@keyframes bp-scribble {
+  from {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    transform: translate(3px, -1px) rotate(-4deg);
+  }
+}
+/* o lápis visita as quatro notas (posições de BLUEPRINT_NOTES) e descansa entre elas */
+@keyframes bp-tour {
+  0%,
+  14% {
+    transform: translate(13vw, calc(24vh + 6px));
+  }
+  25%,
+  39% {
+    transform: translate(12vw, calc(36vh + 6px));
+  }
+  50%,
+  64% {
+    transform: translate(13.5vw, calc(48vh + 6px));
+  }
+  75%,
+  89% {
+    transform: translate(14vw, calc(72vh + 6px));
+  }
+  100% {
+    transform: translate(13vw, calc(24vh + 6px));
+  }
+}
+
 /* parado: tudo já desenhado e escrito */
 :root[data-motion] .decor-prancheta .guide,
 :root[data-motion] .decor-prancheta .compass circle {
@@ -236,6 +448,30 @@
 :root[data-motion] .decor-prancheta .note {
   clip-path: none;
 }
+:root[data-motion] .decor-prancheta .mark,
+:root[data-motion] .decor-prancheta .tsquare,
+:root[data-motion] .decor-prancheta .compass .arm,
+:root[data-motion] .decor-prancheta .setsq,
+:root[data-motion] .decor-prancheta .pencil,
+:root[data-motion] .decor-prancheta .pencil svg,
+:root[data-motion] .decor-prancheta .scan {
+  animation: none;
+}
+:root[data-motion] .decor-prancheta .tsquare {
+  opacity: 0.7;
+  transform: translateY(30vh);
+}
+:root[data-motion] .decor-prancheta .setsq {
+  opacity: 0.7;
+  transform: rotate(-4deg);
+}
+:root[data-motion] .decor-prancheta .pencil {
+  opacity: 1;
+  transform: translate(14vw, calc(72vh + 6px));
+}
+:root[data-motion] .decor-prancheta .scan {
+  display: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .decor-prancheta .guide,
   .decor-prancheta .compass circle {
@@ -248,5 +484,20 @@
   }
   .decor-prancheta .note {
     clip-path: none;
+  }
+  .decor-prancheta .tsquare {
+    opacity: 0.7;
+    transform: translateY(30vh);
+  }
+  .decor-prancheta .setsq {
+    opacity: 0.7;
+    transform: rotate(-4deg);
+  }
+  .decor-prancheta .pencil {
+    opacity: 1;
+    transform: translate(14vw, calc(72vh + 6px));
+  }
+  .decor-prancheta .scan {
+    display: none;
   }
 }
