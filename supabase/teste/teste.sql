@@ -256,12 +256,29 @@ select pg_temp.ok(public.preco_apoio() ->> 'promo' is null, 'promoção futura a
 select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true', 'tira a promoção');
 select pg_temp.ok((public.admin_apoios() ->> 'quantos')::int = 2 and (public.admin_apoios() ->> 'sem_anuncios')::int = 1
                   and (public.admin_apoios() ->> 'total')::numeric = 24.99, 'painel: totais dos apoios');
+-- finanças: anúncios do mês, custos, meta e o efeito das promoções
+select pg_temp.ok(public.admin_financas_salvar('anuncios', current_date, 12.5) ->> 'ok' = 'true', 'lança o AdSense do mês');
+select pg_temp.ok(public.admin_financas_salvar('anuncios', current_date, 13.75) ->> 'ok' = 'true', 'lançar de novo substitui');
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 40, 'Domínio') ->> 'ok' = 'true', 'lança um custo');
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 40) ->> 'erro' = 'descricao', 'custo pede descrição');
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, -1, 'x') ->> 'erro' = 'valor', 'valor inválido');
+select pg_temp.ok(public.admin_apoio_meta(100) ->> 'ok' = 'true', 'meta do mês');
+select pg_temp.ok((public.admin_financas() ->> 'meta')::numeric = 100, 'meta guardada');
+select pg_temp.ok((select (m ->> 'anuncios')::numeric = 13.75 and (m ->> 'custos')::numeric = 40 and (m ->> 'apoios')::numeric = 24.99
+                     from jsonb_array_elements(public.admin_financas() -> 'meses') m order by m ->> 'mes' desc limit 1), 'mês atual: apoios, anúncios e custos');
+select pg_temp.ok(jsonb_array_length(public.admin_financas() -> 'meses') = 12, '12 meses no gráfico');
+select pg_temp.ok((public.admin_financas() ->> 'ticket_medio')::numeric = 12.5 and (public.admin_financas() ->> 'apoiadores')::int = 1, 'ticket médio e apoiadores');
+select pg_temp.ok(jsonb_array_length(public.admin_financas() -> 'promocoes') >= 1, 'promoções guardadas para medir o efeito');
+select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true' and (public.admin_financas() ->> 'meta') is not null, 'mudar o preço mantém a meta');
+select pg_temp.ok(public.admin_financas_apagar((select (l ->> 'id')::bigint from jsonb_array_elements(public.admin_financas() -> 'lancamentos') l where l ->> 'tipo' = 'custo' limit 1)) ->> 'ok' = 'true', 'apaga um lançamento');
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
 select pg_temp.ok((public.meu_perfil() ->> 'sem_anuncios')::boolean, 'quem apoiou com o preço vê "sem anúncios" no perfil');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select pg_temp.ok(public.admin_apoio_registrar(current_setting('t.c3'), 50) ->> 'erro' = 'sem_permissao', 'só o dono registra apoio');
 select pg_temp.ok(public.admin_apoios() ->> 'erro' = 'sem_permissao', 'só o dono vê os apoios');
+select pg_temp.ok(public.admin_financas() ->> 'erro' = 'sem_permissao' and public.admin_financas_salvar('custo', current_date, 1, 'x') ->> 'erro' = 'sem_permissao', 'só o dono vê e mexe nas finanças');
 select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '["apelidos", "insignias"]', 'moderador: apelidos e insígnias');
 select pg_temp.ok(public.admin_equipe() ->> 'erro' = 'sem_permissao', 'moderador não mexe na equipe');
 select pg_temp.ok(public.admin_mensagens(false) ->> 'erro' = 'sem_permissao', 'moderador sem a permissão de mensagens');

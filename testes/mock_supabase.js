@@ -612,9 +612,37 @@
       if (!(preco >= 1)) return { erro: 'preco' };
       if (promo != null && (promo >= preco || !promo_de || !promo_ate || promo_ate < promo_de)) return { erro: 'promo' };
       st.apoioPreco = { preco, promo: promo ?? null, promo_de, promo_ate };
+      if (promo != null) (st.promocoes = st.promocoes || []).unshift({ de: promo_de, ate: promo_ate, preco, promo, dias: 3, apoios: 1, antes_por_dia: 0.1 });
       save();
       return { ok: true, preco: this.preco_apoio() };
     },
+    admin_financas() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const fin = st.financas || [], apoios = st.apoios || [], agora = new Date();
+      const meses = Array.from({ length: 12 }, (_, i) => {
+        const d = new Date(agora.getFullYear(), agora.getMonth() - 11 + i, 1), ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const doMes = apoios.filter(a => a.quando.slice(0, 7) === ym), ad = fin.find(f => f.tipo === 'anuncios' && f.dia.slice(0, 7) === ym);
+        return { mes: ym, apoios: doMes.reduce((t, a) => t + a.valor, 0), apoiadores: new Set(doMes.map(a => a.codigo)).size,
+          anuncios: ad ? ad.valor : 0, anuncios_lancado: !!ad, custos: fin.filter(f => f.tipo === 'custo' && f.dia.slice(0, 7) === ym).reduce((t, f) => t + f.valor, 0) };
+      });
+      return { meta: st.meta || null, meses, ticket_medio: apoios.length ? apoios.reduce((t, a) => t + a.valor, 0) / apoios.length : null,
+        apoios_sem_anuncios: apoios.filter(a => a.sem_anuncios).length, apoios_livres: apoios.filter(a => !a.sem_anuncios).length,
+        apoiadores: new Set(apoios.map(a => a.codigo)).size, contas: Object.values(st.players).filter(p => p.nome).length,
+        contas_ativas_30d: Object.values(st.players).filter(p => p.nome).length, apoiadores_ativos_30d: new Set(apoios.map(a => a.codigo)).size,
+        promocoes: st.promocoes || [], lancamentos: fin.slice().reverse() };
+    },
+    admin_financas_salvar({ tipo, dia, valor, descricao }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      if (!(valor > 0)) return { erro: 'valor' };
+      if (tipo === 'custo' && !descricao) return { erro: 'descricao' };
+      st.financas = (st.financas || []).filter(f => !(tipo === 'anuncios' && f.tipo === 'anuncios' && f.dia.slice(0, 7) === dia.slice(0, 7)));
+      st.financas.push({ id: Date.now() + Math.random(), tipo, dia: tipo === 'anuncios' ? dia.slice(0, 7) + '-01' : dia, valor, descricao: descricao || null });
+      save(); return { ok: true };
+    },
+    admin_financas_apagar({ id }) {
+      st.financas = (st.financas || []).filter(f => f.id !== id); save(); return { ok: true };
+    },
+    admin_apoio_meta({ meta }) { st.meta = meta || null; save(); return { ok: true }; },
     admin_apoios() {
       if (!isOwner()) return { erro: 'sem_permissao' };
       const lista = st.apoios || [];

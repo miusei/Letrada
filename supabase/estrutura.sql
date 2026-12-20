@@ -2995,9 +2995,15 @@ begin
     return jsonb_build_object('erro', 'promo');
   end if;
   update privado.config
-     set valor = jsonb_build_object('preco', round(preco, 2), 'promo', round(promo, 2), 'promo_de', promo_de, 'promo_ate', promo_ate),
+     set valor = jsonb_build_object('preco', round(preco, 2), 'promo', round(promo, 2), 'promo_de', promo_de, 'promo_ate', promo_ate,
+                                    'meta', valor->'meta'),
          atualizado = now()
    where chave = 'apoio';
+  -- guarda cada promoção (a mesma, salva de novo, só atualiza) para medir o efeito depois
+  if promo is not null then
+    delete from privado.promocoes p where p.de = admin_apoio_preco.promo_de;
+    insert into privado.promocoes (de, ate, preco, promo) values (promo_de, promo_ate, round(preco, 2), round(promo, 2));
+  end if;
   perform privado.registrar(null, 'preco_apoio', 'R$ ' || replace(to_char(round(preco, 2), 'FM999990.00'), '.', ',')
           || coalesce(' · promoção R$ ' || replace(to_char(round(promo, 2), 'FM999990.00'), '.', ',')
                       || ' de ' || to_char(promo_de, 'DD/MM') || ' a ' || to_char(promo_ate, 'DD/MM'), ''), null);
@@ -3022,6 +3028,118 @@ begin
         select a.quando, a.valor, a.origem, a.sem_anuncios, coalesce(j.nome, 'Jogador ' || j.id) as nome, j.codigo
           from privado.apoios a join privado.jogadores j on j.id = a.jogador
          order by a.quando desc limit 50) x));
+end $$;
+
+/* ---------------------------------------------------------------------
+   FINANÇAS DO PAINEL (só o dono): o que o AdSense pagou em cada mês e os
+   custos (domínio, Play Store...), para a aba Apoios mostrar receita,
+   custos e lucro. As promoções ficam registradas para medir o efeito.
+   --------------------------------------------------------------------- */
+
+create table if not exists privado.financas (
+  id bigint generated always as identity primary key,
+  tipo text not null check (tipo in ('anuncios', 'custo')),
+  dia date not null,                              -- anúncios: o 1º dia do mês a que se refere
+  descricao text check (char_length(descricao) <= 80),
+  valor numeric(10, 2) not null check (valor > 0 and valor < 1000000),
+  criado timestamptz not null default now()
+);
+create unique index if not exists financas_anuncios_mes on privado.financas (dia) where tipo = 'anuncios';
+alter table privado.financas enable row level security;
+
+create table if not exists privado.promocoes (
+  id bigint generated always as identity primary key,
+  de date not null,
+  ate date not null,
+  preco numeric(10, 2) not null,
+  promo numeric(10, 2) not null,
+  criado timestamptz not null default now()
+);
+alter table privado.promocoes enable row level security;
+
+-- Lança o que o AdSense pagou num mês (substitui, se já tinha) ou um custo.
+create or replace function public.admin_financas_salvar(tipo text, dia date, valor numeric, descricao text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_dia date := case when admin_financas_salvar.tipo = 'anuncios' then date_trunc('month', admin_financas_salvar.dia)::date
+                     else admin_financas_salvar.dia end;
+  v_desc text := nullif(btrim(coalesce(admin_financas_salvar.descricao, '')), '');
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if admin_financas_salvar.tipo not in ('anuncios', 'custo') or v_dia is null
+     or admin_financas_salvar.valor is null or admin_financas_salvar.valor <= 0 or admin_financas_salvar.valor >= 1000000 then
+    return jsonb_build_object('erro', 'valor');
+  end if;
+  if admin_financas_salvar.tipo = 'custo' and (v_desc is null or char_length(v_desc) > 80) then return jsonb_build_object('erro', 'descricao'); end if;
+  if admin_financas_salvar.tipo = 'anuncios' then
+    delete from privado.financas f where f.tipo = 'anuncios' and f.dia = v_dia;
+  end if;
+  insert into privado.financas (tipo, dia, descricao, valor)
+  values (admin_financas_salvar.tipo, v_dia, v_desc, round(admin_financas_salvar.valor, 2));
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_financas_apagar(id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  delete from privado.financas f where f.id = admin_financas_apagar.id;
+  if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Meta de receita do mês (apoios + anúncios), para a barra de progresso. 0 tira a meta.
+create or replace function public.admin_apoio_meta(meta numeric) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if meta is null or meta < 0 or meta >= 1000000 then return jsonb_build_object('erro', 'valor'); end if;
+  update privado.config set valor = valor || jsonb_build_object('meta', nullif(round(meta, 2), 0)), atualizado = now() where chave = 'apoio';
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Tudo o que a aba Apoios mostra além do resumo: os últimos 12 meses (apoios, anúncios
+-- e custos), métricas, o efeito de cada promoção e os lançamentos.
+create or replace function public.admin_financas() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_inicio date := (date_trunc('month', now() at time zone 'America/Sao_Paulo') - interval '11 months')::date;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'meta', (select (valor->>'meta')::numeric from privado.config where chave = 'apoio'),
+    'meses', (select coalesce(jsonb_agg(jsonb_build_object(
+        'mes', to_char(m, 'YYYY-MM'),
+        'apoios', (select coalesce(sum(a.valor), 0) from privado.apoios a
+                    where date_trunc('month', a.quando at time zone 'America/Sao_Paulo') = m),
+        'apoiadores', (select count(distinct a.jogador) from privado.apoios a
+                        where date_trunc('month', a.quando at time zone 'America/Sao_Paulo') = m),
+        'anuncios', (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia = m::date),
+        'anuncios_lancado', exists (select 1 from privado.financas f where f.tipo = 'anuncios' and f.dia = m::date),
+        'custos', (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'custo' and date_trunc('month', f.dia) = m)
+      ) order by m), '[]')
+      from generate_series(v_inicio::timestamp, date_trunc('month', now() at time zone 'America/Sao_Paulo'), interval '1 month') m),
+    'ticket_medio', (select round(avg(valor), 2) from privado.apoios),
+    'apoios_sem_anuncios', (select count(*) from privado.apoios where sem_anuncios),
+    'apoios_livres', (select count(*) from privado.apoios where not sem_anuncios),
+    'apoiadores', (select count(distinct jogador) from privado.apoios),
+    'contas', (select count(*) from privado.jogadores where nome is not null),
+    'contas_ativas_30d', (select count(*) from privado.jogadores where nome is not null and visto > now() - interval '30 days'),
+    'apoiadores_ativos_30d', (select count(distinct a.jogador) from privado.apoios a join privado.jogadores j on j.id = a.jogador
+                               where j.visto > now() - interval '30 days'),
+    'promocoes', (select coalesce(jsonb_agg(jsonb_build_object(
+        'de', p.de, 'ate', p.ate, 'preco', p.preco, 'promo', p.promo,
+        'dias', least(p.ate, (now() at time zone 'America/Sao_Paulo')::date) - p.de + 1,
+        'apoios', (select count(*) from privado.apoios a
+                    where (a.quando at time zone 'America/Sao_Paulo')::date between p.de and p.ate),
+        -- para comparar: apoios por dia nos 30 dias antes da promoção
+        'antes_por_dia', round((select count(*) from privado.apoios a
+                    where (a.quando at time zone 'America/Sao_Paulo')::date between p.de - 30 and p.de - 1)::numeric / 30, 2)
+      ) order by p.de desc), '[]')
+      from privado.promocoes p where p.de <= (now() at time zone 'America/Sao_Paulo')::date),
+    'lancamentos', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'tipo', f.tipo, 'dia', f.dia, 'descricao', f.descricao, 'valor', f.valor)
+                      order by f.dia desc, f.id desc), '[]')
+      from (select * from privado.financas order by dia desc, id desc limit 60) f));
 end $$;
 
 /* ---------------------------------------------------------------------
@@ -3051,7 +3169,8 @@ do $$ begin
     public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]),
     public.votar(int, int, uuid),
-    public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios()
+    public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
+    public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas()
     from public, anon, authenticated';
 
   -- sem conta
@@ -3075,5 +3194,6 @@ do $$ begin
     public.admin_insignia_salvar(int, text, text, text, text, text, date, date), public.admin_insignia_apagar(int),
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text),
-    public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios() to authenticated';
+    public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
+    public.admin_financas_salvar(text, date, numeric, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas() to authenticated';
 end $$;

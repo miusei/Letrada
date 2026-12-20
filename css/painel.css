@@ -1074,3 +1074,58 @@ details summary {
     font-size: 13px;
   }
 }
+
+/* Apoios e finanças: gráfico mês a mês (apoios + anúncios empilhados, custo como marca) e meta */
+.chart.fin {
+  gap: 6px;
+  padding-bottom: 22px;
+}
+.chart.fin .col {
+  flex: 1;
+  height: 100%;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+.chart.fin .bar {
+  width: 100%;
+}
+.chart.fin .cost {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 2px;
+  background: var(--no, #c0392b);
+}
+.chart.fin small {
+  position: absolute;
+  bottom: -20px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--mute);
+}
+.legend span.c::before {
+  height: 2px;
+  background: var(--no, #c0392b);
+  vertical-align: 3px;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.meta-bar {
+  flex: 1;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--line);
+  overflow: hidden;
+}
+.meta-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
