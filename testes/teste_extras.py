@@ -243,3 +243,13 @@ def teste_prancheta_letra_vira_tinta_ao_enviar(t):
     t.confere(agora[0] != "Caveat" and agora[-1] == "Caveat", f"no meio do giro, as primeiras já a tinta e as últimas ainda a lápis: {agora}")
     pg.wait_for_timeout(2800)
     t.confere("Caveat" not in pg.evaluate(fonte), "depois do giro, tudo a tinta")
+
+
+def teste_conquista_secreta_de_quem_abre_com_aureo(t):
+    pg = t.pagina()
+    t.igual(pg.evaluate("game.L"), 5, "Clássico de 5 letras")
+    t.palpitar(pg, "AUREO")
+    t.palpitar(pg, t.resposta(pg), esperar=3500)
+    pg.wait_for_timeout(2500)
+    t.igual(pg.evaluate("store.get('aureo', 0)"), 1, "conta a vitória aberta com AUREO")
+    t.confere(pg.evaluate("savedAchievements()['s-aureo'][0]"), "ganha a conquista secreta")

@@ -103,6 +103,9 @@ const ACHIEVEMENTS = [
     value: c => c.found('NEON'), desc: () => 'Acendeu o tema Neon' },
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
+  { id: 's-aureo', group: 'Secretas', secret: true, icon: '🗝️', name: 'Abre-alas', goals: [1],
+    hint: 'Tem palavra que abre a partida com quase todas as vogais.',
+    value: c => c.aureo, desc: () => 'Venceu uma partida abrindo com AUREO' },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
 ];
@@ -114,6 +117,7 @@ function achievementContext() {
     social: store.get('social', {}),
     won: parseCollection().filter(e => e.won).length,
     found: word => (secrets.found.includes(word) ? 1 : 0),
+    aureo: store.get('aureo', 0),
   };
 }
 
