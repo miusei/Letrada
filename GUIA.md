@@ -43,6 +43,8 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Letras (fontes): o `index.html` pede só Fraunces, Lexend e Inter. Letra usada só por um tema ou estilo
   entra em `LAZY_FONTS` (`js/util.js`) e é pedida com `ensureFonts()` quando o tema ou estilo aparece.
 - Efeito de tema pesado tem versão mais leve em celular simples (veja o Dourado).
+- Todo tema precisa ter cenário também no celular (o Neon ganhou tubos laterais, chuva e luzes);
+  placas e enfeites grandes podem ficar só nas telas largas.
 - `light-dark()` só para cores; para números use `--is-dark` (em `css/base.css`).
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
 - Insígnia de Apoiador: a pessoa escreve o ID do jogo no comentário do Pix; a insígnia é dada no painel.

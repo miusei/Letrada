@@ -260,3 +260,17 @@ def teste_prancheta_assina_escreve_a_lapis_e_carimba_aprovado(t):
     t.confere("APROVADO" in texto and "Rev. 1" in texto, f"carimbo de projeto aprovado: {texto!r}")
     t.confere(pg.evaluate("getComputedStyle(document.querySelector('#board .tile.c')).fontFamily").find("Caveat") < 0,
               "depois de enviar, vira tinta")
+
+
+def teste_neon_tem_cenario_tambem_no_celular(t):
+    """No celular o Neon não fica só no fundo roxo: tubos nas laterais, chuva e luzes; parado, sem chuva e sem movimento."""
+    pg = t.pagina(t.contexto(largura=390, altura=844))
+    pg.evaluate("closeModal(); setSkinColors('neon'); setSkinDecor('neon', true)")
+    pg.wait_for_selector(".decor-neon .drop", state="attached", timeout=8000)
+    visiveis = pg.evaluate("""['.tube.rail.left', '.tube.rail.right', '.glow', '.drop'].filter(sel => {
+      const e = document.querySelector('.decor-neon ' + sel); return e && getComputedStyle(e).display !== 'none'; })""")
+    t.igual(len(visiveis), 4, f"partes do cenário à vista no celular ({visiveis})")
+    pg.evaluate("a11y.motion = true; applyAccessibility(); setSkinDecor('neon', true)")
+    pg.wait_for_selector(".decor-neon .tube", state="attached", timeout=8000)
+    rodando = pg.evaluate("[...document.querySelectorAll('.decor-neon *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).display !== 'none').length")
+    t.igual(rodando, 0, "parado, nada se mexe")

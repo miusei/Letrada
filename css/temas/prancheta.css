@@ -26,13 +26,18 @@
 .decor-prancheta .guide {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: bp-draw 1.6s cubic-bezier(0.55, 0, 0.35, 1) var(--dl) forwards;
+  /* depois de desenhadas, as linhas "respiram" em sequência, como se alguém repassasse o lápis */
+  animation:
+    bp-draw 1.6s cubic-bezier(0.55, 0, 0.35, 1) var(--dl) forwards,
+    bp-retrace 7s ease-in-out calc(var(--dl) + 2s) infinite;
 }
 .decor-prancheta .guide:last-of-type {
   stroke-dasharray: 0.006 0.008; /* linha de construção, tracejada */
   stroke-dashoffset: 0;
   opacity: 0;
-  animation: bp-fade 1.2s ease var(--dl) forwards;
+  animation:
+    bp-fade 1.2s ease var(--dl) forwards,
+    bp-retrace 7s ease-in-out calc(var(--dl) + 1.5s) infinite;
 }
 .decor-prancheta .mark {
   stroke: var(--pen);
@@ -452,6 +457,15 @@
   }
 }
 
+@keyframes bp-retrace {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.35;
+  }
+}
 @keyframes bp-fade-soft {
   to {
     opacity: 0.7;
@@ -547,6 +561,7 @@
 :root[data-motion] .decor-prancheta .note {
   clip-path: none;
 }
+:root[data-motion] .decor-prancheta .guide,
 :root[data-motion] .decor-prancheta .mark,
 :root[data-motion] .decor-prancheta .tsquare,
 :root[data-motion] .decor-prancheta .compass .arm,

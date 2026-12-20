@@ -243,3 +243,17 @@ def teste_aviso_do_ranking_para_quem_esta_sem_conta(t):
     pg.click("#lens [data-rank-login]")
     t.confere(pg.query_selector("#md [data-login]") is not None, "abre onde se entra com a conta")
     pg.evaluate("closeModal()")
+
+
+def teste_aviso_do_ranking_some_com_conta(t):
+    """Depois de entrar na conta, o aviso do ranking some da Palavra do dia."""
+    from teste_servidor import entrar
+    pg = t.pagina(inicio=True)
+    t.confere("para o ranking" in pg.inner_text("#lens"), "sem conta: aviso")
+    entrar(t, pg)
+    pg.evaluate("closeModal(); setMode('daily')")
+    pg.wait_for_timeout(300)
+    t.confere("para o ranking" not in pg.inner_text("#lens"), "com conta: sem aviso")
+    pg.reload()
+    pg.wait_for_timeout(2500)
+    t.confere("para o ranking" not in pg.inner_text("#lens"), "ao abrir de novo com a conta: sem aviso")

@@ -234,7 +234,7 @@ function updateCountdowns() {
 
 /** Aviso discreto na Palavra do dia, ao lado do número, para quem está sem conta: o ranking precisa dela. */
 const RANK_HINT = '<button class="more-link rank-hint" data-rank-login title="Para aparecer no ranking, entre com sua conta"><b>Entre</b> para o ranking →</button>';
-const rankHintWanted = () => serverEnabled() && !signedIn();
+const rankHintWanted = () => serverEnabled() && !signedIn() && !hasSavedSession();   // sessão salva: não pisca antes de a conta carregar
 
 /** Linha abaixo dos modos: tamanho da palavra, vez do coop ou etiqueta do torneio. */
 function renderLengthOrTurn() {

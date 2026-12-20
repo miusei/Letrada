@@ -193,14 +193,20 @@ async function deleteAccount() {
   toast('Conta apagada. Nada seu ficou no servidor.', 3000);
 }
 
+/** O aviso "Entre para o ranking" da Palavra do dia segue a conta (tela.js). */
+function refreshRankHint() {
+  if (game && game.mode === 'daily' && $('#lens')) renderLengthOrTurn();
+}
+
 /** Entrou, saiu ou renovou a sessão: atualiza perfil, insígnias, avisos e progresso. */
 async function onAuthChange(event, session) {
   if (event === 'SIGNED_OUT' || !session) {
-    if (account) { account = null; profile = null; applyBadgePerks(); renderAccountViews(); }
+    if (account) { account = null; profile = null; applyBadgePerks(); renderAccountViews(); refreshRankHint(); }
     return;
   }
   const first = !account;
   account = { id: session.user.id, email: session.user.email || '' };
+  if (first) refreshRankHint();
   if (returningFromLogin()) history.replaceState(null, '', location.origin + location.pathname);
   if (!first) return;
   try {

@@ -31,6 +31,63 @@
     0 0 40px color-mix(in srgb, var(--cyan) 60%, transparent);
   animation-delay: -2s;
 }
+/* tubos nas laterais, finos, em qualquer tela */
+.decor-neon .tube.rail {
+  left: auto;
+  right: auto;
+  top: 12%;
+  bottom: 12%;
+  width: 3px;
+  height: auto;
+}
+.decor-neon .tube.rail.left {
+  left: 3px;
+  animation-delay: -1s;
+}
+.decor-neon .tube.rail.right {
+  right: 3px;
+  background: var(--cyan);
+  box-shadow:
+    0 0 6px var(--cyan),
+    0 0 18px var(--cyan),
+    0 0 40px color-mix(in srgb, var(--cyan) 60%, transparent);
+  animation-delay: -3s;
+}
+/* luzes de carro passando por trás do vidro molhado */
+.decor-neon .glow {
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  opacity: calc(0.18 + 0.22 * var(--is-dark));
+  will-change: transform;
+}
+.decor-neon .glow.g1 {
+  left: -35vmax;
+  top: 10%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pink) 55%, transparent), transparent 65%);
+  animation: neon-drift 18s ease-in-out infinite alternate;
+}
+.decor-neon .glow.g2 {
+  right: -35vmax;
+  top: 45%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cyan) 50%, transparent), transparent 65%);
+  animation: neon-drift 23s ease-in-out -9s infinite alternate-reverse;
+}
+/* chuva fina, colorida pelos letreiros */
+.decor-neon .drop {
+  top: -12vh;
+  left: var(--x);
+  width: 1.5px;
+  height: 9vh;
+  border-radius: 2px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--pink) 70%, #fff));
+  opacity: calc(0.25 + 0.3 * var(--is-dark));
+  animation: neon-rain var(--du) linear var(--dl) infinite;
+}
+.decor-neon .drop.c {
+  background: linear-gradient(transparent, color-mix(in srgb, var(--cyan) 70%, #fff));
+}
+
 /* placas nas margens (telas largas) */
 .decor-neon .sign {
   display: none;
@@ -107,6 +164,32 @@
     radial-gradient(ellipse 40% 60% at 25% 100%, color-mix(in srgb, var(--pink) 22%, transparent), transparent 70%),
     radial-gradient(ellipse 40% 60% at 75% 100%, color-mix(in srgb, var(--cyan) 18%, transparent), transparent 70%);
   opacity: calc(0.5 + 0.5 * var(--is-dark));
+  transform-origin: 50% 100%;
+  animation: neon-ripple 6s ease-in-out infinite alternate;
+}
+@keyframes neon-drift {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(30vw, -12vh);
+  }
+}
+@keyframes neon-rain {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(125vh);
+  }
+}
+@keyframes neon-ripple {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.86);
+  }
 }
 @keyframes neon-breathe {
   from {
@@ -130,5 +213,19 @@
   }
   95% {
     opacity: 0.4;
+  }
+}
+
+/* parado: tudo aceso e firme, sem chuva */
+:root[data-motion] .decor-neon *,
+:root[data-motion] .decor-neon .sign.word {
+  animation: none;
+}
+:root[data-motion] .decor-neon .drop {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-neon .drop {
+    display: none;
   }
 }
