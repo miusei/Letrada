@@ -45,6 +45,7 @@ const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off && m.id
  *   desc(g)   o que fazer para chegar à meta g
  *   secret    nome e descrição escondidos até sair o 1º nível
  *   hint      pista enigmática mostrada no lugar do "???" (só algumas têm)
+ *   hidden    nem o "???" aparece: só entra na lista (e na conta de níveis) depois de conquistada
  */
 const ACHIEVEMENTS = [
   // ----- Palavra do dia
@@ -103,8 +104,7 @@ const ACHIEVEMENTS = [
     value: c => c.found('NEON'), desc: () => 'Acendeu o tema Neon' },
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
-  { id: 's-aureo', group: 'Secretas', secret: true, icon: '🗝️', name: 'Abre-alas', goals: [1],
-    hint: 'Tem palavra que abre a partida com quase todas as vogais.',
+  { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [1],
     value: c => c.aureo, desc: () => 'Venceu uma partida abrindo com AUREO' },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
@@ -217,8 +217,9 @@ const tierBadge = level => `<span class="ach-tier" style="--tier:${ACHIEVEMENT_T
 /** Corpo da aba Conquistas: agrupadas, com nível, próxima meta e barrinha. */
 function achievementsHtml() {
   const context = achievementContext(), saved = savedAchievements();
-  const levels = ACHIEVEMENTS.reduce((t, a) => t + a.goals.length, 0);
-  const reached = ACHIEVEMENTS.reduce((t, a) => t + savedLevel(saved, a.id), 0);
+  const shown = ACHIEVEMENTS.filter(a => !a.hidden || savedLevel(saved, a.id));   // as ocultas só depois de conquistadas
+  const levels = shown.reduce((t, a) => t + a.goals.length, 0);
+  const reached = shown.reduce((t, a) => t + savedLevel(saved, a.id), 0);
   const card = a => {
     const level = savedLevel(saved, a.id), maxed = level >= a.goals.length;
     if (a.secret && !level) {
@@ -238,6 +239,6 @@ function achievementsHtml() {
   };
   const groups = [...new Set(ACHIEVEMENTS.map(a => a.group))];
   return `<p class="sub col-sum"><b>${reached}</b> de ${levels} níveis conquistados</p>
-    ${groups.map(g => `<h3 class="ach-h">${g}</h3><div class="ach-list">${ACHIEVEMENTS.filter(a => a.group === g).map(card).join('')}</div>`).join('')}
+    ${groups.map(g => `<h3 class="ach-h">${g}</h3><div class="ach-list">${shown.filter(a => a.group === g).map(card).join('')}</div>`).join('')}
     <p class="note">Ficam guardadas junto do seu progresso, e um nível conquistado não se perde. Com conta, as 3 de nível mais alto aparecem no seu cartão no ranking (as secretas, não).</p>`;
 }

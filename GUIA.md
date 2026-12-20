@@ -153,7 +153,7 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   teste confere que tem pelo menos 2 palavras jogáveis e o significado. No fim aparece a frase
   inteira, a origem e "O que quer dizer". Entre uma palavra e outra não aparece "Nova partida"
   (`nextStepAction` devolve null).
-- Conquista secreta "Abre-alas" (`s-aureo`): vencer abrindo com AUREO (contador `aureo`, vai no
+- Conquista oculta "Abre-alas" 👀 (`s-aureo`, `hidden`: nem o "???" aparece antes): vencer abrindo com AUREO (contador `aureo`, vai no
   "Guardar progresso"). Como toda secreta, não entra nas Novidades.
 - Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar
   agora"), junto do aviso da insígnia ou numa janela própria, nunca no meio da partida

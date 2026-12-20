@@ -247,9 +247,12 @@ def teste_prancheta_letra_vira_tinta_ao_enviar(t):
 
 def teste_conquista_secreta_de_quem_abre_com_aureo(t):
     pg = t.pagina()
+    t.confere("Abre-alas" not in pg.evaluate("achievementsHtml()") and pg.evaluate("achievementsHtml()").count("???") == pg.evaluate("ACHIEVEMENTS.filter(a => a.secret && !a.hidden).length"),
+              "oculta: nem o ??? aparece antes de conquistar")
     t.igual(pg.evaluate("game.L"), 5, "Clássico de 5 letras")
     t.palpitar(pg, "AUREO")
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     pg.wait_for_timeout(2500)
     t.igual(pg.evaluate("store.get('aureo', 0)"), 1, "conta a vitória aberta com AUREO")
     t.confere(pg.evaluate("savedAchievements()['s-aureo'][0]"), "ganha a conquista secreta")
+    t.confere("Abre-alas" in pg.evaluate("achievementsHtml()") and "👀" in pg.evaluate("achievementsHtml()"), "depois aparece, com os olhinhos")
