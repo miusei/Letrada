@@ -144,6 +144,169 @@ function showBackup() {
 }
 
 /* =====================================================================
+   MUDANÇA DE ENDEREÇO
+   O que fica salvo no navegador pertence a um endereço só. Quem abre o
+   jogo por um endereço antigo (SITE.oldHosts) é levado ao oficial
+   (SITE.url) assim que ele estiver no ar, com tudo o que é "palpite:*"
+   compactado depois do # do link (o # não vai para servidor nenhum).
+   - Só a primeira ida leva o progresso: depois, o endereço antigo fica
+     marcado e só redireciona, para uma cópia velha nunca chegar depois.
+   - No endereço oficial, o progresso entra sozinho se ali ainda não há
+     partidas; se já há, o jogador escolhe qual manter.
+   - Partida online em andamento não é interrompida: a ida fica para depois.
+   - A sessão da conta não vai junto (basta entrar de novo).
+   ===================================================================== */
+
+const MOVE_HASH = '#mudanca=';
+const MOVE_PREFIX = 'palpite:';
+const MOVE_DONE_KEY = 'palpite:mudou';         // no endereço antigo: o progresso já foi levado
+const MOVE_ARRIVED_KEY = 'mudancaChegou';      // no oficial: mostra o aviso depois de recarregar
+const MOVE_CHECK_MS = 5000;
+const MOVE_MAX_CHARS = 1500000;                // limite de segurança para o tamanho do link
+const MOVE_KEY_RE = /^[A-Za-z0-9_]{1,40}$/;
+let moving = false;
+const MOVE_START_SEARCH = location.search;     // ?sala=... (o convite apaga do endereço ao entrar na sala)
+let pendingMove = null;                        // progresso trazido, à espera da escolha do jogador
+
+const onOldSite = () => SITE.oldHosts.includes(location.hostname) && !/painel\.html$/.test(location.pathname);
+const arrivingWithProgress = () => location.hash.startsWith(MOVE_HASH);
+
+/** Bytes → base64 que pode ir num link (sem + / =). */
+function toBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(text) {
+  const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+}
+
+const runThrough = (bytes, stream) => new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer();
+
+/** Tudo o que o jogo guarda neste endereço, compactado para ir no link. */
+async function packProgress() {
+  const keys = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith(MOVE_PREFIX) && key !== MOVE_DONE_KEY) keys[key.slice(MOVE_PREFIX.length)] = localStorage.getItem(key);
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify({ app: 'letrada', formato: 1, chaves: keys }));
+  if (typeof CompressionStream === 'function') return 'z.' + toBase64Url(new Uint8Array(await runThrough(bytes, new CompressionStream('deflate-raw'))));
+  return 'j.' + toBase64Url(bytes);
+}
+
+/** Lê o que veio no link. Devolve {chave: texto} ou null se não for válido. */
+async function unpackProgress(text) {
+  if (text.length > MOVE_MAX_CHARS) return null;
+  const kind = text.slice(0, 2);
+  let bytes = fromBase64Url(text.slice(2));
+  if (kind === 'z.') bytes = new Uint8Array(await runThrough(bytes, new DecompressionStream('deflate-raw')));
+  else if (kind !== 'j.') return null;
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  if (!data || data.app !== 'letrada' || data.formato !== 1 || !data.chaves || typeof data.chaves !== 'object') return null;
+  const keys = {};
+  for (const [key, value] of Object.entries(data.chaves)) {
+    if (MOVE_KEY_RE.test(key) && typeof value === 'string') keys[key] = value;
+  }
+  return keys;
+}
+
+/** Partidas jogadas em um conjunto de estatísticas (para comparar os dois endereços). */
+function gamesPlayed(stats) {
+  return Object.values(stats || {}).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
+}
+
+function gamesInPack(keys) {
+  try { return gamesPlayed(JSON.parse(keys.stats || 'null')); } catch (e) { return 0; }
+}
+
+/** O endereço oficial responde? (sem ler a resposta: basta o servidor atender com o certificado certo) */
+async function newSiteIsUp() {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), MOVE_CHECK_MS);
+  try {
+    await fetch(SITE.url + 'versao.json', { mode: 'no-cors', cache: 'no-store', signal: stop.signal });
+    return true;
+  } catch (e) {
+    return false;                                // ainda não está no ar (ou sem internet)
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** No endereço antigo: vai para o oficial, levando o progresso na primeira vez. */
+async function moveToNewSite() {
+  if (moving || !onOldSite() || !(await newSiteIsUp())) return;
+  if (isOnline() && game && !game.over) return;   // tenta de novo ao voltar para o jogo
+  moving = true;
+  let hash = '';
+  try {
+    if (!localStorage.getItem(MOVE_DONE_KEY)) {
+      const packed = await packProgress();
+      if (packed.length <= MOVE_MAX_CHARS) hash = MOVE_HASH + packed;
+      localStorage.setItem(MOVE_DONE_KEY, String(Date.now()));
+    }
+  } catch (e) { hash = ''; }                       // sem acesso ao armazenamento: só muda de endereço
+  location.replace(SITE.url + MOVE_START_SEARCH + hash);
+}
+
+/** Grava o progresso trazido, substituindo o deste endereço (a sessão da conta fica como está). */
+function writeMovedProgress(keys) {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith(MOVE_PREFIX)) localStorage.removeItem(key);
+  }
+  for (const [key, value] of Object.entries(keys)) localStorage.setItem(MOVE_PREFIX + key, value);
+  store.set(MOVE_ARRIVED_KEY, true);
+}
+
+/**
+ * No endereço oficial, chegando de um antigo. Devolve true quando gravou o progresso
+ * (aí o jogo recarrega para abrir com ele).
+ */
+async function receiveMovedProgress() {
+  const text = location.hash.slice(MOVE_HASH.length);
+  history.replaceState(null, '', location.pathname + location.search);
+  let keys = null;
+  try { keys = await unpackProgress(text); } catch (e) { keys = null; }
+  if (!keys || !Object.keys(keys).length) return false;
+  if (gamesPlayed(store.get('stats', {})) > 0 && gamesInPack(keys) > 0) {
+    pendingMove = keys;                            // os dois têm partidas: o jogador escolhe
+    return false;
+  }
+  try { writeMovedProgress(keys); return true; } catch (e) { return false; }
+}
+
+/** Depois de abrir no endereço oficial: avisa que o progresso veio, ou pergunta qual manter. */
+function afterMove() {
+  if (store.get(MOVE_ARRIVED_KEY, false)) {
+    store.del(MOVE_ARRIVED_KEY);
+    toast(`O Letrada mudou para ${new URL(SITE.url).hostname} e o seu progresso veio junto. Se ele estava na tela inicial, adicione de novo.`, 7000);
+    return;
+  }
+  if (!pendingMove) return;
+  const here = gamesPlayed(store.get('stats', {}));
+  const there = gamesInPack(pendingMove);
+  const count = n => `${n} ${n === 1 ? 'partida' : 'partidas'}`;
+  openModal(`<h2>Qual progresso manter?</h2>
+    <p>O Letrada mudou de endereço. Este aparelho tem progresso nos dois:</p>
+    <p class="u-mt10"><b>Endereço antigo:</b> ${count(there)}<br><b>Este endereço:</b> ${count(here)}</p>
+    <p class="u-mt10">O que você não escolher será substituído.</p>
+    <div class="row u-row u-mt16"><button class="btn" data-move-keep>Manter o daqui</button><button class="btn pri" data-move-bring>Trazer o antigo</button></div>`);
+  $('#md').onclick = event => {
+    if (event.target.closest('[data-move-bring]')) {
+      try { writeMovedProgress(pendingMove); } catch (e) { toast('Não deu para trazer o progresso'); return; }
+      location.reload();
+    } else if (event.target.closest('[data-move-keep]')) {
+      pendingMove = null;
+      closeModal();
+    }
+  };
+}
+
+/* =====================================================================
    VERSÃO E AVISO DE ATUALIZAÇÃO
    versao.json diz a versão publicada. O jogo guarda a versão com que abriu
    e, de tempos em tempos, confere se saiu outra; se saiu, mostra um aviso

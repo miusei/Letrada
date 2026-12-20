@@ -51,6 +51,14 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).
+- Endereço oficial: `https://jogueletrada.com.br/` (`SITE` em `js/config.js`; DNS no Registro.br
+  apontando para o GitHub Pages). O antigo, `miusei.github.io/Letrada`, leva ao novo com o
+  progresso junto (servicos.js, "Mudança de endereço"): só na primeira ida, compactado depois do
+  `#`; no novo, entra sozinho se ali não há partidas, senão o jogador escolhe. A sessão da conta
+  não vai junto. Como o jogo abre pela cópia guardada, quem tinha a versão com a mudança continua
+  sendo levado mesmo depois que o GitHub passa a redirecionar o endereço antigo.
+  O servidor de salas aceita os dois endereços (`ORIGENS` em `salas/wrangler.toml`); o login
+  precisa dos dois nas Redirect URLs do Supabase.
 - Dois servidores, cada um com seu trabalho: **Supabase** guarda tudo que é da conta (Palavra do
   dia, ranking, amigos, insígnias, torneios de "cada um joga quando puder"); **Cloudflare**
   (`salas/`) cuida só do que acontece ao mesmo tempo (salas online). Torneio ao vivo é ideia em

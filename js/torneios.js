@@ -319,7 +319,7 @@ async function showBracket(code) {
   openModal(`${back}<h2>${escapeHtml(k.nome)}</h2>${body}`, true);
   $('#md').onclick = async event => {
     if (event.target.closest('[data-bk-play]')) return startBracketMatch(k);
-    if (event.target.closest('[data-bk-share]')) return shareInvite(`Entra na minha chave "${k.nome}" no Letrada! Código: ${k.codigo}\nhttps://miusei.github.io/Letrada/`);
+    if (event.target.closest('[data-bk-share]')) return shareInvite(`Entra na minha chave "${k.nome}" no Letrada! Código: ${k.codigo}\n${SITE.url}`);
     if (event.target.closest('[data-bk-leave]')) {
       let r;
       try { r = await rpc('sair_chave', { codigo: k.codigo }); } catch (e) { r = { erro: 'rede' }; }

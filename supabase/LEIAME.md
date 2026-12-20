@@ -22,7 +22,8 @@ Ranking da Palavra do dia e progresso salvo com login Google. O jogo continua fu
    - ligue **Google** (veja abaixo);
    - **deixe Anonymous desligado** (o jogo não usa);
    - em **Email**, desligue "Allow new users to sign up" (só Google entra no ranking).
-3. **Authentication → URL Configuration**: Site URL `https://miusei.github.io/Letrada/`.
+3. **Authentication → URL Configuration**: Site URL `https://jogueletrada.com.br/` e, em Redirect URLs,
+   `https://jogueletrada.com.br/**` e `https://miusei.github.io/Letrada/**` (endereço antigo, enquanto houver quem abra por ele).
 4. **Integrations → Cron**: ative (é o que roda a limpeza diária).
 5. **SQL Editor → New query**: cole e rode, nesta ordem, `estrutura-parte1.sql`, `estrutura-parte2.sql` (cada um numa query nova), `palavras.sql`, `bloqueadas.sql` e `diarias.sql`. Se rodar a estrutura antes de ativar o Cron, rode ele de novo depois.
 6. Mande para o desenvolvedor só a **URL do projeto** e a **chave anon/publishable** (Project Settings → API). Essas duas são públicas: vão dentro do jogo.
@@ -40,7 +41,7 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 
 ## Painel
 
-Em **https://miusei.github.io/Letrada/painel.html** (não tem link no jogo). O menu à esquerda tem cinco grupos; cada pessoa da equipe só vê o que o cargo permite:
+Em **https://jogueletrada.com.br/painel.html** (não tem link no jogo). O menu à esquerda tem cinco grupos; cada pessoa da equipe só vê o que o cargo permite:
 
 - **Geral:** *Visão geral* (o que precisa de atenção — denúncias, mensagens, limpeza que não rodou, lista de palavras perto do fim, cópia antiga — e os números de hoje) e *Números* (aberturas, novos, quem voltou, Palavras do dia terminadas e acertadas, contas).
 - **Comunidade:** *Moderação* (denúncias, termos proibidos, bloqueados), *Jogadores* (buscar por código, penalidades, insígnias e, para o dono, o cargo na equipe), *Mensagens* (sugestões e erros) e *Avisos* (para todos).

@@ -33,6 +33,7 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_varias_palavras.py` | Dupla, Quadra, coop e versus com várias palavras |
 | `teste_online.py` | Coop e versus online entre duas abas |
 | `teste_salas.py` | Online pelo servidor de salas (local, mesmas regras da Cloudflare): partidas, quedas e reconexões |
+| `teste_mudanca.py` | Mudança de endereço: do antigo para o oficial com o progresso junto, escolha quando há progresso nos dois |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
 | `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |
 | `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC |

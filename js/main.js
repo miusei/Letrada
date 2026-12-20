@@ -200,12 +200,16 @@ function registerServiceWorker() {
 
 /** Abre o jogo na hora. A lista completa de palavras chega em seguida; até lá
     vale a lista embutida, e um Enter na Palavra do dia ou no Clássico espera por ela. */
-function boot(hotData) {
+async function boot(hotData) {
+  // chegou de um endereço antigo com o progresso: grava e abre de novo já com ele (servicos.js)
+  if (arrivingWithProgress() && await receiveMovedProgress()) { location.reload(); return; }
   initServer();
   checkAchievements(true);                 // quem já tinha feito algo antes das conquistas: entra sem aviso
   setTimeout(loadMeanings, 4000);          // verbetes (~150 KB) depois que o jogo já abriu
   wordsLoading = loadExternalData().catch(() => {}).then(onWordsLoaded);
   startApp(hotData);
+  afterMove();
+  moveToNewSite();                         // aberto por um endereço antigo: vai para o oficial
 }
 
 setCustomLooks(store.get('customLooks', []));     // aparências do painel guardadas da última vez (funciona sem internet)
@@ -219,7 +223,7 @@ $('#upd').addEventListener('click', e => {
 checkForUpdate();
 watchServiceWorkerUpdates();
 setInterval(checkForUpdate, 10 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkForUpdate(); moveToNewSite(); } });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
 $('#bReport').hidden = !serverEnabled();   // sem servidor, a mensagem não teria para onde ir
 $('#bReport').addEventListener('click', () => showFeedback({ tipo: 'erro', texto: '' }, closeModal));

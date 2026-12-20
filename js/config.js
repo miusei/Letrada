@@ -60,6 +60,18 @@ const ROOMS = {
 };
 
 /* =====================================================================
+   ENDEREÇO DO JOGO
+   url: endereço oficial (com / no fim), usado nos convites compartilhados.
+   oldHosts: endereços antigos. Quem abre o jogo por um deles é levado ao
+   oficial com o progresso junto, assim que o oficial estiver no ar
+   (servicos.js, "Mudança de endereço").
+   ===================================================================== */
+const SITE = {
+  url: 'https://jogueletrada.com.br/',
+  oldHosts: ['miusei.github.io'],
+};
+
+/* =====================================================================
    PALAVRA DO DIA
    Todo mundo recebe a mesma palavra no mesmo dia (horário de Brasília,
    em qualquer fuso). A palavra fica só no servidor, numa ordem secreta;
