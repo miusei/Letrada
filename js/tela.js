@@ -159,6 +159,12 @@ function showStamp() {
   stamp.className = 'stamp';
   stamp.setAttribute('aria-hidden', 'true');
   stamp.innerHTML = `<div><b>${tries}/${rows}</b><small>${word}</small></div>`;
+  if (document.documentElement.dataset.skin === 'prancheta') {     // só da Prancheta (css/temas/prancheta.css)
+    const wins = Object.values(store.get('stats', {})).reduce((sum, st) => sum + ((st && st.wins) || 0), 0) + 1;   // esta ainda não contou
+    const [y, m, d] = brasiliaDate().split('-');
+    stamp.classList.add('stamp-plan');
+    stamp.innerHTML = `<div><small>Projeto · ${tries}/${rows}</small><b>APROVADO</b><em>Rev. ${wins} · ${d}/${m}/${y.slice(2)}</em></div>`;
+  }
   $('#wrap').appendChild(stamp);
   setTimeout(() => stamp.remove(), 1800);
   return true;

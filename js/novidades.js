@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-20',
+    titulo: 'Prancheta com assinatura',
+    itens: [
+      'Quem tem o tema Prancheta agora digita a lápis: o palpite vira tinta quando é enviado.',
+      'A vitória na Prancheta ganha o carimbo "Projeto aprovado", com o número da revisão e a data.',
+      'A mesa da Prancheta leva a sua assinatura: a nota de agradecimento com o seu apelido e, em telas grandes, a legenda da prancha com o seu ID.',
+    ],
+  },
+  {
     data: '2026-12-19 24',
     titulo: 'Conta num lugar só e Prancheta mais viva',
     itens: [

@@ -239,3 +239,24 @@ def teste_prancheta_continua_viva_e_para_quando_pedido(t):
     pg.wait_for_selector(".decor-prancheta .tsquare", state="attached", timeout=8000)
     rodando = pg.evaluate("[...document.querySelectorAll('.decor-prancheta *')].filter(e => getComputedStyle(e).animationName !== 'none').length")
     t.igual(rodando, 0, "parada, nada se mexe")
+
+
+def teste_prancheta_assina_escreve_a_lapis_e_carimba_aprovado(t):
+    """Só da Prancheta: nota com o apelido e legenda com o ID, letras a lápis no palpite e carimbo de projeto aprovado."""
+    pg = t.pagina(t.contexto(largura=1440, altura=900))
+    pg.evaluate("closeModal(); profile = {nome: 'Myusei', codigo: 'ABC123'}; store.set('looks', ['prancheta']); store.set('skin', 'prancheta'); applySkin('prancheta')")
+    pg.wait_for_selector(".decor-prancheta .titleblock [data-tb-who]", state="attached", timeout=8000)
+    pg.wait_for_function("document.querySelector('.decor-prancheta [data-tb-who]').textContent === '#ABC123'", timeout=8000)
+    t.confere("Myusei" in pg.inner_text(".decor-prancheta .note.thanks"), "a nota agradece pelo apelido")
+    pg.keyboard.type("CA")
+    pg.wait_for_timeout(300)
+    fonte = pg.evaluate("getComputedStyle(document.querySelector('#board .row.edit .tile.f')).fontFamily")
+    t.confere("Caveat" in fonte, f"o palpite em andamento sai a lápis ({fonte})")
+    pg.keyboard.press("Backspace")
+    pg.keyboard.press("Backspace")
+    t.palpitar(pg, t.resposta(pg), esperar=0)
+    pg.wait_for_selector(".stamp", state="attached", timeout=5000)
+    texto = pg.evaluate("document.querySelector('.stamp').textContent")
+    t.confere("APROVADO" in texto and "Rev. 1" in texto, f"carimbo de projeto aprovado: {texto!r}")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('#board .tile.c')).fontFamily").find("Caveat") < 0,
+              "depois de enviar, vira tinta")

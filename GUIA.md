@@ -59,6 +59,8 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   que abre as Configurações; o "Quer mais? Clássico" continua embaixo.
 - Prancheta: depois de desenhar, a mesa continua viva (régua T, encaixes, compasso, esquadro,
   lápis, réguas que procuram), só com transform e opacity; parada, tudo quieto e no lugar.
+  Só dela: palpite em andamento a lápis (Caveat), carimbo "Projeto aprovado" na vitória
+  (`showStamp`, com Rev. = nº de vitórias) e a prancha assinada com o apelido e o ID da conta.
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).

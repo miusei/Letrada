@@ -183,6 +183,56 @@
   height: 1px;
 }
 
+/* letras a lápis: o palpite em andamento sai escrito à mão e vira tinta ao enviar
+   (os estilos de animação que já têm letra própria ficam como são) */
+:root[data-skin="prancheta"]:not([data-anim="maquina"]):not([data-anim="caligrafia"]) #board .row.edit .tile.f {
+  color: light-dark(#4a5f75, #b9cbe0);
+  font:
+    700 calc(var(--t) * 0.62) / 1 Caveat,
+    cursive;
+  border-style: dashed;
+}
+:root[data-skin="prancheta"]:not([data-anim="maquina"]):not([data-anim="caligrafia"]) #board .row.edit .tile.f.nw {
+  animation: bp-sketch 0.22s ease-out;
+}
+@keyframes bp-sketch {
+  from {
+    opacity: 0.2;
+    transform: rotate(-6deg) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* carimbo da vitória: "Projeto aprovado", com a revisão (nº de vitórias) e a data */
+.stamp.stamp-plan {
+  width: 210px;
+  height: 128px;
+  margin: -64px 0 0 -105px;
+  border-radius: 6px;
+  border: 3px double var(--ok);
+}
+.stamp.stamp-plan small {
+  margin: 0 0 4px;
+  font-size: 11px;
+}
+.stamp.stamp-plan b {
+  font:
+    700 26px/1 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.04em;
+}
+.stamp.stamp-plan em {
+  display: block;
+  margin-top: 8px;
+  font:
+    700 18px/1 Caveat,
+    cursive;
+  font-style: normal;
+}
+
 /* casas certas com cantoneiras de projeto */
 :root[data-skin="prancheta"] .tile.c {
   background-image:
@@ -293,8 +343,8 @@
 /* esquadro no canto, balançando de leve (telas largas) */
 .decor-prancheta .setsq {
   display: none;
-  right: 4vw;
-  bottom: 6vh;
+  right: 5vw;
+  top: 16vh;
   width: clamp(80px, 9vw, 130px);
   aspect-ratio: 1;
   color: var(--pen);
@@ -316,6 +366,55 @@
 }
 .decor-prancheta .setsq .cut {
   fill: var(--bg);
+}
+
+/* legenda da prancha, no canto como num desenho técnico: o ID de quem testou (telas largas) */
+.decor-prancheta .titleblock {
+  display: none;
+  right: 2.5vw;
+  bottom: 3vh;
+  grid-template-columns: auto auto auto;
+  border: 1.5px solid var(--pen);
+  color: var(--pen);
+  background: var(--rule-bg);
+  font:
+    600 11px/1.2 "JetBrains Mono",
+    monospace;
+  opacity: 0;
+  animation: bp-fade-soft 0.8s ease 3.6s forwards;
+}
+.decor-prancheta .titleblock b {
+  position: static;
+  grid-column: 1 / -1;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--pen-soft);
+  font:
+    700 18px/1 Caveat,
+    cursive;
+}
+.decor-prancheta .titleblock > span {
+  position: static;
+  padding: 4px 8px;
+}
+.decor-prancheta .titleblock > span + span {
+  border-left: 1px solid var(--pen-soft);
+}
+.decor-prancheta .titleblock small {
+  display: block;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.decor-prancheta .titleblock em {
+  font-style: normal;
+}
+
+/* a legenda só cabe ao lado do jogo em telas bem largas */
+@media (min-width: 1400px) {
+  .decor-prancheta .titleblock {
+    display: grid;
+  }
 }
 
 /* lápis: passeia pelas notas da margem (telas largas) */
@@ -457,6 +556,10 @@
 :root[data-motion] .decor-prancheta .scan {
   animation: none;
 }
+:root[data-motion] .decor-prancheta .titleblock {
+  animation: none;
+  opacity: 0.9;
+}
 :root[data-motion] .decor-prancheta .tsquare {
   opacity: 0.7;
   transform: translateY(30vh);
@@ -488,6 +591,9 @@
   .decor-prancheta .tsquare {
     opacity: 0.7;
     transform: translateY(30vh);
+  }
+  .decor-prancheta .titleblock {
+    opacity: 0.9;
   }
   .decor-prancheta .setsq {
     opacity: 0.7;
