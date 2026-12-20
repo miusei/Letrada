@@ -19,6 +19,10 @@
  * Depende de: util.js, jogo.js (estatísticas, coleção, segredos, MODES), servicos.js (shortDate)
  */
 
+/** Aberturas cheias de vogais (4 vogais diferentes em 5 letras) da conquista oculta "Abre-alas". */
+const VOWEL_OPENERS = ['AUREO', 'AUDIO', 'UNIAO', 'OUVIA', 'APOIE', 'ODEIA', 'OUSEI', 'UREIA', 'RAIOU', 'ATEOU', 'ZOEIA', 'MEIAO'];
+const VOWEL_OPENER_GOAL = 10;
+
 /** Nome e cor de cada nível (do 1º ao 6º). */
 const ACHIEVEMENT_TIERS = [
   { name: 'Bronze', color: '#b87333' },
@@ -104,8 +108,8 @@ const ACHIEVEMENTS = [
     value: c => c.found('NEON'), desc: () => 'Acendeu o tema Neon' },
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
-  { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [1],
-    value: c => c.aureo, desc: () => 'Venceu uma partida abrindo com AUREO' },
+  { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [VOWEL_OPENER_GOAL],
+    value: c => c.aureo, desc: g => `Venceu ${g} partidas abrindo com uma palavra cheia de vogais` },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
 ];
