@@ -17,7 +17,8 @@ secao({
     const { data: a, error } = await chamar('admin_apoios');
     if (error || !a || a.erro) return falhou('os apoios', error);
     const c = a.config || {}, agora = a.agora || {};
-    const promoNoAr = agora.promo ? ` · <b>promoção no ar: ${reais(agora.promo)}</b> até ${esc(String(agora.promo_ate).split('-').reverse().join('/'))}` : '';
+    const desconto = (promo, preco) => Math.round((1 - promo / preco) * 100);
+    const promoNoAr = agora.promo ? ` · <b>promoção no ar: ${reais(agora.promo)} (−${desconto(agora.promo, agora.preco)}%)</b> até ${esc(String(agora.promo_ate).split('-').reverse().join('/'))}` : '';
     const linhas = (a.ultimos || []).map(x => `<tr><td>${quando(x.quando)}</td><td>${esc(x.nome)} <small>#${esc(x.codigo)}</small></td>
       <td>${reais(x.valor)}</td><td>${esc(ORIGENS[x.origem] || x.origem)}</td><td>${x.sem_anuncios ? '✓ liberou' : '—'}</td></tr>`).join('');
     mostrar(`${cabecalho('Apoios', 'Quem apoiou o Letrada e o preço de "sem anúncios para sempre".')}
@@ -35,7 +36,8 @@ secao({
       ${bloco('Preço de "sem anúncios"', `<p class="note">Agora: ${reais(agora.preco)}${promoNoAr}.</p>
         <div class="row" id="precoApoio">
           <label class="fld inline">Preço normal <input type="text" inputmode="decimal" value="${esc(String(c.preco || 19.99).replace('.', ','))}" data-preco></label>
-          <label class="fld inline">Promoção <input type="text" inputmode="decimal" placeholder="vazio = sem promoção" value="${c.promo ? esc(String(c.promo).replace('.', ',')) : ''}" data-promo></label>
+          <label class="fld inline">Preço na promoção (R$) <input type="text" inputmode="decimal" placeholder="vazio = sem promoção" value="${c.promo ? esc(String(c.promo).replace('.', ',')) : ''}" data-promo></label>
+          <span class="note" id="descontoPromo">${c.promo ? `−${desconto(c.promo, c.preco)}%` : ''}</span>
           <label class="fld inline">de <input type="date" value="${esc(c.promo_de || '')}" data-promo-de></label>
           <label class="fld inline">até <input type="date" value="${esc(c.promo_ate || '')}" data-promo-ate></label>
           <button class="btn sm" data-preco-salvar>Salvar</button></div>
@@ -45,6 +47,12 @@ secao({
         <tbody>${linhas}</tbody></table></div>` : '<p class="note">Nenhum apoio registrado ainda.</p>')}`);
   },
   enter(e) { if (e.target.closest('#novoApoio')) this.registrar(); },
+  /** Ao digitar o preço da promoção, mostra a porcentagem de desconto (é ela que aparece no jogo). */
+  mudar(e) {
+    if (!e.target.closest('#precoApoio')) return;
+    const box = $('#precoApoio'), preco = numero(box.querySelector('[data-preco]').value), promo = numero(box.querySelector('[data-promo]').value);
+    $('#descontoPromo').textContent = promo > 0 && preco > promo ? `−${Math.round((1 - promo / preco) * 100)}%` : '';
+  },
   async registrar() {
     const box = $('#novoApoio'), codigo = box.querySelector('[data-apoio-id]').value.trim();
     const valor = numero(box.querySelector('[data-apoio-valor]').value);

@@ -594,7 +594,7 @@ const supportNudge = () => (hasDonationMethods()
  */
 function supporterBadgeNote() {
   const code = profile && profile.codigo;
-  const price = formatPrice(adFreePrice().vale);
+  const price = priceHtml(adFreePrice());
   return `<div class="pixbadge">
     <p>${code ? 'Escreva seu ID no comentário do Pix' : '<b>Entre com sua conta</b> e escreva seu ID no comentário do Pix'}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, fica <b>sem anúncios para sempre</b> (em até 1 dia).</p>
     ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="ib" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}</button></div>` : ''}
@@ -618,7 +618,7 @@ function showDonation(choice = donationChoice) {
     ${pixCode ? supporterBadgeNote() : ''}
     ${pixCode ? `<div class="pix">
       ${offer ? `<div class="seg pix-choice" role="group" aria-label="Valor do Pix">
-        <button data-pix-choice="sem" aria-pressed="${donationChoice === 'sem'}">Sem anúncios · ${priceHtml(price)}</button>
+        <button data-pix-choice="sem" aria-pressed="${donationChoice === 'sem'}">Sem anúncios · <b>${formatPrice(price.vale)}</b></button>
         <button data-pix-choice="livre" aria-pressed="${donationChoice === 'livre'}">Valor livre</button></div>` : ''}
       <div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
       <p class="sub pix-how">Aponte a câmera do app do banco ou copie o código.</p>
@@ -648,11 +648,13 @@ let priceFetched = false;
 /** Preço guardado da última vez (abre a janela na hora; o servidor confirma em seguida). */
 const adFreePrice = () => ({ ...AD_FREE_DEFAULT, ...store.get('precoApoio', {}) });
 const formatPrice = value => `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
-/** Preço para mostrar: na promoção, o normal riscado e o válido até quando. */
+/** Desconto da promoção, em porcentagem inteira (o painel guarda o valor; a porcentagem sai daqui). */
+const discountPercent = p => Math.round((1 - p.promo / p.preco) * 100);
+/** Preço para mostrar: na promoção, o normal riscado, o novo, a porcentagem e até quando vale. */
 function priceHtml(p) {
   if (!p.promo) return `<b>${formatPrice(p.preco)}</b>`;
   const until = p.promo_ate ? ` até ${p.promo_ate.slice(8, 10)}/${p.promo_ate.slice(5, 7)}` : '';
-  return `<s>${formatPrice(p.preco)}</s> <b>${formatPrice(p.promo)}</b>${until}`;
+  return `<s>${formatPrice(p.preco)}</s> <b>${formatPrice(p.promo)}</b> (−${discountPercent(p)}%${until})`;
 }
 
 /** Busca o preço do momento uma vez por abertura do jogo; se mudou, redesenha a janela. */

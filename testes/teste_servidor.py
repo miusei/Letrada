@@ -590,7 +590,7 @@ def teste_oferta_sem_anuncios_preenche_o_valor_do_pix(t):
     pg = t.pagina(data=DIA)
     pg.evaluate("closeModal(); __mockSrv.state.apoioPreco = {preco: 19.99, promo: 14.99, promo_de: '2026-12-10', promo_ate: '2026-12-20'}; showDonation('sem')")
     pg.wait_for_selector("#md s", timeout=5000)
-    t.confere("14,99" in pg.inner_text("#md [data-pix-choice=sem]"), "promoção na oferta")
+    t.confere("14,99" in pg.inner_text("#md [data-pix-choice=sem]") and "−25%" in pg.inner_text("#md .pixbadge"), "promoção na oferta, com a porcentagem")
     pg.evaluate("window.__copiado = null; navigator.clipboard.writeText = async x => { window.__copiado = x; }")
     pg.click("#md [data-copy-pix]")
     pg.wait_for_timeout(200)
