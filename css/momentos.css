@@ -833,3 +833,96 @@
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* Aparência: o tema atual abre a janela de temas */
+.theme-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--surf);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 0.15s;
+}
+.theme-open:hover {
+  border-color: var(--mute);
+}
+.theme-open .swatch {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.theme-open .swatch i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: block;
+}
+.theme-open span:not(.swatch) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.theme-open b {
+  font-size: 14px;
+}
+.theme-open small {
+  font-size: 12px;
+  color: var(--mute);
+}
+.theme-open > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  color: var(--mute);
+}
+
+/* temas de apoiador trancados: dá para espiar, tocar explica como ganhar */
+.look.locked {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--lk, var(--mid)) 70%, var(--line));
+}
+.look.locked small {
+  font-size: 11px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--lk, var(--mid)) 80%, var(--ink));
+}
+.supporter-look {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surf);
+}
+.supporter-look .swatch {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.supporter-look .swatch i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: block;
+}
+.supporter-look p {
+  margin: 0;
+}
+.supporter-look + p {
+  margin-top: 12px;
+}

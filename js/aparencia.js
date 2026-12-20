@@ -321,30 +321,28 @@ function playSound(kind) {
   } catch (e) { /* sem áudio: segue em silêncio */ }
 }
 
-/** Menu de Aparência: escolhe tema, animação e sons, com prévia ao vivo. */
+/** A faixa de prévia (digita LETRA e revela) do alto das janelas de aparência e de temas. */
+const lookDemoHtml = () => `<div class="demo" id="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div><span class="demo-name" id="demoName">Seu tema: ${escapeHtml(shownSkinName())}</span></div>`;
+
+/** Amostra das cores de um tema (fundo e três letras). */
+const skinSwatch = s => `<span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>`;
+
+/** Aviso do tema da festa de hoje (null fora das datas). */
+const seasonNote = (season, skin) => (season
+  ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : '');
+
+/** Menu de Aparência: tema (abre a janela de temas), animação e sons, com prévia ao vivo. */
 function showAppearance() {
   ensureFonts(...ANIMS.flatMap(a => a.fonts || []));   // a prévia dos estilos mostra a letra de cada um
-  const skin = currentSkin(), anim = store.get('anim', 'padrao'), season = seasonalSkin();
-  // só os temas que a pessoa tem (os trancados ficam ocultos), em grupos, em cartões compactos
-  const skinCard = s => {
-    const on = s.id === skin;
-    return `<button class="look look-c${on ? ' on' : ''}" data-look-preview="${s.id}" data-look-skin="${s.id}" aria-pressed="${on}" title="${escapeHtml(s.desc)}">
-      <span class="swatch" style="background:${safeColor(s.sample[3])}">${s.sample.slice(0, 3).map(c => `<i style="background:${safeColor(c)}"></i>`).join('')}</span>
-      <b>${escapeHtml(s.name)}</b></button>`;
-  };
-  const mine = SKINS.filter(s => lookAvailable(s.id));
-  const groups = [
-    ['Básicos', mine.filter(s => !s.exclusive && !s.event && !s.secret)],
-    ['Das suas insígnias', mine.filter(s => s.exclusive && !s.event && !s.secret)],
-    ['Datas comemorativas', mine.filter(s => s.event)],
-    ['Secretos', mine.filter(s => s.secret)],
-  ].filter(([, list]) => list.length);
-  const lookGroups = groups.map(([title, list]) => `<div class="look-group"><h4>${title} <span>${list.length}</span></h4><div class="looks">${list.map(skinCard).join('')}</div></div>`).join('');
+  const skin = SKINS.find(s => s.id === myLook()) || SKINS[0], anim = store.get('anim', 'padrao');
+  const owned = SKINS.filter(s => lookAvailable(s.id)).length;
   const animCard = a => `<button class="look${a.id === anim ? ' on' : ''}" data-look-anim="${a.id}" aria-pressed="${a.id === anim}">
       <b>${a.name}</b><small>${a.desc}</small></button>`;
   openModal(`${backButton('settings', 'Configurações').replace('data-view="settings"', 'data-look-back')}<h2>Aparência</h2>
-    <div class="demo" id="demo" aria-hidden="true"><div class="row" id="demoRow">${'<div class="tile"></div>'.repeat(5)}</div><span class="demo-name" id="demoName">Seu tema: ${escapeHtml(shownSkinName())}</span></div>
-    <h3>Tema</h3><p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse sobre um tema para ver como fica' : 'Segure o dedo sobre um tema para ver a tela com ele'}. Novos temas chegam com insígnias e nas datas comemorativas.</p>${season ? `<p class="note season-note">${season.icon} Hoje o tema ${season.name} está liberado para todos${skin === season.id ? '. Escolha outro, se preferir' : ''}.</p>` : ''}${lookGroups}
+    ${lookDemoHtml()}
+    <h3>Tema</h3>
+    <button class="theme-open" data-look-themes>${skinSwatch(skin)}<span><b>${escapeHtml(skin.name)}</b><small>${owned} ${owned === 1 ? 'tema seu' : 'temas seus'} · ver todos</small></span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>
+    ${seasonNote(seasonalSkin(), currentSkin())}
     <h3>Animação</h3><div class="looks two">${ANIMS.map(animCard).join('')}</div>
     <h3>Sons</h3>
     <div class="tg"><div><b class="u-w6">Sons ao digitar</b><div class="sub">Gerados pelo próprio jogo, de acordo com a animação</div></div>
@@ -352,24 +350,11 @@ function showAppearance() {
     <h3>Online</h3>
     <div class="tg"><div><b class="u-w6">Tema de quem está na vez</b><div class="sub">Na vez de cada um, a tela fica com o tema dele. As cores das letras jogadas continuam as suas</div></div>
       <button class="sw-btn${store.get('turnLook', true) ? ' on' : ''}" data-look-turn role="switch" aria-checked="${store.get('turnLook', true)}" aria-label="Tema de quem está na vez"><i></i></button></div>`, true);
-  bindLookPreview();
   $('#md').onclick = e => {
-    if (lookPreview.swallowClick) { lookPreview.swallowClick = false; return; }   // soltou o dedo depois de espiar
-    const el = e.target.closest('[data-look-skin],[data-look-anim],[data-look-sound],[data-look-turn],[data-look-back]');
+    const el = e.target.closest('[data-look-themes],[data-look-anim],[data-look-sound],[data-look-turn],[data-look-back]');
     if (!el) return;
     if ('lookBack' in el.dataset) return showSettings();
-    if (el.dataset.lookSkin) {
-      const chosen = el.dataset.lookSkin;
-      if (lookPreview.id) { clearTimeout(lookPreview.timer); lookPreview.id = null; applySkin(currentSkin()); }   // desfaz a prévia: o círculo sai do tema atual
-      if (chosen === currentSkin()) return;
-      const season = seasonalSkin();
-      // o tema novo se espalha num círculo a partir do toque (animacoes.js)
-      return withThemeTransition(e, () => {
-        if (season) store.set('seasonOff', chosen === season.id ? '' : season.key);   // escolheu outro na festa: respeita
-        if (!season || chosen !== season.id) store.set('skin', chosen);
-        applySkin(chosen); showAppearance(); playDemo();
-      });
-    }
+    if ('lookThemes' in el.dataset) return showThemes();
     if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
     if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
     if ('lookTurn' in el.dataset) { store.set('turnLook', !store.get('turnLook', true)); turnLookKey = '-'; syncTurnLook(); }
@@ -377,6 +362,74 @@ function showAppearance() {
     playDemo();
   };
   playDemo();
+}
+
+/**
+ * Janela de temas (à parte, porque a lista cresce). Mostra os temas que a pessoa tem, em grupos,
+ * e os de apoiador trancados (dá para ver a prévia; tocar explica como ganhar).
+ */
+function showThemes() {
+  const skin = currentSkin(), season = seasonalSkin();
+  const skinCard = s => {
+    const on = s.id === skin;
+    return `<button class="look look-c${on ? ' on' : ''}" data-look-preview="${s.id}" data-look-skin="${s.id}" aria-pressed="${on}" title="${escapeHtml(s.desc)}">
+      ${skinSwatch(s)}<b>${escapeHtml(s.name)}</b></button>`;
+  };
+  const lockedCard = s => `<button class="look look-c locked" style="--lk:${safeColor(s.mark)}" data-look-preview="${s.id}" data-look-locked="${s.id}" title="${escapeHtml(s.desc)}">
+      ${skinSwatch(s)}<b>${escapeHtml(s.name)}</b><small class="lock-line">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}Para apoiadores</small></button>`;
+  const mine = SKINS.filter(s => lookAvailable(s.id));
+  const forSupporters = SKINS.filter(s => s.badge === 'Apoiador' && !s.hidden && !lookAvailable(s.id));
+  const groups = [
+    ['Básicos', mine.filter(s => !s.exclusive && !s.event && !s.secret), skinCard],
+    ['Das suas insígnias', mine.filter(s => s.exclusive && !s.event && !s.secret), skinCard],
+    ['Datas comemorativas', mine.filter(s => s.event), skinCard],
+    ['Secretos', mine.filter(s => s.secret), skinCard],
+    ['Para apoiadores', forSupporters, lockedCard],
+  ].filter(([, list]) => list.length);
+  const lookGroups = groups.map(([title, list, card]) => `<div class="look-group"><h4>${title} <span>${list.length}</span></h4><div class="looks">${list.map(card).join('')}</div></div>`).join('');
+  openModal(`<button class="backb" data-look-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Aparência</button><h2>Temas</h2>
+    ${lookDemoHtml()}
+    <p class="note look-hint">${matchMedia('(hover: hover)').matches ? 'Passe o mouse sobre um tema para ver como fica' : 'Segure o dedo sobre um tema para ver a tela com ele'}. Novos temas chegam com insígnias e nas datas comemorativas.</p>
+    ${seasonNote(season, skin)}${lookGroups}`, true);
+  bindLookPreview();
+  $('#md').onclick = e => {
+    if (lookPreview.swallowClick) { lookPreview.swallowClick = false; return; }   // soltou o dedo depois de espiar
+    const el = e.target.closest('[data-look-skin],[data-look-locked],[data-look-back]');
+    if (!el) return;
+    if ('lookBack' in el.dataset) { clearLookPreview(); return showAppearance(); }
+    if (el.dataset.lookLocked) { clearLookPreview(); return showSupporterLook(el.dataset.lookLocked); }
+    const chosen = el.dataset.lookSkin;
+    if (lookPreview.id) { clearTimeout(lookPreview.timer); lookPreview.id = null; applySkin(currentSkin()); }   // desfaz a prévia: o círculo sai do tema atual
+    if (chosen === currentSkin()) return;
+    // o tema novo se espalha num círculo a partir do toque (animacoes.js)
+    withThemeTransition(e, () => {
+      if (season) store.set('seasonOff', chosen === season.id ? '' : season.key);   // escolheu outro na festa: respeita
+      if (!season || chosen !== season.id) store.set('skin', chosen);
+      applySkin(chosen); showThemes(); playDemo();
+    });
+  };
+  playDemo();
+}
+
+const SUPPORTER_PEEK_MS = 3500;
+
+/** Tema de apoiador trancado: conta como ganhar, deixa ver como fica e leva ao apoio. */
+function showSupporterLook(id) {
+  const s = SKINS.find(x => x.id === id);
+  if (!s) return showThemes();
+  openModal(`<button class="backb" data-look-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Temas</button><h2>${escapeHtml(s.name)}</h2>
+    <div class="supporter-look">${skinSwatch(s)}<p>${escapeHtml(s.desc)}.</p></div>
+    <p>Este tema é de quem apoia o Letrada. Apoie pelo Pix com o seu ID no comentário e ganhe a insígnia de Apoiador, que libera o tema na sua conta.</p>
+    <button class="btn btn-block u-mt10" data-look-peek>Ver como fica</button>
+    <div class="row u-row u-mt10"><button class="btn" data-look-back>Voltar</button>${hasDonationMethods() ? '<button class="btn pri" data-look-donate>Quero apoiar</button>' : ''}</div>`);
+  $('#md').onclick = e => {
+    if (e.target.closest('[data-look-peek]')) {               // mostra a tela com o tema por alguns segundos
+      clearTimeout(lookPreview.timer);
+      peekLook(id);
+      lookPreview.timer = setTimeout(clearLookPreview, SUPPORTER_PEEK_MS);
+    } else if (e.target.closest('[data-look-back]')) showThemes();
+    else if (e.target.closest('[data-look-donate]')) showDonation();
+  };
 }
 
 /**

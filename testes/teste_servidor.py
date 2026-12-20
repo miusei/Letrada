@@ -512,7 +512,7 @@ def teste_aparencia_exclusiva_bloqueada_sem_insignia(t):
     pg = t.pagina()
     pg.evaluate("store.set('skin', 'aurora'); applySkin('aurora')")
     t.confere(pg.evaluate("document.documentElement.dataset.skin") is None, "sem a insígnia, volta ao visual padrão")
-    pg.evaluate("showAppearance()")
+    pg.evaluate("showThemes()")
     pg.wait_for_timeout(300)
     t.confere("Aurora" not in t.texto_modal(pg), "aparência exclusiva fica oculta para quem não tem")
 

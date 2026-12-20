@@ -600,24 +600,26 @@ function supporterBadgeNote() {
   </div>`;
 }
 
-/** Janela de apoio ao jogo (Pix e links). */
+/**
+ * Janela de apoio ao jogo (Pix e links). Cabe numa tela só, até em celular pequeno: o aviso da
+ * insígnia vem logo no começo e o QR Code encolhe conforme a altura da tela (css/apoio.css).
+ */
 function showDonation() {
   if (!hasDonationMethods()) return toast('Em breve');
   const pixCode = hasPix() ? buildPixCode(DONATION.pix) : '';
   const links = donationLinks().map(link =>
     `<a class="btn link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}${svgIcon(ICONS.external)}</a>`).join('');
   openModal(`<h2>Apoie o Letrada</h2>
-    <p>${escapeHtml(DONATION.message)}</p>
+    <p class="donate-msg">${escapeHtml(DONATION.message)}</p>
+    ${pixCode ? supporterBadgeNote() : ''}
     ${pixCode ? `<div class="pix">
-      <h3>Pix</h3>
       <div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
-      <p class="sub">Aponte a câmera do app do banco ou use o código abaixo.</p>
+      <p class="sub">Pix: aponte a câmera do app do banco ou copie o código.</p>
       <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button>
       <div class="pixkey"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b><button class="ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div>
-      ${supporterBadgeNote()}
     </div>` : ''}
     ${links ? `<h3>${pixCode ? 'Outras formas' : 'Formas de apoio'}</h3><div class="links">${links}</div>` : ''}
-    <p class="foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>`);
+    <p class="foot donate-foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>`);
   $('#md').onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;

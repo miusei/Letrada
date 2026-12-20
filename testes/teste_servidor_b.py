@@ -254,7 +254,7 @@ def teste_aparencia_criada_no_painel_chega_ao_jogo(t):
 
     pg.reload()
     pg.wait_for_timeout(3500)
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     t.confere("Natal Neve" in t.texto_modal(pg), "a aparência aparece na lista do jogo")
     pg.click("#md [data-look-skin='natal-neve']")
     pg.wait_for_timeout(300)

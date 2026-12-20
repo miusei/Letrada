@@ -12,6 +12,7 @@ TELAS = [
     ("09-config-dados", "showSettings('dados')"),
     ("10-config-sobre", "showSettings('sobre')"),
     ("11-aparencia", "showAppearance()"),
+    ("11b-temas", "showThemes()"),
     ("12-modos", "showModesMenu()"),
     ("13-novidades", "showNews()"),
     ("14-apoio", "showDonation()"),

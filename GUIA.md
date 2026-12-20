@@ -48,6 +48,11 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
 - Insígnia de Apoiador: a pessoa escreve o ID do jogo no comentário do Pix; a insígnia é dada no painel.
 - Modo difícil (`a11y.hard`, em Configurações → Geral): decidido no 1º palpite da partida, só com um
   tabuleiro e sem coop/versus; o resultado compartilhado leva `*`.
+- Temas: Aparência mostra só o tema atual; a lista fica na janela `showThemes()` (cresce sem
+  pesar Aparência). Temas de apoiador (`badge: 'Apoiador'`, como o Dourado) aparecem trancados
+  para quem não tem: dá para ver a prévia, e tocar explica e leva ao apoio (`showSupporterLook`).
+- Janela de apoio cabe numa tela só: aviso da insígnia no começo, QR Code que encolhe com a
+  altura da tela. O coração de apoio fica no topo também no celular (ícones encolhem em `css/apoio.css`).
 - Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Anúncios poderão existir no futuro (não há regra contra).

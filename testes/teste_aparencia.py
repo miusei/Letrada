@@ -6,7 +6,10 @@ def teste_menu_troca_tema_animacao_e_som(t):
     pg.click("#bSet")
     pg.click("[data-appearance]")
     pg.wait_for_timeout(300)
+    pg.click("[data-look-themes]")
     pg.click("[data-look-skin=terminal]")
+    pg.wait_for_timeout(900)
+    pg.click("#md [data-look-back]")
     pg.click("[data-look-anim=maquina]")
     pg.click("[data-look-sound]")
     pg.wait_for_timeout(300)
@@ -44,7 +47,7 @@ def teste_reduzir_animacoes_deixa_a_chuva_parada(t):
 def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
     """Passar o mouse mostra a tela com o tema; escolher ainda faz a troca em círculo; segurar o dedo esconde a janela."""
     pg = t.pagina()
-    pg.evaluate("closeModal(); store.set('looks', ['prancheta', 'dourado']); showAppearance()")
+    pg.evaluate("closeModal(); store.set('looks', ['prancheta', 'dourado']); showThemes()")
     antes = pg.evaluate("document.documentElement.dataset.skin || 'papel'")
     pg.hover("#md [data-look-preview=prancheta]")
     pg.wait_for_timeout(400)
@@ -63,7 +66,7 @@ def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
     pg.wait_for_timeout(900)
     t.igual(pg.evaluate("window.__antes"), [antes], "a troca em círculo parte do tema de antes da prévia")
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "e termina no escolhido")
-    pg.evaluate("store.set('skin', 'papel'); applySkin('papel'); showAppearance()")
+    pg.evaluate("store.set('skin', 'papel'); applySkin('papel'); showThemes()")
     t.igual(pg.evaluate("store.get('skin', 'papel')"), antes, "a prévia não guarda nada")
     # toque: segurar o dedo (eventos de ponteiro do tipo toque)
     pg.evaluate("""(() => {
@@ -134,21 +137,22 @@ def teste_temas_de_data_de_2027_ligam_no_dia_certo(t):
 def teste_temas_de_datas_futuras_ficam_escondidos(t):
     """Em Aparência só aparece o que a pessoa tem: o tema de data aparece no dia e, depois, só para quem ganhou."""
     pg = t.pagina(data="2026-12-18T10:00:00-03:00")
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     t.confere("Carnaval 2027" not in t.texto_modal(pg), "antes da data: escondido")
     pg = t.pagina(data="2027-02-07T10:00:00-03:00")
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     t.confere("Carnaval 2027" in t.texto_modal(pg), "no dia: aparece em Datas comemorativas")
     pg = t.pagina(data="2027-02-20T10:00:00-03:00")
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     t.confere("Carnaval 2027" not in t.texto_modal(pg), "depois, sem ter jogado: oculto")
-    t.igual(pg.locator("#md .look.locked").count(), 0, "nenhum cartão trancado na lista")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md .look.locked')].map(c => c.dataset.lookLocked)"), ["dourado"],
+            "trancado, só o tema de apoiador")
 
 
 def teste_tema_fim_da_6x1_liberado_para_todos(t):
     """O tema comemorativo da 5x2 vem liberado para todo mundo, em Datas comemorativas, com cenário e versão parada."""
     pg = t.pagina()
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     grupo = pg.evaluate("[...document.querySelectorAll('#md .look-group')].find(g => g.querySelector('[data-look-skin=\"fim-6x1\"]'))?.querySelector('h4').textContent")
     t.confere(grupo and grupo.startswith("Datas comemorativas"), f"aparece em Datas comemorativas ({grupo!r})")
     pg.click('#md [data-look-skin="fim-6x1"]')
@@ -174,3 +178,49 @@ def teste_temas_de_data_tem_cenario_e_versao_parada(t):
                 rodando = pg.evaluate(f"[...document.querySelectorAll('.decor-{tema} *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).animationPlayState === 'running').length")
                 t.igual(rodando, 0, f"{tema} parado")
     t.igual(t.erros, [], "sem erros nos cenários")
+
+
+def teste_tema_de_apoiador_trancado_leva_ao_apoio(t):
+    """Quem não tem o Dourado vê o tema trancado: dá para ver como fica e tocar leva ao apoio."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); showAppearance()")
+    pg.click("#md [data-look-themes]")
+    pg.click("#md [data-look-locked=dourado]")
+    texto = t.texto_modal(pg)
+    t.confere("Dourado" in texto and "apoia o Letrada" in texto, f"explica como ganhar: {texto!r}")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), "papel", "tocar não troca o tema")
+    pg.click("#md [data-look-peek]")
+    pg.wait_for_timeout(300)
+    t.confere(pg.evaluate("document.documentElement.classList.contains('look-peek') && document.documentElement.dataset.skin === 'dourado'"),
+              "Ver como fica mostra a tela com o tema")
+    pg.wait_for_timeout(3600)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), "papel", "depois volta ao tema da pessoa")
+    t.igual(pg.evaluate("store.get('skin', 'papel')"), "papel", "nada foi guardado")
+    pg.click("#md [data-look-donate]")
+    t.confere("Apoie o Letrada" in t.texto_modal(pg), "Quero apoiar abre a janela de apoio")
+
+
+def teste_janela_de_apoio_cabe_na_tela(t):
+    """O aviso da insígnia fica à vista e a janela de apoio cabe sem rolar, até em celular pequeno."""
+    for largura, altura in ((360, 640), (390, 844), (1280, 720)):
+        pg = t.pagina(t.contexto(largura=largura, altura=altura))
+        pg.evaluate("closeModal(); showDonation()")
+        pg.wait_for_timeout(500)
+        medidas = pg.evaluate("""(() => { const m = document.querySelector('#md'), b = document.querySelector('.pixbadge').getBoundingClientRect();
+          return {rola: m.scrollHeight > m.clientHeight + 1, aviso: b.bottom <= innerHeight}; })()""")
+        t.igual(medidas, {"rola": False, "aviso": True}, f"cabe na tela {largura}x{altura}")
+
+
+def teste_coracao_de_apoio_aparece_no_topo_do_celular(t):
+    """O botão de apoio fica no topo também no celular, sem o nome encostar nos ícones (em qualquer tema)."""
+    for largura in (320, 360, 390, 412):
+        pg = t.pagina(t.contexto(largura=largura))
+        pg.evaluate("closeModal()")
+        for tema in ("papel", "terminal", "prancheta"):
+            pg.evaluate(f"setSkinColors('{tema}'); document.documentElement.dataset.skin = '{tema}'")
+            medidas = pg.evaluate("""(() => { const bar = document.querySelector('.topbar').getBoundingClientRect();
+              const nome = document.querySelector('.brand').getBoundingClientRect();
+              const icones = [...document.querySelectorAll('.topbar .ib')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect());
+              return {coracao: !!document.querySelector('#bSupport').offsetParent, folga: icones[0].left - nome.right >= 2,
+                      cabe: icones[icones.length - 1].right <= bar.right + 0.5}; })()""")
+            t.igual(medidas, {"coracao": True, "folga": True, "cabe": True}, f"topo em {largura}px com o tema {tema}")

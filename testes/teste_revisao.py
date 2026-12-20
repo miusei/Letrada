@@ -84,9 +84,10 @@ def teste_personalizar_interruptor_e_tentativas(t):
 
 def teste_acabamento(t):
     pg = t.pagina()
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     texto = t.texto_modal(pg)
-    t.confere(all(nome not in texto for nome in ("Dourado", "Equipe", "Realeza")), "visuais exclusivos não aparecem para quem não tem")
+    t.confere(all(nome not in texto for nome in ("Equipe", "Realeza", "Aurora")), "visuais exclusivos não aparecem para quem não tem")
+    t.confere("Dourado" in texto and "Para apoiadores" in texto, "o tema de apoiador aparece trancado, para todos")
     pg.evaluate("showHelp()")
     t.confere("Torneios" not in t.texto_modal(pg) and pg.locator("#md [data-help-more]").count() == 1, "Como jogar começa curto")
     pg.click("#md [data-help-more]")
@@ -121,10 +122,10 @@ def teste_avisos_curtos_nao_cobrem_o_tabuleiro_no_computador(t):
 def teste_emblema_beta_tester(t):
     """Beta tester libera a aparência Prancheta; sem a insígnia ela nem aparece em Aparência."""
     pg = t.pagina()
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     t.confere("Prancheta" not in t.texto_modal(pg), "sem a insígnia, a Prancheta fica oculta")
     pg.evaluate("store.set('looks', ['prancheta']); applySkin('prancheta')")
-    pg.evaluate("showAppearance()")
+    pg.evaluate("showThemes()")
     t.confere("Prancheta" in t.texto_modal(pg) and "das suas insígnias" in t.texto_modal(pg).lower(), "com a insígnia, aparece no grupo dela")
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "prancheta", "com a insígnia, a aparência liga")
     t.igual(pg.evaluate("getComputedStyle(document.querySelector('.brand'), '::after').content"), '"β"', "marca β no topo")
@@ -133,7 +134,7 @@ def teste_emblema_beta_tester(t):
 def teste_textos_dos_temas_nao_vazam_do_cartao(t):
     for largura in (320, 360, 420):
         pg = t.pagina(t.contexto(largura=largura))
-        pg.evaluate("closeModal(); showAppearance()")
+        pg.evaluate("closeModal(); showThemes()")
         vazando = pg.evaluate("""[...document.querySelectorAll('.look')].filter(c => [...c.querySelectorAll('*')]
           .some(e => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1)).map(c => c.innerText.split('\\n')[0])""")
         t.igual(vazando, [], f"nenhum texto passa da borda do cartão ({largura}px)")

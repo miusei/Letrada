@@ -112,7 +112,7 @@ def teste_modos_secretos_temporarios(t):
 def teste_temas_secretos(t):
     """NEON e SEPIA liberam um tema para sempre; antes disso ele nem aparece na lista."""
     pg = t.pagina()
-    pg.evaluate("setMode('classic'); showAppearance()")
+    pg.evaluate("setMode('classic'); showThemes()")
     pg.wait_for_timeout(200)
     t.confere("Neon" not in t.texto_modal(pg), "tema secreto escondido antes de liberar")
     pg.evaluate("closeModal()")
@@ -123,7 +123,7 @@ def teste_temas_secretos(t):
     pg.reload()
     pg.wait_for_timeout(1500)
     t.confere(pg.evaluate("lookAvailable('neon')"), "continua liberado depois de recarregar")
-    pg.evaluate("closeModal(); showAppearance()")
+    pg.evaluate("closeModal(); showThemes()")
     pg.click("#md [data-look-skin='neon']")
     pg.wait_for_timeout(200)
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "neon", "tema Neon em uso")
@@ -159,8 +159,8 @@ def teste_tema_da_epoca_liga_sozinho(t):
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "natal", "no Natal o tema liga sozinho")
     pg.wait_for_selector(".decor-natal .flake", state="attached")
     t.confere(pg.evaluate("document.querySelectorAll('.decor-natal').length") == 1, "com o cenário de neve")
-    pg.evaluate("closeModal(); showAppearance()")
-    t.confere("liberado para todos" in t.texto_modal(pg), "Aparência explica o tema da época")
+    pg.evaluate("closeModal(); showThemes()")
+    t.confere("liberado para todos" in t.texto_modal(pg), "Temas explica o tema da época")
     pg.click("#md [data-look-skin='classico']")
     pg.wait_for_timeout(900)
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "classico", "escolheu outro: respeita")

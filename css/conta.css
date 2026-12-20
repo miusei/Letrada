@@ -530,10 +530,6 @@
 :root[data-skin="aurora"] .brand {
   color: light-dark(#4b3c8f, #b7a8f0);
 }
-.look.locked {
-  opacity: 0.55;
-  cursor: default;
-}
 .excl {
   /* ✦ ao lado do nome: tema exclusivo que a pessoa já tem (os trancados mostram a insígnia embaixo) */
   margin-left: 2px;

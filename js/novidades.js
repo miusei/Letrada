@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-19 23',
+    titulo: 'Endereço novo e temas mais organizados',
+    itens: [
+      'O Letrada agora mora em jogueletrada.com.br. Quem abrir pelo endereço antigo é levado para lá com o progresso junto.',
+      'Os temas ganharam uma janela só deles, em Aparência, para caber todos com folga.',
+      'O tema Dourado, dos apoiadores, aparece na lista para todos: dá para ver como fica antes de apoiar.',
+      'A janela de apoio ficou mais compacta e cabe inteira na tela, com o aviso da insígnia logo no começo.',
+      'O botão de apoio voltou ao topo também no celular.',
+    ],
+  },
+  {
     data: '2026-12-19 17',
     titulo: 'Online mais firme',
     itens: [

@@ -44,29 +44,36 @@
 #bSupport svg {
   color: #d64569;
 }
+/* A janela de apoio cabe numa tela só: o QR Code encolhe com a altura da tela e o aviso
+   da insígnia fica no começo, sempre à vista. */
+.donate-msg {
+  font-size: 14px;
+}
 .pix {
   border: 1px solid var(--line);
   border-radius: 16px;
-  padding: 4px 16px 16px;
-  margin-top: 6px;
+  padding: 12px;
+  margin-top: 10px;
   text-align: center;
 }
-.pix h3 {
-  text-align: left;
+.pix .sub {
+  margin: 0;
+  font-size: 13px;
 }
 .qr {
   display: grid;
   place-items: center;
-  margin: 4px auto 10px;
-  padding: 12px;
+  margin: 0 auto 8px;
+  padding: 8px;
   background: #fff;
   border-radius: 12px;
   width: max-content;
 }
 .qr svg {
   display: block;
-  width: 196px;
-  height: 196px;
+  --qr: clamp(96px, calc(100dvh - 540px), 180px);
+  width: var(--qr);
+  height: var(--qr);
 }
 .btn.copy {
   display: flex;
@@ -74,14 +81,14 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .pixkey {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
-  padding: 6px 6px 6px 12px;
+  margin-top: 8px;
+  padding: 4px 4px 4px 12px;
   background: var(--surf);
   border-radius: 12px;
   text-align: left;
@@ -89,17 +96,17 @@
 .pixkey b {
   flex: 1;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
-/* aviso da insígnia de Apoiador, logo abaixo da chave */
+/* aviso da insígnia de Apoiador, no começo da janela */
 .help-more {
   width: 100%;
   margin: 6px 0 14px;
 }
 .pixbadge {
-  margin-top: 14px;
-  padding: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
   border: 1px dashed color-mix(in srgb, var(--mid) 60%, var(--line));
   border-radius: 12px;
   text-align: left;
@@ -111,6 +118,16 @@
 .pixbadge .pixkey {
   margin-top: 8px;
   background: var(--bg);
+}
+/* telas baixas: texto um pouco menor e sem o agradecimento do rodapé */
+@media (max-height: 700px) {
+  .donate-msg,
+  .pixbadge p {
+    font-size: 13px;
+  }
+  .donate-foot {
+    display: none;
+  }
 }
 .links {
   display: grid;
@@ -136,27 +153,82 @@
     gap: 7px;
   }
 }
-/* celular: o coração sai do topo (continua nas Configurações e no fim das partidas) para o nome não encostar nos ícones */
+/* celular: o coração fica no topo; os ícones e o nome encolhem um pouco para caber sem encostar
+   (o toque continua com área de pelo menos 32 px) */
 @media (max-width: 440px) {
-  #bSupport {
-    display: none;
+  .topbar {
+    gap: 2px;
   }
   .topbar .ib {
-    width: 40px;
+    width: 36px;
+  }
+  .topbar .ib svg {
+    width: 21px;
+    height: 21px;
+  }
+  /* letra de máquina e o selo β ocupam mais espaço */
+  :root[data-skin="terminal"] .brand,
+  :root[data-skin="prancheta"] .brand {
+    font-size: 20px !important;
+    gap: 6px !important;
   }
 }
-@media (max-width: 340px) {
+@media (max-width: 390px) {
   .topbar .ib {
-    width: 34px;
+    width: 33px;
+  }
+  .topbar .ib svg {
+    width: 20px;
+    height: 20px;
   }
   .brand,
   :root .brand {
-    font-size: 21px !important;
+    font-size: 22px !important;
     gap: 6px !important;
   }
   .brand .logo {
-    width: 24px !important;
-    height: 24px !important;
+    width: 26px !important;
+    height: 26px !important;
+  }
+}
+@media (max-width: 345px) {
+  .topbar .ib {
+    width: 31px;
+  }
+  .topbar .ib svg {
+    width: 19px;
+    height: 19px;
+  }
+  .brand,
+  :root .brand {
+    font-size: 19px !important;
+    gap: 5px !important;
+  }
+  .brand .logo {
+    width: 22px !important;
+    height: 22px !important;
+  }
+}
+@media (max-width: 390px) {
+  :root[data-skin="terminal"] .brand,
+  :root[data-skin="prancheta"] .brand {
+    font-size: 17px !important;
+  }
+}
+@media (max-width: 345px) {
+  :root[data-skin="terminal"] .brand,
+  :root[data-skin="prancheta"] .brand {
+    font-size: 15px !important;
+  }
+}
+
+@media (max-width: 330px) {
+  .topbar .ib {
+    width: 30px;
+  }
+  :root[data-skin="terminal"] .brand,
+  :root[data-skin="prancheta"] .brand {
+    font-size: 14px !important;
   }
 }
 
