@@ -241,7 +241,27 @@ select pg_temp.ok((select c -> 'permissoes' from jsonb_array_elements(public.adm
 select pg_temp.ok(public.admin_cargo('apagar', current_setting('t.dono')::int) ->> 'erro' = 'cargo_do_dono', 'cargo do dono não se apaga');
 select pg_temp.ok(public.admin_cargo('apagar', (select (c ->> 'id')::int from jsonb_array_elements(public.admin_equipe() -> 'cargos') c where c ->> 'nome' = 'Ajudante')) ->> 'ok' = 'true', 'apaga cargo');
 
+-- apoios: preço, promoção e "sem anúncios" (só o dono registra)
+select pg_temp.ok((public.preco_apoio() ->> 'vale')::numeric = 19.99 and public.preco_apoio() ->> 'promo' is null, 'apoio: preço normal');
+select pg_temp.ok(public.admin_apoio_registrar(current_setting('t.c3'), 5) ->> 'sem_anuncios' = 'false', 'apoio abaixo do preço: só a insígnia');
+select pg_temp.ok(public.admin_apoio_registrar('#' || lower(current_setting('t.c3')), 19.99) ->> 'liberou_agora' = 'true', 'apoio com o preço: sem anúncios (ID com # e minúsculas)');
+select pg_temp.ok(public.admin_apoio_registrar('ZZZZZZ', 20) ->> 'erro' = 'nao_encontrado', 'apoio: ID que não existe');
+select pg_temp.ok(public.admin_apoio_registrar(current_setting('t.c3'), 0) ->> 'erro' = 'valor', 'apoio: valor inválido');
+select pg_temp.ok(public.admin_apoio_preco(19.99, 25, current_date, current_date + 3) ->> 'erro' = 'promo', 'promoção não pode ser mais cara');
+select pg_temp.ok(public.admin_apoio_preco(19.99, 14.99, current_date, current_date + 90) ->> 'erro' = 'promo', 'promoção de no máximo 60 dias');
+select pg_temp.ok(public.admin_apoio_preco(19.99, 14.99, current_date - 1, current_date + 3) ->> 'ok' = 'true', 'dono marca promoção');
+select pg_temp.ok((public.preco_apoio() ->> 'vale')::numeric = 14.99 and (public.preco_apoio() ->> 'preco')::numeric = 19.99, 'promoção vale agora');
+select pg_temp.ok(public.admin_apoio_preco(19.99, 14.99, current_date + 5, current_date + 8) ->> 'ok' = 'true', 'marca promoção futura');
+select pg_temp.ok(public.preco_apoio() ->> 'promo' is null, 'promoção futura ainda não vale');
+select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true', 'tira a promoção');
+select pg_temp.ok((public.admin_apoios() ->> 'quantos')::int = 2 and (public.admin_apoios() ->> 'sem_anuncios')::int = 1
+                  and (public.admin_apoios() ->> 'total')::numeric = 24.99, 'painel: totais dos apoios');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);
+select pg_temp.ok((public.meu_perfil() ->> 'sem_anuncios')::boolean, 'quem apoiou com o preço vê "sem anúncios" no perfil');
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.ok(public.admin_apoio_registrar(current_setting('t.c3'), 50) ->> 'erro' = 'sem_permissao', 'só o dono registra apoio');
+select pg_temp.ok(public.admin_apoios() ->> 'erro' = 'sem_permissao', 'só o dono vê os apoios');
 select pg_temp.ok(public.meu_acesso() -> 'permissoes' = '["apelidos", "insignias"]', 'moderador: apelidos e insígnias');
 select pg_temp.ok(public.admin_equipe() ->> 'erro' = 'sem_permissao', 'moderador não mexe na equipe');
 select pg_temp.ok(public.admin_mensagens(false) ->> 'erro' = 'sem_permissao', 'moderador sem a permissão de mensagens');
@@ -689,7 +709,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
                                    'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao', 'cartao_codigo',
-                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar')
+                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar', 'preco_apoio')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
 -- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated

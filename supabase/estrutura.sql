@@ -770,6 +770,7 @@ begin
                     from privado.opcoes_de_selo(j.id, j.usuario, j.cargo) o),
     'selos_escolhidos', j.selos, 'selo', privado.selo(j.id, j.usuario, j.cargo, j.selos),
     'equipe', privado.e_equipe(j.id),
+    'sem_anuncios', j.sem_anuncios,
     -- avisos da moderação ainda não vistos (o jogo mostra e marca como vistos)
     'avisos', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'texto', a.texto, 'tipo', a.tipo, 'criado', a.criado) order by a.id), '[]')
                  from privado.avisos a where a.jogador = j.id and not a.visto));
@@ -2906,6 +2907,124 @@ exception when others then
 end $$;
 
 /* ---------------------------------------------------------------------
+   APOIOS: quem apoiou, quanto e por onde (Pix com o ID no comentário,
+   registrado pelo dono no painel; no futuro, a Play Store). Quem apoiou
+   com pelo menos o preço do momento fica "sem anúncios" para sempre e
+   todo apoio dá a insígnia de Apoiador. Preço e promoção ficam em
+   privado.config ('apoio'), editados no painel.
+   --------------------------------------------------------------------- */
+
+alter table privado.jogadores add column if not exists sem_anuncios boolean not null default false;
+create table if not exists privado.apoios (
+  id bigint generated always as identity primary key,
+  jogador int not null references privado.jogadores (id) on delete cascade,
+  valor numeric(10, 2) not null check (valor > 0 and valor < 100000),
+  origem text not null default 'pix' check (origem in ('pix', 'site', 'playstore')),
+  sem_anuncios boolean not null default false,   -- este apoio liberou "sem anúncios"
+  quando timestamptz not null default now(),
+  autor int references privado.jogadores (id) on delete set null
+);
+create index if not exists apoios_quando on privado.apoios (quando desc);
+create index if not exists apoios_jogador on privado.apoios (jogador);
+alter table privado.apoios enable row level security;
+insert into privado.config (chave, valor) values ('apoio', '{"preco": 19.99}') on conflict (chave) do nothing;
+
+-- Preço de "sem anúncios" agora: {preco, promo (só durante a promoção), promo_ate, vale}.
+-- As datas da promoção são dias inteiros no horário de Brasília.
+create or replace function privado.preco_apoio_agora() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with c as (select valor as v from privado.config where chave = 'apoio'),
+  p as (
+    select (v->>'preco')::numeric as preco,
+           case when v->>'promo' is not null
+                 and now() >= ((v->>'promo_de')::date)::timestamp at time zone 'America/Sao_Paulo'
+                 and now() < ((v->>'promo_ate')::date + 1)::timestamp at time zone 'America/Sao_Paulo'
+                then (v->>'promo')::numeric end as promo,
+           v->>'promo_ate' as ate
+      from c)
+  select jsonb_build_object('preco', p.preco, 'promo', p.promo, 'promo_ate', case when p.promo is not null then p.ate end,
+                            'vale', coalesce(p.promo, p.preco))
+    from p
+$$;
+
+-- Para o jogo mostrar o preço na janela de apoio (sem conta também).
+create or replace function public.preco_apoio() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select privado.preco_apoio_agora()
+$$;
+
+-- O dono registra um apoio pelo ID do jogador (o que veio no comentário do Pix).
+create or replace function public.admin_apoio_registrar(codigo text, valor numeric) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_jogador privado.jogadores;
+  v_vale numeric := (privado.preco_apoio_agora()->>'vale')::numeric;
+  v_valor numeric := round(admin_apoio_registrar.valor, 2);
+  v_livre boolean;
+  v_insignia int := (select i.id from privado.insignias i where i.nome = 'Apoiador');
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if v_valor is null or v_valor <= 0 or v_valor >= 100000 then return jsonb_build_object('erro', 'valor'); end if;
+  select * into v_jogador from privado.jogadores j
+   where j.codigo = upper(regexp_replace(coalesce(admin_apoio_registrar.codigo, ''), '[^A-Za-z0-9]', '', 'g'));
+  if v_jogador.id is null then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+  v_livre := v_valor >= v_vale;
+  insert into privado.apoios (jogador, valor, origem, sem_anuncios, autor)
+  values (v_jogador.id, v_valor, 'pix', v_livre, privado.autor());
+  if v_livre then update privado.jogadores set sem_anuncios = true where id = v_jogador.id; end if;
+  if v_insignia is not null then
+    insert into privado.jogador_insignias (jogador, insignia) values (v_jogador.id, v_insignia) on conflict do nothing;
+  end if;
+  perform privado.registrar(v_jogador.id, 'apoio', 'R$ ' || replace(to_char(v_valor, 'FM999990.00'), '.', ','), null);
+  insert into privado.avisos (jogador, texto, tipo)
+  values (v_jogador.id, 'Obrigado pelo apoio! 💛 Você ganhou a insígnia de Apoiador e o tema Dourado.'
+          || case when v_livre or v_jogador.sem_anuncios then ' E não vai mais ver anúncios no Letrada.' else '' end, 'premio');
+  return jsonb_build_object('ok', true, 'nome', coalesce(v_jogador.nome, 'Jogador ' || v_jogador.id), 'codigo', v_jogador.codigo,
+                            'sem_anuncios', v_livre or v_jogador.sem_anuncios, 'liberou_agora', v_livre and not v_jogador.sem_anuncios);
+end $$;
+
+-- Preço e promoção (só o dono). Promoção: preço menor que o normal, entre duas datas (até 60 dias).
+create or replace function public.admin_apoio_preco(preco numeric, promo numeric default null, promo_de date default null,
+                                                    promo_ate date default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if preco is null or preco < 1 or preco > 1000 then return jsonb_build_object('erro', 'preco'); end if;
+  if promo is not null and (promo < 1 or promo >= preco or promo_de is null or promo_ate is null
+                            or promo_ate < promo_de or promo_ate > promo_de + 60) then
+    return jsonb_build_object('erro', 'promo');
+  end if;
+  update privado.config
+     set valor = jsonb_build_object('preco', round(preco, 2), 'promo', round(promo, 2), 'promo_de', promo_de, 'promo_ate', promo_ate),
+         atualizado = now()
+   where chave = 'apoio';
+  perform privado.registrar(null, 'preco_apoio', 'R$ ' || replace(to_char(round(preco, 2), 'FM999990.00'), '.', ',')
+          || coalesce(' · promoção R$ ' || replace(to_char(round(promo, 2), 'FM999990.00'), '.', ',')
+                      || ' de ' || to_char(promo_de, 'DD/MM') || ' a ' || to_char(promo_ate, 'DD/MM'), ''), null);
+  return jsonb_build_object('ok', true, 'preco', privado.preco_apoio_agora());
+end $$;
+
+-- Para o painel: preço, totais e os últimos apoios (só o dono).
+create or replace function public.admin_apoios() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object(
+    'config', (select valor from privado.config where chave = 'apoio'),
+    'agora', privado.preco_apoio_agora(),
+    'total', (select coalesce(sum(valor), 0) from privado.apoios),
+    'total_mes', (select coalesce(sum(valor), 0) from privado.apoios
+                   where quando >= date_trunc('month', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'),
+    'quantos', (select count(*) from privado.apoios),
+    'sem_anuncios', (select count(*) from privado.jogadores where sem_anuncios),
+    'por_origem', (select coalesce(jsonb_object_agg(origem, soma), '{}') from (select origem, sum(valor) as soma from privado.apoios group by origem) o),
+    'ultimos', (select coalesce(jsonb_agg(x order by x.quando desc), '[]') from (
+        select a.quando, a.valor, a.origem, a.sem_anuncios, coalesce(j.nome, 'Jogador ' || j.id) as nome, j.codigo
+          from privado.apoios a join privado.jogadores j on j.id = a.jogador
+         order by a.quando desc limit 50) x));
+end $$;
+
+/* ---------------------------------------------------------------------
    PERMISSÕES
    Por padrão o Supabase deixa qualquer um chamar funções novas; aqui
    fica só o necessário.
@@ -2931,7 +3050,8 @@ do $$ begin
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.enviar_mensagem(text, text, jsonb, uuid), public.admin_mensagens(boolean), public.admin_mensagem(bigint, text),
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]),
-    public.votar(int, int, uuid)
+    public.votar(int, int, uuid),
+    public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios()
     from public, anon, authenticated';
 
   -- sem conta
@@ -2939,7 +3059,8 @@ do $$ begin
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
     public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int), public.cartao_codigo(text),
-    public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid) to anon, authenticated';
+    public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid),
+    public.preco_apoio() to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
@@ -2953,5 +3074,6 @@ do $$ begin
     public.admin_cargo(text, int, text, text[], int), public.admin_membro(text, int, text),
     public.admin_insignia_salvar(int, text, text, text, text, text, date, date), public.admin_insignia_apagar(int),
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
-    public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text) to authenticated';
+    public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text),
+    public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios() to authenticated';
 end $$;

@@ -193,6 +193,16 @@ async function deleteAccount() {
   toast('Conta apagada. Nada seu ficou no servidor.', 3000);
 }
 
+/** "Sem anúncios" vem da conta: guarda no aparelho (não pisca anúncio ao abrir) e tira os que estão na tela. */
+function syncAdFree() {
+  if (profile && profile.sem_anuncios) {
+    store.set('semAnuncios', true);
+    removeAds();                             // publicidade.js
+  } else {
+    store.del('semAnuncios');
+  }
+}
+
 /** O aviso "Entre para o ranking" da Palavra do dia segue a conta (tela.js). */
 function refreshRankHint() {
   if (game && game.mode === 'daily' && $('#lens')) renderLengthOrTurn();
@@ -201,7 +211,7 @@ function refreshRankHint() {
 /** Entrou, saiu ou renovou a sessão: atualiza perfil, insígnias, avisos e progresso. */
 async function onAuthChange(event, session) {
   if (event === 'SIGNED_OUT' || !session) {
-    if (account) { account = null; profile = null; applyBadgePerks(); renderAccountViews(); refreshRankHint(); }
+    if (account) { account = null; profile = null; store.del('semAnuncios'); applyBadgePerks(); renderAccountViews(); refreshRankHint(); }
     return;
   }
   const first = !account;
@@ -221,6 +231,7 @@ async function onAuthChange(event, session) {
       toast(friendRequests === 1 ? 'Você tem 1 pedido de amizade' : `Você tem ${friendRequests} pedidos de amizade`, 2600);
     }
   } catch (e) { /* sem internet */ }
+  syncAdFree();
   applyBadgePerks();
   renderAccountViews();
   checkReplies();
@@ -431,7 +442,7 @@ async function checkDailyGuess(guess, allGuesses) {
  * atualiza o perfil (o tema da insígnia fica liberado na hora) e avisa depois do resultado.
  */
 async function celebrateNewBadges(list) {
-  try { profile = await rpc('meu_perfil'); applyBadgePerks(); } catch (e) { /* aparece ao abrir de novo */ }
+  try { profile = await rpc('meu_perfil'); applyBadgePerks(); syncAdFree(); } catch (e) { /* aparece ao abrir de novo */ }
   list.forEach((b, i) => setTimeout(() => {
     const skin = b.visual && SKINS.find(s => s.id === b.visual);
     toast(`${b.icone} Você ganhou a insígnia ${b.nome}!${skin ? ` O tema ${skin.name} foi liberado em Aparência.` : ''}`, 4200);

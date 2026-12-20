@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-20 15',
+    titulo: 'Sem anúncios para sempre',
+    itens: [
+      'Quem apoia o Letrada pelo Pix a partir de R$ 19,99, com o ID da conta no comentário, fica sem anúncios para sempre, além de ganhar a insígnia de Apoiador e o tema Dourado.',
+      'Na janela de apoio, escolha "Sem anúncios" e o Pix já vem com o valor preenchido.',
+    ],
+  },
+  {
     data: '2026-12-20 13',
     titulo: 'Anúncios discretos',
     itens: [

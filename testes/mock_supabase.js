@@ -589,7 +589,38 @@
         troca_em: espera ? new Date(p.troca_em).toISOString() : null, correcao_ate: p.correcao_ate > Date.now() ? new Date(p.correcao_ate).toISOString() : null, jogos: p.jogos, vitorias: p.vitorias,
         sequencia: liveSeq(p), melhor: p.melhor, ultimo_dia: p.ultimo_dia, dist: p.dist, progresso: p.progresso, progresso_em: p.progresso_em,
         insignias: optionsOf(p).map(o => ({ id: o.id, n: o.nome, i: o.icone, c: o.cor, cargo: o.cargo, d: o.descricao || null, v: o.visual || null })), selos_escolhidos: p.selos ?? null, selo: seloOf(p),
-        equipe: isStaff(p) || isOwner(), avisos: p.avisos || [] };
+        equipe: isStaff(p) || isOwner(), avisos: p.avisos || [], sem_anuncios: !!p.sem_anuncios };
+    },
+    preco_apoio() {
+      const c = st.apoioPreco || { preco: 19.99 }, hoje = new Date().toISOString().slice(0, 10);
+      const promo = c.promo && c.promo_de <= hoje && hoje <= c.promo_ate ? c.promo : null;
+      return { preco: c.preco, promo, promo_ate: promo ? c.promo_ate : null, vale: promo || c.preco };
+    },
+    admin_apoio_registrar({ codigo, valor }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const o = Object.values(st.players).find(p => p.codigo === String(codigo || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase());
+      if (!o) return { erro: 'nao_encontrado' };
+      if (!(valor > 0)) return { erro: 'valor' };
+      const livre = valor >= this.preco_apoio().vale, antes = !!o.sem_anuncios;
+      if (livre) o.sem_anuncios = true;
+      (st.apoios = st.apoios || []).unshift({ quando: new Date().toISOString(), valor, origem: 'pix', sem_anuncios: livre, nome: o.nome, codigo: o.codigo });
+      save();
+      return { ok: true, nome: o.nome, codigo: o.codigo, sem_anuncios: livre || antes, liberou_agora: livre && !antes };
+    },
+    admin_apoio_preco({ preco, promo, promo_de, promo_ate }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      if (!(preco >= 1)) return { erro: 'preco' };
+      if (promo != null && (promo >= preco || !promo_de || !promo_ate || promo_ate < promo_de)) return { erro: 'promo' };
+      st.apoioPreco = { preco, promo: promo ?? null, promo_de, promo_ate };
+      save();
+      return { ok: true, preco: this.preco_apoio() };
+    },
+    admin_apoios() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const lista = st.apoios || [];
+      return { config: st.apoioPreco || { preco: 19.99 }, agora: this.preco_apoio(), total: lista.reduce((s, a) => s + a.valor, 0),
+        total_mes: lista.reduce((s, a) => s + a.valor, 0), quantos: lista.length, sem_anuncios: Object.values(st.players).filter(p => p.sem_anuncios).length,
+        por_origem: lista.length ? { pix: lista.reduce((s, a) => s + a.valor, 0) } : {}, ultimos: lista };
     },
     definir_nome({ nome }) {
       const p = player(), n = String(nome || '').trim().replace(/\s+/g, ' ');

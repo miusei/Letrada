@@ -9,6 +9,7 @@ const ACOES = {
   anuncio: 'publicou o aviso', enquete: 'publicou a enquete', anuncio_encerrado: 'tirou o aviso do ar', criar_torneio: 'criou o torneio', editar_torneio: 'editou o torneio',
   encerrar_torneio: 'encerrou o torneio', ver_palavras_torneio: 'viu as palavras do torneio', criar_aparencia: 'criou a aparência',
   editar_aparencia: 'editou a aparência', apagar_aparencia: 'apagou a aparência', limpeza: 'rodou a limpeza', ver_palavra_do_dia: 'viu a Palavra do dia',
+  apoio: 'registrou o apoio', preco_apoio: 'mudou o preço de sem anúncios',
 };
 const PENALIDADES = ['renomear', 'proibir', 'bloquear'];
 /** Campo de motivo, obrigatório em toda penalidade. */

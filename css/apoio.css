@@ -71,7 +71,7 @@
 }
 .qr svg {
   display: block;
-  --qr: clamp(96px, calc(100dvh - 540px), 180px);
+  --qr: clamp(96px, calc(100dvh - 600px), 180px);
   width: var(--qr);
   height: var(--qr);
 }
@@ -119,14 +119,31 @@
   margin-top: 8px;
   background: var(--bg);
 }
-/* telas baixas: texto um pouco menor e sem o agradecimento do rodapé */
-@media (max-height: 700px) {
+/* telas baixas: texto um pouco menor, menos respiro e sem o agradecimento do rodapé */
+@media (max-height: 760px) {
   .donate-msg,
   .pixbadge p {
     font-size: 13px;
   }
-  .donate-foot {
+  .donate-foot,
+  .pix-how {
     display: none;
+  }
+  .pix-choice {
+    margin-bottom: 8px;
+  }
+  .pix .qr {
+    margin-bottom: 4px;
+  }
+  .pix {
+    padding: 10px;
+  }
+  .pixbadge {
+    padding: 8px 10px;
+  }
+  .pix .btn.copy,
+  .pix .pixkey {
+    margin-top: 6px;
   }
 }
 .links {
@@ -635,4 +652,22 @@
 :root:not([data-skin="classico"]) .btn.pri:active {
   transform: translateY(1px);
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+}
+
+/* "sem anúncios para sempre": escolhe o valor do Pix (com o preço já preenchido ou livre) */
+.pix-choice {
+  margin-bottom: 10px;
+}
+.pix-choice button {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.pix-choice s {
+  opacity: 0.6;
+}
+.adfree-ok {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ok);
 }

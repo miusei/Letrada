@@ -309,9 +309,12 @@ def teste_anuncios_so_nas_janelas_de_leitura(t):
     pg.evaluate("closeModal(); adState.last = {}; showStats()")
     pg.wait_for_timeout(100)
     t.igual(pg.evaluate("window.__pedidos"), 2, "passado o intervalo, um novo")
-    pg.evaluate("closeModal(); ADS.supportersFree = true; store.set('looks', ['dourado']); adState.last = {}; showStats()")
+    pg.evaluate("closeModal(); store.set('looks', ['dourado']); adState.last = {}; showStats()")
     pg.wait_for_timeout(100)
-    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "quem apoia não vê anúncio")
+    t.confere(not pg.evaluate("document.getElementById('mdAd').hidden"), "só a insígnia (apoio abaixo do preço) não tira os anúncios")
+    pg.evaluate("closeModal(); profile = {sem_anuncios: true}; adState.last = {}; showStats()")
+    pg.wait_for_timeout(100)
+    t.confere(pg.evaluate("document.getElementById('mdAd').hidden"), "conta sem anúncios não vê anúncio")
 
 
 def teste_anuncio_do_fim_fica_abaixo_dos_botoes_e_sem_numero_nada_aparece(t):

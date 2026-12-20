@@ -594,8 +594,9 @@ const supportNudge = () => (hasDonationMethods()
  */
 function supporterBadgeNote() {
   const code = profile && profile.codigo;
+  const price = formatPrice(adFreePrice().vale);
   return `<div class="pixbadge">
-    <p><b>Insígnia de Apoiador:</b> ${code ? 'escreva seu ID do Letrada no comentário do Pix.' : 'entre com sua conta e escreva seu ID do Letrada no comentário do Pix.'}</p>
+    <p>${code ? 'Escreva seu ID no comentário do Pix' : '<b>Entre com sua conta</b> e escreva seu ID no comentário do Pix'}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, fica <b>sem anúncios para sempre</b> (em até 1 dia).</p>
     ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="ib" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}</button></div>` : ''}
   </div>`;
 }
@@ -604,17 +605,23 @@ function supporterBadgeNote() {
  * Janela de apoio ao jogo (Pix e links). Cabe numa tela só, até em celular pequeno: o aviso da
  * insígnia vem logo no começo e o QR Code encolhe conforme a altura da tela (css/apoio.css).
  */
-function showDonation() {
+function showDonation(choice = donationChoice) {
   if (!hasDonationMethods()) return toast('Em breve');
-  const pixCode = hasPix() ? buildPixCode(DONATION.pix) : '';
+  const price = adFreePrice(), offer = serverEnabled() && hasPix() && !accountAdFree();
+  donationChoice = offer ? choice : 'livre';
+  const pixCode = hasPix() ? buildPixCode(DONATION.pix, donationChoice === 'sem' ? price.vale : 0) : '';
   const links = donationLinks().map(link =>
     `<a class="btn link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}${svgIcon(ICONS.external)}</a>`).join('');
   openModal(`<h2>Apoie o Letrada</h2>
     <p class="donate-msg">${escapeHtml(DONATION.message)}</p>
+    ${pixCode && accountAdFree() ? '<p class="adfree-ok">✓ Sua conta já está sem anúncios. Obrigado pelo apoio!</p>' : ''}
     ${pixCode ? supporterBadgeNote() : ''}
     ${pixCode ? `<div class="pix">
+      ${offer ? `<div class="seg pix-choice" role="group" aria-label="Valor do Pix">
+        <button data-pix-choice="sem" aria-pressed="${donationChoice === 'sem'}">Sem anúncios · ${priceHtml(price)}</button>
+        <button data-pix-choice="livre" aria-pressed="${donationChoice === 'livre'}">Valor livre</button></div>` : ''}
       <div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
-      <p class="sub">Pix: aponte a câmera do app do banco ou copie o código.</p>
+      <p class="sub pix-how">Aponte a câmera do app do banco ou copie o código.</p>
       <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button>
       <div class="pixkey"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b><button class="ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div>
     </div>` : ''}
@@ -623,11 +630,42 @@ function showDonation() {
   $('#md').onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.dataset.pixChoice) return showDonation(button.dataset.pixChoice);
     if ('copyPix' in button.dataset) copyText(pixCode, 'Código Pix copiado');
     if ('copyKey' in button.dataset) copyText(DONATION.pix.key, 'Chave Pix copiada');
     if ('copyPlayerId' in button.dataset) copyText(`#${profile.codigo}`, 'ID copiado');
   };
   if (pixCode) drawPixQr(pixCode);
+  if (offer) refreshAdFreePrice();
+}
+
+/* ---------- "sem anúncios para sempre": preço e promoção (definidos no painel) ---------- */
+
+const AD_FREE_DEFAULT = { preco: 19.99, promo: null, promo_ate: null, vale: 19.99 };
+let donationChoice = 'sem';        // na janela de apoio: Pix com o valor de "sem anúncios" ou valor livre
+let priceFetched = false;
+
+/** Preço guardado da última vez (abre a janela na hora; o servidor confirma em seguida). */
+const adFreePrice = () => ({ ...AD_FREE_DEFAULT, ...store.get('precoApoio', {}) });
+const formatPrice = value => `R$ ${Number(value).toFixed(2).replace('.', ',')}`;
+/** Preço para mostrar: na promoção, o normal riscado e o válido até quando. */
+function priceHtml(p) {
+  if (!p.promo) return `<b>${formatPrice(p.preco)}</b>`;
+  const until = p.promo_ate ? ` até ${p.promo_ate.slice(8, 10)}/${p.promo_ate.slice(5, 7)}` : '';
+  return `<s>${formatPrice(p.preco)}</s> <b>${formatPrice(p.promo)}</b>${until}`;
+}
+
+/** Busca o preço do momento uma vez por abertura do jogo; se mudou, redesenha a janela. */
+async function refreshAdFreePrice() {
+  if (priceFetched) return;
+  priceFetched = true;
+  try {
+    const fresh = await rpc('preco_apoio');
+    if (!fresh || !fresh.vale) return;
+    const changed = JSON.stringify(fresh) !== JSON.stringify(store.get('precoApoio', null));
+    store.set('precoApoio', fresh);
+    if (changed && $('#md [data-pix-choice]')) showDonation(donationChoice);
+  } catch (e) { priceFetched = false; }   // sem internet: tenta na próxima vez
 }
 
 /** Desenha o QR Code do Pix em SVG. O gerador (js/vendor/qrcode.js) só carrega quando a janela abre. */
@@ -652,9 +690,9 @@ function drawPixQr(code) {
 
 /**
  * Monta o "Pix copia e cola" (BR Code estático, padrão EMV do Banco Central)
- * a partir da chave, nome e cidade. Sem valor fixo: quem paga escolhe.
+ * a partir da chave, nome e cidade. Sem valor, quem paga escolhe; com valor, já vem preenchido.
  */
-function buildPixCode({ key, name, city }) {
+function buildPixCode({ key, name, city }, amount = 0) {
   const field = (id, value) => id + String(value.length).padStart(2, '0') + value;
   const clean = (text, max) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 .-]/g, '').trim().slice(0, max) || 'NA';
   const account = field('00', 'br.gov.bcb.pix') + field('01', key.trim());
@@ -662,6 +700,7 @@ function buildPixCode({ key, name, city }) {
     + field('26', account)
     + field('52', '0000')            // categoria do comerciante: não informada
     + field('53', '986')             // moeda: real
+    + (amount > 0 ? field('54', Number(amount).toFixed(2)) : '')   // valor (só no Pix de "sem anúncios")
     + field('58', 'BR')
     + field('59', clean(name, 25))
     + field('60', clean(city, 15))

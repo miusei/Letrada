@@ -774,6 +774,7 @@ begin
                     from privado.opcoes_de_selo(j.id, j.usuario, j.cargo) o),
     'selos_escolhidos', j.selos, 'selo', privado.selo(j.id, j.usuario, j.cargo, j.selos),
     'equipe', privado.e_equipe(j.id),
+    'sem_anuncios', j.sem_anuncios,
     -- avisos da moderação ainda não vistos (o jogo mostra e marca como vistos)
     'avisos', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'texto', a.texto, 'tipo', a.tipo, 'criado', a.criado) order by a.id), '[]')
                  from privado.avisos a where a.jogador = j.id and not a.visto));
