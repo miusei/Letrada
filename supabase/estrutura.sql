@@ -3112,7 +3112,13 @@ create table if not exists privado.financas (
   criado timestamptz not null default now()
 );
 create unique index if not exists financas_anuncios_mes on privado.financas (dia) where tipo = 'anuncios';
+-- 'receita': outras entradas (patrocínio, venda, prêmio...), além de apoios e AdSense
+alter table privado.financas drop constraint if exists financas_tipo_check;
+alter table privado.financas add constraint financas_tipo_check check (tipo in ('anuncios', 'custo', 'receita'));
 -- categoria do custo, para o Balanço do painel separar e poder desconsiderar um tipo de gasto
+-- de quanto em quanto tempo o gasto se repete: 'anual' pode ser diluído em 12 meses no Balanço
+alter table privado.financas add column if not exists recorrencia text not null default 'unico'
+  check (recorrencia in ('unico', 'mensal', 'anual'));
 alter table privado.financas add column if not exists categoria text not null default 'outros'
   check (categoria in ('dominio', 'servidor', 'loja', 'divulgacao', 'ferramentas', 'impostos', 'outros'));
 alter table privado.financas enable row level security;
@@ -3129,8 +3135,9 @@ alter table privado.promocoes enable row level security;
 
 -- Lança o que o AdSense pagou num mês (substitui, se já tinha) ou um custo.
 drop function if exists public.admin_financas_salvar(text, date, numeric, text);
+drop function if exists public.admin_financas_salvar(text, date, numeric, text, text);
 create or replace function public.admin_financas_salvar(tipo text, dia date, valor numeric, descricao text default null,
-                                                        categoria text default 'outros') returns jsonb
+                                                        categoria text default 'outros', recorrencia text default 'unico') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_dia date := case when admin_financas_salvar.tipo = 'anuncios' then date_trunc('month', admin_financas_salvar.dia)::date
@@ -3138,18 +3145,52 @@ declare
   v_desc text := nullif(btrim(coalesce(admin_financas_salvar.descricao, '')), '');
 begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
-  if admin_financas_salvar.tipo not in ('anuncios', 'custo') or v_dia is null
+  if admin_financas_salvar.tipo not in ('anuncios', 'custo', 'receita') or v_dia is null
      or admin_financas_salvar.valor is null or admin_financas_salvar.valor <= 0 or admin_financas_salvar.valor >= 1000000 then
     return jsonb_build_object('erro', 'valor');
   end if;
-  if admin_financas_salvar.tipo = 'custo' and (v_desc is null or char_length(v_desc) > 80) then return jsonb_build_object('erro', 'descricao'); end if;
-  if coalesce(admin_financas_salvar.categoria, 'outros') not in ('dominio', 'servidor', 'loja', 'divulgacao', 'ferramentas', 'impostos', 'outros') then return jsonb_build_object('erro', 'dados'); end if;
+  if admin_financas_salvar.tipo in ('custo', 'receita') and (v_desc is null or char_length(v_desc) > 80) then return jsonb_build_object('erro', 'descricao'); end if;
+  if coalesce(admin_financas_salvar.categoria, 'outros') not in ('dominio', 'servidor', 'loja', 'divulgacao', 'ferramentas', 'impostos', 'outros')
+     or coalesce(admin_financas_salvar.recorrencia, 'unico') not in ('unico', 'mensal', 'anual') then return jsonb_build_object('erro', 'dados'); end if;
   if admin_financas_salvar.tipo = 'anuncios' then
     delete from privado.financas f where f.tipo = 'anuncios' and f.dia = v_dia;
   end if;
-  insert into privado.financas (tipo, dia, descricao, valor, categoria)
+  insert into privado.financas (tipo, dia, descricao, valor, categoria, recorrencia)
   values (admin_financas_salvar.tipo, v_dia, v_desc, round(admin_financas_salvar.valor, 2),
-          case when admin_financas_salvar.tipo = 'custo' then coalesce(admin_financas_salvar.categoria, 'outros') else 'outros' end);
+          case when admin_financas_salvar.tipo = 'custo' then coalesce(admin_financas_salvar.categoria, 'outros') else 'outros' end,
+          case when admin_financas_salvar.tipo = 'custo' then coalesce(admin_financas_salvar.recorrencia, 'unico') else 'unico' end);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Corrige um lançamento (data, valor, descrição, categoria, frequência). O tipo não muda: para
+-- trocar o tipo, apague e lance de novo. AdSense: a data vira o mês; não pode cair num mês já lançado.
+create or replace function public.admin_financas_editar(id bigint, dia date, valor numeric, descricao text default null,
+                                                        categoria text default 'outros', recorrencia text default 'unico') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  f privado.financas;
+  v_dia date;
+  v_desc text := nullif(btrim(coalesce(admin_financas_editar.descricao, '')), '');
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select * into f from privado.financas x where x.id = admin_financas_editar.id;
+  if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  v_dia := case when f.tipo = 'anuncios' then date_trunc('month', admin_financas_editar.dia)::date else admin_financas_editar.dia end;
+  if v_dia is null or admin_financas_editar.valor is null or admin_financas_editar.valor <= 0 or admin_financas_editar.valor >= 1000000 then
+    return jsonb_build_object('erro', 'valor');
+  end if;
+  if f.tipo in ('custo', 'receita') and (v_desc is null or char_length(v_desc) > 80) then return jsonb_build_object('erro', 'descricao'); end if;
+  if coalesce(admin_financas_editar.categoria, 'outros') not in ('dominio', 'servidor', 'loja', 'divulgacao', 'ferramentas', 'impostos', 'outros')
+     or coalesce(admin_financas_editar.recorrencia, 'unico') not in ('unico', 'mensal', 'anual') then return jsonb_build_object('erro', 'dados'); end if;
+  if f.tipo = 'anuncios' and exists (select 1 from privado.financas x where x.tipo = 'anuncios' and x.dia = v_dia and x.id <> f.id) then
+    return jsonb_build_object('erro', 'mes_ja_lancado');
+  end if;
+  update privado.financas x
+     set dia = v_dia, valor = round(admin_financas_editar.valor, 2),
+         descricao = case when f.tipo = 'anuncios' then null else v_desc end,
+         categoria = case when f.tipo = 'custo' then coalesce(admin_financas_editar.categoria, 'outros') else 'outros' end,
+         recorrencia = case when f.tipo = 'custo' then coalesce(admin_financas_editar.recorrencia, 'unico') else 'unico' end
+   where x.id = f.id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -3190,6 +3231,7 @@ begin
                         where date_trunc('month', a.quando at time zone 'America/Sao_Paulo') = m),
         'anuncios', (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia = m::date),
         'anuncios_lancado', exists (select 1 from privado.financas f where f.tipo = 'anuncios' and f.dia = m::date),
+        'outras', (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'receita' and date_trunc('month', f.dia) = m),
         'custos', (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'custo' and date_trunc('month', f.dia) = m)
       ) order by m), '[]')
       from generate_series(v_inicio::timestamp, date_trunc('month', now() at time zone 'America/Sao_Paulo'), interval '1 month') m),
@@ -3211,7 +3253,7 @@ begin
                     where (a.quando at time zone 'America/Sao_Paulo')::date between p.de - 30 and p.de - 1)::numeric / 30, 2)
       ) order by p.de desc), '[]')
       from privado.promocoes p where p.de <= (now() at time zone 'America/Sao_Paulo')::date),
-    'lancamentos', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'tipo', f.tipo, 'dia', f.dia, 'descricao', f.descricao, 'valor', f.valor, 'categoria', f.categoria)
+    'lancamentos', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'tipo', f.tipo, 'dia', f.dia, 'descricao', f.descricao, 'valor', f.valor, 'categoria', f.categoria, 'recorrencia', f.recorrencia)
                       order by f.dia desc, f.id desc), '[]')
       from (select * from privado.financas order by dia desc, id desc limit 60) f));
 end $$;
@@ -3233,6 +3275,8 @@ alter table privado.contas_fixas enable row level security;
 -- data de renovação (mensal e anual: qualquer vencimento, o próximo é calculado; uma vez: o dia de pagar)
 alter table privado.contas_fixas add column if not exists vence date;
 alter table privado.contas_fixas add column if not exists comentario text check (char_length(comentario) <= 200);   -- anotação livre (login, plano, onde paga...)
+-- até que vencimento já foi lançado como pago (botão "Paguei"): o que venceu depois disso falta lançar
+alter table privado.contas_fixas add column if not exists pago date;
 alter table privado.contas_fixas add column if not exists categoria text not null default 'outros'
   check (categoria in ('dominio', 'servidor', 'loja', 'divulgacao', 'ferramentas', 'impostos', 'outros'));
 
@@ -3250,15 +3294,62 @@ language sql stable set search_path = '' as $$
   end
 $$;
 
--- Contas que renovam nos próximos 7 dias (ou de uma vez já vencidas), para o aviso do painel.
+-- Último vencimento até hoje (o que já passou ou é hoje); null se ainda não venceu nenhuma vez.
+create or replace function privado.ultimo_vencimento(p_vence date, p_recorrencia text) returns date
+language sql stable set search_path = '' as $$
+  select case
+    when p_vence is null or p_vence > (now() at time zone 'America/Sao_Paulo')::date then null
+    when p_recorrencia = 'unico' then p_vence
+    else (select (p_vence + (n || case when p_recorrencia = 'mensal' then ' months' else ' years' end)::interval)::date
+            from generate_series(0, 1200) n
+           where (p_vence + (n || case when p_recorrencia = 'mensal' then ' months' else ' years' end)::interval)::date
+                 <= (now() at time zone 'America/Sao_Paulo')::date
+           order by n desc limit 1)
+  end
+$$;
+
+-- Vencimento que ainda falta lançar como pago: o último que passou (até 30 dias) e ainda não foi
+-- lançado. Nas que se repetem, só vencimentos depois de a conta ser cadastrada (os de antes, a
+-- pessoa já pagou fora do painel). Null se está tudo lançado.
+create or replace function privado.falta_lancar(c privado.contas_fixas) returns date
+language sql stable set search_path = '' as $$
+  select u from (select privado.ultimo_vencimento(c.vence, c.recorrencia) as u) x
+   where x.u is not null and x.u >= (now() at time zone 'America/Sao_Paulo')::date - 30
+     and (c.recorrencia = 'unico' or x.u >= (c.criado at time zone 'America/Sao_Paulo')::date)
+     and (c.pago is null or c.pago < x.u)
+$$;
+
+-- Para o aviso do painel: contas que renovam nos próximos 7 dias e ainda não foram pagas, e as que
+-- venceram (até 30 dias) sem ser lançadas como pagas ('lancar': true).
 create or replace function privado.contas_vencendo() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('nome', x.nome, 'valor', x.valor, 'renova', x.renova,
+  select coalesce(jsonb_agg(jsonb_build_object('nome', x.nome, 'valor', x.valor, 'renova', x.renova, 'lancar', x.lancar,
                                                'dias', x.renova - (now() at time zone 'America/Sao_Paulo')::date) order by x.renova), '[]')
-    from (select c.nome, c.valor, privado.proxima_renovacao(c.vence, c.recorrencia) as renova from privado.contas_fixas c) x
-   where x.renova is not null and x.renova <= (now() at time zone 'America/Sao_Paulo')::date + 7
-     and x.renova >= (now() at time zone 'America/Sao_Paulo')::date - 3   -- "uma vez" já vencida sai do aviso depois de 3 dias
+    from (select c.nome, c.valor, coalesce(privado.falta_lancar(c), privado.proxima_renovacao(c.vence, c.recorrencia)) as renova,
+                 privado.falta_lancar(c) is not null as lancar, c.pago
+            from privado.contas_fixas c) x
+   where x.renova is not null
+     and (x.lancar or (x.renova between (now() at time zone 'America/Sao_Paulo')::date and (now() at time zone 'America/Sao_Paulo')::date + 7
+                       and (x.pago is null or x.pago < x.renova)))
 $$;
+
+-- "Paguei": lança a conta como custo de hoje (com categoria e frequência) e marca o vencimento pago:
+-- o que venceu e faltava lançar ou, se nada falta, o próximo (pagamento adiantado).
+create or replace function public.admin_conta_paguei(id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  c privado.contas_fixas;
+  v_venc date;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  select * into c from privado.contas_fixas x where x.id = admin_conta_paguei.id for update;
+  if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  v_venc := coalesce(privado.falta_lancar(c), privado.proxima_renovacao(c.vence, c.recorrencia), (now() at time zone 'America/Sao_Paulo')::date);
+  insert into privado.financas (tipo, dia, descricao, valor, categoria, recorrencia)
+  values ('custo', (now() at time zone 'America/Sao_Paulo')::date, left(c.nome, 80), c.valor, c.categoria, c.recorrencia);
+  update privado.contas_fixas x set pago = v_venc where x.id = c.id;
+  return jsonb_build_object('ok', true, 'vencimento', v_venc);
+end $$;
 
 -- Cria (id vazio) ou edita uma conta a pagar.
 drop function if exists public.admin_conta_fixa_salvar(bigint, text, numeric, text);
@@ -3307,7 +3398,7 @@ begin
                  'sem_anuncios', a.sem_anuncios) order by a.quando), '[]')
                  from privado.apoios a where (a.quando at time zone 'America/Sao_Paulo')::date between de and ate),
     'financas', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'tipo', f.tipo, 'dia', f.dia, 'descricao', f.descricao,
-                 'categoria', f.categoria, 'valor', f.valor) order by f.dia, f.id), '[]')
+                 'categoria', f.categoria, 'recorrencia', f.recorrencia, 'valor', f.valor) order by f.dia, f.id), '[]')
                  from privado.financas f where f.dia between de and ate),
     'primeiro', least((select min((a.quando at time zone 'America/Sao_Paulo')::date) from privado.apoios a),
                       (select min(f.dia) from privado.financas f)),
@@ -3333,15 +3424,17 @@ begin
   if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
   return jsonb_build_object(
     'contas', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'valor', c.valor, 'recorrencia', c.recorrencia,
-                 'vence', c.vence, 'renova', privado.proxima_renovacao(c.vence, c.recorrencia), 'comentario', c.comentario, 'categoria', c.categoria)
+                 'vence', c.vence, 'renova', privado.proxima_renovacao(c.vence, c.recorrencia), 'comentario', c.comentario, 'categoria', c.categoria,
+                 'pago', c.pago, 'lancar', privado.falta_lancar(c))
                  order by c.recorrencia, c.valor desc), '[]') from privado.contas_fixas c),
     'hoje', (now() at time zone 'America/Sao_Paulo')::date,
     'receita_mes', (select coalesce(sum(a.valor), 0) from privado.apoios a where a.quando at time zone 'America/Sao_Paulo' >= v_mes)
-                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia = v_mes::date),
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia = v_mes::date)
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'receita' and f.dia >= v_mes::date),
     'receita_ano', (select coalesce(sum(a.valor), 0) from privado.apoios a where a.quando at time zone 'America/Sao_Paulo' >= v_ano)
-                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios' and f.dia >= v_ano::date),
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo in ('anuncios', 'receita') and f.dia >= v_ano::date),
     'lucro_total', (select coalesce(sum(a.valor), 0) from privado.apoios a)
-                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'anuncios')
+                   + (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo in ('anuncios', 'receita'))
                    - (select coalesce(sum(f.valor), 0) from privado.financas f where f.tipo = 'custo'));
 end $$;
 
@@ -3468,9 +3561,9 @@ do $$ begin
     public.admin_responder(bigint, text), public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]),
     public.votar(int, int, uuid),
     public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
-    public.admin_financas_salvar(text, date, numeric, text, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
+    public.admin_financas_salvar(text, date, numeric, text, text, text), public.admin_financas_apagar(bigint), public.admin_financas_editar(bigint, date, numeric, text, text, text), public.admin_apoio_meta(numeric), public.admin_financas(),
     public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
-    public.registrar_erro(text, text, text, text), public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date)
+    public.registrar_erro(text, text, text, text), public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint)
     from public, anon, authenticated';
 
   -- sem conta
@@ -3495,7 +3588,7 @@ do $$ begin
     public.admin_dar_insignia(int, int, boolean, text), public.admin_insignias(),
     public.admin_mensagens(boolean), public.admin_mensagem(bigint, text), public.admin_responder(bigint, text),
     public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
-    public.admin_financas_salvar(text, date, numeric, text, text), public.admin_financas_apagar(bigint), public.admin_apoio_meta(numeric), public.admin_financas(),
+    public.admin_financas_salvar(text, date, numeric, text, text, text), public.admin_financas_apagar(bigint), public.admin_financas_editar(bigint, date, numeric, text, text, text), public.admin_apoio_meta(numeric), public.admin_financas(),
     public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
-    public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date) to authenticated';
+    public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint) to authenticated';
 end $$;

@@ -303,9 +303,32 @@ select pg_temp.ok((select count(*) from jsonb_array_elements(public.admin_extrat
 select pg_temp.ok(jsonb_array_length(public.admin_extrato(current_date + 1, current_date + 30) -> 'financas') = 0, 'extrato respeita o período');
 select pg_temp.ok(public.admin_extrato(current_date, current_date - 1) ->> 'erro' = 'dados', 'período ao contrário');
 select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Taxa única', 15, 'unico', current_date - 2, null, 'impostos') ->> 'ok' = 'true', 'conta de uma vez com categoria');
-select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Taxa antiga', 15, 'unico', current_date - 10) ->> 'ok' = 'true', 'conta de uma vez vencida há tempo');
-select pg_temp.ok((public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa única"}]'
-                  and not (public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa antiga"}]', '"uma vez" sai do aviso 3 dias depois de vencer');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Taxa antiga', 15, 'unico', current_date - 40) ->> 'ok' = 'true', 'conta de uma vez vencida há tempo');
+select pg_temp.ok((public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa única", "lancar": true}]'
+                  and not (public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa antiga"}]', 'vencida e não lançada avisa; depois de 30 dias, não');
+select pg_temp.ok(public.admin_conta_paguei((select (c ->> 'id')::bigint from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Taxa única')) ->> 'vencimento' = (current_date - 2)::text,
+                  '"Paguei" quita o vencimento que faltava');
+select pg_temp.ok(not (public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa única"}]', 'lançada, sai do aviso');
+select pg_temp.ok((select count(*) from jsonb_array_elements(public.admin_extrato(current_date, current_date) -> 'financas') f
+                    where f ->> 'descricao' = 'Taxa única' and f ->> 'categoria' = 'impostos' and f ->> 'recorrencia' = 'unico') = 1,
+                  '"Paguei" lança o custo com categoria e frequência');
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 120, 'Domínio do ano', 'dominio', 'anual') ->> 'ok' = 'true', 'custo anual');
+select pg_temp.ok((select f ->> 'recorrencia' from jsonb_array_elements(public.admin_extrato(current_date, current_date) -> 'financas') f where f ->> 'descricao' = 'Domínio do ano') = 'anual',
+                  'custo anual guardado para diluir');
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 1, 'x', 'outros', 'semanal') ->> 'erro' = 'dados', 'frequência inválida');
+-- outras receitas e correção de lançamento
+select pg_temp.ok(public.admin_financas_salvar('receita', current_date, 30, 'Patrocínio') ->> 'ok' = 'true', 'outra receita');
+select pg_temp.ok(public.admin_financas_salvar('receita', current_date, 30) ->> 'erro' = 'descricao', 'receita pede descrição');
+select pg_temp.ok((select (m ->> 'outras')::numeric from jsonb_array_elements(public.admin_financas() -> 'meses') m order by m ->> 'mes' desc limit 1) = 30,
+                  'outras receitas no mês');
+select set_config('t.lanc', (select f ->> 'id' from jsonb_array_elements(public.admin_extrato(current_date, current_date) -> 'financas') f where f ->> 'descricao' = 'Patrocínio'), false);
+select pg_temp.ok(public.admin_financas_editar(current_setting('t.lanc')::bigint, current_date, 45, 'Patrocínio da loja') ->> 'ok' = 'true', 'corrige um lançamento');
+select pg_temp.ok((select (f ->> 'valor')::numeric from jsonb_array_elements(public.admin_extrato(current_date, current_date) -> 'financas') f where f ->> 'id' = current_setting('t.lanc')) = 45,
+                  'valor corrigido');
+select pg_temp.ok(public.admin_financas_salvar('anuncios', (current_date - interval '1 month')::date, 5) ->> 'ok' = 'true', 'AdSense do mês passado');
+select pg_temp.ok(public.admin_financas_editar((select (f ->> 'id')::bigint from jsonb_array_elements(public.admin_extrato(current_date - 70, current_date) -> 'financas') f
+                    where f ->> 'tipo' = 'anuncios' and (f ->> 'dia')::date < date_trunc('month', current_date)), current_date, 5) ->> 'erro' = 'mes_ja_lancado',
+                  'AdSense não pode cair num mês já lançado');
 select pg_temp.ok((select c ->> 'categoria' from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Taxa única') = 'impostos', 'categoria da conta');
 select pg_temp.ok(public.admin_financas_apagar((select (l ->> 'id')::bigint from jsonb_array_elements(public.admin_financas() -> 'lancamentos') l where l ->> 'tipo' = 'custo' limit 1)) ->> 'ok' = 'true', 'apaga um lançamento');
 

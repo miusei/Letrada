@@ -90,15 +90,32 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   ao ano, 50% no máximo uma vez, nunca abaixo de R$ 9,99). Todo apoio dá a insígnia de Apoiador.
   Pagamento automático fica para a Play Store (o "sem anúncios" mora na conta, então qualquer porta
   de pagamento libera a mesma coisa; tabela `privado.apoios` guarda a origem).
-- Painel → "Apoios e finanças" é só do dono (nenhum cargo da equipe vê, nem com permissão):
-  apoios, preço/promoção, o que o AdSense pagou por mês, custos, lucro, meta, previsão (só com
-  3 meses completos de receita, como faixa) e o efeito de cada promoção (`privado.financas`,
-  `privado.promocoes`). Os valores são só os registrados ali; o painel não lê banco nem AdSense.
-  Contas a pagar (`privado.contas_fixas`: mensal, anual ou uma vez): mensais × receita do mês,
-  anuais × receita do ano, as de uma vez × lucro acumulado; mostra "faltam R$ X" ou "✓ coberto".
-  Cada conta tem data de renovação (mensal/anual avançam sozinhas) e comentário; a partir de 7
-  dias antes aparece em destaque e em "Precisa de atenção" na Visão geral (só o dono recebe).
-  Promoção: dá para digitar a porcentagem ou o preço; um calcula o outro enquanto digita.
+- Finanças no painel (grupo "Finanças", só o dono; nenhum cargo da equipe vê, nem com permissão).
+  Arquivos: `financas.js` (funções comuns e Resumo), `lancamentos.js`, `contas.js`, `balanco.js`,
+  `apoios.js`. O painel não lê banco do AdSense nem do banco: só o que é lançado ali.
+  - Entradas: apoios (`privado.apoios`, registrados pelo ID), AdSense (`financas` 'anuncios', um
+    por mês, o mês em que pagou) e outras receitas (`financas` 'receita'). Saídas: custos
+    (`financas` 'custo', com categoria e frequência uma vez/mensal/anual).
+  - Resumo: mês (entradas, saídas, lucro, meta de entradas do mês, que não carrega prejuízo de
+    outros meses), ano até agora (e quanto falta para fechar o ano no zero), próximo mês (faixa com
+    3 meses de histórico), gráfico e tabela dos últimos 12 meses, e contas que pedem atenção.
+  - Lançamentos: lançar, corrigir (`admin_financas_editar`, o tipo não muda; AdSense não pode cair
+    num mês já lançado), apagar, filtrar (período, entradas/saídas, categoria, busca) e baixar CSV
+    (";" e BOM, abre no Excel em português). Apoios aparecem na lista, mas só se mexe em Apoios.
+  - Contas a pagar (`privado.contas_fixas`): lembrete do que precisa ser pago, com categoria,
+    renovação calculada sozinha, aviso 7 dias antes e cobertura (mensais × receita do mês, anuais ×
+    do ano, de uma vez × lucro acumulado). "Paguei" (`admin_conta_paguei`) lança o custo de hoje
+    com a categoria e a frequência da conta e marca o vencimento (`pago`); vencimento passado sem
+    "Paguei" fica em vermelho e em "Precisa de atenção" por até 30 dias (`privado.falta_lancar`).
+    As contas NÃO entram no resultado sozinhas (sem lançamento automático: assinatura cancelada
+    ou com preço novo viraria gasto que não aconteceu).
+  - Balanço: período, categorias com desmarcar (só na tela, `painel:balancoFora`), anuais
+    diluídos em 12 meses (só os de frequência anual; `painel:balancoDiluir`, ligado de início),
+    tabelas por mês, trimestre e ano com acumulado, e previsão para o fim do mês, do trimestre e do
+    ano. Dados: `admin_extrato(de, ate)`.
+  - Apoios: registrar Pix, apoiadores, preço de "sem anúncios", promoções (porcentagem ou preço,
+    um calcula o outro) e efeito delas.
+  - Meses são os do calendário (Brasília); não há fechamento de mês manual.
   Recarregar a página para gerar anúncios novos é proibido (infla exibições).
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
   vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce
@@ -182,15 +199,6 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   palavras do dia 24 em diante: o `diarias.sql` local não é mais a ordem real (o banco é);
   rodar o `diarias.sql` de novo não muda nada (não sobrescreve). O `sw.js` (`LANCAMENTO`) mostra o
   nº certo na notificação do lembrete.
-- Painel → Balanço (`js/painel/balanco.js`, só o dono): entradas (apoios, anúncios) e saídas
-  (custos lançados) por período (mês, mês passado, trimestre, ano, ano passado, tudo ou datas
-  livres), saídas por categoria (`CATEGORIAS_CUSTO` em apoios.js, as mesmas do CHECK no servidor),
-  tabelas por mês, trimestre e ano com acumulado, e previsão para o fim do mês, do trimestre e do
-  ano (resultado até hoje + média de receita dos últimos 3 meses − contas a pagar que vencem até
-  lá). Desmarcar um gasto ou uma categoria só muda a conta na tela (guardado no navegador em
-  `painel:balancoFora`), não apaga nada. Dados: `admin_extrato(de, ate)`. Contas a pagar têm
-  categoria e botão "Paguei" (lança o valor como custo de hoje); as contas não descontam sozinhas.
-  "Uma vez" vencida fica apagadinha na lista e sai do aviso 3 dias depois.
 - Modo Frase difícil: com "Modo difícil" ligado no começo da frase, as palavras curtas também
   ficam escondidas e não há dicas (`game.frase.dificil`).
 - Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar

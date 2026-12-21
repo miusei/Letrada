@@ -46,7 +46,7 @@ const dono = () => !!acesso && acesso.dono;
  * { id, grupo, nome, icone, ver(): boolean, carregar(): Promise, agir(evento), enter(evento) }
  */
 const SECOES = [];
-const GRUPOS = ['Geral', 'Comunidade', 'Jogo', 'Equipe', 'Sistema'];
+const GRUPOS = ['Geral', 'Finanças', 'Comunidade', 'Jogo', 'Equipe', 'Sistema'];
 /** Registra uma seção (cada arquivo js/painel/*.js chama uma ou mais vezes). */
 function secao(def) { SECOES.push(def); }
 const secaoAtual = () => SECOES.find(s => s.id === aba);

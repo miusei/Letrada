@@ -26,7 +26,7 @@ secao({
     const semCopia = diasDesde(v.ultima_copia);
     if (v.dono && (semCopia === null || semCopia > DIAS_ALERTA_COPIA)) pendencias.push(['sistema', semCopia === null ? 'Nenhuma cópia de segurança baixada pelo painel ainda' : `Última cópia de segurança há ${semCopia} dias`]);
     for (const c of v.contas_vencendo || []) {             // só o dono recebe (contas a pagar, aba Apoios)
-      pendencias.push(['apoios', `${c.nome} ${quandoRenova(c.dias, false)} (${reais(c.valor)})`]);
+      pendencias.push(['contas', c.lancar ? `${c.nome} venceu e falta lançar como pago (${reais(c.valor)})` : `${c.nome} ${quandoRenova(c.dias, false)} (${reais(c.valor)})`]);
     }
     mostrar(`${cabecalho('Visão geral', 'O que está acontecendo no Letrada agora e o que precisa de você.')}
       ${bloco('Precisa de atenção', pendencias.length
