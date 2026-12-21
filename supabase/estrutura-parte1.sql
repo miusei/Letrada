@@ -38,6 +38,13 @@ language sql stable set search_path = '' as $$
   select ((now() at time zone 'America/Sao_Paulo')::date - date '2026-12-08')::int
 $$;
 
+-- Dia do lançamento (01/01/2027): a sequência recomeça para todo mundo e os rankings de pontos
+-- deixam de contar os dias do beta. Igual a DAILY.launch em js/config.js.
+create or replace function privado.dia_lancamento() returns int
+language sql immutable set search_path = '' as $$
+  select (date '2027-01-01' - date '2026-12-08')::int
+$$;
+
 /* ---------------------------------------------------------------------
    TABELAS
    --------------------------------------------------------------------- */
@@ -606,7 +613,9 @@ end $$;
 -- Sequência que ainda vale (quem não jogou ontem nem hoje perdeu a sequência).
 create or replace function privado.sequencia_viva(p_seq smallint, p_ultimo smallint) returns int
 language sql stable set search_path = '' as $$
-  select case when p_ultimo >= privado.hoje() - 1 then p_seq else 0 end
+  select case when p_ultimo >= privado.hoje() - 1
+               and (p_ultimo >= privado.dia_lancamento() or privado.hoje() < privado.dia_lancamento())   -- a do beta não passa do lançamento
+              then p_seq else 0 end
 $$;
 
 /* ---------------------------------------------------------------------
@@ -696,7 +705,8 @@ begin
   if v_ganhou is not null then
     select * into j from privado.jogadores where id = v_jogador for update;
     v_ultimo := j.ultimo_dia;
-    v_seq := case when not v_ganhou then 0 when v_ultimo = v_dia - 1 then j.sequencia + 1 else 1 end;
+    v_seq := case when not v_ganhou then 0
+                  when v_ultimo = v_dia - 1 and v_dia <> privado.dia_lancamento() then j.sequencia + 1 else 1 end;
     update privado.jogadores
        set jogos = jogos + 1,
            vitorias = vitorias + v_ganhou::int,
@@ -1221,6 +1231,7 @@ language sql stable security definer set search_path = '' as $$
     select p.jogador, sum(7 - p.tentativas)::int as pontos, count(*)::int as dias, sum(p.segundos)::int as segundos
       from privado.partidas_dia p
      where p.ganhou and p.dia between de and ate
+       and (p.dia >= privado.dia_lancamento() or privado.hoje() < privado.dia_lancamento())   -- depois do lançamento, o beta não conta
        and (not amigos or p.jogador in (select privado.circulo()))
      group by p.jogador
   ), r as (
@@ -1259,7 +1270,7 @@ language sql stable security definer set search_path = '' as $$
            coalesce(j.nome, 'Jogador ' || j.id) as nome, j.sequencia::int as sequencia, j.melhor::int as melhor,
            j.usuario is not distinct from auth.uid() as eu, j.id, j.usuario, j.cargo, j.selos as s
       from privado.jogadores j
-     where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
+     where privado.sequencia_viva(j.sequencia, j.ultimo_dia) > 0
        and (not amigos or j.id in (select privado.circulo()))
   )
   select r.posicao, r.nome, r.sequencia, r.melhor, r.eu, r.id, privado.selo(r.id, r.usuario, r.cargo, r.s)

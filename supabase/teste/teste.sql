@@ -174,6 +174,15 @@ select pg_temp.ok((current_setting('t.p')::jsonb -> 'dias' -> 5 ->> 'voltaram'):
 select pg_temp.ok((current_setting('t.p')::jsonb -> 'dias' -> 6 ->> 'diaria')::int >= 3, 'partidas do dia (sem conta + com conta)');
 select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'jogadores') >= 1, 'cópia de segurança');
 select pg_temp.ok(jsonb_array_length(public.copia_de_seguranca() -> 'palavras_do_dia') = 1103, 'cópia inclui a ordem secreta');
+-- lançamento: embaralha só a partir do dia do lançamento, uma vez, sem perder palavra
+reset role;
+create temp table antes as select ordem, n from privado.palavras_do_dia;
+select pg_temp.ok(privado.embaralhar_lancamento() = 1103 - 23, 'embaralha as palavras do lançamento em diante');
+select pg_temp.ok((select count(*) from privado.palavras_do_dia p join antes a using (ordem) where p.ordem < 24 and p.n = a.n) = 23, 'os dias do beta não mudam');
+select pg_temp.ok((select count(*) from privado.palavras_do_dia p join antes a using (ordem) where p.ordem >= 24 and p.n <> a.n) > 900, 'o resto mudou de lugar');
+select pg_temp.ok((select array_agg(n order by n) from privado.palavras_do_dia) = (select array_agg(n order by n) from antes), 'nenhuma palavra some nem repete');
+select pg_temp.ok(privado.embaralhar_lancamento() = 0, 'só uma vez');
+drop table antes;
 reset role;
 
 -- ===== moderação pelo painel =====
@@ -700,6 +709,15 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', false);
 select pg_temp.ok(public.admin_aparencia_salvar('xyz', 'Xyz', null, current_setting('t.cores')::jsonb, current_setting('t.cores')::jsonb, '#123456') ->> 'erro' = 'sem_permissao', 'só o dono cria aparência');
 select pg_temp.ok(public.admin_sistema() ->> 'erro' = 'sem_permissao', 'só o dono vê o sistema');
+-- lançamento: a sequência do beta não passa do dia do lançamento (finge que hoje é o lançamento)
+reset role;
+create or replace function privado.hoje() returns int language sql stable set search_path = '' as $$ select privado.dia_lancamento() $$;
+select pg_temp.ok(privado.sequencia_viva(5::smallint, (privado.dia_lancamento() - 1)::smallint) = 0, 'no lançamento, a sequência do beta zera');
+select pg_temp.ok(privado.sequencia_viva(5::smallint, privado.dia_lancamento()::smallint) = 5, 'a do lançamento vale');
+create or replace function privado.hoje() returns int language sql stable set search_path = '' as $$
+  select ((now() at time zone 'America/Sao_Paulo')::date - date '2026-12-08')::int $$;
+select pg_temp.ok(privado.dia_lancamento() = 24 and privado.sequencia_viva(5::smallint, privado.hoje()::smallint) = 5, 'antes do lançamento nada muda (01/01/2027 é o dia 24)');
+set role authenticated;
 -- erros do jogo: sem conta registra; iguais juntam; só o dono vê e resolve
 reset role; set role anon;
 select public.registrar_erro('TypeError: x is null', 'js/tela.js:10:5', '1.46.0', 'Android · Chrome');

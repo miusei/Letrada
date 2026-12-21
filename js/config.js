@@ -97,7 +97,11 @@ const ADS = {
    conta os dias a partir dela, em supabase/estrutura.sql).
    ===================================================================== */
 const DAILY = {
-  start: [2026, 12, 9],   // dia da Palavra do dia nº 1 (ano, mês, dia)
+  start: [2026, 12, 9],   // primeiro dia da Palavra do dia (beta); a contagem interna nunca recomeça
+  /* Lançamento: neste dia a Palavra do dia volta a ser "nº 1" na tela (por dentro o número continua,
+     para não misturar com o beta), e a sequência recomeça para todo mundo. Os dias anteriores
+     aparecem como "beta". O servidor tem o mesmo dia em privado.dia_lancamento(). */
+  launch: [2027, 1, 1],
   letters: 5,
   attempts: 6,
   /* Datas especiais ('MM-DD'): a palavra do dia vira esta e ganha um enfeite.

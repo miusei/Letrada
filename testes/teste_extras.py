@@ -304,3 +304,22 @@ def teste_avisos_de_amizade_e_lista_sem_nome_cortado(t):
     cortado = pg.evaluate("(() => { const n = document.querySelector('#md .friends .nm'); return n.scrollWidth > n.clientWidth + 1; })()")
     t.confere(not cortado, "no celular, o nome do amigo aparece inteiro")
     t.confere(pg.is_visible("#md .friends .fi .dt"), "a situação fica embaixo do nome")
+
+
+def teste_lancamento_volta_ao_numero_1_e_zera_a_sequencia(t):
+    """Em 01/01/2027 a Palavra do dia volta a ser nº 1 na tela (por dentro continua), o beta vira "beta nº" e a sequência recomeça."""
+    ctx = t.contexto(data="2027-01-01T10:00:00-03:00", armazenamento=(
+        "localStorage.setItem('palpite:seen','true');localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:stats',JSON.stringify({daily:{played:10,wins:10,streak:10,best:10,last:23,dist:{}}}));"
+        "localStorage.setItem('palpite:colecao',JSON.stringify('22+CRISE 23+FEITO'));"))
+    pg = t.pagina(ctx)
+    t.igual(pg.evaluate("[todayNumber(), LAUNCH_DAY]"), [24, 24], "por dentro o número continua")
+    t.igual(pg.evaluate("currentStreak()"), 0, "a sequência do beta não passa do lançamento")
+    pg.evaluate("closeModal(); setMode('daily')")
+    pg.wait_for_timeout(600)
+    t.confere("Palavra do dia nº 1" in pg.inner_text("#lens"), pg.inner_text("#lens"))
+    t.palpitar(pg, t.resposta(pg), esperar=4000)
+    pg.wait_for_timeout(1000)
+    t.confere(pg.evaluate("shareText()").startswith("Letrada · Palavra do dia nº 1"), "o compartilhar usa o nº 1")
+    t.igual(pg.evaluate("store.get('stats').daily.streak"), 1, "a sequência recomeça em 1")
+    t.confere("beta nº 23" in pg.evaluate("collectionHtml()"), "a coleção marca os dias do beta")

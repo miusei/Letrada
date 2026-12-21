@@ -34,6 +34,13 @@ language sql stable set search_path = '' as $$
   select ((now() at time zone 'America/Sao_Paulo')::date - date '2026-12-08')::int
 $$;
 
+-- Dia do lançamento (01/01/2027): a sequência recomeça para todo mundo e os rankings de pontos
+-- deixam de contar os dias do beta. Igual a DAILY.launch em js/config.js.
+create or replace function privado.dia_lancamento() returns int
+language sql immutable set search_path = '' as $$
+  select (date '2027-01-01' - date '2026-12-08')::int
+$$;
+
 /* ---------------------------------------------------------------------
    TABELAS
    --------------------------------------------------------------------- */
@@ -602,7 +609,9 @@ end $$;
 -- Sequência que ainda vale (quem não jogou ontem nem hoje perdeu a sequência).
 create or replace function privado.sequencia_viva(p_seq smallint, p_ultimo smallint) returns int
 language sql stable set search_path = '' as $$
-  select case when p_ultimo >= privado.hoje() - 1 then p_seq else 0 end
+  select case when p_ultimo >= privado.hoje() - 1
+               and (p_ultimo >= privado.dia_lancamento() or privado.hoje() < privado.dia_lancamento())   -- a do beta não passa do lançamento
+              then p_seq else 0 end
 $$;
 
 /* ---------------------------------------------------------------------
@@ -692,7 +701,8 @@ begin
   if v_ganhou is not null then
     select * into j from privado.jogadores where id = v_jogador for update;
     v_ultimo := j.ultimo_dia;
-    v_seq := case when not v_ganhou then 0 when v_ultimo = v_dia - 1 then j.sequencia + 1 else 1 end;
+    v_seq := case when not v_ganhou then 0
+                  when v_ultimo = v_dia - 1 and v_dia <> privado.dia_lancamento() then j.sequencia + 1 else 1 end;
     update privado.jogadores
        set jogos = jogos + 1,
            vitorias = vitorias + v_ganhou::int,
@@ -1217,6 +1227,7 @@ language sql stable security definer set search_path = '' as $$
     select p.jogador, sum(7 - p.tentativas)::int as pontos, count(*)::int as dias, sum(p.segundos)::int as segundos
       from privado.partidas_dia p
      where p.ganhou and p.dia between de and ate
+       and (p.dia >= privado.dia_lancamento() or privado.hoje() < privado.dia_lancamento())   -- depois do lançamento, o beta não conta
        and (not amigos or p.jogador in (select privado.circulo()))
      group by p.jogador
   ), r as (
@@ -1255,7 +1266,7 @@ language sql stable security definer set search_path = '' as $$
            coalesce(j.nome, 'Jogador ' || j.id) as nome, j.sequencia::int as sequencia, j.melhor::int as melhor,
            j.usuario is not distinct from auth.uid() as eu, j.id, j.usuario, j.cargo, j.selos as s
       from privado.jogadores j
-     where j.sequencia > 0 and j.ultimo_dia >= privado.hoje() - 1
+     where privado.sequencia_viva(j.sequencia, j.ultimo_dia) > 0
        and (not amigos or j.id in (select privado.circulo()))
   )
   select r.posicao, r.nome, r.sequencia, r.melhor, r.eu, r.id, privado.selo(r.id, r.usuario, r.cargo, r.s)
@@ -2957,6 +2968,33 @@ create index if not exists apoios_quando on privado.apoios (quando desc);
 create index if not exists apoios_jogador on privado.apoios (jogador);
 alter table privado.apoios enable row level security;
 insert into privado.config (chave, valor) values ('apoio', '{"preco": 19.99}') on conflict (chave) do nothing;
+
+-- Lançamento (01/01/2027): embaralha de novo, aqui mesmo no banco, as palavras do dia a partir do
+-- dia do lançamento. Os dias do beta ficam no começo da lista e só voltam quando ela der a volta.
+-- Roda uma vez só (marca 'embaralhou_lancamento') e só antes do lançamento: depois disso, embaralhar
+-- trocaria palavras de dias que já existem. Lista vazia (banco novo): não faz nada nem marca.
+create or replace function privado.embaralhar_lancamento() returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_l int := privado.dia_lancamento();
+  v_n int;
+begin
+  if privado.hoje() >= v_l or exists (select 1 from privado.config c where c.chave = 'embaralhou_lancamento')
+     or not exists (select 1 from privado.palavras_do_dia p where p.ordem >= v_l) then
+    return 0;
+  end if;
+  create temp table novas on commit drop as
+    select (row_number() over (order by random()) + v_l - 1)::int as ordem, p.n, p.w
+      from privado.palavras_do_dia p where p.ordem >= v_l;
+  get diagnostics v_n = row_count;
+  delete from privado.palavras_do_dia p where p.ordem >= v_l;
+  insert into privado.palavras_do_dia (ordem, n, w) select x.ordem, x.n, x.w from novas x;
+  insert into privado.config (chave, valor) values ('embaralhou_lancamento', jsonb_build_object('palavras', v_n));
+  drop table novas;
+  return v_n;
+end $$;
+revoke all on function privado.embaralhar_lancamento() from public, anon, authenticated;
+select privado.embaralhar_lancamento();
 
 -- Preço de "sem anúncios" agora: {preco, promo (só durante a promoção), promo_ate, vale}.
 -- As datas da promoção são dias inteiros no horário de Brasília.

@@ -182,7 +182,7 @@ function shareText() {
   const hints = game.hints ? ` · 💡${game.hints}` : '';
   if (game.mode === 'daily') {
     const link = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
-    return `Letrada · Palavra do dia nº ${game.day}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
+    return `Letrada · Palavra do dia ${dailyLabel(game.day)}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
   }
   if (isMulti()) {
     const boards = boardCount(), words = ` · ${solvedCount()}/${boards} palavras`;
@@ -310,7 +310,7 @@ function collectionHtml() {
   const won = list.filter(e => e.won).length;
   return `<p class="sub col-sum"><b>${won}</b> ${won === 1 ? 'palavra conquistada' : 'palavras conquistadas'}${list.length > won ? ` · ${list.length - won} ${list.length - won === 1 ? 'escapou' : 'escaparam'}` : ''}</p>
     <div class="col-grid">${list.map(e => `<button class="col-w${e.won ? '' : ' miss'}" data-col-day="${e.day}">
-      <b>${escapeHtml(wordDisplay(e))}</b><small>nº ${e.day} · ${dayDate(e.day).slice(0, 5)}</small></button>`).join('')}</div>
+      <b>${escapeHtml(wordDisplay(e))}</b><small>${dailyLabel(e.day)} · ${dayDate(e.day).slice(0, 5)}</small></button>`).join('')}</div>
     ${collectionSafetyNote(list.length)}`;
 }
 
@@ -322,7 +322,7 @@ function showCollectionWord(day) {
     loadMeanings().then(() => { if (isModalOpen()) showCollectionWord(day); });
   }
   const answer = { w: e.w, n: normalizeWord(e.w) };
-  openModal(`<div class="sub">Palavra do dia nº ${e.day} · ${dayDate(e.day)}</div>
+  openModal(`<div class="sub">Palavra do dia ${dailyLabel(e.day)} · ${dayDate(e.day)}</div>
     <h2 class="col-title">${escapeHtml(wordDisplay(answer))}</h2>
     <p class="col-res ${e.won ? 'ok' : 'miss'}">${e.won ? '✓ Você acertou' : 'Essa escapou'}</p>
     ${verbeteHtml(answer) || '<p class="note">Sem verbete para esta palavra.</p>'}

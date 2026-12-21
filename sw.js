@@ -1,7 +1,7 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.48.1';
+const VERSAO = 'letrada-1.49.0';
 const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/base.css', 'css/tabuleiro.css', 'css/janelas.css', 'css/apoio.css', 'css/momentos.css', 'css/conta.css', 'css/torneios.css', 'css/extras.css', 'css/animacoes.css', 'css/datas.css', 'css/privacidade.css',
   'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/frase.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/imagem.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/lembrete.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];
@@ -17,9 +17,11 @@ self.addEventListener('install', e => {
 });
 
 // Lembrete diário (js/lembrete.js): o aviso chega vazio e o texto é montado aqui.
-const DIA_1 = Date.UTC(2026, 11, 9);   // Palavra do dia nº 1 (DAILY.start em js/config.js)
+const DIA_1 = Date.UTC(2026, 11, 9);         // primeiro dia (DAILY.start em js/config.js)
+const LANCAMENTO = Date.UTC(2027, 0, 1);     // volta a ser nº 1 (DAILY.launch)
 self.addEventListener('push', e => {
-  const numero = Math.floor((Date.now() - 3 * 3600000 - DIA_1) / 86400000) + 1;   // Brasília: UTC−3
+  const agora = Date.now() - 3 * 3600000;    // Brasília: UTC−3
+  const numero = Math.floor((agora - (agora >= LANCAMENTO ? LANCAMENTO : DIA_1)) / 86400000) + 1;
   e.waitUntil(self.registration.showNotification('Letrada', {
     body: `A Palavra do dia nº ${numero} está esperando por você.`,
     icon: 'icones/letrada-192.png', badge: 'icones/letrada-maskable-192.png', tag: 'palavra-do-dia', data: { url: './' },

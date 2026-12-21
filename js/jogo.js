@@ -75,6 +75,18 @@ function todayNumber(now = new Date()) {
   return Math.floor((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(y, m - 1, d)) / DAY_MS) + 1;
 }
 
+/** Número interno do dia do lançamento (o "nº 1" depois do beta). */
+const LAUNCH_DAY = (() => {
+  const [y, m, d] = DAILY.start, [ly, lm, ld] = DAILY.launch;
+  return Math.round((Date.UTC(ly, lm - 1, ld) - Date.UTC(y, m - 1, d)) / DAY_MS) + 1;
+})();
+
+/** O número que aparece na tela: recomeça em 1 no lançamento. */
+const dailyNumber = day => (day >= LAUNCH_DAY ? day - LAUNCH_DAY + 1 : day);
+
+/** "nº 12" ou, depois do lançamento, "beta nº 12" para os dias do beta. */
+const dailyLabel = day => (day < LAUNCH_DAY && todayNumber() >= LAUNCH_DAY ? `beta nº ${day}` : `nº ${dailyNumber(day)}`);
+
 /** Segundos até a meia-noite de Brasília (quando chega a próxima palavra). */
 function secondsToNextDay(now = new Date()) {
   const { h, mi, s } = brasiliaNow(now);
@@ -1149,7 +1161,7 @@ function recordStats() {
   const all = store.get('stats', {}), s = all[game.mode] || emptyStats();
   if (game.mode === 'daily') {
     if (s.last === game.day) return;                         // cada dia conta uma vez só
-    if (s.last !== game.day - 1) s.streak = 0;               // pulou um dia: a sequência recomeça
+    if (s.last !== game.day - 1 || game.day === LAUNCH_DAY) s.streak = 0;   // pulou um dia (ou é o lançamento): recomeça
     s.last = game.day;
   }
   s.played++;

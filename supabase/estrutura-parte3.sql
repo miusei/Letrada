@@ -25,6 +25,33 @@ create index if not exists apoios_jogador on privado.apoios (jogador);
 alter table privado.apoios enable row level security;
 insert into privado.config (chave, valor) values ('apoio', '{"preco": 19.99}') on conflict (chave) do nothing;
 
+-- Lançamento (01/01/2027): embaralha de novo, aqui mesmo no banco, as palavras do dia a partir do
+-- dia do lançamento. Os dias do beta ficam no começo da lista e só voltam quando ela der a volta.
+-- Roda uma vez só (marca 'embaralhou_lancamento') e só antes do lançamento: depois disso, embaralhar
+-- trocaria palavras de dias que já existem. Lista vazia (banco novo): não faz nada nem marca.
+create or replace function privado.embaralhar_lancamento() returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_l int := privado.dia_lancamento();
+  v_n int;
+begin
+  if privado.hoje() >= v_l or exists (select 1 from privado.config c where c.chave = 'embaralhou_lancamento')
+     or not exists (select 1 from privado.palavras_do_dia p where p.ordem >= v_l) then
+    return 0;
+  end if;
+  create temp table novas on commit drop as
+    select (row_number() over (order by random()) + v_l - 1)::int as ordem, p.n, p.w
+      from privado.palavras_do_dia p where p.ordem >= v_l;
+  get diagnostics v_n = row_count;
+  delete from privado.palavras_do_dia p where p.ordem >= v_l;
+  insert into privado.palavras_do_dia (ordem, n, w) select x.ordem, x.n, x.w from novas x;
+  insert into privado.config (chave, valor) values ('embaralhou_lancamento', jsonb_build_object('palavras', v_n));
+  drop table novas;
+  return v_n;
+end $$;
+revoke all on function privado.embaralhar_lancamento() from public, anon, authenticated;
+select privado.embaralhar_lancamento();
+
 -- Preço de "sem anúncios" agora: {preco, promo (só durante a promoção), promo_ate, vale}.
 -- As datas da promoção são dias inteiros no horário de Brasília.
 create or replace function privado.preco_apoio_agora() returns jsonb

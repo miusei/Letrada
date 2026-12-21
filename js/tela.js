@@ -133,7 +133,9 @@ const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 
 /** Sequência atual da Palavra do dia (zera se a pessoa pulou um dia). */
 function currentStreak() {
   const s = store.get('stats', {}).daily;
-  return s && s.last >= todayNumber() - 1 ? s.streak : 0;
+  const today = todayNumber();
+  if (today >= LAUNCH_DAY && s && s.last < LAUNCH_DAY) return 0;   // a sequência do beta não passa do lançamento
+  return s && s.last >= today - 1 ? s.streak : 0;
 }
 
 /** Painel da Palavra do dia na coluna lateral (só aparece no computador). */
@@ -145,7 +147,7 @@ function renderSide() {
   const done = dailyDoneToday(), streak = currentStreak();
   const status = done ? 'Feita ✓ · nova em <b data-countdown></b>' : 'Você ainda não jogou hoje';
   const button = !done && mode !== 'daily' ? '<button class="btn pri" data-go-daily>Jogar</button>' : '';
-  el.innerHTML = `<div class="st"><h4>Palavra do dia nº ${todayNumber()}</h4>${button}</div><p>${status}</p>`
+  el.innerHTML = `<div class="st"><h4>Palavra do dia ${dailyLabel(todayNumber())}</h4>${button}</div><p>${status}</p>`
     + (streak ? `<p class="streak-line">${FLAME.replace('<svg', '<svg class="fl"')} Sequência: <b>${streak} ${streak === 1 ? 'dia' : 'dias'}</b></p>` : '');
   updateCountdowns();
 }
@@ -245,7 +247,7 @@ function renderLengthOrTurn() {
     return;
   }
   if (game.mode === 'daily') {
-    el.innerHTML = `<div class="daily-row"><div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>nº ${game.day}</b>`
+    el.innerHTML = `<div class="daily-row"><div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>${dailyLabel(game.day)}</b>`
       + (game.over ? ` · nova em <b data-countdown></b>` : '') + `</span></div>${rankHintWanted() ? RANK_HINT : ''}</div>`
       + (game.over ? '' : '<button class="more-link" data-go-classic>Quer mais? <b>Clássico</b>, sem limite →</button>');
     updateCountdowns();

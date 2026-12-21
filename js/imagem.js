@@ -48,7 +48,7 @@ function shareGrids() {
 
 /** Título do cartão ("Palavra do dia nº 12", "Clássico com Ana e Beto"…). */
 function shareImageTitle() {
-  if (game.mode === 'daily') return `Palavra do dia nº ${game.day}`;
+  if (game.mode === 'daily') return `Palavra do dia ${dailyLabel(game.day)}`;
   if (game.frase) return `Frase · ${phraseOrigin()}`;
   const players = game.coop ? ` · ${game.coop.names.join(' e ')}` : '';
   return `${modeName(game.mode)}${players}`;
@@ -143,7 +143,7 @@ async function shareResultImage() {
     blob = null;
   }
   if (!blob) return toast('Não deu para criar a imagem neste aparelho');
-  const name = game.mode === 'daily' ? `letrada-${game.day}.png` : 'letrada.png';
+  const name = game.mode === 'daily' ? `letrada-${dailyNumber(game.day)}.png` : 'letrada.png';
   const file = new File([blob], name, { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {

@@ -170,6 +170,16 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   pedido marca o aviso dele como visto. No jogo, a janela "Amigos 👋" tem "Ver pedidos"/"Ver amigos".
 - Lista de amigos: nome em cima (inteiro, quebra linha se precisar), situação embaixo e botões ao
   lado; abaixo de 440px os botões descem para baixo do nome.
+- Lançamento (01/01/2027, `DAILY.launch` no jogo e `privado.dia_lancamento()` = 24 no servidor):
+  a Palavra do dia volta a aparecer como "nº 1" (`dailyNumber`/`dailyLabel`), mas o número
+  interno continua (coleção, ranking e partidas guardam o interno; nunca recomeçar de verdade).
+  Depois do lançamento, os dias do beta aparecem como "beta nº X". A sequência recomeça para todos
+  (jogo e servidor: `sequencia_viva`, `recordStats`, `currentStreak`) e os rankings de pontos
+  deixam de contar o beta. Personal (estatísticas, coleção, conquistas, recorde) continua.
+  `privado.embaralhar_lancamento()` embaralhou no banco, uma vez só e antes do lançamento, as
+  palavras do dia 24 em diante: o `diarias.sql` local não é mais a ordem real (o banco é);
+  rodar o `diarias.sql` de novo não muda nada (não sobrescreve). O `sw.js` (`LANCAMENTO`) mostra o
+  nº certo na notificação do lembrete.
 - Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar
   agora"), junto do aviso da insígnia ou numa janela própria, nunca no meio da partida
   (`noteUnlockedLooks` em `js/avisos.js`, lista em `looksAvisados`). Aparelho novo só anota.
