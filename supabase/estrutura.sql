@@ -2998,21 +2998,64 @@ select privado.embaralhar_lancamento();
 
 -- Preço de "sem anúncios" agora: {preco, promo (só durante a promoção), promo_ate, vale}.
 -- As datas da promoção são dias inteiros no horário de Brasília.
-create or replace function privado.preco_apoio_agora() returns jsonb
+-- Promoções de "sem anúncios" (agendadas, no ar e encerradas).
+create table if not exists privado.promocoes (
+  id bigint generated always as identity primary key,
+  de date not null,
+  ate date not null,
+  preco numeric(10, 2) not null,
+  promo numeric(10, 2) not null,
+  criado timestamptz not null default now()
+);
+alter table privado.promocoes enable row level security;
+-- Cada promoção tem nome, o aviso que aparece no jogo enquanto ela está no ar (faixa com visual
+-- próprio, animada), se mostra a contagem regressiva, o estilo da animação e quantas pessoas
+-- viram, clicaram e fecharam o aviso (contado uma vez por aparelho).
+alter table privado.promocoes add column if not exists nome text check (char_length(nome) <= 40);
+alter table privado.promocoes add column if not exists aviso text check (char_length(aviso) <= 120);
+alter table privado.promocoes add column if not exists contagem boolean not null default true;
+alter table privado.promocoes add column if not exists estilo text not null default 'festa' check (estilo in ('festa', 'brilho', 'simples'));
+alter table privado.promocoes add column if not exists vistos int not null default 0;
+alter table privado.promocoes add column if not exists cliques int not null default 0;
+alter table privado.promocoes add column if not exists fechados int not null default 0;
+-- prévia: o aviso pode começar alguns dias antes ("começa em 2 dias"), com texto próprio
+alter table privado.promocoes add column if not exists antecedencia smallint not null default 0 check (antecedencia between 0 and 7);
+alter table privado.promocoes add column if not exists previa text check (char_length(previa) <= 120);
+
+-- A promoção no ar agora (de 0h do primeiro dia até 0h depois do último, horário de Brasília).
+create or replace function privado.promocao_no_ar() returns privado.promocoes
 language sql stable security definer set search_path = '' as $$
-  with c as (select valor as v from privado.config where chave = 'apoio'),
-  p as (
-    select (v->>'preco')::numeric as preco,
-           case when v->>'promo' is not null
-                 and now() >= ((v->>'promo_de')::date)::timestamp at time zone 'America/Sao_Paulo'
-                 and now() < ((v->>'promo_ate')::date + 1)::timestamp at time zone 'America/Sao_Paulo'
-                then (v->>'promo')::numeric end as promo,
-           v->>'promo_ate' as ate
-      from c)
-  select jsonb_build_object('preco', p.preco, 'promo', p.promo, 'promo_ate', case when p.promo is not null then p.ate end,
-                            'vale', coalesce(p.promo, p.preco))
-    from p
+  select p.* from privado.promocoes p
+   where now() >= (p.de::timestamp at time zone 'America/Sao_Paulo')
+     and now() < ((p.ate + 1)::timestamp at time zone 'America/Sao_Paulo')
+   order by p.de desc, p.id desc limit 1
 $$;
+
+-- Preço de "sem anúncios" agora e, se houver promoção no ar, ela e o aviso dela (para o jogo).
+create or replace function privado.preco_apoio_agora() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_preco numeric := (select (c.valor->>'preco')::numeric from privado.config c where c.chave = 'apoio');
+  p privado.promocoes := privado.promocao_no_ar();
+  v_promo numeric := case when p.id is not null and p.promo < v_preco then p.promo end;
+begin
+  return jsonb_build_object('preco', v_preco, 'promo', v_promo, 'promo_ate', case when v_promo is not null then p.ate end,
+    'vale', coalesce(v_promo, v_preco),
+    'aviso', case when v_promo is not null and nullif(btrim(coalesce(p.aviso, '')), '') is not null then jsonb_build_object(
+      'id', p.id, 'texto', p.aviso, 'nome', p.nome, 'contagem', p.contagem, 'estilo', p.estilo,
+      'fim', ((p.ate + 1)::timestamp at time zone 'America/Sao_Paulo')) end,
+    -- sem promoção no ar: a próxima que pediu aviso antecipado e já está dentro do prazo
+    'previa', case when v_promo is null then (
+      select jsonb_build_object('id', q.id, 'texto', coalesce(nullif(btrim(coalesce(q.previa, '')), ''), q.aviso), 'nome', q.nome,
+                                'estilo', q.estilo, 'promo', q.promo, 'preco', v_preco,
+                                'inicio', (q.de::timestamp at time zone 'America/Sao_Paulo'))
+        from privado.promocoes q
+       where q.antecedencia > 0 and q.promo < v_preco
+         and now() < (q.de::timestamp at time zone 'America/Sao_Paulo')
+         and now() >= ((q.de - q.antecedencia)::timestamp at time zone 'America/Sao_Paulo')
+         and nullif(btrim(coalesce(q.previa, q.aviso, '')), '') is not null
+       order by q.de limit 1) end);
+end $$;
 
 -- Para o jogo mostrar o preço na janela de apoio (sem conta também).
 create or replace function public.preco_apoio() returns jsonb
@@ -3066,15 +3109,104 @@ begin
                                     'meta', valor->'meta'),
          atualizado = now()
    where chave = 'apoio';
-  -- guarda cada promoção (a mesma, salva de novo, só atualiza) para medir o efeito depois
+  -- promoção rápida (sem aviso): substitui as que cairiam nas mesmas datas. Promoções com aviso,
+  -- agendadas e o histórico ficam em admin_promocao_salvar (painel → Finanças → Promoções).
   if promo is not null then
-    delete from privado.promocoes p where p.de = admin_apoio_preco.promo_de;
+    delete from privado.promocoes p where p.de <= admin_apoio_preco.promo_ate and p.ate >= admin_apoio_preco.promo_de;
     insert into privado.promocoes (de, ate, preco, promo) values (promo_de, promo_ate, round(preco, 2), round(promo, 2));
   end if;
   perform privado.registrar(null, 'preco_apoio', 'R$ ' || replace(to_char(round(preco, 2), 'FM999990.00'), '.', ',')
           || coalesce(' · promoção R$ ' || replace(to_char(round(promo, 2), 'FM999990.00'), '.', ',')
                       || ' de ' || to_char(promo_de, 'DD/MM') || ' a ' || to_char(promo_ate, 'DD/MM'), ''), null);
   return jsonb_build_object('ok', true, 'preco', privado.preco_apoio_agora());
+end $$;
+
+-- Cria (id vazio) ou edita uma promoção, com o aviso dela. Não pode sobrepor outra, durar mais de
+-- 60 dias nem custar o mesmo ou mais que o preço normal.
+create or replace function public.admin_promocao_salvar(id bigint, nome text, de date, ate date, promo numeric,
+                                                        aviso text default null, contagem boolean default true, estilo text default 'festa',
+                                                        antecedencia int default 0, previa text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_preco numeric := (select (c.valor->>'preco')::numeric from privado.config c where c.chave = 'apoio');
+  v_nome text := nullif(btrim(coalesce(admin_promocao_salvar.nome, '')), '');
+  v_aviso text := nullif(btrim(coalesce(admin_promocao_salvar.aviso, '')), '');
+  v_previa text := nullif(btrim(coalesce(admin_promocao_salvar.previa, '')), '');
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  if admin_promocao_salvar.promo is null or admin_promocao_salvar.promo < 1 or admin_promocao_salvar.promo >= v_preco
+     or admin_promocao_salvar.de is null or admin_promocao_salvar.ate is null or admin_promocao_salvar.ate < admin_promocao_salvar.de
+     or admin_promocao_salvar.ate > admin_promocao_salvar.de + 60 then
+    return jsonb_build_object('erro', 'promo');
+  end if;
+  if char_length(v_nome) > 40 or char_length(v_aviso) > 120 or char_length(v_previa) > 120
+     or coalesce(admin_promocao_salvar.antecedencia, 0) not between 0 and 7
+     or coalesce(admin_promocao_salvar.estilo, 'festa') not in ('festa', 'brilho', 'simples') then
+    return jsonb_build_object('erro', 'dados');
+  end if;
+  if exists (select 1 from privado.promocoes p where p.id is distinct from admin_promocao_salvar.id
+               and p.de <= admin_promocao_salvar.ate and p.ate >= admin_promocao_salvar.de) then
+    return jsonb_build_object('erro', 'sobrepoe');
+  end if;
+  if admin_promocao_salvar.id is null then
+    insert into privado.promocoes (de, ate, preco, promo, nome, aviso, contagem, estilo, antecedencia, previa)
+    values (admin_promocao_salvar.de, admin_promocao_salvar.ate, v_preco, round(admin_promocao_salvar.promo, 2), v_nome, v_aviso,
+            coalesce(admin_promocao_salvar.contagem, true), coalesce(admin_promocao_salvar.estilo, 'festa'),
+            coalesce(admin_promocao_salvar.antecedencia, 0), v_previa);
+  else
+    update privado.promocoes p set de = admin_promocao_salvar.de, ate = admin_promocao_salvar.ate, preco = v_preco,
+           promo = round(admin_promocao_salvar.promo, 2), nome = v_nome, aviso = v_aviso,
+           contagem = coalesce(admin_promocao_salvar.contagem, true), estilo = coalesce(admin_promocao_salvar.estilo, 'festa'),
+           antecedencia = coalesce(admin_promocao_salvar.antecedencia, 0), previa = v_previa
+     where p.id = admin_promocao_salvar.id;
+    if not found then return jsonb_build_object('erro', 'nao_existe'); end if;
+  end if;
+  perform privado.registrar(null, 'promocao', coalesce(v_nome, 'Promoção') || ': R$ ' || replace(to_char(round(admin_promocao_salvar.promo, 2), 'FM999990.00'), '.', ',')
+          || ' de ' || to_char(admin_promocao_salvar.de, 'DD/MM') || ' a ' || to_char(admin_promocao_salvar.ate, 'DD/MM'), null);
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_promocao_apagar(id bigint) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  delete from privado.promocoes p where p.id = admin_promocao_apagar.id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Promoções para o painel: agendadas, no ar e encerradas, com o aviso e os números de cada uma.
+create or replace function public.admin_promocoes() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+begin
+  if not privado.sou_admin() then return jsonb_build_object('erro', 'sem_permissao'); end if;
+  return jsonb_build_object('hoje', v_hoje, 'agora', privado.preco_apoio_agora(),
+    'lista', (select coalesce(jsonb_agg(jsonb_build_object(
+        'id', p.id, 'nome', p.nome, 'de', p.de, 'ate', p.ate, 'preco', p.preco, 'promo', p.promo,
+        'aviso', p.aviso, 'contagem', p.contagem, 'estilo', p.estilo, 'antecedencia', p.antecedencia, 'previa', p.previa, 'vistos', p.vistos, 'cliques', p.cliques, 'fechados', p.fechados,
+        'situacao', case when v_hoje < p.de then 'agendada' when v_hoje > p.ate then 'encerrada' else 'no_ar' end,
+        'apoios', (select count(*) from privado.apoios a where (a.quando at time zone 'America/Sao_Paulo')::date between p.de and p.ate),
+        'receita', (select coalesce(sum(a.valor), 0) from privado.apoios a where (a.quando at time zone 'America/Sao_Paulo')::date between p.de and p.ate),
+        'sem_anuncios', (select count(*) from privado.apoios a where a.sem_anuncios and (a.quando at time zone 'America/Sao_Paulo')::date between p.de and p.ate),
+        'dias', greatest(0, least(p.ate, v_hoje) - p.de + 1),
+        'antes_por_dia', round((select count(*) from privado.apoios a
+                    where (a.quando at time zone 'America/Sao_Paulo')::date between p.de - 30 and p.de - 1)::numeric / 30, 2)
+      ) order by p.de desc), '[]') from privado.promocoes p));
+end $$;
+
+-- O jogo conta quem viu, clicou e fechou o aviso da promoção (uma vez por aparelho; só a que está no ar).
+create or replace function public.promo_evento(id bigint, evento text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  p privado.promocoes := privado.promocao_no_ar();
+begin
+  if p.id is null or p.id <> promo_evento.id then return; end if;
+  update privado.promocoes x
+     set vistos = x.vistos + (promo_evento.evento = 'visto')::int,
+         cliques = x.cliques + (promo_evento.evento = 'clique')::int,
+         fechados = x.fechados + (promo_evento.evento = 'fechou')::int
+   where x.id = p.id and x.vistos < 1000000;
 end $$;
 
 -- Para o painel: preço, totais e os últimos apoios (só o dono).
@@ -3123,15 +3255,6 @@ alter table privado.financas add column if not exists categoria text not null de
   check (categoria in ('dominio', 'servidor', 'loja', 'divulgacao', 'ferramentas', 'impostos', 'outros'));
 alter table privado.financas enable row level security;
 
-create table if not exists privado.promocoes (
-  id bigint generated always as identity primary key,
-  de date not null,
-  ate date not null,
-  preco numeric(10, 2) not null,
-  promo numeric(10, 2) not null,
-  criado timestamptz not null default now()
-);
-alter table privado.promocoes enable row level security;
 
 -- Lança o que o AdSense pagou num mês (substitui, se já tinha) ou um custo.
 drop function if exists public.admin_financas_salvar(text, date, numeric, text);
@@ -3563,7 +3686,9 @@ do $$ begin
     public.preco_apoio(), public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
     public.admin_financas_salvar(text, date, numeric, text, text, text), public.admin_financas_apagar(bigint), public.admin_financas_editar(bigint, date, numeric, text, text, text), public.admin_apoio_meta(numeric), public.admin_financas(),
     public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
-    public.registrar_erro(text, text, text, text), public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint)
+    public.registrar_erro(text, text, text, text), public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint),
+    public.admin_promocao_salvar(bigint, text, date, date, numeric, text, boolean, text, int, text), public.admin_promocao_apagar(bigint), public.admin_promocoes(),
+    public.promo_evento(bigint, text)
     from public, anon, authenticated';
 
   -- sem conta
@@ -3572,7 +3697,7 @@ do $$ begin
     public.ranking_de_sequencias(boolean), public.enviar_mensagem(text, text, jsonb, uuid),
     public.minhas_respostas(uuid), public.marcar_respostas_vistas(uuid, bigint[]), public.cartao(int), public.cartao_codigo(text),
     public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid),
-    public.preco_apoio(), public.registrar_erro(text, text, text, text) to anon, authenticated';
+    public.preco_apoio(), public.registrar_erro(text, text, text, text), public.promo_evento(bigint, text) to anon, authenticated';
   -- com conta Google
   execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
@@ -3590,5 +3715,6 @@ do $$ begin
     public.admin_apoio_registrar(text, numeric), public.admin_apoio_preco(numeric, numeric, date, date), public.admin_apoios(),
     public.admin_financas_salvar(text, date, numeric, text, text, text), public.admin_financas_apagar(bigint), public.admin_financas_editar(bigint, date, numeric, text, text, text), public.admin_apoio_meta(numeric), public.admin_financas(),
     public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
-    public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint) to authenticated';
+    public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint),
+    public.admin_promocao_salvar(bigint, text, date, date, numeric, text, boolean, text, int, text), public.admin_promocao_apagar(bigint), public.admin_promocoes() to authenticated';
 end $$;

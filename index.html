@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="css/extras.css">
 <link rel="stylesheet" href="css/animacoes.css">
 <link rel="stylesheet" href="css/datas.css">
+<link rel="stylesheet" href="css/promocao.css">
 <!-- só as letras do dia a dia; as de alguns temas e estilos chegam quando usadas (ensureFonts, em js/util.js) -->
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
@@ -44,6 +45,7 @@
   <button class="ib" id="bSet" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 <div class="ann" id="ann" role="region" aria-label="Aviso" hidden></div>
+<div class="promo" id="promo" role="region" aria-label="Promoção" hidden></div>
 <div class="main">
 <nav class="modes" id="modes" aria-label="Modos de jogo"></nav>
 <div class="bar"><div class="sb" id="sb" hidden></div><div class="lens" id="lens" role="group" aria-label="Tamanho da palavra"></div><div class="info" id="info"></div><div class="fx-chip" id="fx" role="status" hidden></div><div class="clock" id="clock" hidden></div><div class="tbar" id="tbar" hidden><i></i></div></div>
@@ -139,6 +141,8 @@
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/avisos.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/servicos.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/lembrete.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/faixa-promocao.js" defer></script>
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/promocao.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/animacoes.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/efeitos.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/conquistas.js" defer></script>

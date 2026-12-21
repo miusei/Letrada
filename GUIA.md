@@ -92,7 +92,7 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   de pagamento libera a mesma coisa; tabela `privado.apoios` guarda a origem).
 - Finanças no painel (grupo "Finanças", só o dono; nenhum cargo da equipe vê, nem com permissão).
   Arquivos: `financas.js` (funções comuns e Resumo), `lancamentos.js`, `contas.js`, `balanco.js`,
-  `apoios.js`. O painel não lê banco do AdSense nem do banco: só o que é lançado ali.
+  `apoios.js`, `promocoes.js`. O painel não lê banco do AdSense nem do banco: só o que é lançado ali.
   - Entradas: apoios (`privado.apoios`, registrados pelo ID), AdSense (`financas` 'anuncios', um
     por mês, o mês em que pagou) e outras receitas (`financas` 'receita'). Saídas: custos
     (`financas` 'custo', com categoria e frequência uma vez/mensal/anual).
@@ -113,8 +113,18 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
     diluídos em 12 meses (só os de frequência anual; `painel:balancoDiluir`, ligado de início),
     tabelas por mês, trimestre e ano com acumulado, e previsão para o fim do mês, do trimestre e do
     ano. Dados: `admin_extrato(de, ate)`.
-  - Apoios: registrar Pix, apoiadores, preço de "sem anúncios", promoções (porcentagem ou preço,
-    um calcula o outro) e efeito delas.
+  - Apoios: registrar Pix, apoiadores e o preço normal de "sem anúncios" (`admin_apoio_preco(preco)`).
+  - Promoções (`privado.promocoes`, uma por período, sem sobrepor, até 60 dias): datas, desconto ou
+    preço (um calcula o outro), nome e o aviso especial no jogo. `preco_apoio` devolve o preço do
+    momento, `aviso` (promoção no ar com texto) e `previa` (aviso antecipado de 0 a 7 dias, padrão 0;
+    texto próprio, visual calmo, preço não muda). No jogo (`js/promocao.js`, desenho em
+    `js/faixa-promocao.js`, também usado na prévia do painel; visual em `css/promocao.css`): faixa
+    tipo cupom com selo, animação festa/brilho/simples (só transform/opacity; parada com "Reduzir
+    animações"), contagem regressiva opcional; some durante a partida e volta no fim; fechar esconde
+    aquela fase (`promoFechada`); contas sem anúncios não veem; tocar abre Apoiar com "Sem anúncios".
+    `promo_evento` conta visto/clique/fechou uma vez por aparelho (`promoEventos`), só da que está no ar.
+    Painel: destaque "Agora" com números, prévia ao vivo, criar/editar/encerrar/apagar, lista com
+    efeito (apoios/dia ÷ 30 dias antes). Aviso antecipado: 1–2 dias em datas especiais; nas comuns, só no dia.
   - Meses são os do calendário (Brasília); não há fechamento de mês manual.
   Recarregar a página para gerar anúncios novos é proibido (infla exibições).
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única

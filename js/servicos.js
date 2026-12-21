@@ -667,6 +667,7 @@ async function refreshAdFreePrice() {
     const changed = JSON.stringify(fresh) !== JSON.stringify(store.get('precoApoio', null));
     store.set('precoApoio', fresh);
     if (changed && $('#md [data-pix-choice]')) showDonation(donationChoice);
+    if (changed) syncPromo();
   } catch (e) { priceFetched = false; }   // sem internet: tenta na próxima vez
 }
 

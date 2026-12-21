@@ -48,6 +48,7 @@ function render() {
   renderTimer();
   renderSide();
   syncTurnLook();
+  syncPromo();
   if (newerVersion && $('#upd').hidden) showUpdateBar();
 }
 

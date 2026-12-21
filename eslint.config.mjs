@@ -71,7 +71,7 @@ export default [
   },
   {
     files: ['js/painel/*.js'],        // o painel é uma página à parte: enxerga o config.js e os próprios arquivos
-    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly', ROOMS: 'readonly', ...sharedGlobals('js/painel') } },
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...browser, SERVER: 'readonly', ROOMS: 'readonly', faixaPromocaoHtml: 'readonly', promoTempo: 'readonly', ...sharedGlobals('js/painel') } },
     rules,
   },
   {

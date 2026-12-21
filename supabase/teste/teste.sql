@@ -260,9 +260,27 @@ select pg_temp.ok(public.admin_apoio_preco(19.99, 25, current_date, current_date
 select pg_temp.ok(public.admin_apoio_preco(19.99, 14.99, current_date, current_date + 90) ->> 'erro' = 'promo', 'promoção de no máximo 60 dias');
 select pg_temp.ok(public.admin_apoio_preco(19.99, 14.99, current_date - 1, current_date + 3) ->> 'ok' = 'true', 'dono marca promoção');
 select pg_temp.ok((public.preco_apoio() ->> 'vale')::numeric = 14.99 and (public.preco_apoio() ->> 'preco')::numeric = 19.99, 'promoção vale agora');
+select pg_temp.ok(public.admin_promocao_apagar((select (p ->> 'id')::bigint from jsonb_array_elements(public.admin_promocoes() -> 'lista') p where p ->> 'situacao' = 'no_ar')) ->> 'ok' = 'true', 'tira a promoção');
 select pg_temp.ok(public.admin_apoio_preco(19.99, 14.99, current_date + 5, current_date + 8) ->> 'ok' = 'true', 'marca promoção futura');
 select pg_temp.ok(public.preco_apoio() ->> 'promo' is null, 'promoção futura ainda não vale');
-select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true', 'tira a promoção');
+-- promoções com aviso: agendar, prévia, no ar, números do aviso
+select pg_temp.ok(public.admin_promocao_salvar(null, 'Lançamento', current_date + 6, current_date + 7, 9.99, 'Metade do preço!') ->> 'erro' = 'sobrepoe', 'não sobrepõe outra');
+select pg_temp.ok(public.admin_promocao_salvar(null, 'Lançamento', current_date + 10, current_date + 11, 19.99) ->> 'erro' = 'promo', 'precisa ser mais barata');
+select pg_temp.ok(public.admin_promocao_salvar(null, 'Lançamento', current_date + 2, current_date + 3, 9.99, 'Metade do preço!', true, 'festa', 3, 'Vem aí!') ->> 'ok' = 'true', 'agenda com aviso e prévia');
+select pg_temp.ok(public.preco_apoio() -> 'previa' ->> 'texto' = 'Vem aí!' and public.preco_apoio() ->> 'promo' is null, 'prévia aparece antes, sem mudar o preço');
+select pg_temp.ok(public.admin_promocao_salvar((select (p ->> 'id')::bigint from jsonb_array_elements(public.admin_promocoes() -> 'lista') p where p ->> 'nome' = 'Lançamento'),
+                    'Lançamento', current_date, current_date + 1, 9.99, 'Metade do preço!', true, 'brilho') ->> 'ok' = 'true', 'edita para começar hoje');
+select pg_temp.ok((public.preco_apoio() ->> 'vale')::numeric = 9.99 and public.preco_apoio() -> 'aviso' ->> 'texto' = 'Metade do preço!'
+                  and public.preco_apoio() -> 'aviso' ->> 'estilo' = 'brilho' and public.preco_apoio() -> 'aviso' ->> 'fim' is not null, 'no ar: preço e aviso');
+set role anon;
+select public.promo_evento((public.preco_apoio() -> 'aviso' ->> 'id')::bigint, 'visto');
+select public.promo_evento((public.preco_apoio() -> 'aviso' ->> 'id')::bigint, 'clique');
+select public.promo_evento(999999, 'visto');
+set role authenticated;
+select pg_temp.ok((select (p ->> 'vistos')::int = 1 and (p ->> 'cliques')::int = 1 and p ->> 'situacao' = 'no_ar'
+                     from jsonb_array_elements(public.admin_promocoes() -> 'lista') p where p ->> 'nome' = 'Lançamento'), 'conta quem viu e clicou');
+select pg_temp.ok(public.admin_promocao_apagar((select (p ->> 'id')::bigint from jsonb_array_elements(public.admin_promocoes() -> 'lista') p where p ->> 'nome' = 'Lançamento')) ->> 'ok' = 'true', 'apaga a promoção');
+select pg_temp.ok(public.preco_apoio() ->> 'promo' is null, 'sem promoção no ar depois de apagar');
 select pg_temp.ok((public.admin_apoios() ->> 'quantos')::int = 2 and (public.admin_apoios() ->> 'sem_anuncios')::int = 1
                   and (public.admin_apoios() ->> 'total')::numeric = 24.99, 'painel: totais dos apoios');
 -- contas a pagar: mensais, anuais e únicas, comparadas com a receita
@@ -292,7 +310,7 @@ select pg_temp.ok((select (m ->> 'anuncios')::numeric = 13.75 and (m ->> 'custos
                      from jsonb_array_elements(public.admin_financas() -> 'meses') m order by m ->> 'mes' desc limit 1), 'mês atual: apoios, anúncios e custos');
 select pg_temp.ok(jsonb_array_length(public.admin_financas() -> 'meses') = 12, '12 meses no gráfico');
 select pg_temp.ok((public.admin_financas() ->> 'ticket_medio')::numeric = 12.5 and (public.admin_financas() ->> 'apoiadores')::int = 1, 'ticket médio e apoiadores');
-select pg_temp.ok(jsonb_array_length(public.admin_financas() -> 'promocoes') >= 1, 'promoções guardadas para medir o efeito');
+select pg_temp.ok(jsonb_array_length(public.admin_promocoes() -> 'lista') >= 1, 'promoções guardadas para medir o efeito');
 select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true' and (public.admin_financas() ->> 'meta') is not null, 'mudar o preço mantém a meta');
 -- balanço: categorias e extrato do período
 select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 30, 'Play Console', 'loja') ->> 'ok' = 'true', 'custo com categoria');
@@ -825,7 +843,7 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                                  and p.proname not in ('conferir_dia', 'registrar_visita', 'ranking_do_dia', 'ranking_da_semana', 'ranking_do_mes',
                                    'ranking_de_sequencias', 'enviar_mensagem', 'minhas_respostas', 'marcar_respostas_vistas', 'cartao', 'cartao_codigo',
-                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar', 'preco_apoio', 'registrar_erro')
+                                   'torneios', 'ranking_torneio', 'anuncios', 'aparencias', 'votar', 'preco_apoio', 'registrar_erro', 'promo_evento')
                                  and p.prolang <> (select oid from pg_language where lanname = 'c')),
                   'segurança: anon só chama o que é público');
 -- 6) nenhuma tabela ou visão do public fica aberta para anon/authenticated

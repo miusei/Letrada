@@ -826,6 +826,7 @@ function applyGuessResults(player, boards, results) {
 function afterGuessRevealed(player, solved) {
   animating = false;
   game.anim = -1;
+  syncPromo();                     // faixa da promoção: guardada durante a partida (promocao.js)
   if (game.vs && game.over) {
     if (isMulti()) return endRound(multiRoundWinner(), solved ? 'solve' : 'rows', true);
     return endRound(solved ? player : -1, solved ? 'solve' : 'rows', solved);

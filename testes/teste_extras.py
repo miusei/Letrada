@@ -432,3 +432,119 @@ def teste_frase_no_modo_dificil_esconde_tudo_e_sem_dicas(t):
     faixa = pg.inner_text(".frase-strip")
     t.confere(all(c not in faixa.split() for c in curtas), f"as palavras curtas também ficam escondidas: {faixa!r} {curtas}")
     t.confere(pg.evaluate("shareText()").startswith("Letrada · Frase (difícil)"), "o compartilhar avisa o difícil")
+
+
+PROMO_NO_AR = ("__mockSrv.state.promos = [{ id: 7, nome: 'Lançamento', de: '2026-12-11', ate: '2026-12-13', preco: 19.99, promo: 9.99,"
+               " aviso: 'Sem anúncios pela metade do preço!', contagem: true, estilo: 'festa', antecedencia: 0, vistos: 0, cliques: 0, fechados: 0 }];"
+               " __mockSrv.state.apoioPreco = { preco: 19.99 }; __mockSrv.save()")
+
+
+def teste_faixa_da_promocao_no_jogo(t):
+    """A promoção no ar mostra a faixa especial: some na partida, abre a oferta, conta uma vez por aparelho e, fechada, não volta."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    pg.evaluate(PROMO_NO_AR + "; store.del('precoApoio')")
+    pg.reload()
+    pg.wait_for_selector("#promo:not([hidden]) .pr-faixa", timeout=8000)
+    texto = pg.inner_text("#promo")
+    t.confere("−50%" in texto and "metade do preço" in texto and "Lançamento" in texto and "termina em" in texto, texto)
+    t.confere(pg.query_selector("#promo .pr-festa .pr-confete") is not None, "estilo festa com confete")
+    antes = pg.inner_text("#promo [data-pr-tempo]")
+    pg.evaluate("promoContar()")
+    t.confere(pg.inner_text("#promo [data-pr-tempo]").startswith("termina em"), f"contagem: {antes}")
+    pg.evaluate("closeModal()")
+    t.palpitar(pg, t.outra_palavra(pg))
+    t.confere(pg.is_hidden("#promo"), "some durante a partida: " + str(pg.evaluate("[game.g.length, game.over, game.mode, !!promoAtual, document.getElementById('promo').hidden, isModalOpen()]")))
+    pg.evaluate("setMode('classic'); if (game.g.length) newGame('classic')")
+    pg.wait_for_timeout(300)
+    t.confere(pg.is_visible("#promo"), "volta numa partida nova")
+    pg.click("#promo [data-promo-abrir]")
+    pg.wait_for_selector("#md [data-pix-choice=sem][aria-pressed=true]", timeout=5000)
+    t.confere("9,99" in pg.inner_text("#md [data-pix-choice=sem]"), "abre a oferta no preço da promoção")
+    pg.evaluate("closeModal()")
+    pg.click("#promo [data-promo-abrir]")          # segundo toque não conta de novo
+    pg.evaluate("closeModal()")
+    p = pg.evaluate("__mockSrv.state.promos[0]")
+    t.igual([p["vistos"], p["cliques"]], [1, 1], "conta visto e clique uma vez por aparelho")
+    pg.click("#promo [data-promo-fechar]")
+    t.confere(pg.is_hidden("#promo"), "fecha")
+    pg.reload()
+    pg.wait_for_timeout(3500)
+    t.confere(pg.is_hidden("#promo"), "fechada não volta")
+    t.igual(pg.evaluate("__mockSrv.state.promos[0].fechados"), 1, "conta quem fechou")
+
+
+def teste_faixa_da_promocao_previa_sem_anuncios_e_parada(t):
+    """Aviso antecipado: selo "em breve", sem botão de compra; conta sem anúncios não vê; "Reduzir animações" deixa parada."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    pg.evaluate("__mockSrv.state.promos = [{ id: 8, nome: 'Lançamento', de: '2026-12-14', ate: '2026-12-15', preco: 19.99, promo: 9.99,"
+                " aviso: 'No ar!', previa: 'Vem aí: metade do preço', contagem: true, estilo: 'brilho', antecedencia: 3, vistos: 0, cliques: 0, fechados: 0 }];"
+                " __mockSrv.state.apoioPreco = { preco: 19.99 }; __mockSrv.save(); store.del('precoApoio')")
+    pg.reload()
+    pg.wait_for_selector("#promo:not([hidden]) .pr-previa", timeout=8000)
+    texto = pg.inner_text("#promo")
+    t.confere("em breve" in texto and "Vem aí" in texto and "começa em" in texto and "Ver oferta" not in texto, texto)
+    t.confere(pg.evaluate("document.querySelector('#promo [data-promo-abrir]').disabled"), "prévia não abre compra")
+    t.igual(pg.evaluate("__mockSrv.state.promos[0].vistos"), 0, "prévia não conta como visto da promoção")
+    # parado com "Reduzir animações"
+    pg.evaluate(PROMO_NO_AR.replace("estilo: 'festa'", "estilo: 'brilho'") + "; store.del('precoApoio'); priceFetched = false; refreshAdFreePrice()")
+    pg.wait_for_selector("#promo .pr-no_ar", timeout=5000)
+    pg.evaluate("a11y.motion = true; applyAccessibility()")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('#promo .pr-selo')).animationName"), "none", "selo parado")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('#promo .pr-tx'), '::after').display"), "none", "sem reflexo")
+    pg.evaluate("store.set('semAnuncios', true); syncPromo()")
+    t.confere(pg.is_hidden("#promo"), "conta sem anúncios não vê a faixa")
+
+
+def teste_painel_promocoes_cria_previa_edita_e_apaga(t):
+    """Painel → Promoções: prévia ao vivo (no ar e antecipada), criar, não sobrepor, destaque com números, editar, encerrar e apagar."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    painel = _abrir_painel(t, ctx)
+    _ir_para(painel, "promocoes")
+    painel.wait_for_selector("#formPromo", timeout=5000)
+    t.confere("Escolha as datas" in painel.inner_text("#previaPromo"), "sem dados, pede datas")
+    painel.fill("[data-p-nome]", "Lançamento")
+    painel.fill("[data-p-de]", "2026-12-12")
+    painel.fill("[data-p-ate]", "2026-12-13")
+    painel.fill("[data-p-pct]", "50")
+    painel.fill("[data-p-aviso]", "Metade do preço só hoje!")
+    t.confere("Metade do preço" in painel.inner_text("#previaPromo .pr-faixa") and "−50%" in painel.inner_text("#previaPromo"), "prévia ao vivo")
+    t.confere("24/120" in painel.inner_text("#formPromo"), "conta as letras")
+    painel.select_option("[data-p-antes]", "2")
+    painel.fill("[data-p-previa]", "Vem aí!")
+    t.igual(painel.eval_on_selector_all("#previaPromo .pr-faixa", "e => e.length"), 2, "prévia do aviso antecipado também")
+    painel.select_option("[data-p-estilo]", "brilho")
+    t.confere(painel.query_selector("#previaPromo .pr-brilho") is not None, "troca a animação na prévia")
+    painel.click("[data-promo-salvar]")
+    painel.wait_for_selector(".pr-destaque.on", timeout=5000)
+    t.confere("Lançamento" in painel.inner_text(".pr-destaque") and "viram o aviso" in painel.inner_text(".pr-destaque"), "destaque da promoção no ar")
+    # outra nas mesmas datas não pode
+    painel.fill("[data-p-de]", "2026-12-13")
+    painel.fill("[data-p-ate]", "2026-12-14")
+    painel.fill("[data-p-pct]", "25")
+    painel.click("[data-promo-salvar]")
+    painel.wait_for_timeout(400)
+    t.igual(painel.eval_on_selector_all(".pr-lista tbody tr", "e => e.length"), 1, "não cria sobreposta")
+    # agendada para depois
+    painel.fill("[data-p-de]", "2026-12-20")
+    painel.fill("[data-p-ate]", "2026-12-21")
+    painel.click("[data-promo-salvar]")
+    painel.wait_for_timeout(400)
+    t.confere("Agendada" in painel.inner_text(".pr-lista"), "agendada na lista")
+    # editar a no ar
+    painel.click(".pr-destaque [data-promo-editar]")
+    painel.wait_for_timeout(400)
+    t.igual(painel.input_value("[data-p-nome]"), "Lançamento", "editar traz os dados")
+    painel.fill("[data-p-aviso]", "Último dia!")
+    painel.click("[data-promo-salvar]")
+    painel.wait_for_timeout(400)
+    t.confere("Último dia!" in painel.inner_text(".pr-lista"), "editou")
+    # encerrar agora (começou hoje: sai da lista) e apagar a agendada
+    painel.click(".pr-destaque [data-promo-encerrar]")
+    painel.wait_for_timeout(400)
+    t.confere(painel.query_selector(".pr-destaque.on") is None, "encerrada")
+    painel.click(".pr-lista [data-promo-apagar]")
+    painel.wait_for_timeout(400)
+    t.confere("Nenhuma promoção criada" in painel.inner_text("#conteudo"), "apagou")

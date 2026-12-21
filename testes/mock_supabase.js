@@ -624,9 +624,52 @@
         equipe: isStaff(p) || isOwner(), avisos: p.avisos || [], sem_anuncios: !!p.sem_anuncios };
     },
     preco_apoio() {
-      const c = st.apoioPreco || { preco: 19.99 }, hoje = new Date().toISOString().slice(0, 10);
-      const promo = c.promo && c.promo_de <= hoje && hoje <= c.promo_ate ? c.promo : null;
-      return { preco: c.preco, promo, promo_ate: promo ? c.promo_ate : null, vale: promo || c.preco };
+      const c = st.apoioPreco || { preco: 19.99 }, agora = Date.now(), dia = (d, n = 0) => new Date(`${d}T00:00:00-03:00`).getTime() + n * 864e5;
+      const p = (st.promos || []).find(x => agora >= dia(x.de) && agora < dia(x.ate, 1) && x.promo < c.preco);
+      const legado = !p && c.promo && agora >= dia(c.promo_de) && agora < dia(c.promo_ate, 1) ? c.promo : null;   // testes antigos
+      const promo = p ? p.promo : legado;
+      const prox = !promo && (st.promos || []).filter(x => x.antecedencia > 0 && agora < dia(x.de) && agora >= dia(x.de, -x.antecedencia) && (x.previa || x.aviso))
+        .sort((a, b) => a.de.localeCompare(b.de))[0];
+      return { preco: c.preco, promo, promo_ate: p ? p.ate : legado ? c.promo_ate : null, vale: promo || c.preco,
+        aviso: p && p.aviso ? { id: p.id, texto: p.aviso, nome: p.nome, contagem: p.contagem, estilo: p.estilo, fim: new Date(dia(p.ate, 1)).toISOString() } : null,
+        previa: prox ? { id: prox.id, texto: prox.previa || prox.aviso, nome: prox.nome, estilo: prox.estilo, promo: prox.promo, preco: c.preco, inicio: new Date(dia(prox.de)).toISOString() } : null };
+    },
+    admin_promocao_salvar({ id, nome, de, ate, promo, aviso, contagem = true, estilo = 'festa', antecedencia = 0, previa }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const preco = (st.apoioPreco || { preco: 19.99 }).preco, lista = st.promos = st.promos || [];
+      if (!(promo >= 1) || promo >= preco || !de || !ate || ate < de || (new Date(ate) - new Date(de)) / 864e5 > 60) return { erro: 'promo' };
+      if (lista.some(p => p.id !== id && p.de <= ate && p.ate >= de)) return { erro: 'sobrepoe' };
+      const dados = { nome: nome || null, de, ate, preco, promo, aviso: aviso || null, contagem: contagem !== false, estilo, antecedencia: antecedencia || 0, previa: previa || null };
+      if (id) { const p = lista.find(x => x.id === id); if (!p) return { erro: 'nao_existe' }; Object.assign(p, dados); }
+      else lista.push({ id: (st.promoId = (st.promoId || 0) + 1), vistos: 0, cliques: 0, fechados: 0, ...dados });
+      save();
+      return { ok: true };
+    },
+    admin_promocao_apagar({ id }) {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      st.promos = (st.promos || []).filter(p => p.id !== id);
+      save();
+      return { ok: true };
+    },
+    admin_promocoes() {
+      if (!isOwner()) return { erro: 'sem_permissao' };
+      const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }), apoios = st.apoios || [];
+      const lista = (st.promos || []).slice().sort((a, b) => b.de.localeCompare(a.de)).map(p => {
+        const no = apoios.filter(a => a.quando.slice(0, 10) >= p.de && a.quando.slice(0, 10) <= p.ate);
+        return { ...p, situacao: hoje < p.de ? 'agendada' : hoje > p.ate ? 'encerrada' : 'no_ar', apoios: no.length,
+          receita: no.reduce((t, a) => t + a.valor, 0), sem_anuncios: no.filter(a => a.sem_anuncios).length,
+          dias: Math.max(0, Math.round((new Date(hoje < p.ate ? hoje : p.ate) - new Date(p.de)) / 864e5) + 1), antes_por_dia: 0 };
+      });
+      return { hoje, agora: this.preco_apoio(), lista };
+    },
+    promo_evento({ id, evento }) {
+      const a = this.preco_apoio().aviso, p = a && (st.promos || []).find(x => x.id === id && x.id === a.id);
+      if (!p) return null;
+      if (evento === 'visto') p.vistos++;
+      if (evento === 'clique') p.cliques++;
+      if (evento === 'fechou') p.fechados++;
+      save();
+      return null;
     },
     admin_apoio_registrar({ codigo, valor }) {
       if (!isOwner()) return { erro: 'sem_permissao' };
@@ -643,8 +686,11 @@
       if (!isOwner()) return { erro: 'sem_permissao' };
       if (!(preco >= 1)) return { erro: 'preco' };
       if (promo != null && (promo >= preco || !promo_de || !promo_ate || promo_ate < promo_de)) return { erro: 'promo' };
-      st.apoioPreco = { preco, promo: promo ?? null, promo_de, promo_ate };
-      if (promo != null) (st.promocoes = st.promocoes || []).unshift({ de: promo_de, ate: promo_ate, preco, promo, dias: 3, apoios: 1, antes_por_dia: 0.1 });
+      st.apoioPreco = { preco };
+      if (promo != null) {
+        st.promos = (st.promos || []).filter(p => !(p.de <= promo_ate && p.ate >= promo_de));
+        st.promos.push({ id: (st.promoId = (st.promoId || 0) + 1), de: promo_de, ate: promo_ate, preco, promo, contagem: true, estilo: 'festa', antecedencia: 0, vistos: 0, cliques: 0, fechados: 0 });
+      }
       save();
       return { ok: true, preco: this.preco_apoio() };
     },
@@ -913,5 +959,5 @@
       k.words = [pool[3], pool[8], pool[13]];
       k.comecou = new Date().toISOString();
       save();
-    }, answerFor, state: st, offline: false, today: () => today() };
+    }, answerFor, state: st, save, offline: false, today: () => today() };
 })();
