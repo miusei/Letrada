@@ -155,6 +155,12 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   (`nextStepAction` devolve null).
 - Conquista oculta "Abre-alas" 👀 (`s-aureo`, `hidden`: nem o "???" aparece antes): vencer `VOWEL_OPENER_GOAL` (10) partidas **seguidas** abrindo com uma das palavras de `VOWEL_OPENERS` (AUREO, ÁUDIO, UNIÃO…); só abrir com outra palavra zera; perder abrindo com uma delas não soma nem zera (`recordVowelOpener`, guardado em `abreAlas`, vai no
   "Guardar progresso"). Como toda secreta, não entra nas Novidades.
+- Avisos de amizade (`privado.avisar_amizade`, tipo 'amizade' em `privado.avisos`): quem recebe
+  um pedido é avisado ("X (#ID) quer ser seu amigo.") e quem pediu é avisado quando aceitam (pelo
+  botão Aceitar ou quando os dois pedem). Aviso igual ainda não visto não se repete; responder ao
+  pedido marca o aviso dele como visto. No jogo, a janela "Amigos 👋" tem "Ver pedidos"/"Ver amigos".
+- Lista de amigos: nome em cima (inteiro, quebra linha se precisar), situação embaixo e botões ao
+  lado; abaixo de 440px os botões descem para baixo do nome.
 - Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar
   agora"), junto do aviso da insígnia ou numa janela própria, nunca no meio da partida
   (`noteUnlockedLooks` em `js/avisos.js`, lista em `looksAvisados`). Aparelho novo só anota.

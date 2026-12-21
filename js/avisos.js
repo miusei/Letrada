@@ -305,15 +305,21 @@ function showNoticesWhenFree(list, tries = 0) {
     if (tries < 80) setTimeout(() => showNoticesWhenFree(list, tries + 1), 1500);
     return;
   }
-  const prizes = list.filter(a => a.tipo === 'premio'), penalties = list.filter(a => a.tipo !== 'premio');
-  openModal(`<h2>${penalties.length ? 'Aviso da moderação' : 'Parabéns! 🎉'}</h2>
+  const prizes = list.filter(a => a.tipo === 'premio'), friends = list.filter(a => a.tipo === 'amizade');
+  const penalties = list.filter(a => a.tipo !== 'premio' && a.tipo !== 'amizade');
+  const title = penalties.length ? 'Aviso da moderação' : prizes.length ? 'Parabéns! 🎉' : 'Amigos 👋';
+  const friendsHtml = friends.length ? `${prizes.length || penalties.length ? '<h3>Amigos</h3>' : ''}
+    ${friends.map(a => `<p class="friend-note">${escapeHtml(a.texto)}</p>`).join('')}` : '';
+  const pendingRequest = friends.some(a => / quer ser seu amigo\.$/.test(a.texto));
+  openModal(`<h2>${title}</h2>
     ${prizes.map(a => `<p class="prize">${escapeHtml(a.texto)}</p>`).join('')}
     ${prizes.length && penalties.length ? '<h3>Moderação</h3>' : ''}
     ${penalties.map(a => `<p>${escapeHtml(a.texto)}</p>`).join('')}
     ${prizes.length ? '<p class="note">Escolha quais insígnias aparecem ao lado do seu nome em Configurações → Sua conta.</p>' : ''}
     ${prizes.length ? unlockedLooksHtml() : ''}
     ${penalties.length ? '<p class="note">Se achar que foi um engano, mande uma mensagem em Configurações → Sobre → Enviar sugestão ou erro.</p>' : ''}
-    <div class="btns"><button class="btn pri" data-close>${penalties.length ? 'Entendi' : 'Oba!'}</button></div>`);
+    ${friendsHtml}
+    <div class="btns">${friends.length ? `<button class="btn" data-friends>${pendingRequest ? 'Ver pedidos' : 'Ver amigos'}</button>` : ''}<button class="btn pri" data-close>${penalties.length ? 'Entendi' : prizes.length ? 'Oba!' : 'Fechar'}</button></div>`);
   noticesSeen(list.map(a => a.id));
 }
 
@@ -468,14 +474,15 @@ async function showFriends() {
   const refresh = async (error = '') => {
     let r;
     try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
-    const person = (p, buttons) => `<li${highlightAttrs(p.selo)}><span class="nm">${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></span>${buttons}</li>`;
+    // nome em cima, situação embaixo e os botões ao lado: o nome nunca fica espremido
+    const person = (p, buttons, meta = '') => `<li${highlightAttrs(p.selo)}><div class="fi"><span class="nm">${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></span>${meta ? `<span class="dt">${meta}</span>` : ''}</div><span class="fb">${buttons}</span></li>`;
     const received = r.recebidos.length ? `<h3>Pedidos para você</h3><ul class="friends">${r.recebidos.map(p => person(p,
       `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
     const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length
       ? `<ul class="friends">${sortByOnline(r.amigos).map(p => person(p,
-        `<span class="dt">${friendStatusHtml(p.visto)}${p.jogou_hoje ? '✓ hoje' : ''}${p.sequencia ? ` · 🔥${p.sequencia}` : ''}</span>`
-        + `<button class="btn sm pri" data-finvite="${escapeHtml(p.codigo)}" data-fname="${escapeHtml(p.nome)}" aria-label="Chamar ${escapeHtml(p.nome)} para jogar">Jogar</button>`
-        + `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`)).join('')}</ul>`
+        `<button class="btn sm pri" data-finvite="${escapeHtml(p.codigo)}" data-fname="${escapeHtml(p.nome)}" aria-label="Chamar ${escapeHtml(p.nome)} para jogar">Jogar</button>`
+        + `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`,
+        [friendStatusHtml(p.visto), p.jogou_hoje ? '✓ jogou hoje' : '', p.sequencia ? `🔥 ${p.sequencia}` : ''].filter(Boolean).join(' · '))).join('')}</ul>`
       : '<p class="note">Nenhum ainda.</p>');
     const sent = r.enviados.length ? `<h3>Pedidos enviados</h3><ul class="friends">${r.enviados.map(p => person(p,
       `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}">Cancelar</button>`)).join('')}</ul>` : '';

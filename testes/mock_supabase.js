@@ -58,6 +58,8 @@
     if (!list.length) return null;
     return { n: list[0].nome, i: list[0].icone, c: list[0].cor, mais: list.slice(1, 3).map(b => ({ n: b.nome, i: b.icone })) };
   };
+  const friendNote = (para, de, aceitou) => (para.avisos = para.avisos || []).push({ id: Date.now() + Math.random(), tipo: 'amizade', criado: new Date().toISOString(),
+    texto: `${de.nome || 'Jogador ' + de.id} (#${de.codigo})${aceitou ? ' aceitou seu pedido de amizade.' : ' quer ser seu amigo.'}` });
   const reward = (p, texto) => (p.avisos = p.avisos || []).push({ id: Date.now() + Math.random(), texto, tipo: 'premio', criado: new Date().toISOString() });
   const okReason = m => String(m || '').trim().length >= 3;
   const byIdP = id => Object.values(st.players).find(o => o.id === id);
@@ -756,15 +758,16 @@
       if (st.friends.some(f => f.includes(me.id) && f.includes(o.id))) return { erro: 'ja_amigos' };
       if (st.requests.some(r => r.de === o.id && r.para === me.id)) {
         st.requests = st.requests.filter(r => !(r.de === o.id && r.para === me.id));
-        st.friends.push([me.id, o.id]); save(); return { ok: true, amigos: true };
+        st.friends.push([me.id, o.id]); friendNote(o, me, true); save(); return { ok: true, amigos: true };
       }
-      if (!st.requests.some(r => r.de === me.id && r.para === o.id)) st.requests.push({ de: me.id, para: o.id });
+      if (!st.requests.some(r => r.de === me.id && r.para === o.id)) { st.requests.push({ de: me.id, para: o.id }); friendNote(o, me, false); }
       save(); return { ok: true, pedido: true };
     },
     responder_pedido({ codigo, aceitar }) {
       const me = player(), o = Object.values(st.players).find(p => p.codigo === codigo);
       st.requests = (st.requests || []).filter(r => !(r.de === o.id && r.para === me.id));
-      if (aceitar) { st.friends = st.friends || []; st.friends.push([me.id, o.id]); }
+      if (aceitar) { st.friends = st.friends || []; st.friends.push([me.id, o.id]); friendNote(o, me, true); }
+      me.avisos = (me.avisos || []).filter(a => !(a.tipo === 'amizade' && a.texto.endsWith(`(#${o.codigo}) quer ser seu amigo.`)));
       save(); return { ok: true };
     },
     remover_amigo({ codigo }) {

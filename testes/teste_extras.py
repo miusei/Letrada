@@ -2,7 +2,7 @@
 import json
 import urllib.request
 
-from teste_servidor import DIA, entrar, _ir_para, _abrir_painel
+from teste_servidor import DIA, entrar, _ir_para, _abrir_painel, _outro_jogador
 
 
 def _frase(t, pg, id_=None):
@@ -272,3 +272,35 @@ def teste_conquista_secreta_de_quem_abre_com_aureo(t):
     t.confere(pg.evaluate("savedAchievements()['s-aureo'][0]"), "10 seguidas: ganha a conquista")
     t.confere("Abre-alas" in pg.evaluate("achievementsHtml()") and "👀" in pg.evaluate("achievementsHtml()"), "depois aparece, com os olhinhos")
     t.confere("Achou que eu não ia perceber?" in pg.evaluate("achievementsHtml()"), "com a frase no cartão")
+
+
+def teste_avisos_de_amizade_e_lista_sem_nome_cortado(t):
+    """Pedido enviado e aceito viram aviso para a outra pessoa; o aviso leva aos pedidos; o nome do amigo não fica espremido."""
+    pg = t.pagina(data=DIA)
+    _outro_jogador(pg, 60, "AMG234", "Amiga de Longa Data")
+    entrar(t, pg)
+    pg.evaluate("rpc('adicionar_amigo', { codigo: 'AMG234' })")
+    pg.wait_for_timeout(300)
+    avisos = pg.evaluate("__mockSrv.state.players.p60.avisos")
+    t.confere(any(a["tipo"] == "amizade" and a["texto"].endswith("quer ser seu amigo.") for a in avisos), f"quem recebe o pedido é avisado: {avisos}")
+    # agora o pedido vem da outra pessoa e é aceito aqui
+    pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = [{ de: 60, para: s.players[Object.keys(s.players).find(k => s.players[k].id === 1)].id }];
+      const eu = Object.values(s.players).find(p => p.id === 1);
+      eu.avisos = [{ id: 9, tipo: 'amizade', texto: 'Amiga de Longa Data (#AMG234) quer ser seu amigo.', criado: new Date().toISOString() }];
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.reload()
+    pg.wait_for_function(t.PRONTO, timeout=15000)
+    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').innerText.includes('quer ser seu amigo')", timeout=8000)
+    t.confere("Amigos" in t.texto_modal(pg), "janela de aviso de amizade")
+    pg.click("#md [data-friends]")
+    pg.wait_for_timeout(600)
+    t.confere("Pedidos para você" in t.texto_modal(pg), "\"Ver pedidos\" abre os pedidos")
+    pg.click("[data-faccept='AMG234']")
+    pg.wait_for_timeout(600)
+    avisos = pg.evaluate("__mockSrv.state.players.p60.avisos")
+    t.confere(any(a["texto"].endswith("aceitou seu pedido de amizade.") for a in avisos), "quem pediu é avisado que foi aceito")
+    pg.set_viewport_size({"width": 360, "height": 740})
+    pg.wait_for_timeout(300)
+    cortado = pg.evaluate("(() => { const n = document.querySelector('#md .friends .nm'); return n.scrollWidth > n.clientWidth + 1; })()")
+    t.confere(not cortado, "no celular, o nome do amigo aparece inteiro")
+    t.confere(pg.is_visible("#md .friends .fi .dt"), "a situação fica embaixo do nome")

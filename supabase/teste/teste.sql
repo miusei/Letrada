@@ -371,6 +371,14 @@ select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'recebidos') = 1, '
 select pg_temp.ok(public.cartao_codigo(current_setting('t.c4')) ->> 'relacao' = 'recebido', 'cartão pelo ID: pedido recebido');
 select pg_temp.ok(public.responder_pedido(current_setting('t.c4'), true) ->> 'ok' = 'true', 'aceitar');
 select pg_temp.ok(jsonb_array_length(public.meus_amigos() -> 'amigos') = 1, 'viraram amigos');
+reset role;
+select pg_temp.ok((select count(*) from privado.avisos a join privado.jogadores j on j.id = a.jogador
+                    where j.codigo = current_setting('t.c3') and a.tipo = 'amizade' and a.texto like '%(#' || current_setting('t.c4') || ') quer ser seu amigo.' and a.visto) = 1,
+                  'aviso de pedido recebido (já marcado como visto ao responder)');
+select pg_temp.ok((select count(*) from privado.avisos a join privado.jogadores j on j.id = a.jogador
+                    where j.codigo = current_setting('t.c4') and a.tipo = 'amizade' and a.texto like '%aceitou seu pedido de amizade.' and not a.visto) = 1,
+                  'quem pediu é avisado que foi aceito');
+set role authenticated;
 select pg_temp.ok(public.cartao_codigo(current_setting('t.c4')) ->> 'relacao' = 'amigo' and public.cartao_codigo(current_setting('t.c4')) ? 'jogos', 'cartão pelo ID: amigos, com os números');
 select pg_temp.ok(public.adicionar_amigo(current_setting('t.c4')) ->> 'erro' = 'ja_amigos', 'já são amigos');
 select pg_temp.ok((select count(*) from public.ranking_de_sequencias(true)) <= 2, 'ranking de amigos só com o círculo');

@@ -295,12 +295,21 @@
   border-bottom: 1px solid var(--line);
   font-size: 15px;
 }
-.friends .nm {
+.friends .fi {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.friends .fb {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.friends .nm {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 .friends .nm em {
@@ -312,7 +321,26 @@
 .friends .dt {
   color: var(--mute);
   font-size: 13px;
-  flex: none;
+  line-height: 1.3;
+}
+/* celular estreito: os botões descem para baixo do nome, que fica com a linha toda */
+@media (max-width: 440px) {
+  .friends li {
+    flex-wrap: wrap;
+  }
+  .friends .fi {
+    flex-basis: 100%;
+  }
+  .friends .fb {
+    margin-left: auto;
+  }
+}
+.friend-note {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surf);
+  font-weight: 600;
 }
 .btn.sm {
   min-height: 34px;

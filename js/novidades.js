@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-21 01',
+    titulo: 'Avisos de amizade',
+    itens: [
+      'Quando alguém manda um pedido de amizade para você, ou aceita o seu, aparece um aviso no jogo, com um atalho para a lista de amigos.',
+      'Na lista de amigos, o nome aparece inteiro no celular, com a situação logo embaixo.',
+    ],
+  },
+  {
     data: '2026-12-20 19',
     titulo: 'Temas liberados e frases explicadas',
     itens: [

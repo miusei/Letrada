@@ -267,7 +267,7 @@ create table if not exists privado.avisos (
   criado timestamptz not null default now(),
   visto boolean not null default false
 );
-alter table privado.avisos add column if not exists tipo text not null default 'moderacao';   -- 'moderacao' ou 'premio' (ganhou insígnia ou cargo)
+alter table privado.avisos add column if not exists tipo text not null default 'moderacao';   -- 'moderacao', 'premio' (ganhou insígnia ou cargo) ou 'amizade' (pedido recebido ou aceito)
 create index if not exists avisos_pendentes on privado.avisos (jogador) where not visto;
 
 -- Insígnias e cargos de partida (rodar de novo não duplica).
@@ -1277,6 +1277,20 @@ language sql stable set search_path = '' as $$
   select j.id from privado.jogadores j where j.codigo = upper(regexp_replace(coalesce(por_codigo.codigo, ''), '[^A-Za-z0-9]', '', 'g'))
 $$;
 
+-- Aviso de amizade para alguém ("X quer ser seu amigo", "X aceitou seu pedido"). Um aviso igual
+-- ainda não visto não se repete (pedir, cancelar e pedir de novo não enche a caixa da pessoa).
+create or replace function privado.avisar_amizade(p_para int, p_de int, p_aceitou boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_texto text := (select coalesce(j.nome, 'Jogador ' || j.id) || ' (#' || j.codigo || ')' from privado.jogadores j where j.id = p_de)
+                  || case when p_aceitou then ' aceitou seu pedido de amizade.' else ' quer ser seu amigo.' end;
+begin
+  if v_texto is null or exists (select 1 from privado.avisos a where a.jogador = p_para and a.tipo = 'amizade' and not a.visto and a.texto = v_texto) then
+    return;
+  end if;
+  insert into privado.avisos (jogador, texto, tipo) values (p_para, v_texto, 'amizade');
+end $$;
+
 -- Manda pedido de amizade. Se a outra pessoa já tinha pedido, vira amizade na hora.
 create or replace function public.adicionar_amigo(codigo text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -1292,6 +1306,7 @@ begin
   if exists (select 1 from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu) then
     delete from privado.pedidos_amizade p where (p.de, p.para) in ((v_outro, v_eu), (v_eu, v_outro));
     insert into privado.amizades (a, b) values (least(v_eu, v_outro), greatest(v_eu, v_outro));
+    perform privado.avisar_amizade(v_outro, v_eu, true);
     return jsonb_build_object('ok', true, 'amigos', true);
   end if;
   if (select count(*) from privado.amizades a where v_eu in (a.a, a.b)) >= 200 then
@@ -1301,6 +1316,7 @@ begin
     return jsonb_build_object('erro', 'limite_pedidos');
   end if;
   insert into privado.pedidos_amizade (de, para) values (v_eu, v_outro) on conflict do nothing;
+  if found then perform privado.avisar_amizade(v_outro, v_eu, false); end if;
   return jsonb_build_object('ok', true, 'pedido', true);
 end $$;
 
@@ -1315,7 +1331,12 @@ begin
   if not found then return jsonb_build_object('erro', 'sem_pedido'); end if;
   if aceitar then
     insert into privado.amizades (a, b) values (least(v_eu, v_outro), greatest(v_eu, v_outro)) on conflict do nothing;
+    perform privado.avisar_amizade(v_outro, v_eu, true);
   end if;
+  -- o aviso do pedido já respondido não precisa mais aparecer
+  update privado.avisos a set visto = true
+   where a.jogador = v_eu and a.tipo = 'amizade' and not a.visto
+     and a.texto like '%(#' || (select j.codigo from privado.jogadores j where j.id = v_outro) || ') quer ser seu amigo.';
   return jsonb_build_object('ok', true);
 end $$;
 
