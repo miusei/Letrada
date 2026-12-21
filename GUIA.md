@@ -119,7 +119,7 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
     momento, `aviso` (promoção no ar com texto) e `previa` (aviso antecipado de 0 a 7 dias, padrão 0;
     texto próprio, visual calmo, preço não muda). No jogo (`js/promocao.js`, desenho em
     `js/faixa-promocao.js`, também usado na prévia do painel; visual em `css/promocao.css`): faixa
-    tipo cupom com selo, preço normal riscado e o da promoção em vermelho pulsando (parado na prévia), animação festa/brilho/simples (só transform/opacity; parada com "Reduzir
+    tipo cupom com selo, a linha fixa "Sem anúncios para sempre" (diz o que é, seja qual for o texto), seta "Ver oferta" sempre à vista (no celular só a seta), "Últimas horas!" em vermelho na contagem a menos de 24h do fim, preço normal riscado e o da promoção em vermelho pulsando (parado na prévia), animação festa/brilho/simples (só transform/opacity; parada com "Reduzir
     animações"), contagem regressiva opcional; some durante a partida e volta no fim; fechar esconde
     aquela fase (`promoFechada`); contas sem anúncios não veem; tocar abre Apoiar com "Sem anúncios".
     `promo_evento` conta visto/clique/fechou uma vez por aparelho (`promoEventos`), só da que está no ar.

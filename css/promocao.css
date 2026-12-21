@@ -114,6 +114,15 @@
   font-size: 13px;
   line-height: 1.3;
 }
+.pr-oque {
+  color: color-mix(in srgb, var(--pr-cor) 75%, var(--ink));
+  font:
+    700 10px/1.3 Lexend,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .pr-tx b {
   font:
     700 14px/1.25 Lexend,
@@ -156,6 +165,10 @@
 }
 .pr-previa .pr-novo {
   animation: none;
+}
+.pr-tempo.pr-urgente {
+  color: light-dark(#d1262b, #ff6a5c);
+  font-weight: 700;
 }
 .pr-tempo {
   color: var(--mute);
@@ -264,7 +277,15 @@
 }
 
 @media (max-width: 420px) {
+  .pr-faixa {
+    gap: 10px;
+    padding-right: 10px;
+  }
+  /* no celular o botão vira só a seta, mas continua à vista: mostra que dá para tocar */
   .pr-ver {
+    padding: 8px 9px;
+  }
+  .pr-ver-tx {
     display: none;
   }
   .pr-selo {

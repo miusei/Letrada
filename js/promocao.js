@@ -58,7 +58,10 @@ function promoContar() {
     priceFetched = false;
     return refreshAdFreePrice().finally(syncPromo);
   }
-  if (tempo) tempo.textContent = promoContagem(promoAtual, Date.now());
+  if (tempo) {
+    tempo.textContent = promoContagem(promoAtual, Date.now());
+    tempo.classList.toggle('pr-urgente', promoUrgente(promoAtual, Date.now()));
+  }
 }
 
 /** Conta quem viu, tocou e fechou, uma vez por aparelho (só na promoção no ar). */

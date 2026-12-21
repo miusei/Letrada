@@ -19,10 +19,14 @@ function promoTempo(ms) {
   return `${m}min ${String(s % 60).padStart(2, '0')}s`;
 }
 
+/** Promoção no ar a menos de 24 horas do fim: a contagem ganha destaque. */
+const promoUrgente = (dados, agora) => dados.modo === 'no_ar' && dados.contagem !== false && new Date(dados.fim) - agora < 864e5;
+
 /** Texto da contagem (ou vazio, se a promoção pediu sem contagem). */
 function promoContagem(dados, agora) {
   if (dados.modo === 'previa') return `começa em ${promoTempo(new Date(dados.inicio) - agora)}`;
-  return dados.contagem === false ? '' : `termina em ${promoTempo(new Date(dados.fim) - agora)}`;
+  if (dados.contagem === false) return '';
+  return `${promoUrgente(dados, agora) ? 'Últimas horas! ' : ''}termina em ${promoTempo(new Date(dados.fim) - agora)}`;
 }
 
 const promoReais = v => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
@@ -40,8 +44,8 @@ function faixaPromocaoHtml(dados, agora, esc) {
   const confete = dados.estilo === 'festa' ? '<span class="pr-confete" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : '';
   return `<div class="pr-faixa pr-${esc(dados.estilo || 'festa')} pr-${dados.modo}">${confete}
     <span class="pr-selo">${esc(selo)}</span>
-    <span class="pr-tx">${dados.nome ? `<b>${esc(dados.nome)}</b>` : ''}<span>${esc(dados.texto)}</span>
-      <span class="pr-linha">${promoPrecos(dados)}${contagem ? `<small class="pr-tempo" data-pr-tempo>${esc(contagem)}</small>` : ''}</span></span>
-    ${dados.modo === 'no_ar' ? '<span class="pr-ver">Ver oferta →</span>' : ''}
+    <span class="pr-tx"><small class="pr-oque">Sem anúncios para sempre</small>${dados.nome ? `<b>${esc(dados.nome)}</b>` : ''}<span>${esc(dados.texto)}</span>
+      <span class="pr-linha">${promoPrecos(dados)}${contagem ? `<small class="pr-tempo${promoUrgente(dados, agora) ? ' pr-urgente' : ''}" data-pr-tempo>${esc(contagem)}</small>` : ''}</span></span>
+    ${dados.modo === 'no_ar' ? '<span class="pr-ver"><span class="pr-ver-tx">Ver oferta</span> →</span>' : ''}
   </div>`;
 }
