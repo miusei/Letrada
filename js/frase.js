@@ -7,8 +7,9 @@
  * frase e vem a próxima; errou uma, a partida acaba e a frase inteira aparece.
  *
  * As frases são ditados e expressões populares (de domínio comum) e trechos de
- * obras em domínio público, com o autor. Nada de filmes, músicas, jogos ou
- * livros protegidos. Para pôr uma frase nova: uma linha em FRASES; o teste
+ * obras em domínio público, com o autor. Frases comuns que lembram filmes, séries ou
+ * jogos só se forem curtas e do dia a dia, como "Expressão popular", sem citar a obra,
+ * personagem ou marca (nem na explicação). Nunca trechos longos ou característicos. Para pôr uma frase nova: uma linha em FRASES; o teste
  * "frases" confere se cada uma tem pelo menos duas palavras jogáveis.
  *
  * Modo difícil (a mesma opção do jogo, valendo no começo da frase): as palavras curtas
@@ -100,6 +101,36 @@ const FRASES = [
   ['Tirar leite de pedra', 'Expressão popular', 'Conseguir algo muito difícil, quase sem recursos.'],
   ['Custar os olhos da cara', 'Expressão popular', 'Ser caro demais.'],
   ['Chorar as pitangas', 'Expressão popular', 'Reclamar muito, lamentar-se para os outros.'],
+  ['Você não vai passar', 'Expressão popular', 'Dizer a alguém que não vai deixar passar de jeito nenhum.'],
+  ['Ninguém fica para trás', 'Expressão popular', 'O grupo cuida de todos e não abandona ninguém.'],
+  ['Eu vejo gente morta', 'Expressão popular', 'Dito de brincadeira por quem parece enxergar o que os outros não veem.'],
+  ['Que comecem os jogos', 'Expressão popular', 'Aviso de que a disputa vai começar.'],
+  ['Missão dada é missão cumprida', 'Expressão popular', 'O que foi pedido é feito até o fim, sem desculpa.'],
+  ['Pede pra sair', 'Expressão popular', 'Provocação para quem não está aguentando o desafio.'],
+  ['Vamos precisar de um barco maior', 'Expressão popular', 'O problema é bem maior do que se imaginava.'],
+  ['Ninguém solta a mão de ninguém', 'Expressão popular', 'Um pedido de união: nos momentos difíceis, todos se apoiam.'],
+  ['Não entre em pânico', 'Expressão popular', 'Calma: perder a cabeça só piora, e dá para resolver.'],
+  ['Siga o coelho branco', 'Expressão popular', 'Siga a pista e veja aonde ela leva (a imagem vem de Alice no País das Maravilhas).'],
+  ['Ninguém é perfeito', 'Expressão popular', 'Todo mundo tem defeitos e comete erros.'],
+  ['Seu desejo é uma ordem', 'Expressão popular', 'Jeito brincalhão de dizer que vai fazer o que a pessoa pediu.'],
+  ['E viveram felizes para sempre', 'Expressão popular', 'O final feliz dos contos de fadas.'],
+  ['Espelho, espelho meu', 'Expressão popular', 'Pergunta de quem quer ouvir um elogio (vem do conto da Branca de Neve).'],
+  ['Eu nunca vou desistir', 'Expressão popular', 'Persistir até o fim, mesmo quando fica difícil.'],
+  ['Mais rápido que a luz', 'Expressão popular', 'Rapidíssimo, num piscar de olhos.'],
+  ['Houston, temos um problema', 'Expressão popular', 'Jeito de avisar que algo deu errado (frase real de uma missão espacial).'],
+  ['Isso não é um adeus', 'Expressão popular', 'Despedida de quem sabe que vai se encontrar de novo.'],
+  ['Agora é pessoal', 'Expressão popular', 'A briga deixou de ser qualquer uma e virou questão de honra.'],
+  ['Vamos nessa', 'Expressão popular', 'Convite para começar alguma coisa agora: bora!'],
+  ['Eu tenho um plano', 'Expressão popular', 'Sei o que fazer para sair dessa.'],
+  ['Ainda não acabou', 'Expressão popular', 'Ainda dá tempo de virar o jogo.'],
+  ['Corra para as colinas', 'Expressão popular', 'Fuja, que vem perigo (ou confusão).'],
+  ['O jogo virou', 'Expressão popular', 'A situação se inverteu: quem perdia agora ganha.'],
+  ['Acorda para a vida', 'Expressão popular', 'Pedido para a pessoa prestar atenção na realidade.'],
+  ['Hora do show', 'Expressão popular', 'Chegou o momento de se apresentar e mostrar o que sabe.'],
+  ['Ninguém me segura', 'Expressão popular', 'Estou animado e imparável.'],
+  ['Mostre o dinheiro', 'Expressão popular', 'Prove com resultado, não só com conversa.'],
+  ['Fique comigo', 'Expressão popular', 'Pedido para alguém não ir embora.'],
+  ['Estou de olho em você', 'Expressão popular', 'Estou vigiando, então cuidado com o que vai fazer.'],
   ['Minha terra tem palmeiras onde canta o sabiá', 'Gonçalves Dias, Canção do Exílio (1843)', 'Abertura de um poema escrito longe do Brasil: a saudade da terra natal e das suas belezas.'],
   ['A vida é combate, que os fracos abate', 'Gonçalves Dias, Canção do Tamoio (1851)', 'A vida é uma luta e exige coragem: quem desanima acaba vencido.'],
   ['Ao vencedor, as batatas!', 'Machado de Assis, Quincas Borba (1891)', 'No romance, a frase resume a ideia de que, na disputa pela sobrevivência, quem vence fica com o prêmio. Virou um jeito irônico de falar de quem leva vantagem.'],

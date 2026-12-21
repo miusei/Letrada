@@ -15,6 +15,11 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-21 11',
+    titulo: 'Mais frases',
+    itens: ['Trinta frases novas no Modo Frase, daquelas que todo mundo já ouviu por aí.'],
+  },
+  {
     data: '2026-12-21 10',
     titulo: 'Frase no modo difícil',
     itens: [

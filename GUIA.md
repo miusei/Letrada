@@ -155,7 +155,9 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   vazio o modo online fica indisponível. `makePeer` (online.js) devolve um `RoomServerPeer`
   (salas.js), com a cara de Peer/DataConnection; os testes usam o servidor de salas local.
 - Modo Frase (`js/frase.js`): ditados, expressões populares e trechos de obras em domínio público
-  (com autor). Nunca filmes, músicas, jogos, séries ou livros protegidos. Cada palavra de 4 a 8
+  (com autor). Frases comuns que lembram filmes, séries ou jogos (aprovadas pelo Raphael em
+  21/12/2026) só se forem curtas e do dia a dia, como "Expressão popular", sem citar obra,
+  personagem ou marca, nem na explicação; nunca trechos longos ou característicos. Cada palavra de 4 a 8
   letras aceita como palpite vira um tabuleiro (até 5, as mais longas), na ordem da frase; as
   curtas já vêm à mostra. Acertou, vem a próxima (`advancePhrase`); errou uma, acaba e mostra a
   frase. Frase nova: uma linha em `FRASES` ([texto, origem, significado escrito por nós]); o
