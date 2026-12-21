@@ -24,14 +24,15 @@ const VOWEL_OPENERS = ['AUREO', 'AUDIO', 'UNIAO', 'OUVIA', 'APOIE', 'ODEIA', 'OU
 const VOWEL_OPENER_GOAL = 10;
 
 /**
- * Sequência de vitórias seguidas abertas com uma dessas palavras ('abreAlas' = {seq, best}).
- * Qualquer outra partida solo que conta (derrota ou abertura diferente) zera a sequência.
+ * Sequência de vitórias abertas com uma dessas palavras ('abreAlas' = {seq, best}).
+ * Só zera quando a partida começa com outra palavra; perder abrindo com uma delas não soma nem zera.
  * Coop, versus, partidas personalizadas, com efeito secreto e o Modo Frase não mexem nela.
  */
 function recordVowelOpener() {
   if (game.coop || game.vs || game.custom || game.fx || game.frase) return;
   const s = { seq: 0, best: 0, ...store.get('abreAlas', {}) };
-  s.seq = game.won && VOWEL_OPENERS.includes(game.g[0]) ? s.seq + 1 : 0;
+  if (!VOWEL_OPENERS.includes(game.g[0])) s.seq = 0;
+  else if (game.won) s.seq += 1;
   s.best = Math.max(s.best, s.seq);
   store.set('abreAlas', s);
 }

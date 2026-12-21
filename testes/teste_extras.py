@@ -262,6 +262,8 @@ def teste_conquista_secreta_de_quem_abre_com_aureo(t):
     pg.evaluate("store.set('abreAlas', { seq: VOWEL_OPENER_GOAL - 2, best: VOWEL_OPENER_GOAL - 2 })")
     vencer("AUDIO")
     t.igual(pg.evaluate("store.get('abreAlas').seq"), pg.evaluate("VOWEL_OPENER_GOAL - 1"), "vitória aberta com uma das palavras soma")
+    pg.evaluate("(() => { const real = game; game = { ...real, g: ['UNIAO'], won: false }; recordVowelOpener(); game = real; })()")
+    t.igual(pg.evaluate("store.get('abreAlas').seq"), pg.evaluate("VOWEL_OPENER_GOAL - 1"), "perder abrindo com uma delas não zera")
     vencer(t.outra_palavra(pg, exceto=pg.evaluate("VOWEL_OPENERS") + [t.resposta(pg)]))
     t.igual(pg.evaluate("store.get('abreAlas').seq"), 0, "abrir com outra palavra zera a sequência")
     t.confere(not pg.evaluate("savedAchievements()['s-aureo']"), "sem a conquista")
