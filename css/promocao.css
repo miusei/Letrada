@@ -123,8 +123,41 @@
 .pr-tx span {
   overflow-wrap: anywhere;
 }
-.pr-tempo {
+.pr-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
   margin-top: 2px;
+}
+.pr-linha:empty {
+  display: none;
+}
+.pr-precos {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pr-precos s {
+  color: var(--mute);
+  font-size: 12px;
+}
+/* o preço da promoção: vermelho e pulsando (parado na prévia e com "Reduzir animações") */
+.pr-novo {
+  display: inline-block;
+  color: light-dark(#d1262b, #ff6a5c);
+  font:
+    700 16px/1.1 Lexend,
+    system-ui,
+    sans-serif;
+  transform-origin: left center;
+  animation: pr-pulsa 1.3s ease-in-out infinite;
+}
+.pr-previa .pr-novo {
+  animation: none;
+}
+.pr-tempo {
   color: var(--mute);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -255,6 +288,15 @@
     transform: rotate(-1deg) scale(1.07);
   }
 }
+@keyframes pr-pulsa {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+}
 @keyframes pr-reflexo {
   0% {
     transform: translateX(-120%) skewX(-18deg);
@@ -281,6 +323,7 @@
 /* versão parada: "Reduzir animações" do jogo ou do aparelho */
 :root[data-motion] .promo,
 :root[data-motion] .pr-selo,
+:root[data-motion] .pr-novo,
 :root[data-motion] .pr-tx::after,
 :root[data-motion] .pr-confete i {
   animation: none;

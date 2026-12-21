@@ -25,6 +25,14 @@ function promoContagem(dados, agora) {
   return dados.contagem === false ? '' : `termina em ${promoTempo(new Date(dados.fim) - agora)}`;
 }
 
+const promoReais = v => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
+
+/** Preço normal riscado e o da promoção em vermelho (pulsando quando está no ar). */
+function promoPrecos(dados) {
+  if (!(dados.promo && dados.preco && dados.promo < dados.preco)) return '';
+  return `<span class="pr-precos"><s>${promoReais(dados.preco)}</s> <b class="pr-novo">${promoReais(dados.promo)}</b></span>`;
+}
+
 function faixaPromocaoHtml(dados, agora, esc) {
   const pct = dados.promo && dados.preco ? Math.round((1 - dados.promo / dados.preco) * 100) : 0;
   const selo = dados.modo === 'previa' ? 'em breve' : pct ? `−${pct}%` : 'oferta';
@@ -33,7 +41,7 @@ function faixaPromocaoHtml(dados, agora, esc) {
   return `<div class="pr-faixa pr-${esc(dados.estilo || 'festa')} pr-${dados.modo}">${confete}
     <span class="pr-selo">${esc(selo)}</span>
     <span class="pr-tx">${dados.nome ? `<b>${esc(dados.nome)}</b>` : ''}<span>${esc(dados.texto)}</span>
-      ${contagem ? `<small class="pr-tempo" data-pr-tempo>${esc(contagem)}</small>` : ''}</span>
+      <span class="pr-linha">${promoPrecos(dados)}${contagem ? `<small class="pr-tempo" data-pr-tempo>${esc(contagem)}</small>` : ''}</span></span>
     ${dados.modo === 'no_ar' ? '<span class="pr-ver">Ver oferta →</span>' : ''}
   </div>`;
 }
