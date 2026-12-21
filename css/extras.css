@@ -579,6 +579,11 @@
 .ach-hint {
   font-style: italic;
 }
+.ach-quip {
+  display: block;
+  font-style: italic;
+  font-weight: 600;
+}
 
 /* ---------- temas secretos ---------- */
 :root[data-skin="neon"] {

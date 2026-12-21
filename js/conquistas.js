@@ -63,6 +63,7 @@ const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off && m.id
  *   desc(g)   o que fazer para chegar à meta g
  *   secret    nome e descrição escondidos até sair o 1º nível
  *   hint      pista enigmática mostrada no lugar do "???" (só algumas têm)
+ *   quip      frase engraçada que vem antes do ícone no aviso e aparece no cartão
  *   hidden    nem o "???" aparece: só entra na lista (e na conta de níveis) depois de conquistada
  */
 const ACHIEVEMENTS = [
@@ -123,6 +124,7 @@ const ACHIEVEMENTS = [
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
   { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [VOWEL_OPENER_GOAL],
+    quip: 'Eu vi o que você fez',
     value: c => c.abreAlas, desc: g => `Venceu ${g} partidas seguidas abrindo com uma palavra cheia de vogais` },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
@@ -169,7 +171,7 @@ function checkAchievements(quiet = false) {
   if (quiet) return;
   // no máximo dois avisos; o resto vira "+N"
   fresh.slice(0, 2).forEach(([a, level], i) => setTimeout(() =>
-    toast(`${a.icon} ${a.name}${a.goals.length > 1 ? ` · ${ACHIEVEMENT_TIERS[level - 1].name}` : ''}`, 2600), 400 + i * 2800));
+    toast(`${a.quip ? `${a.quip} ` : ''}${a.icon} ${a.name}${a.goals.length > 1 ? ` · ${ACHIEVEMENT_TIERS[level - 1].name}` : ''}`, 2600), 400 + i * 2800));
   if (fresh.length > 2) setTimeout(() => toast(`+${fresh.length - 2} conquistas novas`, 2200), 6000);
 }
 
@@ -253,7 +255,7 @@ function achievementsHtml() {
     return `<div class="ach${level ? ' got' : ' locked'}${maxed ? ' max' : ''}"${color ? ` style="--tier:${color}"` : ''}>
       <span class="ach-ic" aria-hidden="true">${a.icon}</span>
       <div><div class="ach-t"><b>${escapeHtml(a.name)}</b>${level && a.goals.length > 1 ? tierBadge(level) : ''}</div>
-      <small>${escapeHtml(text)}</small>${bar}</div></div>`;
+      ${a.quip && level ? `<small class="ach-quip">“${escapeHtml(a.quip)}”</small>` : ''}<small>${escapeHtml(text)}</small>${bar}</div></div>`;
   };
   const groups = [...new Set(ACHIEVEMENTS.map(a => a.group))];
   return `<p class="sub col-sum"><b>${reached}</b> de ${levels} níveis conquistados</p>
