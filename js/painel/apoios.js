@@ -48,6 +48,13 @@ function atualizarDesconto(e) {
 document.addEventListener('input', atualizarDesconto);
 
 const RECORRENCIAS = { mensal: 'Mensal', anual: 'Anual', unico: 'Uma vez' };
+/** Categorias de gasto (as mesmas do servidor: privado.financas.categoria e contas_fixas.categoria). */
+const CATEGORIAS_CUSTO = {
+  dominio: 'Domínio', servidor: 'Servidores e hospedagem', loja: 'Lojas de apps', divulgacao: 'Divulgação',
+  ferramentas: 'Ferramentas', impostos: 'Impostos e taxas', outros: 'Outros',
+};
+const opcoesCategoria = atual => Object.entries(CATEGORIAS_CUSTO)
+  .map(([v, n]) => `<option value="${v}"${v === (atual || 'outros') ? ' selected' : ''}>${n}</option>`).join('');
 const DIAS_AVISO_CONTA = 7;              // a conta aparece em destaque (e na Visão geral) a partir de 7 dias antes
 let contaEditando = null;                // conta a pagar aberta no formulário para editar
 const dataBR = d => d.split('-').reverse().join('/');
@@ -75,11 +82,12 @@ function contasHtml(cf) {
   const mensal = soma('mensal'), anual = soma('anual'), unico = soma('unico');
   const linhas = cf.contas.map(c => {
     const dias = c.renova ? diasAte(c.renova, cf.hoje) : null, perto = dias !== null && dias <= DIAS_AVISO_CONTA;
-    return `<tr${perto ? ' class="perto"' : ''}><td>${esc(c.nome)}${c.comentario ? `<br><small class="note">${esc(c.comentario)}</small>` : ''}</td>
+    const vencida = c.recorrencia === 'unico' && dias !== null && dias < -3;
+    return `<tr class="${perto && !vencida ? 'perto' : ''}${vencida ? ' feito' : ''}"><td>${esc(c.nome)} <small class="note">· ${esc(CATEGORIAS_CUSTO[c.categoria] || 'Outros')}</small>${c.comentario ? `<br><small class="note">${esc(c.comentario)}</small>` : ''}</td>
       <td>${RECORRENCIAS[c.recorrencia]}</td><td>${reais(c.valor)}</td>
       <td>${c.recorrencia === 'anual' ? `${reais(c.valor / 12)}/mês` : c.recorrencia === 'mensal' ? `${reais(c.valor)}/mês` : '—'}</td>
       <td>${c.renova ? `${dataBR(c.renova)}${perto ? ` <b>· ${quandoRenova(dias, c.recorrencia === 'unico')}</b>` : ''}` : '—'}</td>
-      <td class="acoes"><button class="btn sm" data-conta-editar="${c.id}" title="Editar">✎</button><button class="btn sm" data-conta-apagar="${c.id}" title="Apagar">×</button></td></tr>`;
+      <td class="acoes"><button class="btn sm" data-conta-pagou="${c.id}" title="Lançar como custo pago hoje">Paguei</button><button class="btn sm" data-conta-editar="${c.id}" title="Editar">✎</button><button class="btn sm" data-conta-apagar="${c.id}" title="Apagar">×</button></td></tr>`;
   }).join('');
   const e = cf.contas.find(c => c.id === contaEditando) || null;
   return `${cf.contas.length ? `<div class="cobres">
@@ -94,11 +102,14 @@ function contasHtml(cf) {
     <div class="row" id="novaConta"><input type="text" maxlength="60" placeholder="Conta, ex.: Domínio" aria-label="Nome da conta" value="${e ? esc(e.nome) : ''}" data-conta-nome>
       <input type="text" inputmode="decimal" placeholder="Valor" aria-label="Valor da conta" value="${e ? esc(String(e.valor).replace('.', ',')) : ''}" data-conta-valor>
       <select data-conta-tipo aria-label="De quanto em quanto tempo">${Object.entries(RECORRENCIAS).map(([v, n]) => `<option value="${v}"${e && e.recorrencia === v ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <select data-conta-cat aria-label="Categoria">${opcoesCategoria(e && e.categoria)}</select>
       <label class="fld inline">Renova em <input type="date" value="${e && e.vence ? esc(e.vence) : ''}" data-conta-vence></label></div>
     <div class="row"><input type="text" maxlength="200" placeholder="Comentário (opcional): plano, login, onde paga..." aria-label="Comentário" value="${e && e.comentario ? esc(e.comentario) : ''}" data-conta-obs>
       <button class="btn sm pri" data-conta-salvar>${e ? 'Salvar' : 'Adicionar'}</button>${e ? '<button class="btn sm" data-conta-cancelar>Cancelar</button>' : ''}</div>
-    <p class="note">Mensal e anual: qualquer data de renovação serve, a próxima é calculada sozinha. Uma vez: o dia de pagar.
-      A partir de ${DIAS_AVISO_CONTA} dias antes, a conta aparece em destaque aqui e em "Precisa de atenção" na Visão geral.</p>`;
+    <p class="note">Mensal e anual: qualquer data de renovação serve, a próxima é calculada sozinha. Uma vez: o dia de pagar
+      (depois de vencida, fica apagadinha na lista até você tirar, e sai do aviso 3 dias depois).
+      A partir de ${DIAS_AVISO_CONTA} dias antes, a conta aparece em destaque aqui e em "Precisa de atenção" na Visão geral.
+      "Paguei" lança o valor como custo de hoje (aparece no Balanço); as contas em si não descontam nada sozinhas.</p>`;
 }
 
 /** Gráfico mês a mês: apoios e anúncios empilhados; o custo aparece como uma marca. */
@@ -141,7 +152,7 @@ secao({
         <td>${p.apoios} (${porDia.toFixed(2).replace('.', ',')}/dia)</td><td>${String(p.antes_por_dia).replace('.', ',')}/dia</td><td>${efeito}</td></tr>`;
     }).join('');
     const lanc = (f.lancamentos || []).map(l => `<tr><td>${l.tipo === 'anuncios' ? nomeMes(l.dia.slice(0, 7)) : esc(l.dia.split('-').reverse().join('/'))}</td>
-      <td>${l.tipo === 'anuncios' ? 'AdSense' : esc(l.descricao)}</td><td>${l.tipo === 'custo' ? '−' : ''}${reais(l.valor)}</td>
+      <td>${l.tipo === 'anuncios' ? 'AdSense' : `${esc(l.descricao)} <small class="note">· ${esc(CATEGORIAS_CUSTO[l.categoria] || 'Outros')}</small>`}</td><td>${l.tipo === 'custo' ? '−' : ''}${reais(l.valor)}</td>
       <td><button class="btn sm" data-lanc-apagar="${l.id}" title="Apagar">×</button></td></tr>`).join('');
     const linhas = (a.ultimos || []).map(x => `<tr><td>${quando(x.quando)}</td><td>${esc(x.nome)} <small>#${esc(x.codigo)}</small></td>
       <td>${reais(x.valor)}</td><td>${esc(ORIGENS[x.origem] || x.origem)}</td><td>${x.sem_anuncios ? '✓ liberou' : '—'}</td></tr>`).join('');
@@ -177,6 +188,7 @@ secao({
           <button class="btn sm" data-lanc-anuncios>Lançar</button></div>
         <div class="row" id="lancCusto"><label class="fld inline">Custo em <input type="date" value="${hojeBR()}" data-custo-dia></label>
           <input type="text" maxlength="80" placeholder="O quê, ex.: Domínio" aria-label="Descrição do custo" data-custo-desc>
+          <select data-custo-cat aria-label="Categoria do custo">${opcoesCategoria()}</select>
           <input type="text" inputmode="decimal" placeholder="Valor" aria-label="Valor do custo" data-custo-valor>
           <button class="btn sm" data-lanc-custo>Lançar</button></div>
         <p class="note">AdSense: uma vez por mês, o valor que caiu na conta (lançar de novo o mesmo mês substitui). Custos: domínio, conta da Play Store, o que aparecer.</p>
@@ -228,7 +240,14 @@ secao({
     if ('lancCusto' in d) {
       const valor = numero(campo('[data-custo-valor]'));
       if (!campo('[data-custo-dia]') || !campo('[data-custo-desc]') || !(valor > 0)) return alert('Escreva a data, o que é e o valor.');
-      return this.salvar('admin_financas_salvar', { tipo: 'custo', dia: campo('[data-custo-dia]'), valor, descricao: campo('[data-custo-desc]') });
+      return this.salvar('admin_financas_salvar', { tipo: 'custo', dia: campo('[data-custo-dia]'), valor, descricao: campo('[data-custo-desc]'),
+        categoria: $('[data-custo-cat]').value });
+    }
+    if (d.contaPagou) {
+      const { data: cf } = await chamar('admin_contas_fixas');
+      const c = cf && cf.contas && cf.contas.find(x => x.id === +d.contaPagou);
+      if (!c || !confirm(`Lançar ${reais(c.valor)} de "${c.nome}" como custo pago hoje?`)) return;
+      return this.salvar('admin_financas_salvar', { tipo: 'custo', dia: hojeBR(), valor: c.valor, descricao: c.nome.slice(0, 80), categoria: c.categoria || 'outros' });
     }
     if ('contaSalvar' in d) {
       const valor = numero(campo('[data-conta-valor]'));
@@ -236,7 +255,7 @@ secao({
       const id = contaEditando;
       contaEditando = null;
       return this.salvar('admin_conta_fixa_salvar', { id, nome: campo('[data-conta-nome]'), valor, recorrencia: $('[data-conta-tipo]').value,
-        vence: campo('[data-conta-vence]') || null, comentario: campo('[data-conta-obs]') || null });
+        vence: campo('[data-conta-vence]') || null, comentario: campo('[data-conta-obs]') || null, categoria: $('[data-conta-cat]').value });
     }
     if (d.contaEditar || 'contaCancelar' in d) {
       contaEditando = d.contaEditar ? +d.contaEditar : null;

@@ -11,8 +11,11 @@
  * livros protegidos. Para pôr uma frase nova: uma linha em FRASES; o teste
  * "frases" confere se cada uma tem pelo menos duas palavras jogáveis.
  *
+ * Modo difícil (a mesma opção do jogo, valendo no começo da frase): as palavras curtas
+ * também ficam escondidas (só os tracinhos) e não há dicas.
+ *
  * Estado: game.frase = { id, i (palavra da vez), alvos (índices das palavras
- * jogáveis), feitas ([{ e, g }] de cada palavra resolvida), palpites (total) }.
+ * jogáveis), feitas ([{ e, g }] de cada palavra resolvida), palpites (total), dificil }.
  * Depende de: util.js, config.js, jogo.js
  */
 
@@ -154,8 +157,9 @@ function newPhraseGame() {
   const id = pickPhrase();
   game = createGame({ mode: 'frase', src: 'classic', len: 5, words: 1, maxH: 0 });
   const alvos = phraseTargets(phraseWords(FRASES[id][0]));
-  game.frase = { id, i: 0, alvos, feitas: [], palpites: 0 };
-  game.maxH = alvos.length;                  // uma dica por palavra, em média (as dicas são da frase toda)
+  const dificil = Boolean(a11y.hard);
+  game.frase = { id, i: 0, alvos, feitas: [], palpites: 0, dificil };
+  game.maxH = dificil ? 0 : alvos.length;    // uma dica por palavra, em média (as dicas são da frase toda); no difícil, nenhuma
   setPhraseWord(0);
   afterStateChange();
 }
@@ -192,7 +196,11 @@ function phraseStripHtml(reveal = false) {
   const solved = new Set(f.alvos.slice(0, f.feitas.length));
   const parts = words.map((word, i) => {
     const target = f.alvos.includes(i);
-    if (!target || solved.has(i) || reveal) return `<span class="fw${target ? ' ok' : ''}">${escapeHtml(word.t)}</span>`;
+    if (solved.has(i) || reveal || (!target && !(f.dificil && word.w))) return `<span class="fw${target ? ' ok' : ''}">${escapeHtml(word.t)}</span>`;
+    if (!target) {                           // modo difícil: a palavra curta também fica escondida
+      const tail = escapeHtml(word.t.slice(word.t.indexOf(word.w) + word.w.length));
+      return `<span class="fw gap" aria-label="${word.w.length} letras">${'_'.repeat(word.w.length)}</span>${tail}`;
+    }
     const tail = escapeHtml(word.t.slice(word.t.indexOf(word.w) + word.w.length));
     const now = f.alvos[f.i] === i && !game.over;
     return `<span class="fw gap${now ? ' now' : ''}" aria-label="${now ? 'palavra da vez, ' : ''}${word.n.length} letras">${'_'.repeat(word.n.length)}</span>${tail}`;
@@ -210,5 +218,5 @@ function phraseShareText() {
   const f = game.frase, squares = { c: '🟩', p: '🟨', a: '⬛' };
   const done = f.feitas.length;
   const lines = f.feitas.map(w => `${w.g}/${ATTEMPTS_BY_LENGTH[w.e[0].length]} ${w.e[w.e.length - 1].map(s => squares[s]).join('')}`);
-  return `Letrada · Frase · ${done}/${f.alvos.length} palavras · ${f.palpites} palpites${game.hints ? ` · 💡${game.hints}` : ''}\n${lines.join('\n')}`;
+  return `Letrada · Frase${f.dificil ? ' (difícil)' : ''} · ${done}/${f.alvos.length} palavras · ${f.palpites} palpites${game.hints ? ` · 💡${game.hints}` : ''}\n${lines.join('\n')}`;
 }

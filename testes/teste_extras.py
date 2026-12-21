@@ -323,3 +323,53 @@ def teste_lancamento_volta_ao_numero_1_e_zera_a_sequencia(t):
     t.confere(pg.evaluate("shareText()").startswith("Letrada · Palavra do dia nº 1"), "o compartilhar usa o nº 1")
     t.igual(pg.evaluate("store.get('stats').daily.streak"), 1, "a sequência recomeça em 1")
     t.confere("beta nº 23" in pg.evaluate("collectionHtml()"), "a coleção marca os dias do beta")
+
+
+def teste_balanco_por_periodo_categoria_e_previsao(t):
+    """Balanço: entradas, saídas por categoria, desmarcar um gasto muda o resultado, tabelas por mês e previsão; "Paguei" lança a conta."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx)
+    hoje = painel.evaluate("hojeBR()")
+    painel.evaluate(f"""(async () => {{
+      await chamar('admin_financas_salvar', {{ tipo: 'anuncios', dia: '{hoje}', valor: 50 }});
+      await chamar('admin_financas_salvar', {{ tipo: 'custo', dia: '{hoje}', valor: 40, descricao: 'Domínio', categoria: 'dominio' }});
+      await chamar('admin_financas_salvar', {{ tipo: 'custo', dia: '{hoje}', valor: 100, descricao: 'Anúncio no TikTok', categoria: 'divulgacao' }});
+      await chamar('admin_conta_fixa_salvar', {{ id: null, nome: 'Servidor', valor: 10, recorrencia: 'mensal', vence: '{hoje}', categoria: 'servidor' }});
+    }})()""")
+    _ir_para(painel, "balanco")
+    painel.wait_for_function("document.querySelector('#conteudo').textContent.includes('Saídas por categoria')", timeout=6000)
+    texto = painel.inner_text("#conteudo")
+    t.confere("R$ 50,00" in texto and "R$ 140,00" in texto and "−R$ 90,00" in texto, f"entradas, saídas e prejuízo do ano: {texto[:500]!r}")
+    t.confere("Domínio" in texto and "Divulgação" in texto, "separado por categoria")
+    painel.uncheck("[data-bal-cat=divulgacao]")
+    painel.wait_for_timeout(600)
+    texto = painel.inner_text("#conteudo")
+    t.confere("R$ 10,00" in texto and "com todos os gastos" in texto, f"sem a divulgação, o resultado fica positivo: {texto[:500]!r}")
+    t.confere("Fim do mês" in texto and "trimestre" in texto and "Fim de" in texto, "previsão para o fim do mês, trimestre e ano")
+    painel.click("[data-bal-periodo=mes]")
+    painel.wait_for_timeout(500)
+    t.confere("Por mês" in painel.inner_text("#conteudo"), "tabela por mês")
+    painel.click("[data-bal-todos]")
+    painel.wait_for_timeout(500)
+    t.confere("−R$ 90,00" in painel.inner_text("#conteudo"), "marcar todos de novo")
+    _ir_para(painel, "apoios")
+    painel.wait_for_timeout(600)
+    painel.click("[data-conta-pagou]")
+    painel.wait_for_timeout(600)
+    t.confere("Servidor" in painel.inner_text("#lancCusto ~ .scroll") if painel.query_selector("#lancCusto ~ .scroll") else False, "\"Paguei\" lança a conta como custo")
+
+
+def teste_frase_no_modo_dificil_esconde_tudo_e_sem_dicas(t):
+    pg = t.pagina()
+    pg.evaluate("a11y.hard = true")
+    _frase(t, pg)
+    pg.evaluate("newPhraseGame(); render()")
+    pg.wait_for_timeout(300)
+    f = pg.evaluate("[game.frase.dificil, game.maxH]")
+    t.igual(f, [True, 0], "difícil e sem dicas")
+    curtas = pg.evaluate("phraseWords(FRASES[game.frase.id][0]).filter((w, i) => w.w && !game.frase.alvos.includes(i)).map(w => w.t)")
+    faixa = pg.inner_text(".frase-strip")
+    t.confere(all(c not in faixa.split() for c in curtas), f"as palavras curtas também ficam escondidas: {faixa!r} {curtas}")
+    t.confere(pg.evaluate("shareText()").startswith("Letrada · Frase (difícil)"), "o compartilhar avisa o difícil")

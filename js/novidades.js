@@ -15,6 +15,13 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-21 10',
+    titulo: 'Frase no modo difícil',
+    itens: [
+      'Com o Modo difícil ligado, o Modo Frase esconde a frase inteira, até as palavras curtas, e fica sem dicas.',
+    ],
+  },
+  {
     data: '2026-12-21 01',
     titulo: 'Avisos de amizade',
     itens: [

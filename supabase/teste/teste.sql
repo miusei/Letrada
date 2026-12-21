@@ -294,6 +294,19 @@ select pg_temp.ok(jsonb_array_length(public.admin_financas() -> 'meses') = 12, '
 select pg_temp.ok((public.admin_financas() ->> 'ticket_medio')::numeric = 12.5 and (public.admin_financas() ->> 'apoiadores')::int = 1, 'ticket médio e apoiadores');
 select pg_temp.ok(jsonb_array_length(public.admin_financas() -> 'promocoes') >= 1, 'promoções guardadas para medir o efeito');
 select pg_temp.ok(public.admin_apoio_preco(19.99) ->> 'ok' = 'true' and (public.admin_financas() ->> 'meta') is not null, 'mudar o preço mantém a meta');
+-- balanço: categorias e extrato do período
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 30, 'Play Console', 'loja') ->> 'ok' = 'true', 'custo com categoria');
+select pg_temp.ok(public.admin_financas_salvar('custo', current_date, 30, 'X', 'festa') ->> 'erro' = 'dados', 'categoria inválida');
+select pg_temp.ok((select count(*) from jsonb_array_elements(public.admin_extrato(current_date - 1, current_date) -> 'financas') f
+                    where f ->> 'categoria' = 'loja' and (f ->> 'valor')::numeric = 30) = 1
+                  and jsonb_array_length(public.admin_extrato(current_date - 1, current_date) -> 'apoios') >= 1, 'extrato traz apoios e lançamentos com categoria');
+select pg_temp.ok(jsonb_array_length(public.admin_extrato(current_date + 1, current_date + 30) -> 'financas') = 0, 'extrato respeita o período');
+select pg_temp.ok(public.admin_extrato(current_date, current_date - 1) ->> 'erro' = 'dados', 'período ao contrário');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Taxa única', 15, 'unico', current_date - 2, null, 'impostos') ->> 'ok' = 'true', 'conta de uma vez com categoria');
+select pg_temp.ok(public.admin_conta_fixa_salvar(null, 'Taxa antiga', 15, 'unico', current_date - 10) ->> 'ok' = 'true', 'conta de uma vez vencida há tempo');
+select pg_temp.ok((public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa única"}]'
+                  and not (public.admin_visao() -> 'contas_vencendo') @> '[{"nome": "Taxa antiga"}]', '"uma vez" sai do aviso 3 dias depois de vencer');
+select pg_temp.ok((select c ->> 'categoria' from jsonb_array_elements(public.admin_contas_fixas() -> 'contas') c where c ->> 'nome' = 'Taxa única') = 'impostos', 'categoria da conta');
 select pg_temp.ok(public.admin_financas_apagar((select (l ->> 'id')::bigint from jsonb_array_elements(public.admin_financas() -> 'lancamentos') l where l ->> 'tipo' = 'custo' limit 1)) ->> 'ok' = 'true', 'apaga um lançamento');
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3', false);

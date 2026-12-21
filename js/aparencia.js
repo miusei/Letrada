@@ -585,7 +585,7 @@ function showSettings(tab) {
   const replies = store.get('fbReplies', []).length;
   const tabs = {
     geral: () => `${accountHtml() ? `<h3 class="first">Conta</h3>${accountCardHtml()}` : ''}
-      <h3>Jogo</h3>${toggle(c, 'hard', 'Modo difícil', 'Letras descobertas precisam entrar nos próximos palpites')}
+      <h3>Jogo</h3>${toggle(c, 'hard', 'Modo difícil', 'Letras descobertas precisam entrar nos próximos palpites. No Modo Frase: a frase toda escondida e sem dicas')}
       ${reminderSupported() ? row('Lembrete diário', escapeHtml(reminderSummary()), '<button class="btn btn-tight" data-reminder>Abrir</button>') : ''}
       <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}${(SKINS.find(s => s.id === c.skin) || {}).dark ? `<p class="note">O tema ${escapeHtml(SKINS.find(s => s.id === c.skin).name)} é sempre escuro.</p>` : ''}
       <h3>Aparência</h3>

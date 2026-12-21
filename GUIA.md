@@ -180,6 +180,17 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   palavras do dia 24 em diante: o `diarias.sql` local não é mais a ordem real (o banco é);
   rodar o `diarias.sql` de novo não muda nada (não sobrescreve). O `sw.js` (`LANCAMENTO`) mostra o
   nº certo na notificação do lembrete.
+- Painel → Balanço (`js/painel/balanco.js`, só o dono): entradas (apoios, anúncios) e saídas
+  (custos lançados) por período (mês, mês passado, trimestre, ano, ano passado, tudo ou datas
+  livres), saídas por categoria (`CATEGORIAS_CUSTO` em apoios.js, as mesmas do CHECK no servidor),
+  tabelas por mês, trimestre e ano com acumulado, e previsão para o fim do mês, do trimestre e do
+  ano (resultado até hoje + média de receita dos últimos 3 meses − contas a pagar que vencem até
+  lá). Desmarcar um gasto ou uma categoria só muda a conta na tela (guardado no navegador em
+  `painel:balancoFora`), não apaga nada. Dados: `admin_extrato(de, ate)`. Contas a pagar têm
+  categoria e botão "Paguei" (lança o valor como custo de hoje); as contas não descontam sozinhas.
+  "Uma vez" vencida fica apagadinha na lista e sai do aviso 3 dias depois.
+- Modo Frase difícil: com "Modo difícil" ligado no começo da frase, as palavras curtas também
+  ficam escondidas e não há dicas (`game.frase.dificil`).
 - Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar
   agora"), junto do aviso da insígnia ou numa janela própria, nunca no meio da partida
   (`noteUnlockedLooks` em `js/avisos.js`, lista em `looksAvisados`). Aparelho novo só anota.

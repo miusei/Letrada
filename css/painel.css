@@ -1212,3 +1212,54 @@ table.erros .mono {
     order: 3;
   }
 }
+/* balanço */
+.periodos {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+td.neg,
+.neg b {
+  color: var(--danger);
+}
+td.pos {
+  color: inherit;
+}
+details.cat {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 6px 0;
+}
+details.cat summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+details.cat ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+details.cat li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px dashed var(--line);
+  font-size: 14px;
+}
+details.cat.fora > summary,
+details.cat li.fora {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+table.log tr.feito td {
+  opacity: 0.55;
+}
