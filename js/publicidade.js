@@ -1,8 +1,9 @@
 /* =====================================================================
    PUBLICIDADE
    Anúncios do Google AdSense, só onde não atrapalham (regras do Raphael e do AdSense):
-   - No meio do texto "Sobre o Letrada", abaixo do jogo (#articleAd), pedido só quando a pessoa
-     rola até perto dele.
+   - No texto "Sobre o Letrada", abaixo do jogo: um depois de "Como jogar" (#articleAd) e um
+     no fim (#articleAd2, depois das perguntas). Cada um só é pedido quando a pessoa rola até perto.
+     Dois é o máximo para o tamanho do texto: anúncio não pode pesar mais que o conteúdo.
    - Janelas de leitura (só com ADS.modais): fim da partida, estatísticas e ranking. O anúncio fica num cartão
      abaixo da janela (#mdAd), separado dos botões, e fica o mesmo enquanto a pessoa troca de
      aba dentro da mesma janela.
@@ -174,28 +175,31 @@ function startAds() {
   }, AD_CHECK_MS);
 }
 
-/** Anúncio no meio do texto "Sobre o Letrada": pedido só quando a pessoa rola até perto dele. */
+/** Anúncios do texto "Sobre o Letrada": cada espaço só é pedido quando a pessoa rola até perto dele. */
 function startArticleAd() {
-  const slot = $('#articleAd');
-  if (!slot) return;
-  const show = () => {
-    if (slot.childElementCount || !adAllowed('artigo')) return;
-    if (adBlocked) slot.innerHTML = adBlockedNote();
-    else {
-      const box = adUnit(AD_SIDE_HEIGHT);
-      slot.append(box);
-      requestAd(box);
-    }
-    slot.hidden = false;
-  };
-  if (!('IntersectionObserver' in window)) return show();
-  const watch = new IntersectionObserver(entries => {
-    if (entries.some(e => e.isIntersecting)) {
-      watch.disconnect();
+  for (const slot of document.querySelectorAll('[data-article-ad]')) {
+    const show = () => {
+      if (slot.childElementCount || !adAllowed(slot.id)) return;
+      if (adBlocked) slot.innerHTML = adBlockedNote();
+      else {
+        const box = adUnit(AD_SIDE_HEIGHT);
+        slot.append(box);
+        requestAd(box);
+      }
+      slot.hidden = false;
+    };
+    if (!('IntersectionObserver' in window)) {
       show();
+      continue;
     }
-  }, { rootMargin: '300px' });
-  watch.observe(slot.previousElementSibling || slot.parentElement);   // o espaço escondido não aparece para o observador
+    const watch = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        watch.disconnect();
+        show();
+      }
+    }, { rootMargin: '300px' });
+    watch.observe(slot.previousElementSibling || slot.parentElement);   // o espaço escondido não aparece para o observador
+  }
 }
 
 /** Espaço do painel lateral, no computador: pedido uma vez ao abrir o jogo. */
@@ -210,7 +214,7 @@ function startSideAd() {
 
 /** "Apoie pelo Pix" na linha que fica no lugar do anúncio. */
 document.addEventListener('click', event => {
-  if (event.target.closest('#mdAd [data-ad-support], #sideAd [data-ad-support], #articleAd [data-ad-support]')) showDonation();
+  if (event.target.closest('#mdAd [data-ad-support], #sideAd [data-ad-support], [data-article-ad] [data-ad-support]')) showDonation();
 });
 
 /** A conta acabou de ficar "sem anúncios" (ou entrou com ela): tira o que estiver na tela. */
@@ -218,7 +222,7 @@ function removeAds() {
   const slot = $('#mdAd');
   if (slot) { slot.replaceChildren(); slot.hidden = true; }
   adState.shown = null;
-  for (const id of ['#sideAd', '#articleAd']) {
+  for (const id of ['#sideAd', '#articleAd', '#articleAd2']) {
     const box = $(id);
     if (box) { box.replaceChildren(); box.hidden = true; }
   }

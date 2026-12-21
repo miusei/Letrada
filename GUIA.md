@@ -73,7 +73,9 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   `ads.txt` na raiz). Regra do Raphael: nada intrusivo (sem pop-up, sem anúncio que cubra o jogo ou
   redirecione), então os "anúncios automáticos" de tela cheia e âncora ficam desligados no AdSense
   e os espaços são escolhidos no código (`js/publicidade.js`, número da unidade em `ADS.slot`):
-  no meio do texto "Sobre o Letrada" (`#articleAd`, pedido só quando a pessoa rola até perto) e
+  no texto "Sobre o Letrada", um depois de "Como jogar" (`#articleAd`) e um depois das perguntas
+  (`#articleAd2`), cada um pedido só quando a pessoa rola até perto (dois é o máximo para o
+  tamanho do texto; mais anúncio só com mais texto), e
   o espaço do painel lateral no computador. O cartão abaixo das janelas de fim de partida,
   estatísticas e ranking (`modalAd`) está DESLIGADO (`ADS.modais: false`) desde 21/12/2026: o
   AdSense recusou o site por "anúncios em telas sem conteúdo do editor". Não religar antes de o

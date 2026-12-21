@@ -398,6 +398,13 @@ def teste_texto_sobre_o_jogo_abaixo_do_tabuleiro_com_anuncio(t):
     pg.evaluate("document.getElementById('articleAd').previousElementSibling.scrollIntoView()")
     pg.wait_for_timeout(500)
     t.confere(not pg.evaluate("document.getElementById('articleAd').hidden") and pg.query_selector("#articleAd ins"), "rolou até o texto: anúncio no meio dele")
+    t.confere(pg.evaluate("document.getElementById('articleAd2').hidden"), "o do fim espera a pessoa chegar lá")
+    t.confere(pg.evaluate("(() => { const a = document.getElementById('articleAd').getBoundingClientRect(), b = document.getElementById('articleAd2').previousElementSibling.getBoundingClientRect(); return b.top - a.bottom > innerHeight; })()"),
+              "os dois ficam longe um do outro (mais de uma tela de texto entre eles)")
+    pg.evaluate("document.querySelector('.sobre-pe').scrollIntoView()")
+    pg.wait_for_timeout(500)
+    t.confere(pg.query_selector("#articleAd2 ins"), "no fim do texto, o segundo")
+    t.igual(pg.evaluate("document.querySelectorAll('#sobre ins').length"), 2, "dois no texto, no máximo")
     pg.evaluate("window.scrollTo(0, 0); showStats()")
     pg.wait_for_timeout(300)
     t.confere(pg.evaluate("getComputedStyle(document.documentElement).overflow") == "hidden", "com janela aberta a página não rola")
