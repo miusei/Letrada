@@ -124,7 +124,7 @@ const ACHIEVEMENTS = [
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
   { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [VOWEL_OPENER_GOAL],
-    quip: 'Eu vi o que você fez',
+    quip: 'Achou que eu não ia perceber?',
     value: c => c.abreAlas, desc: g => `Venceu ${g} partidas seguidas abrindo com uma palavra cheia de vogais` },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },

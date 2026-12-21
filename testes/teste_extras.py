@@ -271,4 +271,4 @@ def teste_conquista_secreta_de_quem_abre_com_aureo(t):
     vencer("AUREO")
     t.confere(pg.evaluate("savedAchievements()['s-aureo'][0]"), "10 seguidas: ganha a conquista")
     t.confere("Abre-alas" in pg.evaluate("achievementsHtml()") and "👀" in pg.evaluate("achievementsHtml()"), "depois aparece, com os olhinhos")
-    t.confere("Eu vi o que você fez" in pg.evaluate("achievementsHtml()"), "com a frase no cartão")
+    t.confere("Achou que eu não ia perceber?" in pg.evaluate("achievementsHtml()"), "com a frase no cartão")
