@@ -183,5 +183,6 @@ def teste_computador_baixo_sem_rolagem(t):
         else:
             pg.evaluate("closeModal()")
         pg.wait_for_timeout(300)
-        t.confere(pg.evaluate("document.documentElement.scrollHeight <= innerHeight"), f"a página não rola ({modo})")
+        # a página rola só para o texto "Sobre o Letrada", que começa abaixo da tela; o jogo cabe inteiro nela
+        t.confere(pg.evaluate("(() => { const a = document.querySelector('.app'); return a.scrollHeight <= a.clientHeight + 1 && a.getBoundingClientRect().bottom <= innerHeight + 1; })()"), f"o jogo cabe na tela sem rolar ({modo})")
         t.confere(pg.evaluate("[...document.querySelectorAll('#kb .k')].pop().getBoundingClientRect().bottom <= innerHeight"), f"a última linha do teclado aparece ({modo})")

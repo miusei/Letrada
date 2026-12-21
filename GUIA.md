@@ -73,8 +73,15 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
   `ads.txt` na raiz). Regra do Raphael: nada intrusivo (sem pop-up, sem anúncio que cubra o jogo ou
   redirecione), então os "anúncios automáticos" de tela cheia e âncora ficam desligados no AdSense
   e os espaços são escolhidos no código (`js/publicidade.js`, número da unidade em `ADS.slot`):
-  cartão "Publicidade" abaixo das janelas de fim de partida, estatísticas e ranking (`modalAd`),
-  e o espaço do painel lateral no computador. Nunca em menus cheios de botões, perto do teclado
+  no meio do texto "Sobre o Letrada" (`#articleAd`, pedido só quando a pessoa rola até perto) e
+  o espaço do painel lateral no computador. O cartão abaixo das janelas de fim de partida,
+  estatísticas e ranking (`modalAd`) está DESLIGADO (`ADS.modais: false`) desde 21/12/2026: o
+  AdSense recusou o site por "anúncios em telas sem conteúdo do editor". Não religar antes de o
+  site ser aprovado; se religar, é por conta e risco de nova recusa.
+  O index.html precisa ter texto de verdade: o jogo ocupa a tela (`.app` com 100dvh) e, abaixo,
+  para quem rola, vem o artigo "Sobre o Letrada" (como jogar, modos, dicas, perguntas). Texto
+  sempre à vista de quem rola, nunca escondido (texto escondido para robô é proibido). Manter
+  esse texto fiel ao jogo quando regras mudarem. `robots.txt` e `sitemap.xml` na raiz. Nunca em menus cheios de botões, perto do teclado
   ou do tabuleiro no celular, nem trocando sozinho: um lugar só pede anúncio novo quando a
   pessoa reabre a janela e depois de `ADS.gapMs`. Sem anúncios: conta com `sem_anuncios` (servidor), liberada pelo dono no painel → Apoios ao
   registrar um Pix de pelo menos o preço do momento (R$ 19,99; promoções pelo painel: 25% poucas vezes

@@ -248,6 +248,13 @@ $('#info').addEventListener('click', e => {
 });
 // o menu de reações fecha ao tocar fora dele
 document.addEventListener('click', e => { if (!e.target.closest('#info')) $('#reacts')?.remove(); });
+// "Como jogar" no rodapé do texto "Sobre o Letrada"
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-help-link]')) return;
+  e.preventDefault();
+  window.scrollTo({ top: 0 });
+  showHelp(true);
+});
 
 /** Online: o nome do outro jogador abre o cartão dele (com o botão de amizade). */
 const openOpponentCard = e => {

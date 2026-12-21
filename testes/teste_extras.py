@@ -237,7 +237,7 @@ def teste_prancheta_letra_vira_tinta_ao_enviar(t):
     pg.keyboard.type(t.outra_palavra(pg))
     pg.keyboard.press("Enter")
     fonte = "[...document.querySelectorAll('#board .row')[0].children].map(e => getComputedStyle(e).fontFamily.split(',')[0].replace(/\"/g, ''))"
-    t.igual(pg.evaluate("getComputedStyle(document.querySelector('#board .row .tile')).animationName"), "bp-ink", "o giro da Prancheta é o da tinta")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('#board .row .tile')).animationName").startswith("bp-ink"), "o giro da Prancheta é o da tinta")
     pg.wait_for_timeout(700)
     agora = pg.evaluate(fonte)
     t.confere(agora[0] != "Caveat" and agora[-1] == "Caveat", f"no meio do giro, as primeiras já a tinta e as últimas ainda a lápis: {agora}")

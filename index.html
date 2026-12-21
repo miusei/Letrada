@@ -13,7 +13,8 @@
 <link rel="apple-touch-icon" href="icones/letrada-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Letrada">
-<title>Letrada</title>
+<title>Letrada · jogo de adivinhar palavras em português</title>
+<meta name="description" content="Letrada é um jogo de adivinhar palavras em português: a Palavra do dia, partidas sem limite, duas ou quatro palavras de uma vez, temas, frases e partidas online com amigos. Grátis, no navegador.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB4PSIyNCIgeT0iMjQiIHdpZHRoPSI0NjQiIGhlaWdodD0iNDY0IiByeD0iMTA0IiBmaWxsPSIjMmY3YTRhIi8+CiAgPHJlY3QgeD0iMjQiIHk9IjI0IiB3aWR0aD0iNDY0IiBoZWlnaHQ9IjQzMCIgcng9IjEwNCIgZmlsbD0iIzNkOGI1NiIvPgogIDxwYXRoIGZpbGw9IiNmYWY2ZWUiIGQ9Ik0xNTAgMTE4aDEzOHYzNGgtMzZ2MjAyaDExOGwxMi01OGg0MGwtOCA5OEgxNTB2LTM0aDM2VjE1MmgtMzZ6Ii8+CiAgPGNpcmNsZSBjeD0iMzcyIiBjeT0iMTUwIiByPSIzMCIgZmlsbD0iI2UzYWQzYyIvPgo8L3N2Zz4K">
 <meta name="claude:search" content="Letrada: jogo de adivinhar palavras em português no estilo Wordle e Termo. O jogador escolhe o modo (Clássico, Palavra do dia, Dupla, Quadra ou temas como Comidas e Lugares) e o tamanho da palavra, digita palpites num teclado na tela e as letras ficam verdes, amarelas ou cinzas. Tem modos coop e versus (no mesmo aparelho ou online), temporizador, dicas, estatísticas e modo escuro, num visual limpo e moderno.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,6 +62,57 @@
 <div class="tips"><div class="side" id="side"></div><div class="side-ad" id="sideAd" hidden></div><div class="kbhelp"><b>Jogando no computador</b><p>Digite com o teclado. <kbd>Enter</kbd> envia o palpite e <kbd>Backspace</kbd> apaga. Acentos e ç não precisam ser digitados.</p></div><button class="tip-report" id="bReport" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Achou um erro ou tem uma ideia? <b>Avisar</b></button></div>
 </div>
 </div>
+
+<!-- Sobre o jogo: texto de verdade, à vista de quem rola a página (e de quem lê o site sem rodar o jogo) -->
+<article class="sobre" id="sobre" aria-labelledby="sobreTitulo">
+  <h2 id="sobreTitulo">Sobre o Letrada</h2>
+  <p>O Letrada é um jogo de adivinhar palavras em português. A cada partida existe uma palavra escondida, e você tem algumas tentativas para descobrir qual é. Depois de cada palpite, as letras mudam de cor e mostram o quanto você chegou perto. É grátis, funciona no navegador do celular e do computador e pode ser instalado como aplicativo.</p>
+
+  <h3>Como jogar</h3>
+  <p>Escreva uma palavra que exista e envie. Cada letra ganha uma cor:</p>
+  <ul>
+    <li><b>Verde</b>: a letra está na palavra e no lugar certo.</li>
+    <li><b>Amarelo</b>: a letra está na palavra, mas em outro lugar.</li>
+    <li><b>Cinza</b>: a letra não está na palavra.</li>
+  </ul>
+  <p>Use essas pistas no palpite seguinte. Acentos e cedilha não precisam ser digitados: escrever <i>acao</i> vale por <i>ação</i>, e a resposta aparece com os acentos no fim. Palavras de 4 e 5 letras têm 6 tentativas; de 6 e 7 letras, 7; e de 8 letras, 8.</p>
+  <p>Se travar, há duas dicas por partida, e cada uma custa uma tentativa: revelar uma letra, eliminar letras que não estão na palavra ou, nos temas, uma pista sobre o assunto. No modo difícil, as letras já descobertas precisam aparecer nos palpites seguintes.</p>
+
+  <h3>Modos de jogo</h3>
+  <ul>
+    <li><b>Palavra do dia</b>: a mesma palavra para todo mundo, trocada à meia-noite (horário de Brasília). Com uma conta, o resultado entra no ranking do dia, das sequências e dos amigos.</li>
+    <li><b>Clássico</b>: partidas sem limite, com palavras de 4 a 8 letras.</li>
+    <li><b>Dupla e Quadra</b>: duas ou quatro palavras ao mesmo tempo, com os mesmos palpites valendo para todas.</li>
+    <li><b>Temas</b>: palavras de um assunto só, como comidas ou lugares.</li>
+    <li><b>Frase</b>: um ditado ou uma frase conhecida aparece com as palavras escondidas, e você descobre uma de cada vez. No fim, o jogo explica o que a frase quer dizer.</li>
+    <li><b>Online</b>: crie uma sala e chame alguém pelo código ou pelo link, para jogar junto contra a palavra ou um contra o outro.</li>
+  </ul>
+
+  <h3>Dicas para jogar melhor</h3>
+  <ul>
+    <li>Comece com uma palavra de letras diferentes e várias vogais. Em português, A, E e O aparecem em muitas palavras, e consoantes como R, S, T e N também são comuns.</li>
+    <li>No segundo palpite, pode valer a pena testar letras novas, mesmo sem usar as amarelas, para descartar mais possibilidades.</li>
+    <li>Pense no fim da palavra: muitas terminam em A, O, AR, ER, ÃO ou S.</li>
+    <li>Letras repetidas existem. Se sobrou pouca coisa, uma palavra com letra dobrada pode ser a resposta.</li>
+    <li>Na Palavra do dia, não tenha pressa: o tempo não conta, só o número de tentativas.</li>
+  </ul>
+
+  <div class="article-ad" id="articleAd" hidden></div>
+
+  <h3>Perguntas frequentes</h3>
+  <h4>Preciso criar conta?</h4>
+  <p>Não. Dá para jogar tudo sem conta, e o progresso fica no seu aparelho. A conta serve para aparecer nos rankings, ter amigos, ganhar insígnias e levar o progresso para outro aparelho.</p>
+  <h4>Que horas sai a nova Palavra do dia?</h4>
+  <p>À meia-noite, no horário de Brasília. Todo mundo joga a mesma palavra no mesmo dia.</p>
+  <h4>Posso guardar meu progresso?</h4>
+  <p>Sim. Em Configurações há a opção de guardar o progresso num arquivo ou num código, e de trazê-lo de volta em outro aparelho.</p>
+  <h4>De onde vêm as palavras?</h4>
+  <p>Das listas do próprio jogo, revisadas para evitar palavras raras ou ofensivas como resposta. Se achar uma palavra estranha, avise pelo jogo em Configurações → Sobre.</p>
+
+  <footer class="sobre-pe">
+    <a href="privacidade.html">Política de privacidade</a> · <a href="#" data-help-link>Como jogar</a> · Feito no Brasil por Myusei
+  </footer>
+</article>
 
 <div class="upd" id="upd" role="status" hidden></div><div class="toasts" id="toasts"></div><div class="conn" id="conn" role="status" hidden></div><div class="sr" id="sr" aria-live="polite"></div><div class="tip" id="tip" role="status" hidden></div>
 <div class="ov" id="ov"><div class="md" role="dialog" aria-modal="true" id="md"></div><div class="md-ad" id="mdAd" hidden></div></div>

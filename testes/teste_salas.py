@@ -345,7 +345,7 @@ def teste_aviso_de_sua_vez_com_a_aba_escondida(t):
     t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("document.title.startsWith('Sua vez')", timeout=4000)
     b.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))")
-    t.igual(b.evaluate("document.title"), "Letrada", "voltou à aba: o título volta ao normal")
+    t.igual(b.evaluate("document.title"), b.evaluate("PAGE_TITLE"), "voltou à aba: o título volta ao normal")
 
 
 def teste_reacoes_rapidas(t):

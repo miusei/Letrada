@@ -75,12 +75,16 @@ const SITE = {
    slot: o número da unidade de anúncio "display" criada no AdSense
      (Anúncios → Por unidade de anúncio). Vazio = nenhum anúncio aparece.
    gapMs: um mesmo lugar só pede anúncio novo depois desse tempo.
+   modais: anúncio nas janelas de resultado, estatísticas e ranking. Desligado desde 21/12/2026:
+     o AdSense recusou por "anúncios em telas sem conteúdo do editor". Os anúncios ficam junto do
+     texto "Sobre o Letrada" (abaixo do jogo) e no painel lateral do computador.
    Quem apoiou com pelo menos o preço de "sem anúncios" (painel → Apoios) não vê anúncios.
    ===================================================================== */
 const ADS = {
   client: 'ca-pub-4063759559656648',
   slot: '6266841979',
   gapMs: 60000,
+  modais: false,
 };
 
 /* =====================================================================

@@ -285,6 +285,7 @@ ANUNCIO_DE_MENTIRA = """
 def teste_anuncios_so_nas_janelas_de_leitura(t):
     """Anúncio só no fim da partida, nas estatísticas e no ranking, num cartão abaixo da janela; nada nos menus."""
     pg = t.pagina()
+    pg.evaluate("ADS.modais = true")       # anúncios nas janelas (desligados no jogo)
     pg.evaluate("closeModal()")
     pg.evaluate(ANUNCIO_DE_MENTIRA)
     pg.evaluate("showSettings()")
@@ -320,6 +321,7 @@ def teste_anuncios_so_nas_janelas_de_leitura(t):
 def teste_anuncio_do_fim_fica_abaixo_dos_botoes_e_sem_numero_nada_aparece(t):
     """Sem o número da unidade, nada aparece; com ele, o fim da partida tem o cartão separado da janela."""
     pg = t.pagina()
+    pg.evaluate("ADS.modais = true")       # anúncios nas janelas (desligados no jogo)
     pg.evaluate("closeModal(); setMode('classic')")
     t.palpitar(pg, t.resposta(pg), esperar=0)
     pg.wait_for_selector("#md [data-new]", timeout=8000)
@@ -345,6 +347,7 @@ def teste_anuncio_do_painel_lateral_so_no_computador(t):
 def teste_bloqueador_de_anuncios_avisa_uma_vez_e_depois_so_no_lugar_do_anuncio(t):
     """Com bloqueador: um aviso amigável uma única vez; depois, só uma linha onde estaria o anúncio."""
     pg = t.pagina(t.contexto(largura=1280, altura=800))
+    pg.evaluate("ADS.modais = true")       # anúncios nas janelas (desligados no jogo)
     pg.evaluate("closeModal(); delete window.adsbygoogle; ADS.slot = '123'; adState.last = {}")
     pg.evaluate("adBlocked = detectAdBlock(); if (adBlocked) showAdBlockNotice(); startSideAd()")
     t.confere("bloqueador" in t.texto_modal(pg), "aviso amigável")
@@ -372,6 +375,7 @@ def teste_aviso_do_bloqueador_espera_a_partida_acabar(t):
 def teste_bloqueador_que_esconde_elementos_ou_finge_o_script(t):
     """Pega também os filtros que só escondem elementos (isca) e os que trocam o script por um falso."""
     pg = t.pagina(t.contexto(largura=1280, altura=800))
+    pg.evaluate("ADS.modais = true")       # anúncios nas janelas (desligados no jogo)
     pg.evaluate("closeModal(); window.adsbygoogle = { loaded: true, push() {} }; ADS.slot = '123'; adState.last = {}")
     t.confere(not pg.evaluate("detectAdBlock()"), "script carregado e nada escondido: sem bloqueador")
     pg.evaluate("const s = document.createElement('style'); s.textContent = '.adsbox { display: none !important; }'; document.head.append(s)")
@@ -379,3 +383,21 @@ def teste_bloqueador_que_esconde_elementos_ou_finge_o_script(t):
     pg.evaluate("document.head.lastElementChild.remove(); adBlocked = false; window.AD_PROCESS_MS = 0; showStats()")
     pg.wait_for_timeout(6500)                       # o script falso não marca a unidade
     t.confere("libere o jogo" in pg.inner_text("#mdAd") or "bloqueador" in t.texto_modal(pg), "script falso: troca o anúncio pela linha")
+
+
+def teste_texto_sobre_o_jogo_abaixo_do_tabuleiro_com_anuncio(t):
+    """O jogo ocupa a tela; abaixo vem o texto "Sobre o Letrada" (lido também sem rodar o jogo), com o anúncio no meio."""
+    pg = t.pagina()
+    t.igual(pg.evaluate("ADS.modais"), False, "sem anúncio nas janelas do jogo")
+    t.igual(pg.evaluate("Math.round(document.querySelector('.app').getBoundingClientRect().height)"), pg.evaluate("innerHeight"), "o jogo ocupa a tela toda")
+    t.confere(pg.evaluate("document.querySelector('#sobre').getBoundingClientRect().top >= innerHeight - 1"), "o texto fica abaixo, para quem rolar")
+    palavras = len(pg.inner_text("#sobre").split())
+    t.confere(palavras > 500, f"texto de verdade ({palavras} palavras)")
+    pg.evaluate("ADS.slot = '123'; adBlocked = false; window.adsbygoogle = []; startArticleAd()")
+    t.confere(pg.evaluate("document.getElementById('articleAd').hidden"), "o anúncio do texto só é pedido quando a pessoa chega perto")
+    pg.evaluate("document.getElementById('articleAd').previousElementSibling.scrollIntoView()")
+    pg.wait_for_timeout(500)
+    t.confere(not pg.evaluate("document.getElementById('articleAd').hidden") and pg.query_selector("#articleAd ins"), "rolou até o texto: anúncio no meio dele")
+    pg.evaluate("window.scrollTo(0, 0); showStats()")
+    pg.wait_for_timeout(300)
+    t.confere(pg.evaluate("getComputedStyle(document.documentElement).overflow") == "hidden", "com janela aberta a página não rola")

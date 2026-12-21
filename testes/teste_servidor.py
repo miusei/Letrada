@@ -555,6 +555,7 @@ def teste_apoio_registrado_no_painel_tira_os_anuncios(t):
     """O dono registra o Pix pelo ID: com o preço, a conta fica sem anúncios; a promoção aparece na janela de apoio."""
     ctx = t.contexto(data=DIA)
     pg = t.pagina(ctx)
+    pg.evaluate("ADS.modais = true")       # anúncios nas janelas (desligados no jogo)
     entrar(t, pg)
     codigo = pg.evaluate("profile.codigo")
     painel = ctx.new_page()

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /painel.html
+
+Sitemap: https://jogueletrada.com.br/sitemap.xml

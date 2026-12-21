@@ -95,7 +95,6 @@
 }
 html,
 body {
-  height: 100%;
   margin: 0;
 }
 body {
@@ -105,8 +104,12 @@ body {
     16px/1.5 Inter,
     system-ui,
     sans-serif;
-  overflow: hidden;
+  overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
+}
+/* janela aberta: a página de trás não rola */
+html:has(.ov.on) {
+  overflow: hidden;
 }
 button {
   font: inherit;
@@ -133,7 +136,8 @@ button:focus-visible {
    ===================================================================== */
 
 .app {
-  height: 100%;
+  height: 100vh;
+  height: 100dvh; /* o jogo ocupa a tela; o texto "Sobre o Letrada" fica abaixo, para quem rolar */
   max-width: 540px;
   margin: 0 auto;
   display: flex;
@@ -767,4 +771,56 @@ button:focus-visible {
   color: var(--mute);
   text-align: center;
   line-height: 1.3;
+}
+
+/* =====================================================================
+   SOBRE O LETRADA (texto abaixo do jogo, para quem rola a página)
+   ===================================================================== */
+
+.sobre {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 28px 20px 40px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+.sobre h2 {
+  font:
+    700 26px/1.2 Fraunces,
+    Georgia,
+    serif;
+  margin: 0 0 10px;
+}
+.sobre h3 {
+  font-size: 18px;
+  margin: 26px 0 6px;
+}
+.sobre h4 {
+  font-size: 15.5px;
+  margin: 16px 0 2px;
+}
+.sobre p,
+.sobre ul {
+  margin: 6px 0;
+}
+.sobre ul {
+  padding-left: 20px;
+}
+.sobre li {
+  margin: 4px 0;
+}
+.sobre a {
+  color: inherit;
+}
+.sobre-pe {
+  margin-top: 30px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.article-ad {
+  margin: 24px 0;
 }
