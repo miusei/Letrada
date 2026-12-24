@@ -88,16 +88,27 @@ const isPhoneLayout = () => matchMedia(PHONE_LAYOUT).matches;
 const TOAST_PHONE_MAX = 2;
 
 /**
+ * No celular, abaixo de quê os avisos rápidos ficam: do cabeçalho, em geral; no Speedrun, da
+ * linha extra (o cronômetro não pode sumir); no Modo Frase, da linha da frase.
+ */
+function phoneToastAnchor() {
+  if (document.querySelector('.app.modo-corrida') && document.getElementById('linhaExtra')) return document.getElementById('linhaExtra');
+  if (document.querySelector('#lens .frase-strip')) return document.querySelector('.bar');
+  return document.querySelector('.topbar');
+}
+
+/**
  * Onde os avisos rápidos aparecem: com janela aberta, logo acima dela; no celular, numa camada
- * logo abaixo do cabeçalho (sobre as abas de modo, sem tampar palpites nem teclado); no resto,
- * sobre o tabuleiro (no computador o CSS leva para o pé da coluna da direita).
+ * logo abaixo do cabeçalho (sobre as abas de modo, sem tampar palpites nem teclado; no Speedrun
+ * e na Frase, abaixo da linha que mostra o tempo ou a frase); no resto, sobre o tabuleiro (no
+ * computador o CSS leva para o pé da coluna da direita).
  */
 function placeToasts() {
   const box = $('#toasts'), board = $('#board'), panel = document.getElementById('md');
   const sheetOpen = document.getElementById('ov') && document.getElementById('ov').classList.contains('on');
-  const topbar = document.querySelector('.topbar');
+  const anchor = isPhoneLayout() && phoneToastAnchor();
   if (sheetOpen && panel) box.style.top = Math.max(12, Math.round(panel.getBoundingClientRect().top) - 52) + 'px';
-  else if (isPhoneLayout() && topbar) box.style.top = Math.round(topbar.getBoundingClientRect().bottom) + 6 + 'px';
+  else if (anchor) box.style.top = Math.round(anchor.getBoundingClientRect().bottom) + 6 + 'px';
   else if (board && board.offsetParent) box.style.top = Math.max(8, Math.round(board.getBoundingClientRect().top) + 10) + 'px';
 }
 

@@ -678,7 +678,7 @@ function readNameInputs(c) {
   document.querySelectorAll('#md [data-in]').forEach(input => {
     const [key, index] = input.dataset.in.split('.'), value = input.value.trim().slice(0, 14);
     if (index !== undefined) c[key][+index] = value || `Jogador ${+index + 1}`;
-    else c[key] = value || 'Jogador';
+    else c[key] = value;             // o nome do online fica vazio: o jogo pede antes de entrar (missingOnlineName)
   });
 }
 
@@ -826,7 +826,7 @@ function showOnlineSetup(kind) {
     // tela curta: jogar agora (salas abertas), entrar com código e, numa tela à parte, criar a sala
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
       <h3>${nick ? 'Seu nome' : '<label for="onName">Seu nome</label>'}</h3>${nameField}
-      <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
+      <p class="sub u-mt8 u-ink" id="cst" aria-live="polite">${onlineOfflineNote()}</p>
       ${roomServerOn() ? `<div class="box lobby-box"><div class="box-head"><b>Jogar agora</b><button class="btn pri btn-sm" data-quick>Partida rápida</button></div>
         <div id="lobby" class="lobby" aria-live="polite"><p class="note">Procurando salas abertas…</p></div></div>` : ''}
       <div class="box"><label for="jcode"><b>Entrar com código</b></label>
@@ -926,7 +926,7 @@ function showModesMenu(view = 'root') {
     openModal(`<h2>Outros modos</h2><div class="ml">
       ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
       ${menuItem('data-pick="frase"', MODES.find(m => m.id === 'frase').icon, 'Frase', MODES.find(m => m.id === 'frase').desc, mode === 'frase' ? CHECKMARK : '')}
-      ${menuItem('data-pick="corrida"', MODES.find(m => m.id === 'corrida').icon, 'Speedrun', SPEEDRUN_HELP, mode === 'corrida' ? CHECKMARK : '')}
+      ${menuItem('data-pick="corrida"', MODES.find(m => m.id === 'corrida').icon, 'Speedrun', SPEEDRUN_HELP, mode === 'corrida' ? CHECKMARK : newModeTagHtml('corrida'))}
       ${menuItem('data-view="multi"', MODES.find(m => m.id === 'quadra').icon, 'Várias palavras', mode === 'dupla' || mode === 'quadra' ? `Jogando: ${modeName(mode)}` : 'Dupla e Quadra', CHEVRON)}
       ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
       ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Por pontos, melhor de 3 ou Deathmatch, em que cada um tem um banco de tempo', mode === 'versus' ? CHECKMARK : CHEVRON)}

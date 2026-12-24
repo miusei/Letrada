@@ -212,11 +212,14 @@ let soloRules = { custom: false, timer: 'off', tGame: 180, tMove: 30, att: 0, ma
 
 /** Regras do coop (mesmo aparelho ou online). */
 // eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
-let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
+let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: '', src: 'classic', len: 5, words: 1, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
 
 /** Regras do versus. */
 // eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
-let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
+let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: '', src: 'classic', len: 5, words: 1, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
+// "Jogador" era o nome de exemplo guardado antes: no online o outro veria um nome genérico
+if (coopRules.me === 'Jogador') coopRules.me = '';
+if (versusRules.me === 'Jogador') versusRules.me = '';
 for (const rules of [coopRules, versusRules]) {      // fonte salva que não existe mais ou foi desligada
   if (!WORD_SOURCES[rules.src] || WORD_SOURCES[rules.src].off) { rules.src = 'classic'; if (rules.len === 'auto') rules.len = 5; }
 }
@@ -1240,8 +1243,7 @@ function setMode(modeId, confirmed = false) {
     return;
   }
   game = null;
-  newGame(modeId);
-  if (modeId !== 'classic') toast(`Modo ${modeName(modeId)}`);
+  newGame(modeId);                          // sem aviso "Modo X": o botão de modos já mostra o nome
 }
 
 /* =====================================================================
@@ -1334,22 +1336,38 @@ function recordLocalTurn() {
    dia já tem o seu próprio lugar salvo). */
 const PAUSE_DAYS = 7;
 
-/** Guarda a partida solo em andamento antes de trocar de modo. */
-function pauseCurrentGame() {
-  if (!game || game.over || game.mode === 'daily' || game.mode === 'torneio' || game.corrida || !isSoloMode(game.mode) || !game.g) return;
-  const started = game.g.length || game.hints || (game.cur && game.cur.trim());   // palpite, dica ou letras digitadas
-  if (!started) return;
-  const paused = store.get('paused', {});
-  paused[game.mode] = { ...game, pausedAt: Date.now() };
-  store.set('paused', paused);
+/** Chave da partida guardada ao trocar o número de letras: uma por modo e tamanho ('classic@7'). */
+const sizePauseKey = (modeId, size) => `${modeId}@${size}`;
+
+/** A partida atual é solo, está em andamento e pode ficar guardada para voltar depois? */
+function canPauseGame() {
+  if (!game || game.over || game.mode === 'daily' || game.mode === 'torneio' || game.corrida || !isSoloMode(game.mode) || !game.g || game.coop) return false;
+  return !!(game.g.length || game.hints || (game.cur && game.cur.trim()));   // palpite, dica ou letras digitadas
 }
 
-/** Devolve (e tira da lista) a partida pausada daquele modo, se ainda servir. */
-function takePausedGame(modeId) {
+/**
+ * Guarda a partida solo em andamento antes de trocar de modo (ou de tamanho, com `key`).
+ * @param {string} [key] onde guardar: o modo (padrão) ou sizePauseKey(modo, tamanho)
+ * @returns {boolean} se guardou
+ */
+function pauseCurrentGame(key = game && game.mode) {
+  if (!canPauseGame()) return false;
   const paused = store.get('paused', {});
-  const saved = paused[modeId];
+  paused[key] = { ...game, pausedAt: Date.now() };
+  store.set('paused', paused);
+  return true;
+}
+
+/**
+ * Devolve (e tira da lista) a partida pausada daquele modo, se ainda servir.
+ * @param {string} modeId
+ * @param {string} [key] onde ela foi guardada (padrão: o próprio modo)
+ */
+function takePausedGame(modeId, key = modeId) {
+  const paused = store.get('paused', {});
+  const saved = paused[key];
   if (!saved) return null;
-  delete paused[modeId];
+  delete paused[key];
   store.set('paused', paused);
   const fresh = Date.now() - (saved.pausedAt || 0) < PAUSE_DAYS * 864e5;
   const usable = saved.ans && !saved.over && WORD_SOURCES[saved.src] && 'tm' in saved && !saved.coop;

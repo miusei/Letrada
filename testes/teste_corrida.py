@@ -227,7 +227,8 @@ def _medidas(pg):
     return pg.evaluate("""(() => {
       const r = s => document.querySelector(s).getBoundingClientRect();
       const cr = r('#corrida'), board = r('#board'), kb = r('#kb'), wrap = r('#wrap');
-      const fora = [...document.querySelectorAll('#corrida *')].filter(el => {
+      // .sr: rótulos só para o leitor de tela (recortados de propósito)
+      const fora = [...document.querySelectorAll('#corrida *:not(.sr)')].filter(el => {
         const b = el.getBoundingClientRect();
         return b.width && (b.left < cr.left - 0.5 || b.right > cr.right + 0.5 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis');
       }).map(el => el.className);

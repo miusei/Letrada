@@ -29,6 +29,23 @@ function promoContagem(dados, agora) {
   return `${promoUrgente(dados, agora) ? 'Últimas horas! ' : ''}termina em ${promoTempo(new Date(dados.fim) - agora)}`;
 }
 
+/**
+ * A contagem em HTML, com as palavras em pedaços à parte ("Últimas horas!" e "termina em"):
+ * no celular estreito elas saem (o vermelho já diz a urgência) e o prazo nunca é cortado.
+ * Só números e texto fixo.
+ */
+function promoContagemHtml(dados, agora) {
+  const partes = promoContagem(dados, agora).match(/^(Últimas horas! )?((?:termina|começa) em )?(.*)$/);
+  return (partes[1] ? `<span class="pr-urg-tx">${partes[1]}</span>` : '')
+    + (partes[2] ? `<span class="pr-tempo-tx">${partes[2]}</span>` : '') + partes[3];
+}
+
+/** O que vai no selo: o desconto, "oferta" ou "em breve" (na prévia). */
+function promoSeloTexto(dados) {
+  const pct = dados.promo && dados.preco ? Math.round((1 - dados.promo / dados.preco) * 100) : 0;
+  return dados.modo === 'previa' ? 'em breve' : pct ? `−${pct}%` : 'oferta';
+}
+
 const promoReais = v => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
 
 /** Preço normal riscado e o da promoção em vermelho (pulsando quando está no ar). */
@@ -37,15 +54,15 @@ function promoPrecos(dados) {
   return `<span class="pr-precos"><s>${promoReais(dados.preco)}</s> <b class="pr-novo">${promoReais(dados.promo)}</b></span>`;
 }
 
+/** A faixa inteira (selo, nome, texto, preços, contagem e a seta de "Ver oferta"). */
 function faixaPromocaoHtml(dados, agora, esc) {
-  const pct = dados.promo && dados.preco ? Math.round((1 - dados.promo / dados.preco) * 100) : 0;
-  const selo = dados.modo === 'previa' ? 'em breve' : pct ? `−${pct}%` : 'oferta';
-  const contagem = promoContagem(dados, agora);
+  const selo = promoSeloTexto(dados);
+  const contagem = promoContagemHtml(dados, agora);
   const confete = dados.estilo === 'festa' ? '<span class="pr-confete" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : '';
   return `<div class="pr-faixa pr-${esc(dados.estilo || 'festa')} pr-${dados.modo}">${confete}
     <span class="pr-selo">${esc(selo)}</span>
-    <span class="pr-tx"><small class="pr-oque">Sem anúncios para sempre</small>${dados.nome ? `<b>${esc(dados.nome)}</b>` : ''}<span>${esc(dados.texto)}</span>
-      <span class="pr-linha">${promoPrecos(dados)}${contagem ? `<small class="pr-tempo${promoUrgente(dados, agora) ? ' pr-urgente' : ''}" data-pr-tempo>${esc(contagem)}</small>` : ''}</span></span>
+    <span class="pr-tx"><small class="pr-oque">Sem anúncios<span class="pr-oque-fim"> para sempre</span></small>${dados.nome ? `<b>${esc(dados.nome)}</b>` : ''}<span class="pr-aviso">${esc(dados.texto)}</span>
+      <span class="pr-linha">${promoPrecos(dados)}${contagem ? `<small class="pr-tempo${promoUrgente(dados, agora) ? ' pr-urgente' : ''}" data-pr-tempo>${contagem}</small>` : ''}</span></span>
     ${dados.modo === 'no_ar' ? '<span class="pr-ver"><span class="pr-ver-tx">Ver oferta</span> →</span>' : ''}
   </div>`;
 }

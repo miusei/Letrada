@@ -341,7 +341,12 @@
   }
 }
 
-/* versão parada: "Reduzir animações" do jogo ou do aparelho */
+/* versão parada: "Reduzir animações" do jogo ou do aparelho, e no celular durante a partida (.pr-quieta) */
+.promo.pr-quieta,
+.pr-quieta .pr-selo,
+.pr-quieta .pr-novo,
+.pr-quieta .pr-tx::after,
+.pr-quieta .pr-confete i,
 :root[data-motion] .promo,
 :root[data-motion] .pr-selo,
 :root[data-motion] .pr-novo,
@@ -349,6 +354,8 @@
 :root[data-motion] .pr-confete i {
   animation: none;
 }
+.pr-quieta .pr-tx::after,
+.pr-quieta .pr-confete,
 :root[data-motion] .pr-tx::after,
 :root[data-motion] .pr-confete {
   display: none;

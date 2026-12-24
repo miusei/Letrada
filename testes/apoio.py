@@ -28,9 +28,11 @@ RAPIDO_PADRAO = os.environ.get("LETRADA_RAPIDO", "1") != "0"
 # para o resultado não mudar conforme o dia em que a suíte roda. data=False usa o relógio de verdade.
 DATA_PADRAO = "2026-12-15T12:00:00-03:00"
 
-# Jogador que já conhece o jogo: sem "Como jogar" e sem aviso de novidades.
+# Jogador que já conhece o jogo: sem "Como jogar", sem aviso de novidades, sem o tour dos ícones
+# e sem a confirmação da primeira dica (já marcou "Não perguntar de novo").
 JA_JOGOU = ("localStorage.setItem('palpite:seen','true');"
-            "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));")
+            "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+            "localStorage.setItem('palpite:dicaSemPerguntar','true');")
 
 
 def data_fixa(iso):

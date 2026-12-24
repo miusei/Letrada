@@ -451,8 +451,9 @@ PROMO_NO_AR = ("__mockSrv.state.promos = [{ id: 7, nome: 'Lançamento', de: '202
 
 
 def teste_faixa_da_promocao_no_jogo(t):
-    """A promoção no ar mostra a faixa especial: some na partida, abre a oferta, conta uma vez por aparelho e, fechada, não volta."""
-    ctx = t.contexto(data=DIA)
+    """A promoção no ar mostra a faixa especial: some na partida, abre a oferta, conta uma vez por aparelho e, fechada, não volta.
+    No computador (no celular em pé a faixa é de uma linha e recolhe: teste_controles)."""
+    ctx = t.contexto(data=DIA, largura=1366, altura=768)
     pg = t.pagina(ctx)
     pg.evaluate(PROMO_NO_AR + "; store.del('precoApoio')")
     pg.reload()
@@ -460,7 +461,7 @@ def teste_faixa_da_promocao_no_jogo(t):
     texto = pg.inner_text("#promo")
     t.confere("−50%" in texto and "metade do preço" in texto and "Lançamento" in texto and "termina em" in texto, texto)
     t.confere("sem anúncios para sempre" in texto.lower() and "Últimas horas" not in texto, "diz o que é a oferta; longe do fim, sem urgência")
-    t.confere(pg.is_visible("#promo .pr-ver"), "no celular a seta mostra que dá para tocar")
+    t.confere(pg.is_visible("#promo .pr-ver"), "a seta mostra que dá para tocar")
     pg.evaluate("promoAtual.fim = new Date(Date.now() + 5 * 36e5 + 3e5).toISOString(); promoContar()")
     t.confere(pg.inner_text("#promo [data-pr-tempo]").startswith("Últimas horas! termina em 5h")
               and pg.evaluate("document.querySelector('#promo [data-pr-tempo]').classList.contains('pr-urgente')"), "nas últimas 24 horas, urgência")
@@ -494,7 +495,7 @@ def teste_faixa_da_promocao_no_jogo(t):
 
 def teste_faixa_da_promocao_previa_sem_anuncios_e_parada(t):
     """Aviso antecipado: selo "em breve", sem botão de compra; conta sem anúncios não vê; "Reduzir animações" deixa parada."""
-    ctx = t.contexto(data=DIA)
+    ctx = t.contexto(data=DIA, largura=1366, altura=768)
     pg = t.pagina(ctx)
     pg.evaluate("__mockSrv.state.promos = [{ id: 8, nome: 'Lançamento', de: '2026-12-14', ate: '2026-12-15', preco: 19.99, promo: 9.99,"
                 " aviso: 'No ar!', previa: 'Vem aí: metade do preço', contagem: true, estilo: 'brilho', antecedencia: 3, vistos: 0, cliques: 0, fechados: 0 }];"

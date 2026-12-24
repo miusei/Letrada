@@ -63,7 +63,7 @@ def teste_tema_de_cada_jogador_no_placar_online(t):
 
 
 def teste_link_da_sala_entra_direto(t):
-    """Quem abre o link da sala (?sala=CODIGO) entra direto, sem digitar o código."""
+    """Quem abre o link da sala (?sala=CODIGO) entra sem digitar o código: sem conta, só confirma o nome numa janela curta."""
     ctx = t.contexto(online=True)
     anfitriao = t.pagina(ctx)
     anfitriao.click("[data-more]")
@@ -79,8 +79,13 @@ def teste_link_da_sala_entra_direto(t):
     t.confere(link.endswith(f"?sala={codigo}&modo=coop"), f"link da sala: {link}")
     convidado = ctx.new_page()
     convidado.goto(link)
+    convidado.wait_for_selector("#md #linkName", timeout=8000)
+    t.igual(convidado.input_value("#linkName"), "Ana", "o nome guardado já vem escrito (mesmo aparelho)")
+    convidado.fill("#linkName", "Beto")
+    convidado.click("#md [data-link-join]")
     convidado.wait_for_timeout(3500)
     t.confere(convidado.evaluate("isOnline()"), "o link já entra na sala")
+    t.igual(anfitriao.evaluate("game.coop.names[1]"), "Beto", "o anfitrião vê o nome escolhido, nunca \"Jogador\"")
     t.confere("sala=" not in convidado.url, "o código sai do endereço depois de usado")
     t.confere(anfitriao.evaluate("isOnline() && game.mode === 'coop'"), "o anfitrião começa a partida com o amigo")
 
@@ -149,6 +154,7 @@ def teste_entrar_em_sala_que_nao_responde_desiste(t):
     pg.click("[data-more]")
     pg.click("[data-view=coop]")
     pg.click("[data-view=online-coop]")
+    pg.fill("[data-in=me]", "Beto")                      # sem nome o jogo nem tenta (teste_controles)
     pg.fill("#jcode", "ZZZZZ")
     pg.click("[data-join]")
     t.confere("Conectando" in t.texto_modal(pg), "primeiro tenta")

@@ -316,19 +316,26 @@ const raceHasBestPossible = cat => (RACE_CATS[cat].palavras || 0) > 1;
 /** Texto do recorde pessoal (tempo, ou palavras nos 3 minutos). */
 const racePbText = (cat, pb) => (!pb ? '—' : RACE_CATS[cat].limite ? `${plural(pb.n, 'palavra', 'palavras')} · ${raceTime(pb.ms)}` : raceTime(pb.ms));
 
+/** Rótulo de cada coluna das divisões, só para o leitor de tela (a tela tem o cabeçalho). Fica entre as colunas, fora delas. */
+const raceSr = text => `<span class="sr"> ${text} </span>`;
+
+/** Cabeçalho mínimo da lista de divisões (o que é cada número), alinhado com as colunas. */
+const raceHeaderHtml = withWord => `<li class="cr-cab" aria-hidden="true"><span class="cr-n">nº</span>${withWord ? '<span class="cr-w">palavra</span>' : ''}`
+  + '<span class="cr-s">tempo</span><span class="cr-t">total</span><span class="cr-d">dif.</span></li>';
+
 /** Uma linha da lista de divisões. */
 function raceRowHtml(c, i, withWord) {
   const d = c.divs[i], cmp = raceCompare(c, i);
-  return `<li class="cr-div ${cmp.cls}"><span class="cr-n">${i + 1}</span>${withWord ? `<span class="cr-w">${escapeHtml(d.w)}</span>` : ''}`
-    + `<span class="cr-s">${d.p ? 'pulada' : raceTime(splitMs(c, i))}</span><span class="cr-t">${raceTime(d.ms)}</span>`
-    + `<span class="cr-d">${escapeHtml(cmp.text)}</span></li>`;
+  return `<li class="cr-div ${cmp.cls}">${raceSr('Palavra')}<span class="cr-n">${i + 1}</span>${withWord ? `<span class="cr-w">${escapeHtml(d.w)}</span>` : ''}`
+    + `${raceSr(', tempo')}<span class="cr-s">${d.p ? 'pulada' : raceTime(splitMs(c, i))}</span>${raceSr(', total')}<span class="cr-t">${raceTime(d.ms)}</span>`
+    + `${cmp.text ? raceSr(', diferença para o recorde') : ''}<span class="cr-d">${escapeHtml(cmp.text)}</span></li>`;
 }
 
 /** Linha da palavra da vez (com o tempo do recorde nessa divisão, quando há). */
 function raceCurrentRowHtml(c, withWord) {
   const i = c.divs.length, ref = c.ref && c.ref.divs && c.ref.divs[i];
-  return `<li class="cr-div cr-vez"><span class="cr-n">${i + 1}</span>${withWord ? '<span class="cr-w">…</span>' : ''}`
-    + `<span class="cr-s">${ref != null ? 'RP' : ''}</span><span class="cr-t">${ref != null ? raceTime(ref) : ''}</span><span class="cr-d" id="crVivo"></span></li>`;
+  return `<li class="cr-div cr-vez">${raceSr('Palavra da vez')}<span class="cr-n">${i + 1}</span>${withWord ? '<span class="cr-w">…</span>' : ''}`
+    + `${ref != null ? raceSr(', recorde pessoal') : ''}<span class="cr-s" aria-hidden="true">${ref != null ? 'RP' : ''}</span><span class="cr-t">${ref != null ? raceTime(ref) : ''}</span><span class="cr-d" id="crVivo"></span></li>`;
 }
 
 /** Desenha o painel (ou o esconde fora do modo). Chamada por render(). */
@@ -348,8 +355,8 @@ function renderRace() {
   const recent = c.divs.map((_, i) => i).slice(-RACE_COMPACT_ROWS);
   const compact = c.fase === 'pronto'
     ? `<li class="cr-dica">O tempo começa na primeira letra</li>${c.ref ? `<li class="cr-dica cr-rp">RP ${escapeHtml(racePbText(c.cat, c.ref))}</li>` : ''}`
-    : recent.map(i => raceRowHtml(c, i, false)).join('') + (showCurrent ? raceCurrentRowHtml(c, false) : '');
-  const full = [...Array(total).keys()].map(i => {
+    : raceHeaderHtml(false) + recent.map(i => raceRowHtml(c, i, false)).join('') + (showCurrent ? raceCurrentRowHtml(c, false) : '');
+  const full = raceHeaderHtml(true) + [...Array(total).keys()].map(i => {
     if (i < c.divs.length) return raceRowHtml(c, i, true);
     if (i === c.divs.length && showCurrent) return raceCurrentRowHtml(c, true);
     const ref = c.ref && c.ref.divs && c.ref.divs[i];
@@ -360,7 +367,7 @@ function renderRace() {
   el.innerHTML = `<div class="cr-relogio">
       <span class="cr-tempo${c.perdida ? ' cr-perdeu' : ''}" id="crTempo" role="timer" aria-label="${limit ? 'Tempo restante' : 'Cronômetro'}">${raceClock(limit ? limit - raceNow(c) : raceNow(c))}</span>
       <button class="cr-cat" data-cr-cat aria-label="Categoria: ${escapeHtml(raceCatName(c.cat, c.len, c.pular))}. Trocar">
-        <span>${escapeHtml(RACE_CATS[c.cat].curto)} · ${c.len} letras${c.pular ? ' · pulos' : ''}</span>${svgIcon('<path d="M6 9l6 6 6-6"/>')}</button>
+        <span>${escapeHtml(RACE_CATS[c.cat].curto)} · ${c.len} letras${c.pular ? ' · pulos' : ''}</span><b class="cr-trocar" aria-hidden="true">Trocar</b>${svgIcon('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'cr-trocar-ic')}</button>
     </div>
     <div class="cr-botoes">
       <button class="cr-ic" data-cr-rec aria-label="Recordes" title="Recordes">${svgIcon(ICONS.trophy)}</button>
