@@ -1284,7 +1284,7 @@ function beginTournamentGame(tor, old) {
 async function startTournament(t) {
   if (!signedIn()) { toast('Entre com sua conta Google para jogar torneios', 2800); return showSettings('geral'); }
   let done;
-  try { done = await rpc('meu_torneio', { torneio: t.id }); } catch (e) { return toast('Sem conexão. Tente de novo.', 2400); }
+  try { done = await rpc('meu_torneio', { torneio: t.id }); } catch (e) { return toast('Sem conexão. Tente de novo', 2400); }
   const finished = done.filter(p => p.fim);
   const points = finished.reduce((sum, p) => sum + tournamentPoints(p.ganhou, p.palpites.length), 0);
   const ordem = finished.length + 1;

@@ -97,7 +97,7 @@ const MODAL_ACTIONS = {
   exit: () => { closeModal(); setMode('classic'); },
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
-  feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? showHelp : showSettings),
+  feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? () => showHelp(true) : showSettings),
   reportWord: () => reportWordProblem(),
   collection: () => showStats('colecao'),
   selo: (button, data) => toggleBadge(Number(data.selo)),

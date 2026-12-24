@@ -14,27 +14,165 @@ const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg v
 
 /**
  * Abre a janela com o conteúdo dado.
+ * Foco: ao abrir, vai para o título (ou para o campo com `autofocus`) e o que está por trás fica
+ * inerte; num redesenho, volta para o mesmo controle; ao fechar, volta ao botão que abriu.
  * @param {string} html
  * @param {boolean} [keepHandler] redesenho de um formulário: mantém o clique e a rolagem
  */
 function openModal(html, keepHandler) {
-  const panel = $('#md');
+  const panel = $('#md'), wasOpen = isModalOpen();
   if (!keepHandler) { panel.onclick = null; clearLookPreview(); }
   const scroll = panel.scrollTop;
+  const active = document.activeElement;
+  const focusedKey = wasOpen && panel.contains(active) ? focusKey(active) : null;
+  if (!wasOpen) modalOpener = active && active !== document.body && !$('#ov').contains(active) ? active : null;
   panel.innerHTML = CLOSE_BUTTON + html;
   if (keepHandler) panel.scrollTop = scroll;
   $('#ov').classList.add('on');
+  nameModal(panel);
+  enhanceModalTabs(panel);
+  setModalBackgroundInert(true);
+  focusModal(panel, focusedKey);
   onModalChange();                     // anúncio: só as janelas de leitura pedem (publicidade.js)
 }
 
-/** Fecha a janela aberta (e solta o tratador de cliques dela). */
+/** Fecha a janela aberta (e solta o tratador de cliques dela). O foco volta a quem abriu. */
 function closeModal() {
+  const wasOpen = isModalOpen();
   $('#md').onclick = null;
   clearLookPreview();
   $('#ov').classList.remove('on');
+  if (wasOpen) {
+    setModalBackgroundInert(false);
+    returnModalFocus();
+  }
   onModalChange();
   placeToasts();                       // um aviso que ainda está na tela desce para cima do tabuleiro
 }
+
+/* ---------- foco nas janelas (teclado e leitor de tela) ---------- */
+
+/** Quem abriu a janela: o foco volta para ele ao fechar. */
+let modalOpener = null;
+
+/** O que pode receber foco com Tab (os escondidos e desligados ficam de fora). */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Controles focáveis dentro de um contêiner, na ordem do Tab. */
+const focusablesIn = root => [...root.querySelectorAll(FOCUSABLE)]
+  .filter(el => el.tabIndex >= 0 && !el.closest('[hidden]') && el.getClientRects().length);
+
+/** Elementos fora da janela que continuam vivos com ela aberta (avisos e textos para o leitor de tela). */
+const MODAL_BACKGROUND_KEEP = new Set(['ov', 'toasts', 'sr', 'conn', 'tip', 'upd']);
+
+/** Deixa (ou tira) inerte tudo o que fica por trás da janela: sem foco, sem clique e fora do leitor de tela. */
+function setModalBackgroundInert(on) {
+  for (const el of document.body.children) {
+    if (MODAL_BACKGROUND_KEEP.has(el.id) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test(el.tagName)) continue;
+    el.inert = on;
+  }
+}
+
+/** Como achar o "mesmo" controle depois de a janela ser redesenhada: o id ou os atributos data-. */
+function focusKey(el) {
+  if (el.id) return { id: el.id };
+  const data = [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => [a.name, a.value]);
+  return data.length ? { tag: el.tagName, data } : null;
+}
+
+/** O controle da janela que corresponde a uma chave de focusKey (ou null). */
+function findByFocusKey(panel, key) {
+  if (key.id) return [...panel.querySelectorAll('[id]')].find(el => el.id === key.id) || null;
+  return [...panel.querySelectorAll(key.tag)].find(el => key.data.every(([name, value]) => el.getAttribute(name) === value)) || null;
+}
+
+/** Nome da janela para o leitor de tela: o primeiro título dela. */
+function nameModal(panel) {
+  const title = panel.querySelector('h2') || panel.querySelector('h3');
+  if (!title) {
+    panel.removeAttribute('aria-labelledby');
+    panel.setAttribute('aria-label', 'Janela');
+    return;
+  }
+  if (!title.id) title.id = 'mdTitulo';
+  title.tabIndex = -1;                 // recebe o foco ao abrir, sem entrar na ordem do Tab
+  panel.removeAttribute('aria-label');
+  panel.setAttribute('aria-labelledby', title.id);
+}
+
+/** Leva o foco para dentro da janela: o mesmo controle de antes (redesenho), um `autofocus` ou o título. */
+function focusModal(panel, key) {
+  let target = null;
+  if (key) target = findByFocusKey(panel, key);
+  if (!target || !target.getClientRects().length) {
+    const titleId = panel.getAttribute('aria-labelledby');
+    target = panel.querySelector('[autofocus]') || (titleId && document.getElementById(titleId)) || focusablesIn(panel)[0] || null;
+  }
+  if (!target || target === document.activeElement) return;
+  target.focus({ preventScroll: true });
+  if (target.matches('input[type="text"], input:not([type]), textarea') && target.value) {
+    try { target.setSelectionRange(target.value.length, target.value.length); } catch (e) { /* campo sem seleção */ }
+  }
+}
+
+/** Devolve o foco ao botão que abriu a janela (se ele ainda existe na tela). */
+function returnModalFocus() {
+  const back = modalOpener;
+  modalOpener = null;
+  if (back && back.isConnected && !back.closest('[inert], [hidden]') && back.getClientRects().length) {
+    back.focus({ preventScroll: true });
+  } else if ($('#ov').contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
+}
+
+/**
+ * Abas das janelas (.stabs): cada aba aponta para o painel (aria-controls), só a marcada entra
+ * no Tab e as setas ←/→ (e Home/End) trocam de aba.
+ */
+function enhanceModalTabs(panel) {
+  panel.querySelectorAll('[role="tablist"]').forEach((list, n) => {
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const body = list.nextElementSibling && list.nextElementSibling.classList.contains('stab-body') ? list.nextElementSibling : null;
+    const bodyId = body ? body.id || (body.id = `mdPainel${n}`) : '';
+    if (body) body.setAttribute('role', 'tabpanel');
+    const selected = Math.max(0, tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true'));
+    tabs.forEach((tab, i) => {
+      if (!tab.id) tab.id = `mdAba${n}-${i}`;
+      if (bodyId) tab.setAttribute('aria-controls', bodyId);
+      tab.tabIndex = i === selected ? 0 : -1;
+    });
+    if (body && tabs[selected]) body.setAttribute('aria-labelledby', tabs[selected].id);
+  });
+}
+
+/** Teclas das janelas: Tab fica preso dentro da janela e as setas trocam de aba. */
+function onModalKeydown(event) {
+  if (!isModalOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+  const panel = $('#md');
+  if (event.key === 'Tab') {
+    const items = focusablesIn(panel), active = document.activeElement;
+    if (!items.length) { event.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (!panel.contains(active)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    else if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
+    return;
+  }
+  const tab = event.target.closest && event.target.closest('#md [role="tab"]');
+  const moves = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
+  if (!tab || !(event.key in moves)) return;
+  event.preventDefault();
+  const lists = [...panel.querySelectorAll('[role="tablist"]')], listIndex = lists.indexOf(tab.closest('[role="tablist"]'));
+  const tabs = [...lists[listIndex].querySelectorAll('[role="tab"]')], at = tabs.indexOf(tab), step = moves[event.key];
+  const next = step === -Infinity ? 0 : step === Infinity ? tabs.length - 1 : (at + step + tabs.length) % tabs.length;
+  if (next === at) return;
+  tabs[next].click();                  // a janela se redesenha com a aba nova
+  const fresh = $('#md').querySelectorAll('[role="tablist"]')[listIndex];
+  const target = fresh && fresh.querySelectorAll('[role="tab"]')[next];
+  if (target) target.focus();
+}
+document.addEventListener('keydown', onModalKeydown);
 
 /** Há alguma janela aberta? */
 const isModalOpen = () => $('#ov').classList.contains('on');
@@ -83,7 +221,54 @@ function verbeteHtml(answer) {
   </div>`;
 }
 
-/** Janela de fim de partida (resultado, verbete e próximos passos). */
+/** Celular deitado: a janela do fim fica baixa, então o verbete vem recolhido. */
+const COMPACT_END = '(orientation: landscape) and (max-height: 500px)';
+
+/** Verbete do fim: aberto, ou recolhido em "Ver significado" no celular deitado. */
+function endVerbeteHtml(answer) {
+  const html = verbeteHtml(answer);
+  if (!html || !matchMedia(COMPACT_END).matches) return html;
+  return `<details class="end-verbete"><summary>Ver significado</summary>${html}</details>`;
+}
+
+/** Vitórias somadas de todos os modos das estatísticas. */
+const totalWins = () => Object.values(store.get('stats', {})).reduce((sum, s) => sum + ((s && s.wins) || 0), 0);
+
+/** "Próxima conquista" e, na primeira vitória, onde trocar o visual. Vazio quando não cabe. */
+function endExtrasHtml() {
+  const next = nextAchievement();
+  const parts = [];
+  if (next) {
+    parts.push(`<p class="end-next"><span aria-hidden="true">${next.icon}</span> Próxima conquista: <b>${escapeHtml(next.name)}</b>, ${next.value}/${next.goal}`
+      + ` <button class="linkish end-link" data-end-ach>Ver</button></p>`);
+  }
+  if (game.won && totalWins() === 1) {
+    parts.push('<p class="end-next">Dá para trocar o visual do jogo em <button class="linkish end-link" data-appearance>Aparência</button></p>');
+  }
+  return parts.join('');
+}
+
+/** Cartão do ranking no fim da Palavra do dia: ver o ranking e, sem conta, entrar para aparecer nele. */
+function endRankingHtml() {
+  if (!serverEnabled()) return '';
+  const join = signedIn() ? '' : `<div class="end-rank-in"><span class="sub">Entre para aparecer no ranking. É rápido e opcional.</span>
+    <button class="btn gbtn btn-sm" data-login>${GOOGLE_G}<span>Entrar</span></button></div>`;
+  return `<div class="box end-rank"><button class="btn btn-block" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>${join}</div>`;
+}
+
+/** Links pequenos do pé da janela do fim: avisar um erro e apoiar. */
+function endLinksHtml() {
+  const links = [
+    serverEnabled() ? `<button class="end-link" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}?</button>` : '',
+    hasDonationMethods() ? `<button class="end-link" data-donate>${svgIcon(ICONS.heart)}Apoie o Letrada</button>` : '',
+  ].filter(Boolean);
+  return links.length ? `<p class="end-links">${links.join('<span aria-hidden="true">·</span>')}</p>` : '';
+}
+
+/**
+ * Janela de fim de partida, sempre na mesma ordem: o resultado e o compartilhar no topo; depois
+ * o verbete, os números, o ranking (um cartão só) e a coleção; no pé, links pequenos.
+ */
 function showGameEnd() {
   const coop = game.coop;
   const finalPlayer = coop && game.won ? playerName(game.who[game.g.length - 1]) : '';
@@ -93,43 +278,83 @@ function showGameEnd() {
     : game.won ? (coop ? 'Vocês acertaram!' : 'Você acertou!') : 'Não foi dessa vez';
   const multi = isMulti();
   const phrase = game.frase;
+  const daily = game.mode === 'daily';
   const summary = (phrase ? `${phrase.feitas.length} de ${phrase.alvos.length} palavras · ${plural(phrase.palpites, 'palpite', 'palpites')}${game.won ? '' : ' · a palavra era'}`
     : game.won ? `Em ${game.g.length} de ${availableRows()} tentativas`
     : multi ? `Acertou ${solvedCount()} de ${boardCount()} palavras` : 'A resposta era')
     + (game.hints ? ` · ${game.hints} dica${game.hints > 1 ? 's' : ''}` : '')
     + (finalPlayer ? ` · palpite final de ${escapeHtml(finalPlayer)}` : '');
   let details;
+  let counted = false;
   if (coop) {
     details = `<div class="team">${[0, 1].map(i =>
       `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>${roomTallyHtml()}`;
   } else if (game.custom || game.fx) {
     details = `<p class="note">${game.fx ? 'Partida com efeito secreto' : 'Partida personalizada'}: não entra nas estatísticas.</p>`;
   } else {
+    counted = true;
     details = `<h3>${escapeHtml(modeName(game.mode))}</h3>${statsHtml(game.mode, game.won ? game.g.length : 0)}`;
   }
-  const daily = game.mode === 'daily';
-  if (daily) details += '<p class="countdown">Nova palavra do dia em <b data-countdown></b></p><p class="note u-center">Quer continuar? No <b>Clássico</b> você joga quantas partidas quiser.</p>';
-  const mainButton = daily ? '<button class="btn pri" data-exit>Ir para o Clássico</button>' : '<button class="btn pri" data-new>Nova partida</button>';
-  if (daily && serverEnabled()) details += `<button class="btn btn-block u-mt14" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>`
-    + (signedIn() ? '' : '<p class="note rank-note">Para aparecer no ranking, entre com sua conta em Configurações. É rápido e opcional.</p>');
-  if (daily) details += collectionNudge();
+  if (daily) details += `<p class="countdown">Nova Palavra do dia em <b data-countdown></b></p>${endRankingHtml()}${collectionNudge()}`;
+  // Palavra do dia: compartilhar é o principal; nos outros modos, a próxima partida
+  const actions = daily
+    ? '<button class="btn" data-exit>Jogar mais no Clássico</button><button class="btn pri" data-share>Compartilhar</button>'
+    : '<button class="btn" data-share>Compartilhar</button><button class="btn pri" data-new>Nova partida</button>';
   openModal(`<h2>${title}</h2>
+    <div class="end-res">
     <div class="sub">${summary}</div>
     ${phrase && game.won ? '' : answersHtml(!game.won)}
     ${phrase ? `<div class="frase-fim">${phraseStripHtml(true)}<p class="sub">${escapeHtml(phraseOrigin())}</p>${phraseMeaning() ? `<p class="frase-sig"><b>O que quer dizer:</b> ${escapeHtml(phraseMeaning())}</p>` : ''}</div>` : ''}
-    ${game.mode === 'daily' && game.won && currentStreak() > 1 ? `<div class="u-center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
+    ${daily && game.won && currentStreak() > 1 ? `<div class="u-center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
     ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
     ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
-    ${multi ? '' : verbeteHtml(game.ans)}
-    ${details}
-    ${serverEnabled() ? `<button class="nudge report-nudge" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}? Avisar</button>` : ''}
-    ${supportNudge()}
+    </div>
+    <div class="btns end-btns end-top">${actions}</div>
     <button class="nudge share-image" data-share-image>${svgIcon(ICONS.image)}Compartilhar como imagem</button>
-    <div class="btns end-btns"><button class="btn" data-share>Compartilhar</button>${mainButton}</div>`);
+    ${counted ? endExtrasHtml() : ''}
+    ${multi ? '' : endVerbeteHtml(game.ans)}
+    ${details}
+    ${endLinksHtml()}`);
+  $('#md').onclick = event => {
+    if (event.target.closest('[data-end-ach]')) showStats('conquistas');
+  };
   modalAd('fim');
   updateCountdowns();
+  renderGameLog();                       // derrota: a resposta fica sob o tabuleiro
   if (isOnline()) updateRematchUI();     // a outra pessoa pode já ter pedido para jogar de novo
 }
+
+/**
+ * Linha sob o tabuleiro: as dicas usadas e, depois de uma derrota com uma palavra só, a resposta
+ * ("A palavra era FESTA · Ver significado"), que continua à vista depois de fechar a janela.
+ */
+function renderGameLog() {
+  const log = $('#log');
+  if (!log || !game) return;
+  log.innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('') + lostAnswerHtml();
+}
+
+/** "A palavra era X · Ver significado" (só depois de perder, com uma palavra só e fora do online). */
+function lostAnswerHtml() {
+  const show = game.over && !game.won && game.anim < 0 && !isMulti() && !game.frase && !game.corrida && !game.coop && !game.vs
+    && game.ans && game.ans.w;
+  if (!show) return '';
+  return `<span class="lost-ans">A palavra era <b>${escapeHtml(wordDisplay(game.ans))}</b> · <button class="linkish" data-answer-meaning>Ver significado</button></span>`;
+}
+
+/** O verbete da resposta (aberto pela linha sob o tabuleiro); "Ver o resultado" volta à janela do fim. */
+function showAnswerMeaning() {
+  if (!game || !game.ans || !game.ans.w) return;
+  if (meanings === null) loadMeanings().then(() => { if (isModalOpen() && $('#md [data-end-back]')) showAnswerMeaning(); });
+  openModal(`<div class="sub">A palavra era</div>
+    <h2 class="col-title">${escapeHtml(wordDisplay(game.ans))}</h2>
+    ${verbeteHtml(game.ans) || '<p class="note">Sem verbete para esta palavra.</p>'}
+    <div class="btns"><button class="btn" data-end-back>Ver o resultado</button><button class="btn pri" data-close>Fechar</button></div>`);
+  $('#md').onclick = event => { if (event.target.closest('[data-end-back]')) showGameEnd(); };
+}
+document.addEventListener('click', event => {
+  if (event.target.closest && event.target.closest('#log [data-answer-meaning]')) showAnswerMeaning();
+});
 
 /** No fim da Palavra do dia: a palavra entrou na coleção (e o lembrete de guardar, quando cabe). */
 function collectionNudge() {
@@ -194,15 +419,21 @@ function shareText() {
   return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n');
 }
 
-/** Compartilha (ou copia) o resultado com os quadradinhos. */
+/** No celular, o compartilhamento do sistema (WhatsApp, mensagens…); no computador, copiar é melhor. */
+const prefersSystemShare = () => typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** Compartilha o resultado com os quadradinhos: no celular, pelo sistema; sem ele, copia. */
 async function shareResult() {
   const text = shareText();
+  if (prefersSystemShare()) {
+    try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }   // cancelou: nada a fazer
+  }
   try {
     await navigator.clipboard.writeText(text);
     toast('Resultado copiado');
   } catch (e) {
     // sem acesso à área de transferência: mostra o texto para copiar à mão
-    $('#md').insertAdjacentHTML('beforeend', `<textarea rows="${game.e.length + 2}" readonly>${escapeHtml(text)}</textarea>`);
+    $('#md').insertAdjacentHTML('beforeend', `<textarea rows="${game.e.length + 2}" readonly aria-label="Resultado para copiar">${escapeHtml(text)}</textarea>`);
     $('#md textarea').select();
   }
 }
@@ -211,10 +442,10 @@ async function shareResult() {
 const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT). Verbetes: Wikcionário (CC BY-SA 4.0), com cortes.'
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 
-/** Janela "Como jogar". */
 /**
- * Como jogar. Curto por padrão (o básico para a primeira partida); "Ver todos os modos e
- * regras" abre o resto, para quem quiser.
+ * Como jogar. Curto por padrão (o básico para a primeira partida, terminando no botão de jogar);
+ * "Ver todos os modos e regras" abre o resto, com o "Avisar" e os créditos (que também ficam em
+ * Configurações → Sobre).
  */
 function showHelp(full = false) {
   const example = (word, index, state) =>
@@ -224,12 +455,14 @@ function showHelp(full = false) {
   ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
   ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
   <p>Não precisa digitar acentos nem ç: eles aparecem quando a letra fica verde.</p>
-  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>Quer mais? No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>`;
-  const footer = `${serverEnabled() ? `<div class="help-fb"><div><b>Achou um erro ou teve uma ideia?</b><span>Uma palavra que não existe, um significado errado, algo que travou: conta pra gente.</span></div>
+  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>`;
+  const footer = `${serverEnabled() ? `<div class="help-fb"><div><b>Achou um erro ou tem uma ideia?</b><span>Uma palavra que não existe, um significado errado, algo que travou: conte para a gente.</span></div>
     <button class="btn btn-tight" data-feedback="ajuda">Avisar</button></div>` : ''}
   <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`;
   if (!full) {
-    openModal(`${basics}<button class="btn help-more" data-help-more>Ver todos os modos e regras</button>${footer}`);
+    const dailyOpen = game && game.mode === 'daily' && !game.over;
+    openModal(`${basics}<button class="btn help-more" data-help-more>Ver todos os modos e regras</button>
+      <div class="btns"><button class="btn pri" data-close>${dailyOpen ? 'Jogar a Palavra do dia' : 'Voltar ao jogo'}</button></div>`);
     return;
   }
   openModal(`${basics}
@@ -259,7 +492,7 @@ function statsHtml(modeId, highlightRow) {
   }
   const chart = s.wins ? `<div class="dist">${bars}</div>`
     : '<p class="note dist-empty">Seus acertos aparecem aqui, por tentativa, depois da primeira vitória.</p>';
-  return `<div class="stats"><div><b>${s.played}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
+  return `<div class="stats"><div><b>${s.played}</b><span>Partidas</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
     + `<div><b>${s.streak}</b><span>Sequência</span></div><div><b>${s.best}</b><span>Melhor</span></div></div>`
     + `<h3>Acertos por tentativa</h3>${chart}`;
 }
@@ -358,7 +591,7 @@ function showStats(tab) {
   const visible = MODES.filter(m => !m.lock && !m.hidden && !m.off);
   const selected = visible.some(m => m.id === mode) ? mode : 'classic';
   const played = id => ((store.get('stats', {})[id] || {}).played || 0);
-  const option = m => `<option value="${m.id}"${m.id === selected ? ' selected' : ''}>${escapeHtml(m.name)}${played(m.id) ? ` · ${played(m.id)} ${played(m.id) === 1 ? 'jogo' : 'jogos'}` : ''}</option>`;
+  const option = m => `<option value="${m.id}"${m.id === selected ? ' selected' : ''}>${escapeHtml(m.name)}${played(m.id) ? ` · ${played(m.id)} ${played(m.id) === 1 ? 'partida' : 'partidas'}` : ''}</option>`;
   const groups = STATS_GROUPS.map(([label, test]) => {
     const items = visible.filter(test);
     return items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
@@ -396,9 +629,23 @@ const stepper = (c, key, min, max, step, format = x => x) => `<div class="step">
 const toggle = (c, key, title, subtitle) => `<div class="tg"><div><b class="u-w6">${title}</b>${subtitle ? `<div class="sub">${subtitle}</div>` : ''}</div>
   <button class="sw" role="switch" aria-checked="${!!c[key]}" aria-label="${title}" data-sw="${key}"></button></div>`;
 
-/** Campo de nome (o texto de exemplo também serve de rótulo para leitores de tela). */
-const nameInput = (key, value, placeholder) =>
-  `<input class="in" data-in="${key}" maxlength="14" autocomplete="off" value="${escapeHtml(value)}" placeholder="${placeholder}" aria-label="${placeholder}">`;
+/**
+ * Campo de nome. Com `id`, o rótulo é um `<label for>` visível; sem ele, o texto de exemplo
+ * também serve de rótulo para leitores de tela.
+ */
+const nameInput = (key, value, placeholder, id = '') =>
+  `<input class="in" data-in="${key}" maxlength="14" autocomplete="off" enterkeyhint="next" value="${escapeHtml(value)}" placeholder="${placeholder}"${id ? ` id="${id}"` : ` aria-label="${placeholder}"`}>`;
+
+/** Tamanho do código de sala (online.js confere de novo ao entrar). */
+const ROOM_CODE_LENGTH = 5;
+
+/** Mostra (ou apaga) o erro logo abaixo de um campo, ligado a ele (aria-describedby e aria-invalid). */
+function setFieldError(input, errorBox, text) {
+  if (!input || !errorBox) return;
+  errorBox.textContent = text;
+  input.setAttribute('aria-invalid', text ? 'true' : 'false');
+  if (text) input.focus();
+}
 
 /** Aplica o clique de um campo ao objeto de regras. Devolve true se era um campo. */
 function applyFormClick(c, data) {
@@ -499,6 +746,7 @@ function versusFields(c) {
        <h3>Tempo devolvido por palpite</h3>${stepper(c, 'bonus', 0, 5, 1, v => v + ' s')}`
     : `<h3>Tempo por jogada</h3>${stepper(c, 'tMove', 10, 120, 5, formatSeconds)}`;
   return `<h3>Tipo</h3>${segmented(c, 'dm', [[0, 'Normal'], [1, 'Deathmatch']])}
+  <p class="note u-mt8">${c.dm ? DEATHMATCH_HELP : 'Normal: tempo por jogada, sem banco de tempo.'}</p>
   <h3>Formato</h3>${segmented(c, 'fmt', [['points', 'Por pontos'], ['best', 'Melhor de']])}
   <div class="u-mt8">${goal}</div>
   ${wordFields(c)}
@@ -566,20 +814,34 @@ function showOnlineSetup(kind) {
   const draw = () => {
     const nameField = nick
       ? `<div class="acct-name"><b>${escapeHtml(nick)}</b><span class="sub">o apelido da sua conta</span></div>`
-      : nameInput('me', c.me, 'Seu nome');
+      : nameInput('me', c.me, 'Seu nome', 'onName');
     // tela curta: jogar agora (salas abertas), entrar com código e, numa tela à parte, criar a sala
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
-      <h3>Seu nome</h3>${nameField}
+      <h3>${nick ? 'Seu nome' : '<label for="onName">Seu nome</label>'}</h3>${nameField}
       <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
       ${roomServerOn() ? `<div class="box lobby-box"><div class="box-head"><b>Jogar agora</b><button class="btn pri btn-sm" data-quick>Partida rápida</button></div>
         <div id="lobby" class="lobby" aria-live="polite"><p class="note">Procurando salas abertas…</p></div></div>` : ''}
-      <div class="box"><b>Entrar com código</b>
-        <div class="two u-mt8"><input class="in code-in" id="jcode" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="ABC12" aria-label="Código da sala"><button class="btn pri" data-join>Entrar</button></div></div>
+      <div class="box"><label for="jcode"><b>Entrar com código</b></label>
+        <div class="two u-mt8"><input class="in code-in" id="jcode" maxlength="${ROOM_CODE_LENGTH}" autocomplete="off" autocapitalize="characters" spellcheck="false"
+          inputmode="text" enterkeyhint="go" placeholder="ABC12" aria-describedby="jcodeErr" aria-invalid="false"><button class="btn pri" data-join>Entrar</button></div>
+        <p class="field-err" id="jcodeErr" role="alert"></p></div>
       ${menuItem('data-create-room', '<path d="M12 5v14M5 12h14"/>', 'Criar uma sala', 'Você escolhe as regras e passa o código', CHEVRON)}`, true);
     refreshLobby(kind);
+    const codeInput = $('#jcode');
+    // Enter no código entra na sala; ao digitar de novo, o erro some
+    codeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#md [data-join]').click(); } });
+    codeInput.addEventListener('input', () => setFieldError(codeInput, $('#jcodeErr'), ''));
+    const nameBox = $('#onName');
+    if (nameBox) nameBox.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); codeInput.focus(); } });
   };
   bindForm(c, draw, {
-    join: () => { saveMyName(c.me); joinRoom($('#jcode').value); },
+    join: () => {
+      const code = $('#jcode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (code.length !== ROOM_CODE_LENGTH) return setFieldError($('#jcode'), $('#jcodeErr'), `O código tem ${ROOM_CODE_LENGTH} letras ou números`);
+      setFieldError($('#jcode'), $('#jcodeErr'), '');
+      saveMyName(c.me);
+      joinRoom(code);
+    },
     quick: () => { saveMyName(c.me); quickMatch(kind); },
     joinOpen: button => { saveMyName(c.me); joinRoom(button.dataset.joinOpen); },
     createRoom: () => { saveMyName(c.me); showCreateRoom(kind); },
@@ -634,6 +896,11 @@ const CHECKMARK = svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'ok');
 const menuItem = (attrs, icon, title, desc, trailing) =>
   `<button class="mi" ${attrs}><i>${svgIcon(icon)}</i><span><b>${title}</b><small>${desc}</small></span>${trailing}</button>`;
 
+/** Linha de apoio do Speedrun no menu (o nome fica em inglês, como nas corridas ao vivo). */
+const SPEEDRUN_HELP = 'Corrida contra o relógio. Cada palavra é uma divisão; a de ouro é a sua mais rápida';
+/** Linha de apoio do Deathmatch, na escolha do tipo de versus. */
+const DEATHMATCH_HELP = 'Deathmatch: cada um tem um banco de tempo que só corre na sua vez. Acabou o banco, perdeu a rodada.';
+
 /** Botão "voltar" para outra tela do menu. */
 const backButton = (view, label) =>
   `<button class="backb" data-view="${view}">${svgIcon('<path d="M15 6l-6 6 6 6"/>')}${label}</button>`;
@@ -651,10 +918,10 @@ function showModesMenu(view = 'root') {
     openModal(`<h2>Outros modos</h2><div class="ml">
       ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
       ${menuItem('data-pick="frase"', MODES.find(m => m.id === 'frase').icon, 'Frase', MODES.find(m => m.id === 'frase').desc, mode === 'frase' ? CHECKMARK : '')}
-      ${menuItem('data-pick="corrida"', MODES.find(m => m.id === 'corrida').icon, 'Speedrun', MODES.find(m => m.id === 'corrida').desc, mode === 'corrida' ? CHECKMARK : '')}
+      ${menuItem('data-pick="corrida"', MODES.find(m => m.id === 'corrida').icon, 'Speedrun', SPEEDRUN_HELP, mode === 'corrida' ? CHECKMARK : '')}
       ${menuItem('data-view="multi"', MODES.find(m => m.id === 'quadra').icon, 'Várias palavras', mode === 'dupla' || mode === 'quadra' ? `Jogando: ${modeName(mode)}` : 'Dupla e Quadra', CHEVRON)}
       ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
-      ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Disputa por pontos, melhor de 3 ou deathmatch', mode === 'versus' ? CHECKMARK : CHEVRON)}
+      ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Por pontos, melhor de 3 ou Deathmatch, em que cada um tem um banco de tempo', mode === 'versus' ? CHECKMARK : CHEVRON)}
       ${menuItem('data-tour-list', ICONS.trophy, 'Torneios', 'Oficiais, chave entre amigos ou neste aparelho', mode === 'torneio' ? CHECKMARK : CHEVRON)}</div>`);
   } else if (view === 'themes') {
     const items = MODES.filter(m => m.theme && !m.off).map(m => menuItem(

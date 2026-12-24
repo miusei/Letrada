@@ -181,6 +181,29 @@ function checkAchievements(quiet = false) {
   if (fresh.length > 2) setTimeout(() => toast(`+${fresh.length - 2} conquistas novas`, 2200), 6000);
 }
 
+/**
+ * A conquista mais perto do próximo nível, para o fim da partida ("Próxima conquista: Constância,
+ * 1/3"). As secretas e as ocultas ficam de fora: o fim nunca entrega um segredo. Só entram as que
+ * já começaram (valor acima de zero). Devolve null quando não há nenhuma.
+ * @returns {{icon: string, name: string, value: number, goal: number} | null}
+ */
+function nextAchievement() {
+  const context = achievementContext(), saved = savedAchievements();
+  let best = null;
+  for (const a of ACHIEVEMENTS) {
+    if (a.secret || a.hidden) continue;
+    const level = savedLevel(saved, a.id);
+    if (level >= a.goals.length) continue;
+    const goal = a.goals[level], value = Math.min(a.value(context), goal);
+    if (value <= 0 || value >= goal) continue;
+    const ratio = value / goal;
+    if (!best || ratio > best.ratio || (ratio === best.ratio && goal - value < best.goal - best.value)) {
+      best = { icon: a.icon, name: a.name, value, goal, ratio };
+    }
+  }
+  return best;
+}
+
 /* ---------- no cartão do jogador (o que os outros veem) ---------- */
 
 const PUBLIC_ACHIEVEMENTS = 3;

@@ -395,7 +395,7 @@ def teste_avisar_erro_de_varios_lugares(t):
     pg.click("#md [data-fb-back]")
     pg.wait_for_timeout(300)
     t.confere("data-report-word" in pg.inner_html("#md"), "Voltar retorna ao resultado")
-    pg.evaluate("closeModal(); feedbackDraft = { tipo: 'sugestao', texto: '' }; showHelp()")
+    pg.evaluate("closeModal(); feedbackDraft = { tipo: 'sugestao', texto: '' }; showHelp(true)")
     pg.click("#md [data-feedback]")
     pg.wait_for_timeout(300)
     pg.click("#md [data-fb-back]")

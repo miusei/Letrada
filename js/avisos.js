@@ -142,7 +142,7 @@ async function showPlayerCard(id, back, { byCode = false, backLabel = 'Ranking' 
   openModal('<h2>Jogador</h2><p class="note loading">Carregando…</p>', true);
   let c = null;
   try { c = byCode ? await rpc('cartao_codigo', { codigo: id }) : await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
-  if (!c) { toast('Não deu para abrir o cartão.', 2200); return back(); }
+  if (!c) { toast('Não deu para abrir o cartão', 2200); return back(); }
   const first = c.insignias[0];
   const badges = c.insignias.map(b => `<li style="--sc:${safeColor(b.c)}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
       <div><b>${escapeHtml(b.n)}</b>${b.d ? `<div class="sub">${escapeHtml(b.d)}</div>` : ''}</div></li>`).join('');
@@ -153,7 +153,7 @@ async function showPlayerCard(id, back, { byCode = false, backLabel = 'Ranking' 
       <h2>${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</h2>
       <div class="sub">#${escapeHtml(c.codigo || '')}</div>
     </div>
-    <div class="stats"><div><b>${c.jogos}</b><span>Jogos</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>
+    <div class="stats"><div><b>${c.jogos}</b><span>Partidas</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>
       <div><b>${c.sequencia}</b><span>Sequência</span></div><div><b>${c.melhor}</b><span>Melhor</span></div></div>
     ${badges ? `<h3>Insígnias</h3><ul class="pc-list">${badges}</ul>` : ''}
     ${cardAchievementsHtml(c.conquistas)}
@@ -349,9 +349,9 @@ function showNickname(first) {
     : profile && profile.correcao_ate && new Date(profile.correcao_ate) > Date.now()
       ? 'Esta é a sua correção grátis. Depois dela, o apelido só muda a cada 30 dias.'
       : 'Depois de trocar, a próxima troca só daqui a 30 dias.';
-  openModal(`<h2>${first ? 'Bem-vindo ao ranking!' : 'Mudar apelido'}</h2>
+  openModal(`<h2>${first ? 'Boas-vindas ao ranking!' : 'Mudar apelido'}</h2>
     <p class="note">${first ? 'Escolha como você vai aparecer no ranking. ' : ''}Seu nome e seu e-mail do Google nunca aparecem: só o apelido.</p>
-    <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Seu apelido" value="${escapeHtml(current)}">
+    <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Seu apelido" aria-label="Apelido" aria-describedby="nickErr" value="${escapeHtml(current)}">
     <p class="note">${rule}</p>
     <p class="note" id="nickErr" role="alert"></p>
     <div class="btns">${first ? '<button class="btn" data-keep>Depois</button>' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-nick-save>Salvar</button></div>`, true);
@@ -370,7 +370,7 @@ function showNickname(first) {
     toast('Apelido salvo');
     if (first) closeModal(); else showAccountHome();
   };
-  input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') save(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); save(); } });
   $('#md').onclick = event => {
     const data = (event.target.closest('button') || {}).dataset;
     if (!data) return;
@@ -432,7 +432,7 @@ function rankingRows(kind, rows, friendsOnly) {
   if (!rows.length) {
     const text = friendsOnly
       ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Configurações → Amigos.'
-      : kind === 'dia' ? 'Ninguém acertou a palavra de hoje ainda. Seja o primeiro!' : 'Ainda não tem ninguém aqui.';
+      : kind === 'dia' ? 'Ninguém acertou a Palavra do dia ainda. Que tal ser a primeira pessoa?' : 'Ainda não tem ninguém aqui.';
     return `<p class="note loading">${text}</p>`;
   }
   const detail = r => (kind === 'dia' ? `${r.tentativas}/6 · ${formatDuration(r.segundos)}`
@@ -465,12 +465,23 @@ function confirmReport(id, name, kind) {
 /** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */
 async function showFriends() {
   const id = profile && profile.codigo ? profile.codigo : '';
-  const draw = (body, error = '') => openModal(`${settingsBackLink('data-settings-back', 'Sua conta')}<h2>Amigos</h2>
+  const draw = (body, error = '') => {
+    const typed = $('#fid') ? $('#fid').value : '';     // o que já foi digitado continua no redesenho
+    openModal(`${settingsBackLink('data-settings-back', 'Sua conta')}<h2>Amigos</h2>
     <p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>
     ${id ? `<button class="acct-id big" data-copy-id>Seu ID: #${escapeHtml(id)} <span aria-hidden="true">⧉</span></button>` : ''}
-    <div class="row-add"><input id="fid" class="inp" placeholder="ID do amigo" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn pri" data-fadd>Adicionar</button></div>
+    <label class="field-label" for="fid">ID do amigo</label>
+    <div class="row-add"><input id="fid" class="inp" placeholder="#ABC123" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"
+      inputmode="text" enterkeyhint="go" aria-describedby="fErr" aria-invalid="${error ? 'true' : 'false'}"><button class="btn pri" data-fadd>Adicionar</button></div>
     <p class="note" id="fErr" role="alert">${escapeHtml(error)}</p>
     <div id="fBody">${body}</div>`, true);
+    const input = $('#fid');
+    if (typed) input.value = typed;
+    // Enter no campo adiciona o amigo
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); }
+    });
+  };
   const refresh = async (error = '') => {
     let r;
     try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
@@ -487,15 +498,14 @@ async function showFriends() {
     const sent = r.enviados.length ? `<h3>Pedidos enviados</h3><ul class="friends">${r.enviados.map(p => person(p,
       `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}">Cancelar</button>`)).join('')}</ul>` : '';
     draw(received + friends + sent, error);
-    const input = $('#fid');
-    input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') add(); });
   };
   const add = async () => {
     const code = $('#fid').value.trim();
     if (!code) return;
     const r = await addFriend(code);
     if (r.erro) return refresh(r.erro);
-    toast(r.amigos ? 'Agora vocês são amigos!' : 'Pedido enviado', 2200);
+    if ($('#fid')) $('#fid').value = '';
+    toast(r.amigos ? 'Agora vocês são amigos' : 'Pedido enviado', 2200);
     refresh();
   };
   draw('<p class="note">Carregando…</p>');
@@ -503,7 +513,7 @@ async function showFriends() {
     const data = (event.target.closest('button') || {}).dataset;
     if (!data) return;
     if ('fadd' in data) add();
-    else if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos!'); refresh(); }
+    else if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos'); refresh(); }
     else if (data.fdecline) { await answerFriend(data.fdecline, false); refresh(); }
     else if (data.fremove) { await removeFriend(data.fremove); refresh(); }
     else if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js

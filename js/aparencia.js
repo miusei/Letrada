@@ -604,7 +604,7 @@ function showSettings(tab) {
     sobre: () => `<div class="about">${LOGO_SVG}<div class="u-grow"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div></div>
       ${latestNews() ? row('Novidades', 'O que mudou nas últimas versões', '<button class="btn btn-tight" data-news>Ver</button>') : ''}
       ${serverEnabled() ? `<h3>Fale com a gente</h3>
-      ${row('Enviar sugestão ou erro', 'Achou um problema ou teve uma ideia? Conta pra gente', '<button class="btn btn-tight" data-feedback>Escrever</button>')}
+      ${row('Enviar sugestão ou erro', 'Achou um problema ou tem uma ideia? Conte para a gente', '<button class="btn btn-tight" data-feedback>Escrever</button>')}
       ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn btn-tight" data-replies>Ver</button>') : ''}` : ''}
       <h3>Apoie o Letrada</h3>
       ${hasDonationMethods()
