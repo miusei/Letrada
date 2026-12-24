@@ -563,3 +563,71 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
   if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`) || rankingFriends !== friendsOnly) return;   // trocou de aba ou fechou
   body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="note loading">Sem conexão com o ranking agora.</p>';
 }
+
+/* =====================================================================
+   JANELA DE NOVIDADES E AVISOS: listas curtas
+   As mais recentes ficam abertas; o resto, recolhido (por mês, nas novidades).
+   ===================================================================== */
+
+/** Quantas novidades ficam abertas no topo (as não vistas sempre ficam, mesmo passando disso). */
+const NEWS_OPEN = 3;
+/** Quantos avisos ficam abertos (os não vistos sempre ficam). */
+const NOTICES_OPEN = 3;
+const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+/** Uma novidade: título, data e os itens. A não vista leva o selo "novo" e o destaque. */
+function newsEntryHtml(n, unseen, top) {
+  return `<section class="news${top ? ' top' : ''}${unseen ? ' nova' : ''}">
+    <div class="nh"><b>${escapeHtml(n.titulo)}</b>${unseen ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
+    <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
+}
+
+/** "Dezembro de 2026" a partir de 'AAAA-MM-DD…'. */
+const monthLabel = iso => {
+  const name = MONTH_NAMES[Number(iso.slice(5, 7)) - 1];
+  return `${name[0].toUpperCase()}${name.slice(1)} de ${iso.slice(0, 4)}`;
+};
+
+/**
+ * Lista de novidades curta: as 3 mais recentes abertas (mais as não vistas, que vêm no topo, com
+ * destaque) e o resto em "Ver anteriores", agrupado por mês, cada mês recolhível.
+ * @param {Array} list NOVIDADES (da mais nova para a mais antiga)
+ * @param {string} seenBefore data da última novidade vista ('' na primeira vez)
+ */
+function newsListHtml(list, seenBefore) {
+  const isUnseen = n => !!seenBefore && n.data > seenBefore;
+  const open = Math.max(NEWS_OPEN, list.filter(isUnseen).length);
+  const recent = list.slice(0, open).map((n, i) => newsEntryHtml(n, isUnseen(n), i === 0)).join('');
+  const older = list.slice(open);
+  if (!older.length) return recent;
+  const months = [];
+  older.forEach(n => {
+    const key = n.data.slice(0, 7);
+    if (!months.length || months[months.length - 1].key !== key) months.push({ key, items: [] });
+    months[months.length - 1].items.push(n);
+  });
+  const monthsHtml = months.map((m, i) => `<details class="news-mes"${i === 0 ? ' open' : ''}>
+      <summary>${monthLabel(m.key)} <small>${plural(m.items.length, 'novidade', 'novidades')}</small></summary>
+      ${m.items.map(n => newsEntryHtml(n, false, false)).join('')}</details>`).join('');
+  return `${recent}<details class="news-old"><summary>Ver anteriores <small>(${older.length})</small></summary>${monthsHtml}</details>`;
+}
+
+/** Um aviso do quadro, com a enquete e o botão dele. */
+function noticeCardHtml(a, seen) {
+  return `<section class="news ann-card${seen ? '' : ' nova'}">
+      <div class="nh"><b>${escapeHtml(a.titulo)}</b>${seen ? '' : '<span class="tag">novo</span>'}<small>até ${tourDate(a.fim)}</small></div>
+      <p class="ann-body">${escapeHtml(a.texto)}</p>
+      ${pollHtml(a)}
+      ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
+    </section>`;
+}
+
+/** Quadro de avisos curto, na ordem de sempre: os 3 primeiros e os não vistos abertos; o resto em "Ver outros avisos". */
+function noticeListHtml(list) {
+  const seen = seenAnnouncements();
+  const html = a => noticeCardHtml(a, seen.includes(a.id));
+  const isOpen = (a, i) => i < NOTICES_OPEN || !seen.includes(a.id);
+  const rest = list.filter((a, i) => !isOpen(a, i));
+  return list.filter(isOpen).map(html).join('')
+    + (rest.length ? `<details class="news-old"><summary>Ver outros avisos <small>(${rest.length})</small></summary>${rest.map(html).join('')}</details>` : '');
+}
