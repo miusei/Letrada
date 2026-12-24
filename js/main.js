@@ -18,15 +18,44 @@ $('#lens').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if ('adj' in button.dataset) return showSoloRules();
-  const options = lengthOptions(), at = Math.max(0, options.indexOf(lengthPref[mode]));
-  const next = at + (button.dataset.l === 'next' ? 1 : -1);
-  if (next < 0 || next >= options.length) return;
-  lengthPref[mode] = options[next];
-  store.set('lens', lengthPref);
-  queueIntro(next > at ? 'grow' : 'shrink');
-  newGame();
-  bumpLengthLabel();
+  if (button.dataset.l) changeWordLength(button.dataset.l === 'next' ? 1 : -1);
 });
+
+/** A partida atual já começou (palpite ou dica) e ainda não acabou? A mesma regra da Nova partida. */
+const gameInProgress = () => !!(game && !game.over && (game.g.length > 0 || game.hints > 0 || (game.vs && game.vs.round > 1)));
+
+/**
+ * Seletor "‹ 5 letras ›": troca o número de letras. A partida em andamento fica guardada
+ * naquele tamanho (pauseCurrentGame) e volta quando a pessoa escolhe o tamanho de novo;
+ * a que não pode ser guardada pede confirmação, como o botão de Nova partida.
+ * @param {number} step +1 (mais letras) ou −1 (menos letras)
+ */
+function changeWordLength(step) {
+  const options = lengthOptions(), at = Math.max(0, options.indexOf(lengthPref[mode]));
+  const next = at + step;
+  if (next < 0 || next >= options.length) return;
+  const sizeName = size => (size === 'auto' ? 'Qualquer tamanho' : `${size} letras`);
+  const switchSize = () => {
+    pauseCurrentGame(sizePauseKey(mode, options[at]));
+    lengthPref[mode] = options[next];
+    store.set('lens', lengthPref);
+    queueIntro(step > 0 ? 'grow' : 'shrink');
+    const back = takePausedGame(mode, sizePauseKey(mode, options[next]));
+    if (back) {
+      game = { ...back, anim: -1, used: -1 };
+      afterStateChange();
+      toast(`${sizeName(options[next])}: partida retomada`);
+    } else {
+      newGame();
+    }
+    bumpLengthLabel();
+  };
+  if (!gameInProgress() || canPauseGame()) return switchSize();
+  openModal(`<h2>Abandonar esta partida?</h2>
+    <p>Trocar para ${sizeName(options[next]).toLowerCase()} descarta a palavra atual.</p>
+    <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn pri" data-restart>Trocar</button></div>`);
+  pendingRestart = switchSize;
+}
 
 $('#board').addEventListener('click', event => {
   const tile = event.target.closest('.tile');
@@ -57,8 +86,7 @@ function startNewFromHeader() {
     if (game.over) return setMode('classic');
     return toast('A Palavra do dia é uma só. Termine esta ou jogue o Clássico');
   }
-  const inProgress = !game.over && (game.g.length > 0 || game.hints > 0 || (game.vs && game.vs.round > 1));
-  if (!inProgress) return start();
+  if (!gameInProgress()) return start();
   openModal(`<h2>${game.vs ? 'Abandonar a disputa?' : 'Abandonar esta partida?'}</h2>
     <p>${game.vs ? 'O placar atual será perdido.' : 'A palavra atual será descartada.'}</p>
     <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn pri" data-restart>${game.vs ? 'Nova disputa' : 'Nova partida'}</button></div>`);

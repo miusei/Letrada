@@ -1334,22 +1334,38 @@ function recordLocalTurn() {
    dia já tem o seu próprio lugar salvo). */
 const PAUSE_DAYS = 7;
 
-/** Guarda a partida solo em andamento antes de trocar de modo. */
-function pauseCurrentGame() {
-  if (!game || game.over || game.mode === 'daily' || game.mode === 'torneio' || game.corrida || !isSoloMode(game.mode) || !game.g) return;
-  const started = game.g.length || game.hints || (game.cur && game.cur.trim());   // palpite, dica ou letras digitadas
-  if (!started) return;
-  const paused = store.get('paused', {});
-  paused[game.mode] = { ...game, pausedAt: Date.now() };
-  store.set('paused', paused);
+/** Chave da partida guardada ao trocar o número de letras: uma por modo e tamanho ('classic@7'). */
+const sizePauseKey = (modeId, size) => `${modeId}@${size}`;
+
+/** A partida atual é solo, está em andamento e pode ficar guardada para voltar depois? */
+function canPauseGame() {
+  if (!game || game.over || game.mode === 'daily' || game.mode === 'torneio' || game.corrida || !isSoloMode(game.mode) || !game.g || game.coop) return false;
+  return !!(game.g.length || game.hints || (game.cur && game.cur.trim()));   // palpite, dica ou letras digitadas
 }
 
-/** Devolve (e tira da lista) a partida pausada daquele modo, se ainda servir. */
-function takePausedGame(modeId) {
+/**
+ * Guarda a partida solo em andamento antes de trocar de modo (ou de tamanho, com `key`).
+ * @param {string} [key] onde guardar: o modo (padrão) ou sizePauseKey(modo, tamanho)
+ * @returns {boolean} se guardou
+ */
+function pauseCurrentGame(key = game && game.mode) {
+  if (!canPauseGame()) return false;
   const paused = store.get('paused', {});
-  const saved = paused[modeId];
+  paused[key] = { ...game, pausedAt: Date.now() };
+  store.set('paused', paused);
+  return true;
+}
+
+/**
+ * Devolve (e tira da lista) a partida pausada daquele modo, se ainda servir.
+ * @param {string} modeId
+ * @param {string} [key] onde ela foi guardada (padrão: o próprio modo)
+ */
+function takePausedGame(modeId, key = modeId) {
+  const paused = store.get('paused', {});
+  const saved = paused[key];
   if (!saved) return null;
-  delete paused[modeId];
+  delete paused[key];
   store.set('paused', paused);
   const fresh = Date.now() - (saved.pausedAt || 0) < PAUSE_DAYS * 864e5;
   const usable = saved.ans && !saved.over && WORD_SOURCES[saved.src] && 'tm' in saved && !saved.coop;
