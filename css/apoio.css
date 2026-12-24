@@ -15,8 +15,8 @@
   width: 100%;
   margin-top: 12px;
   padding: 10px;
-  border-radius: 12px;
-  font-size: 14px;
+  border-radius: var(--r-md);
+  font-size: var(--t-ui);
   font-weight: 600;
   color: var(--mute);
   transition:
@@ -47,18 +47,18 @@
 /* A janela de apoio cabe numa tela só: o QR Code encolhe com a altura da tela e o aviso
    da insígnia fica no começo, sempre à vista. */
 .donate-msg {
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .pix {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   padding: 12px;
   margin-top: 10px;
   text-align: center;
 }
 .pix .sub {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .qr {
   display: grid;
@@ -66,7 +66,7 @@
   margin: 0 auto 8px;
   padding: 8px;
   background: #fff;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   width: max-content;
 }
 .qr svg {
@@ -90,13 +90,13 @@
   margin-top: 8px;
   padding: 4px 4px 4px 12px;
   background: var(--surf);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   text-align: left;
 }
 .pixkey b {
   flex: 1;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--t-sm);
   overflow-wrap: anywhere;
 }
 /* aviso da insígnia de Apoiador, no começo da janela */
@@ -108,12 +108,12 @@
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px dashed color-mix(in srgb, var(--mid) 60%, var(--line));
-  border-radius: 12px;
+  border-radius: var(--r-md);
   text-align: left;
 }
 .pixbadge p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .pixbadge .pixkey {
   margin-top: 8px;
@@ -123,7 +123,7 @@
 @media (max-height: 760px) {
   .donate-msg,
   .pixbadge p {
-    font-size: 13px;
+    font-size: var(--t-sm);
   }
   .donate-foot,
   .pix-how {
@@ -210,7 +210,7 @@
 }
 @media (max-width: 345px) {
   .topbar .ib {
-    width: 31px;
+    width: var(--alvo-min);
   }
   .topbar .ib svg {
     width: 19px;
@@ -240,9 +240,6 @@
 }
 
 @media (max-width: 330px) {
-  .topbar .ib {
-    width: 30px;
-  }
   :root[data-skin="terminal"] .brand,
   :root[data-skin="prancheta"] .brand {
     font-size: 14px !important;
@@ -271,7 +268,7 @@
   border-color: var(--ok);
 }
 .hb.again b {
-  font-size: 15px;
+  font-size: var(--t-md);
 }
 .hb[hidden] {
   display: none;
@@ -300,7 +297,7 @@
   text-align: center;
   margin-top: 14px;
   color: var(--mute);
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .countdown b,
 .daily-tag b[data-countdown],
@@ -374,10 +371,10 @@
 .verbete {
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 12px 14px;
   margin: 10px 0 4px;
-  font-size: 14px;
+  font-size: var(--t-ui);
   line-height: 1.5;
 }
 .verbete .vh {
@@ -399,9 +396,9 @@
   margin: 0 1px;
 }
 .verbete .vc {
-  font-size: 12px;
+  font-size: var(--t-xs);
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: color-mix(in srgb, var(--ok) 14%, transparent);
   color: var(--ok);
 }
@@ -414,7 +411,7 @@
 }
 .verbete .vx {
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .verbete .vx b {
   font-weight: 600;
@@ -423,7 +420,7 @@
 .verbete .vf {
   display: inline-block;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--mute);
 }
 
@@ -438,7 +435,7 @@
   display: grid;
   gap: 4px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 2px solid transparent;
   transition: border-color 0.3s;
 }
@@ -512,7 +509,7 @@
 }
 .news {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 12px 14px;
   margin: 10px 0;
   text-align: left;
@@ -529,12 +526,12 @@
 .news .nh small {
   margin-left: auto;
   color: var(--mute);
-  font-size: 12px;
+  font-size: var(--t-xs);
 }
 .news .tag {
-  font-size: 11px;
+  font-size: var(--t-2xs);
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--ok);
   color: var(--on-ok);
 }
@@ -542,7 +539,7 @@
   margin: 6px 0 0;
   padding-left: 18px;
   line-height: 1.5;
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .news li {
   margin: 3px 0;
@@ -555,19 +552,19 @@
   gap: 10px;
 }
 .pick span {
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
   color: var(--mute);
 }
 .pick select {
   flex: 1;
   min-height: 44px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surf);
   color: var(--ink);
   font:
-    600 15px Inter,
+    600 var(--t-md) Inter,
     sans-serif;
   padding: 0 38px 0 14px;
   appearance: none;
@@ -613,7 +610,7 @@
   letter-spacing: -0.01em;
 }
 :root:not([data-skin="classico"]) .tile {
-  border-radius: 9px;
+  border-radius: var(--r-sm);
 }
 :root:not([data-skin="classico"]) .tile.f {
   background: var(--face);
@@ -626,7 +623,7 @@
   box-shadow: inset 0 calc(var(--t, 48px) * -0.07) 0 rgba(0, 0, 0, 0.16);
 }
 :root:not([data-skin="classico"]) .k {
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.09);
+  box-shadow: var(--sh-1);
   transition:
     background 0.2s,
     color 0.2s,
@@ -659,7 +656,7 @@
   margin-bottom: 10px;
 }
 .pix-choice button {
-  font-size: 12.5px;
+  font-size: var(--t-sm);
   white-space: nowrap;
 }
 .pixbadge s {
@@ -668,7 +665,7 @@
 
 .adfree-ok {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
   color: var(--ok);
 }

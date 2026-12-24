@@ -66,6 +66,50 @@
      - toasts: avisos rápidos e pontos do placar (por cima de janela, para aparecer com ela aberta);
      - alertas: conexão perdida, versão nova, balão de quem digitou;
      - efeitos: chuva de letras e outros efeitos de tela cheia, que não recebem toque. */
+  /* ---------- Tokens de design (iguais em todos os temas; os temas só trocam as cores) ----------
+     Valor fora destas escalas só com motivo, na lista EXCECOES_ESCALA de testes/teste_qualidade.py. */
+  /* Espaço, base 4. Vão mínimo entre grupos de botões: --s4. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  /* Letra, em rem (cresce com o tamanho de letra do aparelho e com "Texto grande") */
+  --t-2xs: 0.6875rem; /* 11: selos e etiquetas */
+  --t-xs: 0.75rem; /* 12 */
+  --t-sm: 0.8125rem; /* 13: notas */
+  --t-ui: 0.875rem; /* 14: abas, botões pequenos, textos de interface */
+  --t-md: 0.9375rem; /* 15 */
+  --t-base: 1rem; /* 16: texto */
+  --t-lg: 1.125rem; /* 18 */
+  --t-xl: 1.375rem; /* 22: títulos de janela */
+  --t-2xl: 1.75rem; /* 28 */
+  --t-3xl: 2.25rem; /* 36 */
+  /* Famílias e pesos: só os carregados no index.html (Inter 400/500/600, Lexend 500/600/700,
+     Fraunces 600/700). Nada de 650 nem 800: o navegador simularia. */
+  --f-titulo: Fraunces, Georgia, serif;
+  --f-peca: Lexend, sans-serif;
+  --f-texto: Inter, system-ui, sans-serif;
+  /* Raio */
+  --r-xs: 4px; /* selos */
+  --r-sm: 8px; /* teclas, campos, casas */
+  --r-md: 12px; /* botões, cartões */
+  --r-lg: 16px; /* janelas e faixas */
+  --r-full: 999px; /* pílulas */
+  /* Sombra: relevo (tecla e casa), cartão, janela e aviso */
+  --sh-1: inset 0 -3px 0 rgba(0, 0, 0, 0.09);
+  --sh-2: 0 1px 3px rgba(0, 0, 0, 0.15);
+  --sh-3: 0 10px 40px rgba(0, 0, 0, 0.25);
+  /* Movimento (zerado com "Reduzir animações" e com a preferência do sistema, abaixo) */
+  --d-rapido: 120ms;
+  --d-medio: 240ms;
+  --d-lento: 500ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Alvo de toque: mínimo de qualquer botão (nunca abaixo de 24 px) e o ideal no celular */
+  --alvo-min: 32px;
+  --alvo: 44px;
   --z-base: 1;
   --z-avisos: 10;
   --z-janelas: 20;
@@ -139,7 +183,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    16px/1.5 Inter,
+    var(--t-base)/1.5 Inter,
     system-ui,
     sans-serif;
   overflow-x: hidden;
@@ -209,7 +253,7 @@ button:focus-visible {
 .brand i b {
   width: 7px;
   height: 7px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   background: var(--line);
 }
 .brand i b.g {
@@ -221,13 +265,35 @@ button:focus-visible {
 .ib {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   display: grid;
   place-items: center;
   transition: background 0.15s;
 }
 .ib:hover {
   background: var(--surf);
+}
+/* Área de toque de pelo menos --alvo-min (32 px) nos botões pequenos, sem mudar o desenho deles:
+   um ::before invisível em volta, que cresce só o que falta. Botão novo pequeno entra nesta lista. */
+.ib,
+.ann-x,
+.pr-x,
+.cr-ic,
+.cr-cat,
+.acct-id,
+.rk-flag {
+  position: relative;
+}
+.ib::before,
+.ann-x::before,
+.pr-x::before,
+.cr-ic::before,
+.cr-cat::before,
+.acct-id::before,
+.rk-flag::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - var(--alvo-min)) / 2));
 }
 .ib svg {
   width: 22px;
@@ -296,11 +362,11 @@ button:focus-visible {
 .chip {
   height: 40px;
   padding: 0 16px;
-  border-radius: 20px;
+  border-radius: var(--r-full);
   background: var(--surf);
   border: 1px solid var(--line);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--t-ui);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -327,6 +393,26 @@ button:focus-visible {
 .chip.more span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* "Outros modos" vira "Mais" quando a tela é estreita (o nome acessível continua "Outros modos") */
+.chip.more .more-short {
+  display: none;
+}
+@media (max-width: 359px) {
+  .chip.more .more-full {
+    display: none;
+  }
+  .chip.more .more-short {
+    display: inline;
+  }
+}
+@media (max-width: 399px) {
+  :root[data-text="lg"] .chip.more .more-full {
+    display: none;
+  }
+  :root[data-text="lg"] .chip.more .more-short {
+    display: inline;
+  }
 }
 .chip.more em {
   font-style: normal;
@@ -356,16 +442,16 @@ button:focus-visible {
   display: flex;
   gap: 4px;
   background: var(--surf);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 3px;
 }
 .len {
   min-width: 36px;
   height: 32px;
   padding: 0 8px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   font:
-    600 14px Lexend,
+    600 var(--t-ui) Lexend,
     sans-serif;
   color: var(--mute);
   transition:
@@ -375,10 +461,10 @@ button:focus-visible {
 .len[aria-pressed="true"] {
   background: var(--bg);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--sh-2);
 }
 .info {
-  font-size: 13px;
+  font-size: var(--t-sm);
   color: var(--mute);
   white-space: nowrap;
   margin-left: auto;
@@ -401,7 +487,7 @@ button:focus-visible {
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surf);
 }
 /* online: reações rápidas (botão, menu e o balão sobre o tabuleiro) */
@@ -412,9 +498,9 @@ button:focus-visible {
   margin-left: 6px;
   padding: 2px 7px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: transparent;
-  font-size: 14px;
+  font-size: var(--t-ui);
   line-height: 1.3;
   cursor: pointer;
 }
@@ -427,7 +513,7 @@ button:focus-visible {
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--surf);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
   animation: fade 0.15s ease;
@@ -436,11 +522,11 @@ button:focus-visible {
   min-width: 38px;
   height: 38px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: transparent;
   color: var(--ink);
   font:
-    700 18px/1 Inter,
+    700 var(--t-lg)/1 Inter,
     sans-serif;
   cursor: pointer;
 }
@@ -454,7 +540,7 @@ button:focus-visible {
   align-items: center;
   gap: 2px;
   padding: 8px 14px 6px;
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   background: var(--surf);
   color: var(--ink);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
@@ -462,11 +548,11 @@ button:focus-visible {
 }
 .react-pop .rx {
   font:
-    700 30px/1 Inter,
+    700 1.875rem/1 Inter,
     sans-serif;
 }
 .react-pop small {
-  font-size: 11px;
+  font-size: var(--t-2xs);
   color: var(--mute);
   font-weight: 600;
 }
@@ -494,11 +580,11 @@ button:focus-visible {
   z-index: var(--z-toasts);
   transform: translate(-50%, -50%);
   padding: 3px 12px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--pc, var(--ink));
   color: #fff;
   font:
-    700 17px/1.3 Lexend,
+    700 1.0625rem/1.3 Lexend,
     sans-serif;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
@@ -527,12 +613,6 @@ button:focus-visible {
   justify-content: space-between;
   gap: 10px;
 }
-.btn.btn-sm {
-  flex: none;
-  height: 36px;
-  padding: 0 14px;
-  font-size: 13px;
-}
 .lobby {
   display: grid;
   gap: 6px;
@@ -551,7 +631,7 @@ button:focus-visible {
   column-gap: 10px;
   padding: 9px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--face);
   color: var(--ink);
   font: inherit;
@@ -561,14 +641,14 @@ button:focus-visible {
 .lobby-room small {
   grid-row: 2;
   color: var(--mute);
-  font-size: 12px;
+  font-size: var(--t-xs);
 }
 .lobby-room span {
   grid-row: 1 / 3;
   grid-column: 2;
   color: var(--ok);
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .lobby-room:hover {
   border-color: var(--mute);
@@ -578,7 +658,7 @@ button:focus-visible {
   margin-left: 6px;
   padding: 3px 9px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -610,9 +690,9 @@ button:focus-visible {
   background: var(--ink);
   color: var(--bg);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--t-ui);
   padding: 7px 12px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   white-space: nowrap;
   pointer-events: none;
   animation: fade 0.15s ease;
@@ -646,9 +726,9 @@ button:focus-visible {
   background: #d64545;
   color: #fff;
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--t-ui);
   padding: 9px 16px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
@@ -667,7 +747,7 @@ button:focus-visible {
   top: 2px;
   right: 3px;
   font:
-    800 max(11px, calc(var(--t, 40px) * 0.3))/1 Inter,
+    700 max(11px, calc(var(--t, 40px) * 0.3))/1 Inter,
     system-ui,
     sans-serif;
   color: currentColor;
@@ -685,40 +765,28 @@ button:focus-visible {
   top: 3px;
   right: 4px;
 }
-/* texto grande */
-:root[data-text="lg"] body {
-  font-size: 18px;
+/* texto grande: os textos estão em rem, então crescem juntos (cerca de 125%) a partir do tamanho
+   de letra do aparelho. As casas e as teclas não usam rem: o tabuleiro já se ajusta à tela, e as
+   teclas crescem só um pouco, para o teclado continuar cabendo no celular. */
+:root[data-text="lg"] {
+  font-size: 125%;
 }
 :root[data-text="lg"] .k {
   font-size: 18px;
 }
-:root[data-text="lg"] .chip {
-  font-size: 16px;
-}
-:root[data-text="lg"] .info,
-:root[data-text="lg"] .log span,
-:root[data-text="lg"] .hb small,
-:root[data-text="lg"] .pc .nm,
-:root[data-text="lg"] .sub,
-:root[data-text="lg"] .note {
-  font-size: 15px;
-}
-:root[data-text="lg"] .hb b,
-:root[data-text="lg"] .md p,
-:root[data-text="lg"] .toast,
-:root[data-text="lg"] .seg button {
-  font-size: 16px;
-}
-:root[data-text="lg"] .mi b {
-  font-size: 18px;
-}
-:root[data-text="lg"] .mi small {
-  font-size: 15px;
-}
-:root[data-text="lg"] .md h3 {
-  font-size: 16px;
-}
 /* reduzir animações */
+:root[data-motion] {
+  --d-rapido: 0ms;
+  --d-medio: 0ms;
+  --d-lento: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --d-rapido: 0ms;
+    --d-medio: 0ms;
+    --d-lento: 0ms;
+  }
+}
 :root[data-motion] *,
 :root[data-motion] *::before,
 :root[data-motion] *::after {
@@ -745,11 +813,11 @@ button:focus-visible {
 }
 .clock {
   font:
-    700 15px Lexend,
+    700 var(--t-md) Lexend,
     sans-serif;
   font-variant-numeric: tabular-nums;
   padding: 4px 10px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: var(--surf);
   border: 1px solid var(--line);
   white-space: nowrap;
@@ -768,7 +836,7 @@ button:focus-visible {
 .tbar {
   flex: 1 1 100%;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   background: var(--surf);
   overflow: hidden;
 }
@@ -777,7 +845,7 @@ button:focus-visible {
   height: 100%;
   width: 100%;
   background: var(--ok);
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   transition: width 0.2s linear;
 }
 .tbar.p0 i {
@@ -798,7 +866,7 @@ button:focus-visible {
 }
 .pc {
   border: 1.5px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   padding: 6px 12px;
   display: flex;
   flex-direction: column;
@@ -816,7 +884,7 @@ button:focus-visible {
   background: color-mix(in srgb, var(--pc) 10%, var(--bg));
 }
 .pc .nm {
-  font-size: 13px;
+  font-size: var(--t-sm);
   font-weight: 600;
   color: var(--pc);
   overflow: hidden;
@@ -826,12 +894,12 @@ button:focus-visible {
 }
 .pc b {
   font:
-    700 24px/1.1 Lexend,
+    700 1.5rem/1.1 Lexend,
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .pc small {
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--mute);
 }
 .pc small span {
@@ -847,7 +915,7 @@ button:focus-visible {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--mute);
   text-align: center;
   line-height: 1.3;
@@ -863,22 +931,22 @@ button:focus-visible {
   padding: 28px 20px 40px;
   border-top: 1px solid var(--line);
   color: var(--ink);
-  font-size: 15.5px;
+  font-size: var(--t-base);
   line-height: 1.6;
 }
 .sobre h2 {
   font:
-    700 26px/1.2 Fraunces,
+    700 1.625rem/1.2 Fraunces,
     Georgia,
     serif;
   margin: 0 0 10px;
 }
 .sobre h3 {
-  font-size: 18px;
+  font-size: var(--t-lg);
   margin: 26px 0 6px;
 }
 .sobre h4 {
-  font-size: 15.5px;
+  font-size: var(--t-base);
   margin: 16px 0 2px;
 }
 .sobre p,
@@ -898,7 +966,7 @@ button:focus-visible {
   margin-top: 30px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   color: var(--mute);
 }
 .article-ad {

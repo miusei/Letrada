@@ -22,7 +22,7 @@
   min-width: 0;
   display: block;
   padding: 0;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   text-align: left;
   color: inherit;
 }
@@ -35,7 +35,7 @@
   display: grid;
   place-items: center;
   width: 34px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   color: var(--mute);
 }
 .pr-x svg {
@@ -56,7 +56,7 @@
   min-height: 52px;
   padding: 8px 12px 8px 8px;
   border: 1.5px solid color-mix(in srgb, var(--pr-cor) 70%, transparent);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background:
     radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--pr-cor) 30%, transparent), transparent 60%),
     linear-gradient(
@@ -95,11 +95,11 @@
   min-width: 58px;
   height: 36px;
   padding: 0 8px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--pr-cor);
   color: #1d1708;
   font:
-    700 15px/1 Lexend,
+    700 var(--t-md)/1 Lexend,
     system-ui,
     sans-serif;
   letter-spacing: -0.01em;
@@ -111,13 +111,13 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  font-size: 13px;
+  font-size: var(--t-sm);
   line-height: 1.3;
 }
 .pr-oque {
   color: color-mix(in srgb, var(--pr-cor) 75%, var(--ink));
   font:
-    700 10px/1.3 Lexend,
+    700 0.625rem/1.3 Lexend,
     system-ui,
     sans-serif;
   letter-spacing: 0.06em;
@@ -125,7 +125,7 @@
 }
 .pr-tx b {
   font:
-    700 14px/1.25 Lexend,
+    700 var(--t-ui)/1.25 Lexend,
     system-ui,
     sans-serif;
 }
@@ -150,14 +150,14 @@
 }
 .pr-precos s {
   color: var(--mute);
-  font-size: 12px;
+  font-size: var(--t-xs);
 }
 /* o preço da promoção: vermelho e pulsando (parado na prévia e com "Reduzir animações") */
 .pr-novo {
   display: inline-block;
   color: light-dark(#d1262b, #ff6a5c);
   font:
-    700 16px/1.1 Lexend,
+    700 var(--t-base)/1.1 Lexend,
     system-ui,
     sans-serif;
   transform-origin: left center;
@@ -172,17 +172,17 @@
 }
 .pr-tempo {
   color: var(--mute);
-  font-size: 12px;
+  font-size: var(--t-xs);
   font-variant-numeric: tabular-nums;
 }
 .pr-ver {
   flex: none;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--ink);
   color: var(--bg);
   font:
-    600 12px/1 Lexend,
+    600 var(--t-xs)/1 Lexend,
     system-ui,
     sans-serif;
   white-space: nowrap;
@@ -219,7 +219,7 @@
   top: -10px;
   width: 6px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   background: var(--pr-cor);
   opacity: 0.85;
   animation: pr-cai 3.6s linear infinite;
@@ -265,7 +265,7 @@
 }
 .pr-previa .pr-selo {
   min-width: 70px;
-  font-size: 12px;
+  font-size: var(--t-xs);
   background: color-mix(in srgb, var(--pr-cor) 30%, var(--bg));
   color: var(--ink);
   box-shadow: none;
@@ -290,7 +290,7 @@
   }
   .pr-selo {
     min-width: 50px;
-    font-size: 14px;
+    font-size: var(--t-ui);
   }
 }
 

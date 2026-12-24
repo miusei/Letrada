@@ -6,7 +6,7 @@
 /* ---------- conta e ranking ---------- */
 .acct {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   padding: 14px;
   margin: 4px 0 6px;
   background: var(--surf);
@@ -23,7 +23,7 @@
   padding: 12px 14px;
   margin: 4px 0 6px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--surf);
   color: var(--ink);
   text-align: left;
@@ -43,7 +43,7 @@
 }
 .acct-card-txt small {
   color: var(--mute);
-  font-size: 12.5px;
+  font-size: var(--t-sm);
 }
 .acct-card > svg {
   width: 18px;
@@ -85,23 +85,18 @@
   padding: 8px 0 0;
   color: var(--mute);
   font:
-    13px Inter,
+    var(--t-sm) Inter,
     sans-serif;
   text-decoration: underline;
   cursor: pointer;
-}
-.btn.danger {
-  background: #c0392b;
-  border-color: #c0392b;
-  color: #fff;
 }
 .inp {
   width: 100%;
   min-height: 46px;
   font:
-    600 16px Inter,
+    600 var(--t-base) Inter,
     sans-serif;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surf);
   color: var(--ink);
@@ -129,11 +124,11 @@
   gap: 10px;
   padding: 9px 6px;
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: var(--t-md);
 }
 .rank li.me {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 .rank .pos {
   width: 28px;
@@ -157,7 +152,7 @@
 }
 .rank .dt {
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
   flex: none;
 }
 #board.wait {
@@ -175,7 +170,7 @@
   border: 0;
   padding: 4px 2px;
   font:
-    13px Inter,
+    var(--t-sm) Inter,
     sans-serif;
   color: var(--mute);
   cursor: pointer;
@@ -203,10 +198,10 @@
   padding: 4px 6px;
   margin-left: 2px;
   color: var(--mute);
-  font-size: 15px;
+  font-size: var(--t-md);
   cursor: pointer;
   opacity: 0.55;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
 }
 .rk-flag:hover,
 .rk-flag:focus-visible {
@@ -217,10 +212,10 @@
   margin-left: 8px;
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   padding: 1px 8px;
   font:
-    600 13px "JetBrains Mono",
+    600 var(--t-sm) "JetBrains Mono",
     ui-monospace,
     monospace;
   color: var(--mute);
@@ -235,7 +230,7 @@
 }
 .rk-you {
   margin: 12px 0 0;
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--mute);
 }
 .rk-you b {
@@ -251,17 +246,17 @@
   display: inline-block;
   min-width: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: #c0392b;
   color: #fff;
-  font-size: 11px;
+  font-size: var(--t-2xs);
   line-height: 18px;
   margin-left: 4px;
 }
 .acct-id.big {
   display: block;
   margin: 6px 0 4px;
-  font-size: 15px;
+  font-size: var(--t-md);
   padding: 6px 12px;
 }
 .row-add {
@@ -293,7 +288,7 @@
   gap: 8px;
   padding: 8px 4px;
   border-bottom: 1px solid var(--line);
-  font-size: 15px;
+  font-size: var(--t-md);
 }
 .friends .fi {
   flex: 1;
@@ -316,11 +311,11 @@
   font-weight: 400;
   font-style: normal;
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .friends .dt {
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
   line-height: 1.3;
 }
 /* celular estreito: os botões descem para baixo do nome, que fica com a linha toda */
@@ -338,15 +333,9 @@
 .friend-note {
   margin: 8px 0 0;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surf);
   font-weight: 600;
-}
-.btn.sm {
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 13px;
-  flex: none;
 }
 /* abas do ranking: as quatro cabem numa linha no celular */
 .md .seg:has([data-rank]) {
@@ -355,7 +344,7 @@
 .md .seg:has([data-rank]) button {
   padding: 0 4px;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: var(--t-ui);
   white-space: nowrap;
 }
 
@@ -363,12 +352,12 @@
 #fbText {
   resize: vertical;
   min-height: 120px;
-  font-size: 16px;
+  font-size: var(--t-base);
 }
 .fb-count {
   text-align: right;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--t-xs);
 }
 .reply {
   border-top: 1px solid var(--line);
@@ -400,6 +389,13 @@
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
+  /* abas que não cabem: rolam de lado, com uma sombra na borda indicando que há mais (as faixas
+     da cor da janela rolam junto e cobrem a sombra quando se chega ao começo ou ao fim) */
+  background:
+    linear-gradient(to right, var(--bg) 40%, transparent) left center / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 40%, transparent) right center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, var(--shade), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, var(--shade), transparent) right center / 12px 100% no-repeat scroll;
 }
 .stabs::-webkit-scrollbar {
   display: none;
@@ -408,7 +404,7 @@
   flex: 1 0 auto;
   min-height: 42px;
   padding: 0 10px;
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
   color: var(--mute);
   border-bottom: 2px solid transparent;
@@ -427,7 +423,7 @@
   margin-top: 14px;
 }
 .stab-body .credits {
-  font-size: 13px;
+  font-size: var(--t-sm);
   line-height: 1.5;
 }
 .stab-body h3.first {
@@ -436,9 +432,6 @@
 .stab-body > .tg:first-child,
 .stab-body > .about:first-child {
   margin-top: 14px;
-}
-:root[data-text="lg"] .stabs button {
-  font-size: 15px;
 }
 
 /* letra de cada estado (--on-ok, --on-mid, --on-no, --on-kno) e tecla ausente (--kno): em css/base.css */
@@ -459,7 +452,7 @@
   grid-column: 1/-1;
   margin: 0;
   text-align: center;
-  font-size: 12.5px;
+  font-size: var(--t-sm);
   color: var(--mute);
 }
 /* computador com pouca altura: a ajuda do teclado sai para não espremer as etiquetas das dicas */
@@ -493,7 +486,7 @@
     padding: 4px 10px;
   }
   :root .pc b {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
 }
 @media (min-width: 900px) and (min-height: 600px) and (max-height: 690px) {
@@ -521,7 +514,7 @@
 .chip.sm {
   height: 32px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .chip.sm[aria-pressed="true"] {
   background: var(--ink);
@@ -540,13 +533,13 @@
 [data-selo-row] {
   background: color-mix(in srgb, var(--sc) 9%, transparent);
   box-shadow: inset 3px 0 0 var(--sc);
-  border-radius: 8px;
+  border-radius: var(--r-sm);
 }
 .selo-i + .selo-i {
   margin-left: 1px;
 }
 .prize {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 600;
 }
 
@@ -593,7 +586,7 @@
 .excl {
   /* ✦ ao lado do nome: tema exclusivo que a pessoa já tem (os trancados mostram a insígnia embaixo) */
   margin-left: 2px;
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--mid);
 }
 /* casa selecionada na cor da insígnia (só no jogo solo) */
@@ -606,7 +599,7 @@
   padding: 0;
   text-align: left;
   font-weight: inherit;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 .rk-name:hover {
   text-decoration: underline;
@@ -618,7 +611,7 @@
 }
 .pcard h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 .pc-list {
   list-style: none;
@@ -632,12 +625,12 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--sc) 10%, var(--surf));
   box-shadow: inset 3px 0 0 var(--sc);
 }
 .pc-i {
-  font-size: 24px;
+  font-size: 1.5rem;
   line-height: 1;
   color: var(--sc); /* ícones de texto (como o β) na cor da insígnia; emojis não mudam */
 }
@@ -813,17 +806,17 @@
 .selo-row small {
   overflow: hidden;
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .selo-row em {
   margin: 0 6px;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--surf);
   color: var(--mute);
-  font-size: 12px;
+  font-size: var(--t-xs);
   font-style: normal;
   font-weight: 600;
 }
@@ -839,7 +832,7 @@
   justify-items: start;
   padding: 10px 12px;
   border: 1.5px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--surf);
   color: var(--ink);
   text-align: left;
@@ -848,17 +841,17 @@
     background 0.2s;
 }
 .badge-card .bi {
-  font-size: 22px;
+  font-size: var(--t-xl);
   line-height: 1.2;
 }
 .badge-card b {
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .badge-card small {
   display: -webkit-box;
   overflow: hidden;
   color: var(--mute);
-  font-size: 12px;
+  font-size: var(--t-xs);
   line-height: 1.3;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -878,7 +871,7 @@
   border-radius: 50%;
   background: var(--bc);
   color: #fff;
-  font-size: 12px;
+  font-size: var(--t-xs);
   font-style: normal;
   font-weight: 700;
 }
@@ -888,7 +881,7 @@
   margin: 14px 0 4px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--surf);
   text-align: center;
 }

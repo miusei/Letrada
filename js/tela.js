@@ -180,7 +180,9 @@ function showStamp() {
 function renderModes() {
   const current = MODES.find(m => m.id === mode), other = mode !== 'classic' && mode !== 'daily';
   const where = isOnline() ? 'Online' : 'Neste aparelho';
-  let label = 'Outros modos';
+  // abaixo de 360 px (ou com texto grande, abaixo de 400 px), "Mais" no lugar de "Outros modos" (css/base.css)
+  const generic = '<span class="more-full">Outros modos</span><span class="more-short" aria-hidden="true">Mais</span>';
+  let label = generic;
   if (other && current.theme) label = `<em>Temas ·</em> ${current.name}`;
   else if (other && current.words) label = `<em>Várias palavras ·</em> ${current.name}`;
   else if (mode === 'coop') label = `<em>Jogar junto ·</em> ${where}`;
@@ -190,7 +192,7 @@ function renderModes() {
   const dailyDot = dailyDoneToday() ? '' : '<i class="dot" aria-hidden="true"></i>';
   $('#modes').innerHTML = `<button class="chip daily" data-m="daily" aria-pressed="${mode === 'daily'}" title="Palavra do dia"${dailyDot ? ' aria-label="Palavra do dia, ainda não jogada hoje"' : ''}>Do dia${dailyDot}</button>
   <button class="chip" data-m="classic" aria-pressed="${mode === 'classic'}">Clássico</button>
-  <button class="chip more" data-more aria-pressed="${other}" aria-haspopup="dialog"><span>${label}</span>${svgIcon('<path d="M6 9l6 6 6-6"/>')}</button>`;
+  <button class="chip more" data-more aria-pressed="${other}" aria-haspopup="dialog"${label === generic ? ' aria-label="Outros modos"' : ''}><span>${label}</span>${svgIcon('<path d="M6 9l6 6 6-6"/>')}</button>`;
 }
 
 /** Linha abaixo dos modos: placar (versus), vez (coop) ou tamanhos (solo), mais as informações. */

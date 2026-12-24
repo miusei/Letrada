@@ -114,3 +114,77 @@ def teste_animacoes_dos_temas_nao_redesenham_a_tela(t):
                     ruins.append(f"{nome} › {m.group(1)}: {linha.strip()}")
     t.igual(ruins, [], "propriedades que redesenham a tela dentro de @keyframes")
 
+
+
+# ---------- escala de design (tokens em css/base.css) ----------
+
+TAMANHOS_DA_ESCALA = {11, 12, 13, 14, 15, 16, 18, 22, 28, 36}     # px, sempre em rem: var(--t-*)
+RAIOS_DA_ESCALA = {4, 8, 12, 16, 999}                             # px: var(--r-*)
+
+# Casos antigos e justificados fora da escala: (seletor, motivo). Vale para qualquer valor nesse seletor.
+# Valor novo fora da escala vira falha: use um token (--t-*, --r-*) ou acrescente aqui, com o motivo.
+EXCECOES_ESCALA = [
+    (r"\.brand\b", "logotipo: tamanho fixo em px, que não cresce com o texto grande (o cabeçalho precisa caber)"),
+    (r"(^|[\s,])\.k\b", "teclas: px de propósito, o teclado se ajusta à tela (só cresce um pouco no texto grande)"),
+    (r"\.stamp\b", "carimbo da Prancheta: enfeite"),
+    (r"^\.md$", "raio da janela (20 px), mais aberto que o dos cartões"),
+    (r"\.cr-tempo|\.cr-fim-tempo|\.code\b|\.tcode-big|\.pc b|\.pc-i|\.pcard h2|\.md h2$|\.sobre h2|\.inv-|\.react-pop"
+     r"|\.adblock-icon|\.tmedal|\.ach-ic|\.step ", "números grandes, emojis e títulos de destaque (24 a 44 px)"),
+    (r"\.score-pop|\.prize|\.streak b|\.side h4|\.lv b|\.frase-strip|\.md h2\.sec",
+     "títulos pequenos de 17 a 19 px (Lexend e Fraunces), entre dois passos da escala"),
+    (r"\.ad-label|\.pr-oque|\.cr-n::after", "etiquetas minúsculas (9 e 10 px) de enfeite"),
+]
+
+
+def valores_fora_da_escala():
+    """Tamanhos de letra e raios em css/*.css (fora o painel e a página de privacidade, que têm estilo
+    próprio, e os cenários de css/temas) que não estão na escala de css/base.css."""
+    achados = []
+    for nome in sorted(os.listdir(os.path.join(RAIZ, "css"))):
+        if not nome.endswith(".css") or nome in ("painel.css", "privacidade.css"):
+            continue
+        css = re.sub(r"/\*.*?\*/", "", open(os.path.join(RAIZ, "css", nome), encoding="utf-8").read(), flags=re.S)
+        for regra in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
+            seletor = " ".join(regra.group(1).split())
+            for d in re.finditer(r"(font-size|font|border-radius)\s*:\s*([^;]+);", regra.group(2)):
+                prop, valor = d.group(1), " ".join(d.group(2).split())
+                if prop == "border-radius":
+                    m = re.match(r"(\d+)px\s*(!important)?$", valor)
+                    if m and int(m.group(1)) not in RAIOS_DA_ESCALA:
+                        achados.append((nome, seletor, f"{prop}: {valor}"))
+                    continue
+                padrao = r"(?:(?:italic|normal|[1-9]00)\s+)*([\d.]+)(px|rem)\b" if prop == "font" else r"([\d.]+)(px|rem)\s*(!important)?$"
+                m = re.match(padrao, valor)
+                if not m:
+                    continue                                    # var(--t-*), calc(), clamp(), em...
+                px = float(m.group(1)) * (16 if m.group(2) == "rem" else 1)
+                if m.group(2) == "px" or px not in TAMANHOS_DA_ESCALA:
+                    achados.append((nome, seletor, f"{prop}: {valor}"))
+    return achados
+
+
+def teste_valores_fora_da_escala_de_design(t):
+    """Letra e raio pelos tokens de css/base.css (--t-*, --r-*). Os casos antigos e justificados ficam em
+    EXCECOES_ESCALA e só aparecem como aviso; um valor novo fora da escala falha."""
+    novos, tolerados = [], 0
+    for nome, seletor, declaracao in valores_fora_da_escala():
+        if any(re.search(padrao, seletor) for padrao, _ in EXCECOES_ESCALA):
+            tolerados += 1
+        else:
+            novos.append(f"{nome} › {seletor} › {declaracao}")
+    if tolerados:
+        print(f"      aviso: {tolerados} valores fora da escala, tolerados (lista EXCECOES_ESCALA)")
+    t.igual(novos, [], "valor fora da escala (use var(--t-*) ou var(--r-*), ou justifique em EXCECOES_ESCALA)")
+
+
+def teste_pesos_de_letra_so_os_carregados(t):
+    """Inter 400–600, Lexend 500–700 e Fraunces 600–700: peso fora disso (650, 800...) o navegador simula."""
+    ruins = []
+    for pasta in ("css", os.path.join("css", "temas")):
+        for nome in sorted(os.listdir(os.path.join(RAIZ, pasta))):
+            if not nome.endswith(".css"):
+                continue
+            for n, linha in enumerate(open(os.path.join(RAIZ, pasta, nome), encoding="utf-8"), 1):
+                if re.search(r"font-weight\s*:\s*(?!400|500|600|700)\d+|^\s*(?:font:\s*)?(?:italic\s+)?(?!400|500|600|700)[1-9]00\s+[\w(]", linha):
+                    ruins.append(f"{nome}:{n}: {linha.strip()}")
+    t.igual(ruins, [], "pesos de letra que não são carregados")

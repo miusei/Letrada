@@ -22,7 +22,7 @@
   align-items: center;
   column-gap: 12px;
   padding: 7px 7px 7px 12px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--cr-fundo);
   color: var(--cr-tinta);
   border: 1px solid rgb(255 255 255 / 0.14);
@@ -58,7 +58,7 @@
 }
 .cr-tempo {
   font:
-    600 34px/1 Inter,
+    600 2.125rem/1 Inter,
     sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -84,10 +84,10 @@
 }
 .cr-ic {
   height: 30px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   background: rgb(255 255 255 / 0.09);
   color: var(--cr-tinta);
-  font-size: 12px;
+  font-size: var(--t-xs);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -106,7 +106,7 @@
   align-items: center;
   gap: 2px;
   padding: 1px 0;
-  font-size: 11.5px;
+  font-size: var(--t-xs);
   font-weight: 600;
   color: var(--cr-mudo);
   border-bottom: 1px dashed rgb(255 255 255 / 0.3);
@@ -153,7 +153,7 @@
   margin: 0;
   padding: 0;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--t-xs);
   line-height: 15px;
 }
 .cr-toda,
@@ -204,7 +204,7 @@
   opacity: 0.5;
 }
 .cr-dica {
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--cr-mudo);
   white-space: normal;
 }
@@ -228,7 +228,7 @@
 .cr-ouro .cr-n::after {
   content: "★";
   margin-left: 1px;
-  font-size: 9px;
+  font-size: 0.5625rem;
   vertical-align: 1px;
   color: var(--cr-ouro);
 }
@@ -241,7 +241,7 @@
 /* ---------- somas (Melhor possível, Recorde pessoal) ---------- */
 .cr-soma {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .cr-soma div {
   display: flex;
@@ -260,7 +260,7 @@
 
 @media (min-width: 400px) {
   .cr-tempo {
-    font-size: 36px;
+    font-size: var(--t-3xl);
   }
 }
 /* celulares estreitos (360 px): cronômetro um pouco menor para a categoria caber */
@@ -270,7 +270,7 @@
     padding-left: 10px;
   }
   .cr-tempo {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
 }
 /* celular baixo (ex.: 360 × 640): uma divisão só à vista */
@@ -294,7 +294,7 @@
   }
   /* 44 px e os botões só com ícone, um sobre o outro: o cronômetro cabe inteiro na coluna de 320 px */
   .cr-tempo {
-    font-size: 44px;
+    font-size: 2.75rem;
   }
   .cr-curta {
     display: none;
@@ -303,7 +303,7 @@
     display: block;
     max-height: 40vh;
     overflow-y: auto;
-    font-size: 13px;
+    font-size: var(--t-sm);
     line-height: 1.5;
   }
   .cr-toda .cr-div {
@@ -318,7 +318,7 @@
   }
   .cr-cat {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: var(--t-sm);
   }
 }
 
@@ -355,7 +355,7 @@
 }
 .cr-fim-cat {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-sm);
   color: var(--mute);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -369,7 +369,7 @@
 .cr-fim .cr-fim-tempo {
   margin: 0 0 4px;
   font:
-    600 44px/1.1 Inter,
+    600 2.75rem/1.1 Inter,
     sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -390,7 +390,7 @@
   color: var(--cr-ouro);
   padding: 2px 12px;
   border: 2px solid currentColor;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   letter-spacing: 0.06em;
 }
 .cr-novo .cr-fim-titulo::after {
@@ -431,11 +431,11 @@
   list-style: none;
   margin: 14px 0 0;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surf);
   border: 1px solid var(--line);
   text-align: left;
-  font-size: 13px;
+  font-size: var(--t-sm);
   line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
