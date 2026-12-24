@@ -167,7 +167,7 @@ def _lembretes(pg):
 
 
 def teste_lembrete_diario_liga_avisa_que_jogou_e_desliga(t):
-    ctx = t.contexto(online=True)                     # data de verdade: o servidor confere o dia de hoje
+    ctx = t.contexto(online=True, data=False)         # data de verdade: o servidor de salas confere o dia de hoje
     ctx.add_init_script(_ASSINAR)
     pg = t.pagina(ctx)
     endpoint = pg.evaluate("__push.endpoint")
