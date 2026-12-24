@@ -4,3 +4,4 @@ __pycache__/
 supabase/diarias.sql
 supabase/diarias-continuacao.sql
 testes/resultado.txt
+testes/resultado-completo.txt

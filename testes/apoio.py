@@ -11,10 +11,18 @@ import os
 import re
 import socket
 import subprocess
+import time
 import urllib.request
 
+from playwright.sync_api import Error as ErroPlaywright, Page
+
 PASTA = os.path.dirname(os.path.abspath(__file__))
-MOCK_SUPABASE = open(os.path.join(os.path.dirname(__file__), "mock_supabase.js"), encoding="utf-8").read()
+MOCK_SUPABASE = open(os.path.join(PASTA, "mock_supabase.js"), encoding="utf-8").read()
+RAPIDO_JS = open(os.path.join(PASTA, "rapido.js"), encoding="utf-8").read()
+
+# Modo rápido (padrão): animações quase instantâneas e esperas que terminam quando a página assenta.
+# LETRADA_RAPIDO=0 desliga em tudo (para comparar); t.rapido = False desliga num teste só.
+RAPIDO_PADRAO = os.environ.get("LETRADA_RAPIDO", "1") != "0"
 
 # Jogador que já conhece o jogo: sem "Como jogar" e sem aviso de novidades.
 JA_JOGOU = ("localStorage.setItem('palpite:seen','true');"
@@ -61,18 +69,87 @@ class Falhou(AssertionError):
     pass
 
 
+# ---------- esperas ----------
+_esperar_relogio = Page.wait_for_timeout          # a espera fixa original do Playwright
+_teste_do_contexto = {}                           # contexto → Teste (para saber se está no modo rápido)
+_ASSENTOU = "([prazo, soCurtos]) => !window.__letradaAssentou || window.__letradaAssentou(prazo, soCurtos)"
+
+
+def _assentou(paginas, prazo, so_curtos, condicao):
+    if condicao:
+        try:
+            if not paginas[0].evaluate(condicao):
+                return False
+        except ErroPlaywright:
+            return False
+    for pg in paginas:
+        if pg.is_closed():
+            continue
+        try:
+            if not pg.evaluate(_ASSENTOU, [prazo, so_curtos]):
+                return False
+        except ErroPlaywright:              # recarregando ou navegando: ainda não assentou
+            return False
+    return True
+
+
+def esperar_assentar(pg, ms, so_curtos=False, condicao=None):
+    """Espera até a página (e as outras abas do mesmo teste) assentar, no máximo `ms`.
+    Assentar: os setTimeout que venceriam dentro de `ms` já rodaram, nenhum pedido de rede no ar,
+    servidor de salas quieto e nenhuma animação finita rodando. Assim, tudo o que uma espera fixa
+    de `ms` deixaria acontecer acontece, sem sobrar tempo parado. so_curtos=True ignora os
+    setTimeout longos (avisos que somem sozinhos, enfeites): usado depois de um palpite.
+    condicao: expressão JS que também precisa ser verdadeira em `pg`."""
+    teste = _teste_do_contexto.get(pg.context)
+    paginas = [pg] + [p for p in teste.paginas() if p != pg] if teste else [pg]
+    fim = time.time() * 1000 + ms
+    while True:
+        if _assentou(paginas, fim, so_curtos, condicao):
+            break
+        falta = fim - time.time() * 1000
+        if falta <= 0:
+            return
+        _esperar_relogio(pg, min(20, falta))
+    # um quadro para a tela desenhar o que mudou
+    _esperar_relogio(pg, min(16, max(0, fim - time.time() * 1000)))
+
+
+def _espera_do_teste(pg, timeout):
+    """pg.wait_for_timeout dos testes: no modo rápido espera a página assentar (no máximo
+    `timeout`); fora dele (ou fora de um teste), espera o tempo fixo, como o Playwright."""
+    if pg.context in _teste_do_contexto:
+        return esperar_assentar(pg, timeout)
+    return _esperar_relogio(pg, timeout)
+
+
+Page.wait_for_timeout = _espera_do_teste
+
+
 class Teste:
     def __init__(self, navegador, url):
         self.navegador = navegador
         self.url = url
         self.erros = []
         self.contextos = []
+        self.rapido = RAPIDO_PADRAO      # um teste que confere a animação de verdade põe False antes de abrir
+
+    def paginas(self):
+        """Todas as abas abertas pelo teste (em todos os aparelhos)."""
+        return [pg for ctx in self.contextos for pg in ctx.pages]
+
+    def esperar_relogio(self, pg, ms):
+        """Espera `ms` de relógio de verdade, mesmo no modo rápido. Para o que depende da hora
+        e não de algo marcado na página: a virada da meia-noite, a inatividade no servidor de salas."""
+        _esperar_relogio(pg, ms)
 
     # ---------- abrir o jogo ----------
     def contexto(self, largura=390, altura=844, data=None, armazenamento=JA_JOGOU, online=False, salas="", **opcoes):
         """Um "aparelho" novo (sem nada salvo). Use .pagina(ctx) para abrir o jogo nele."""
         # bypass_csp: a política de segurança do site proíbe "eval", que o Playwright usa em wait_for_function
+        rapido = opcoes.pop("rapido", self.rapido)
         ctx = self.navegador.new_context(viewport={"width": largura, "height": altura}, bypass_csp=True, **opcoes)
+        if rapido:
+            ctx.add_init_script(RAPIDO_JS)
         if data:
             ctx.add_init_script(data_fixa(data))
         if online and not salas:
@@ -83,11 +160,16 @@ class Teste:
         # nem com o servidor de salas de verdade: online=True aponta ROOMS.url para um servidor local
         ctx.route("**/js/config.js", _servidor_de_salas(salas))
         self.contextos.append(ctx)
+        if rapido:
+            _teste_do_contexto[ctx] = self
         return ctx
 
     # o jogo está pronto: partida montada, lista de palavras carregada e animação de abertura terminada
     PRONTO = ("() => typeof game !== 'undefined' && game && typeof fullDictionary !== 'undefined' && fullDictionary !== null"
               " && !(typeof runningIntro !== 'undefined' && runningIntro) && !(typeof animating !== 'undefined' && animating)")
+
+    # as peças já viraram (no online, o convidado também espera a resposta de quem confere)
+    PALPITE_ASSENTOU = "typeof animating === 'undefined' || !animating"
 
     def pagina(self, ctx=None, esperar=None, inicio=False, **opcoes):
         """Abre o jogo e espera ficar pronto (em vez de um tempo fixo; esperar=ms força um tempo fixo).
@@ -98,10 +180,10 @@ class Teste:
         pg.on("pageerror", lambda e: self.erros.append(str(e)))
         pg.goto(self.url)
         if esperar is None:
-            pg.wait_for_function(self.PRONTO, timeout=15000, polling=50)
+            pg.wait_for_function(self.PRONTO, timeout=15000, polling=20)
             pg.wait_for_timeout(400)          # janelas que abrem logo depois (novidades, avisos)
         else:
-            pg.wait_for_timeout(esperar)
+            _esperar_relogio(pg, esperar)     # tempo fixo pedido pelo teste
         if not inicio and pg.evaluate("typeof game !== 'undefined' && game && game.mode === 'daily' && !game.g.length"):
             pg.evaluate("setMode('classic')")
             pg.wait_for_timeout(200)
@@ -110,9 +192,14 @@ class Teste:
     # ---------- jogar ----------
     @staticmethod
     def palpitar(pg, palavra, esperar=2600):
+        """Digita e envia. Depois espera as peças virarem (e, se acabou, a janela do fim):
+        no modo rápido, até o palpite assentar (no máximo `esperar`); fora dele, `esperar` fixo."""
         pg.keyboard.type(palavra)
         pg.keyboard.press("Enter")
-        pg.wait_for_timeout(esperar)
+        if pg.context in _teste_do_contexto:
+            esperar_assentar(pg, esperar, so_curtos=True, condicao=Teste.PALPITE_ASSENTOU)
+        else:
+            _esperar_relogio(pg, esperar)
 
     @staticmethod
     def resposta(pg, tabuleiro=0):
@@ -150,6 +237,7 @@ class Teste:
 
     def fechar(self):
         for ctx in self.contextos:
+            _teste_do_contexto.pop(ctx, None)
             try:
                 ctx.close()
             except Exception:

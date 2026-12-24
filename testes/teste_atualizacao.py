@@ -2,18 +2,15 @@
 import json
 
 
-def teste_mostra_a_versao_nas_configuracoes(t):
-    pg = t.pagina()
+def teste_versao_nas_configuracoes_e_aviso_de_versao_nova(t):
+    ctx = t.contexto()
+    pg = t.pagina(ctx)
     pg.click("#bSet")
     pg.click("[data-stab=sobre]")
     pg.wait_for_timeout(300)
     versao = json.load(open(__file__.replace("testes/teste_atualizacao.py", "versao.json")))["versao"]
     t.confere(f"v{versao}" in t.texto_modal(pg), "a versão deveria aparecer em Configurações → Sobre")
-
-
-def teste_aviso_quando_sai_versao_nova(t):
-    ctx = t.contexto()
-    pg = t.pagina(ctx)
+    pg.evaluate("closeModal()")
     t.confere(pg.is_hidden("#upd"), "sem versão nova, sem aviso")
     ctx.route("**/versao.json", lambda rota: rota.fulfill(status=200, content_type="application/json",
                                                              body='{"versao": "99.0.0", "data": "2099-01-01"}'))

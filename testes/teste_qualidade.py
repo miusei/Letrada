@@ -19,6 +19,13 @@ def teste_codigo_passa_no_eslint(t):
     t.confere(r.returncode == 0, "ESLint reclamou:\n" + (r.stdout or r.stderr)[-1500:])
 
 
+def teste_regras_puras_sem_navegador(t):
+    """Cores do palpite e pontos do versus, conferidos no node (testes/logica.test.mjs), sem abrir página."""
+    r = subprocess.run(["node", os.path.join(RAIZ, "testes", "logica.test.mjs")], capture_output=True, text=True)
+    falhas = [linha for linha in r.stdout.splitlines() if linha.startswith("not ok")]
+    t.confere(r.returncode == 0, "regras puras: " + ("; ".join(falhas) or r.stderr.strip()[-400:]))
+
+
 def teste_html_sem_estilo_ou_script_embutido(t):
     """Estilos ficam nos arquivos .css e scripts nos .js (as páginas só apontam para eles)."""
     for pagina in ("index.html", "painel.html", "privacidade.html"):

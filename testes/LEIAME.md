@@ -14,11 +14,74 @@ python -m playwright install chromium
 Depois, na pasta do projeto:
 
 ```
-python testes/rodar.py            # todos (uns 5 minutos)
+python testes/rodar.py            # todos, um de cada vez
 python testes/rodar.py diaria     # só os que têm "diaria" no nome
+sh testes/tudo.sh                 # todos, em paralelo (um trabalhador por núcleo; uns 5 minutos em 2 núcleos)
+sh testes/tudo.sh basico online   # só esses grupos, em paralelo
+sh testes/escolher.sh             # só os grupos afetados pelo que mudou (veja abaixo)
 ```
 
+`tudo.sh` grava o resumo em `testes/resultado.txt` (uma linha por grupo, falhas com detalhes, `FIM`
+no final) e a saída completa, com o tempo de cada teste, em `testes/resultado-completo.txt`. Cada
+trabalhador tem seu navegador, seu servidor do jogo (porta própria), seu servidor de salas e seu
+Supabase de mentira (que vive em cada aparelho do teste), e vai pegando o próximo grupo livre, dos
+mais demorados para os mais rápidos. `TRABALHADORES=1 sh testes/tudo.sh` roda um grupo de cada vez.
+
 Cada teste aparece com ✓ ou ✗. Se algum falhar, a mensagem diz o que era esperado e o que aconteceu.
+
+## Só o que mudou: `escolher.sh`
+
+`sh testes/escolher.sh` olha o que mudou em relação a `origin/main` (commits do branch, mudanças
+ainda sem commit e arquivos novos) e roda só os grupos afetados. Na dúvida, roda tudo.
+
+```
+sh testes/escolher.sh            # escolhe e roda
+sh testes/escolher.sh --ver      # só mostra os arquivos e os grupos escolhidos
+BASE=main sh testes/escolher.sh  # compara com outro ponto
+```
+
+Alguns exemplos da escolha (a lista completa está no próprio script):
+
+| Mudou | Roda |
+|---|---|
+| `testes/teste_x.py` | o grupo `x` |
+| `testes/apoio.py`, `rodar.py`, `mock_supabase.js`, `rapido.js` | tudo |
+| `js/painel/`, `painel.html` | servidor, servidor_b, extras |
+| `css/temas/`, `js/temas/` | aparencia, qualidade, servidor_b |
+| `salas/` | salas, online, extras + `node salas/teste/regras.test.mjs` |
+| `supabase/` | qualidade, servidor, servidor_b + testes do SQL (`supabase/teste/rodar.sh`, se houver `PGHOST`) |
+| outros `css/` | aparencia, qualidade, revisao, telas, basico |
+| `js/jogo.js`, `js/tela.js`, `index.html`, listas de palavras… | tudo |
+| só `.md` e `.github/` | nada |
+
+Sempre que roda algum grupo, roda também `qualidade` e `dados` (rápidos). Antes de publicar,
+continue rodando tudo (`sh ferramentas/checar.sh tudo`).
+
+## Modo rápido
+
+Os testes rodam no **modo rápido** (`testes/rapido.js`, injetado antes de a página abrir; nunca
+chega a jogadores): o jogo encurta as animações e as esperas que as acompanham (peças virando,
+abertura, troca de palavra no Modo Frase, janela do fim; `animationMs()` em `js/util.js`) e as
+animações e transições do CSS ficam com duração zero (o nome da animação continua o mesmo).
+
+As esperas também mudam:
+
+- `pg.wait_for_timeout(ms)` espera a página **assentar**, no máximo `ms`: os `setTimeout` que
+  venceriam dentro de `ms` já rodaram, nenhum pedido de rede no ar, servidor de salas quieto
+  (150 ms sem mensagem) e nenhuma animação finita rodando, em todas as abas do teste. Tudo o que
+  uma espera fixa deixaria acontecer acontece, sem o tempo parado.
+- `t.palpitar` espera as peças virarem e, se acabou, a janela do fim; não espera os avisos que
+  somem sozinhos nem outros tempos longos.
+- O que depende do **relógio** e não de algo marcado na página (a virada da meia-noite, a
+  inatividade no servidor de salas, um tempo que só o servidor conta) não é esperado. Para isso:
+  espere a condição (`pg.wait_for_function("game.day === 2", timeout=...)`, o melhor) ou use
+  `t.esperar_relogio(pg, ms)`, que espera o tempo de verdade.
+- Algo que chega depois do palpite por um tempo longo (por exemplo, o aviso de insígnia depois de
+  o resultado ir para o servidor): espere a condição com `wait_for_function`.
+
+Um teste que confere a animação de verdade (o meio de um giro, o que aparece durante ela) põe
+`t.rapido = False` antes de abrir a página; `t.contexto(rapido=False)` desliga só naquele aparelho.
+`LETRADA_RAPIDO=0 python testes/rodar.py ...` desliga em tudo, para comparar.
 
 ## No GitHub
 
@@ -41,8 +104,12 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_atualizacao.py` | Aviso de versão nova e número da versão |
 | `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal |
 | `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados |
+| `teste_qualidade.py` | ESLint, HTML/CSS organizados e as regras puras de `logica.test.mjs` |
+| `logica.test.mjs` | Regras puras sem navegador, no node: cores do palpite e pontos do versus (`node testes/logica.test.mjs`) |
 
-`apoio.py` tem os atalhos usados pelos testes e sobe, quando um teste pede `online=True`, o servidor de salas local (mesmas regras do da Cloudflare); `rodar.py` é o executor.
+`apoio.py` tem os atalhos usados pelos testes e sobe, quando um teste pede `online=True`, o servidor de salas local (mesmas regras do da Cloudflare); `rodar.py` é o executor; `rapido.js` é o modo rápido; `tudo.sh` roda em paralelo e `escolher.sh` escolhe pelo que mudou.
+
+Regra pura (conta, cor, formato, data) que não precisa de tela: prefira um teste em `logica.test.mjs`, que roda em milissegundos, a abrir uma página.
 
 ## Escrevendo um teste novo
 

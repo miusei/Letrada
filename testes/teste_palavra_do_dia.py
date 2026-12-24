@@ -1,5 +1,9 @@
 """Palavra do dia: conferida no servidor, uma por dia, horário de Brasília e sequência."""
 
+from playwright.sync_api import TimeoutError as TempoEsgotado
+
+from teste_servidor import entrar
+
 DIA1 = "2026-12-09T10:00:00-03:00"
 
 
@@ -66,9 +70,12 @@ def teste_horario_de_brasilia_em_outro_fuso(t):
 
 
 def teste_virada_da_meia_noite_com_o_jogo_aberto(t):
-    pg = abrir_diaria(t, "2026-12-09T23:59:50-03:00")         # abre ~3 s depois, ainda no dia 1
+    pg = abrir_diaria(t, "2026-12-09T23:59:53-03:00")         # abre 1 a 3 s depois, ainda no dia 1
     t.igual(pg.evaluate("game.day"), 1, "antes da meia-noite")
-    pg.wait_for_timeout(8000)
+    try:                                                      # o relógio de verdade precisa passar da meia-noite
+        pg.wait_for_function("game.day === 2", timeout=12000, polling=100)
+    except TempoEsgotado:
+        pass
     t.igual(pg.evaluate("game.day"), 2, "a palavra nova deveria entrar sozinha depois da meia-noite")
 
 
@@ -235,21 +242,15 @@ def teste_conquistas_com_amigos(t):
     t.confere("parceria" in ganhas and "equipe" in ganhas and "duelista" not in ganhas, f"conquistas com amigos: {list(ganhas)}")
 
 
-def teste_aviso_do_ranking_para_quem_esta_sem_conta(t):
-    """Sem conta, a Palavra do dia avisa de leve que o ranking precisa dela; tocar abre as Configurações."""
+def teste_aviso_do_ranking_sem_conta_e_some_com_conta(t):
+    """Sem conta, a Palavra do dia avisa de leve que o ranking precisa dela; tocar abre as Configurações.
+    Depois de entrar na conta, o aviso some (também ao abrir de novo)."""
     pg = t.pagina(inicio=True)
     t.igual(pg.evaluate("game.mode"), "daily", "abre na Palavra do dia")
     t.confere("para o ranking" in pg.inner_text("#lens") and "sem limite" in pg.inner_text("#lens"), "aviso ao lado do número, sem tirar o convite do Clássico")
     pg.click("#lens [data-rank-login]")
     t.confere(pg.query_selector("#md [data-login]") is not None, "abre onde se entra com a conta")
     pg.evaluate("closeModal()")
-
-
-def teste_aviso_do_ranking_some_com_conta(t):
-    """Depois de entrar na conta, o aviso do ranking some da Palavra do dia."""
-    from teste_servidor import entrar
-    pg = t.pagina(inicio=True)
-    t.confere("para o ranking" in pg.inner_text("#lens"), "sem conta: aviso")
     entrar(t, pg)
     pg.evaluate("closeModal(); setMode('daily')")
     pg.wait_for_timeout(300)

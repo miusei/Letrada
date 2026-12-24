@@ -34,6 +34,7 @@ def teste_placar_do_versus_no_computador(t):
 
 
 def teste_pontos_do_versus_so_depois_das_letras_virarem(t):
+    t.rapido = False                     # confere o que aparece durante a animação de verdade
     pg = t.pagina()
     _versus(pg)
     resposta = t.resposta(pg)

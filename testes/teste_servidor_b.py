@@ -3,6 +3,8 @@ Divididos em dois arquivos para a suíte rodar em paralelo."""
 import json  # noqa: F401
 import re
 
+from playwright.sync_api import TimeoutError as TempoEsgotado
+
 from apoio import JA_JOGOU  # noqa: F401
 from teste_servidor import DIA, entrar, _outro_jogador, _ir_para, _abrir_painel, XSS  # noqa: F401
 
@@ -513,7 +515,10 @@ def teste_insignia_de_data_entregue_sozinha(t):
     pg.evaluate("closeModal(); setMode('daily')")
     pg.wait_for_timeout(400)
     t.palpitar(pg, t.resposta(pg), esperar=4000)
-    pg.wait_for_timeout(1500)
+    try:                       # o aviso vem depois que o resultado vai para o servidor
+        pg.wait_for_function("document.querySelector('#toasts').innerText.includes('insígnia Natal')", timeout=6000, polling=50)
+    except TempoEsgotado:
+        pass
     t.confere("insígnia Natal" in pg.inner_text("#toasts"), "avisa a insígnia nova")
     t.confere(pg.evaluate("lookAvailable('natal')"), "o tema de Natal fica liberado na hora")
     t.confere(not pg.evaluate("lookAvailable('anonovo')"), "o de Ano Novo continua trancado fora da data")
