@@ -37,7 +37,7 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 ## Atualizar
 
 - Mudou `estrutura.sql`: gere as partes com `python ferramentas/divide_estrutura.py` e rode cada parte, em ordem, numa query nova do SQL Editor (não apaga nada).
-- Mudou a lista de palavras do jogo: `python ferramentas/gera_supabase.py` e rode o `palavras.sql` novo. **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco).
+- Mudou a lista de palavras do jogo (ou a lista de bloqueio, `ferramentas/bloqueio.txt`): `python ferramentas/filtra_palavras.py`, `python ferramentas/gera_supabase.py` e rode o `palavras.sql` novo (ele também tira do servidor as palavras bloqueadas). **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco).
 
 ## Painel
 

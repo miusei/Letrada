@@ -1,0 +1,39 @@
+# Palavras em dúvida: comuns, mas com um sentido ofensivo secundário. Continuam no jogo
+# até o Raphael decidir. Para tirar uma, passe a palavra e as flexões para
+# ferramentas/bloqueio.txt e rode python ferramentas/filtra_palavras.py.
+# Marcas: * sai hoje como resposta do Clássico; ! é candidata a Palavra do dia (diarias.txt);
+# + aparece no Modo Frase. Sem acento, como nas listas.
+
+# 1. Animais e coisas que também viram xingamento (sentido principal é o comum)
+VACA* VACAS* BURRO*! BURRA*! BURROS* BURRAS* PORCO*! PORCA*! PORCOS* PORCAS*
+GALINHA*+ GALINHAS* MACACO*+ MACACA MACACOS* MACACAS CACHORRA* PIRANHA* PIRANHAS*
+PERUA*! PERUAS JUMENTO* ANTA ANTAS BESTA*! BESTAS* CORNO CORNOS CORNUDO CORNUDA
+CORNUDOS CORNUDAS CHIFRUDO MACHORRO
+
+# 2. Partes do corpo e gírias sexuais com outro sentido comum (ave, verbo, filhote, pincel...)
+ROLA ROLAS PICA* PICAS PINTO*! PINTOS* PERERECA GRELOS CACETE CACETAO BROXAR BROCHA BROCHAR
+
+# 3. Orientação sexual (gíria pejorativa, mas com outro sentido ou uso reapropriado)
+VIADO VIADOS VIADINHO BICHA BICHAS* BICHONA* SAPATAO MARICA MACHONA FRESCO*
+
+# 4. Raça, origem e religião
+CRIOULO CRIOULA CRIOULOS CRIOULAS NEGUINHO MULATO MULATA MULATOS MULATAS TICAO
+BUGRE BUGRES JUDIAR BAIANADA PARAIBA JAPA ESQUIMO*
+
+# 5. Deficiência
+MONGOL DEBIL*! ALEIJADO ALEIJADA ALEIJAO MANETA PERNETA CEGUETA CAOLHO* VESGO*!
+
+# 6. Insultos leves (o sentido principal já é o insulto, mas não são palavrões)
+IDIOTA IDIOTAS IMBECIL IMBECIS CRETINO CRETINA CRETINOS ESTUPIDO* ESTUPIDA OTARIO OTARIOS
+TROUXA TROUXAS ESCROTO SACANA* SACANAS SAFADO SAFADA SAFADOS SAFADAS VADIA VADIAS
+RAPARIGA DESGRACA PILANTRA* PENTELHO CABRAO* MOCREIA BARANGA PORRADA
+
+# 7. Vulgar, mas não ofensivo (atenção: CAGADO também é "cágado" e "sortudo")
+CAGAR CAGADA CAGAO CAGA* MIJAR MIJO MIJA* PEIDO PEIDOS* PEIDAR BUNDA BUNDAS BUNDAO
+BUNDUDO BUNDINHA* PEITUDA PEITUDO TETUDO GOSTOSA GOZAR*! GOZO* TREPAR* TREPA*
+TRANSAR TRANSA PORNO
+
+# 8. Aceitáveis como palpite, mas talvez não como resposta do Clássico (sexuais ou de banheiro)
+CHUPAR* CHUPADA* CHUPAO* ERECAO* SEMEN* CLITORIS* GENITAIS* LIBIDO* BORDEL* CAFETAO*
+CAFETINA* GIGOLO* MERETRIZ* TETAS* TETA* MAMAS* BUMBUM* PIPI* STRIP* FETICHE* NUDISMO*
+PEGACAO* HOMO*

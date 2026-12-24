@@ -40,7 +40,7 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC |
 | `teste_atualizacao.py` | Aviso de versão nova e número da versão |
 | `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal |
-| `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados |
+| `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados; nenhuma palavra de `ferramentas/bloqueio.txt` nas listas |
 
 `apoio.py` tem os atalhos usados pelos testes e sobe, quando um teste pede `online=True`, o servidor de salas local (mesmas regras do da Cloudflare); `rodar.py` é o executor.
 

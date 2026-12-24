@@ -112,6 +112,14 @@ RESPOSTAS_FORA=set("""john henry super miss victor blue twitter doctor bang benj
 # Ficam os que também são palavras comuns: clara, glória, graça, lima, linda, neto, pele, violeta...
 RESPOSTAS_FORA|=set("""antônio bibi caio camila catarina chico cláudio cris césar fifi filipe henrique inês joana joaquim josé lili luciana luís lívia lúcia madalena manu marcela mateus milena moisés nando noel paulo rebeca tiago tomás verônica vicente álvaro""".split())
 resp=[r for r in resp if r[0] not in RESPOSTAS_FORA]
+# Palavras ofensivas (ferramentas/bloqueio.txt) não entram nem como palpite. A mesma
+# lista é aplicada às listas prontas por ferramentas/filtra_palavras.py.
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from filtra_palavras import bloqueadas
+BLOQUEIO=bloqueadas()
+aceitas-=BLOQUEIO
+resp=[r for r in resp if norm(r[0]) not in BLOQUEIO]
+diarias=[w for w in diarias if norm(w) not in BLOQUEIO]
 print('respostas depois da limpeza:',len(resp))
 FONTES='Dicionário: pythonprobr/palavras (LibreOffice, MPL-2.0). Frequência: hermitdave/FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0).'
 LICENCAS='Este arquivo é derivado das listas acima e é distribuído sob as mesmas licenças: MPL-2.0 (https://mozilla.org/MPL/2.0/) e CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Detalhes em LICENCAS/LEIAME.txt.'
