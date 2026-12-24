@@ -13,17 +13,12 @@ def _lenta(t, atraso=4.0, falha=False, **opcoes):
     return ctx
 
 
-def teste_tabuleiro_aparece_antes_da_lista(t):
+def teste_tabuleiro_aparece_antes_da_lista_e_enter_espera(t):
     ctx = _lenta(t)
     pg = t.pagina(ctx, esperar=900, inicio=True)
     t.confere(pg.evaluate("document.querySelectorAll('#board .tile').length > 0 && !fullDictionary"),
               "o tabuleiro deveria aparecer antes de a lista chegar")
     t.igual(pg.evaluate("game.mode"), "daily", "abre na Palavra do dia mesmo com a lista a caminho")
-
-
-def teste_enter_espera_a_lista_e_confere(t):
-    ctx = _lenta(t)
-    pg = t.pagina(ctx, esperar=900, inicio=True)
     pg.evaluate("setMode('classic')")
     pg.keyboard.type("CASAS")
     pg.keyboard.press("Enter")

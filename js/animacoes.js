@@ -60,10 +60,10 @@ function playQueuedIntro() {
     void board.offsetWidth;                       // reinicia a animação
     board.classList.add('intro-' + kind);
     clearTimeout(introTimer);
-    introTimer = setTimeout(stopIntro, INTRO_MS[kind]);
+    introTimer = setTimeout(stopIntro, animationMs(INTRO_MS[kind]));
     if (kind === 'open') {
       document.documentElement.classList.add('app-intro');
-      setTimeout(() => document.documentElement.classList.remove('app-intro'), INTRO_MS.open + 300);
+      setTimeout(() => document.documentElement.classList.remove('app-intro'), animationMs(INTRO_MS.open + 300));
     }
     return;
   }

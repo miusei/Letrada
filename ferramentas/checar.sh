@@ -4,7 +4,7 @@
 #
 #   sh ferramentas/checar.sh              # só eslint + prettier (segundos)
 #   sh ferramentas/checar.sh online       # + testes cujo nome tem "online"
-#   sh ferramentas/checar.sh tudo         # + todos os testes, em 3 filas (uns 7 minutos)
+#   sh ferramentas/checar.sh tudo         # + todos os testes, em paralelo (uns 5 minutos)
 #
 # Usa eslint e prettier instalados (npm i -g eslint prettier) ou via npx.
 cd "$(dirname "$0")/.." || exit 1

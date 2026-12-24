@@ -210,7 +210,7 @@ function advancePhrase() {
     setPhraseWord(f.i + 1);
     render();
     saveGame();
-  }, 900);
+  }, animationMs(900));
   saveGame();
   return true;
 }

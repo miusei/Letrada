@@ -114,6 +114,11 @@ def teste_cores_das_letras_legiveis_em_todos_os_pares_de_tema(t):
     res = pg.evaluate("""() => {
       const root = document.documentElement, probe = document.createElement('div');
       document.body.append(probe);
+      // o resto da tela escondido durante a conta: as cores vêm só das variáveis, e cada leitura
+      // não precisa recalcular o estilo da página inteira (milhares de leituras ficam 10x mais rápidas)
+      const escondidos = [...document.body.children].filter(e => e !== probe)
+        .map(e => [e, e.style.getPropertyValue('display'), e.style.getPropertyPriority('display')]);
+      escondidos.forEach(([e]) => e.style.setProperty('display', 'none', 'important'));
       const ler = v => { probe.style.background = `var(${v})`; return getComputedStyle(probe).backgroundColor; };
       const temas = SKINS.filter(s => !s.custom).map(s => s.id), ruins = [];
       game.coop = { type: 'online', looks: [null, null], turn: 0 };
@@ -129,6 +134,8 @@ def teste_cores_das_letras_legiveis_em_todos_os_pares_de_tema(t):
         }
       }
       paintTurnColors(null);
+      escondidos.forEach(([e, valor, prioridade]) => e.style.setProperty('display', valor, prioridade));
+      probe.remove();
       return ruins;
     }""")
     t.igual(res, [], "pares de tema com letras apagadas")

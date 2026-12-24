@@ -8,6 +8,13 @@
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const st = Object.assign({ players: {}, games: {}, nextId: 1 }, load());
   const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+  // outra aba do mesmo aparelho (o painel, por exemplo) gravou: o servidor é um só, então esta aba
+  // passa a ver o mesmo estado e não apaga o que a outra gravou no próximo save()
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY) return;
+    Object.keys(st).forEach(k => delete st[k]);
+    Object.assign(st, { players: {}, games: {}, nextId: 1 }, load());
+  });
 
   const dayDate = day => new Date(Date.UTC(2026, 11, 8) + day * 86400000);
   const today = () => (typeof todayNumber === 'function' ? todayNumber()

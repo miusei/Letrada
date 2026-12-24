@@ -2,25 +2,29 @@
 import re
 
 
-def teste_abre_sem_erros(t):
+def teste_abre_sem_erros_e_vitoria(t):
     pg = t.pagina()
     t.confere(pg.evaluate("!!game && !!fullDictionary"), "o jogo não carregou a lista completa de palavras")
     t.igual(pg.evaluate("mode"), "classic", "modo inicial")
     t.igual(pg.evaluate("game.L"), 5, "tamanho inicial")
-
-
-def teste_vitoria(t):
-    pg = t.pagina()
     t.palpitar(pg, t.resposta(pg), esperar=3200)
     t.confere("acertou" in t.texto_modal(pg).lower(), "a janela de vitória não apareceu")
     stats = pg.evaluate("store.get('stats').classic")
     t.igual((stats["played"], stats["wins"]), (1, 1), "estatísticas depois da vitória")
 
 
-def teste_palavra_invalida_nao_gasta_tentativa(t):
+def teste_palavra_invalida_ou_repetida_nao_gasta_tentativa(t):
+    """Palavra fora da lista e palavra já tentada: o jogo avisa e não gasta a tentativa."""
     pg = t.pagina()
     t.palpitar(pg, "XQZWK", esperar=600)
     t.igual(pg.evaluate("game.g.length"), 0, "palpites depois de uma palavra inválida")
+    for _ in range(5):
+        pg.keyboard.press("Backspace")
+    palavra = t.outra_palavra(pg)
+    t.palpitar(pg, palavra)
+    t.palpitar(pg, palavra, esperar=900)
+    t.igual(pg.evaluate("game.g.length"), 1, "a repetida não entrou")
+    t.confere("já tentou" in pg.inner_text("#toasts"), "e o jogo avisa")
 
 
 def teste_derrota_mostra_resposta(t):
@@ -178,16 +182,6 @@ def teste_dicas_e_graficos_nos_temas(t):
     com = pg.evaluate("possibleAnswers()")
     t.confere(com < sem, f"a dica do tema reduz as respostas possíveis ({sem} → {com})")
     t.igual(com, pg.evaluate("WORD_SOURCES[game.src].items.filter(x => x.n.length === game.L && x.ctx === game.ans.ctx).length"), "só as do mesmo grupo")
-
-
-def teste_palavra_repetida_nao_gasta_tentativa(t):
-    """Digitar de novo uma palavra já tentada avisa e não gasta a tentativa."""
-    pg = t.pagina()
-    palavra = t.outra_palavra(pg)
-    t.palpitar(pg, palavra)
-    t.palpitar(pg, palavra, esperar=900)
-    t.igual(pg.evaluate("game.g.length"), 1, "a repetida não entrou")
-    t.confere("já tentou" in pg.inner_text("#toasts"), "e o jogo avisa")
 
 
 def teste_modo_dificil(t):

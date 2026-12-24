@@ -230,6 +230,7 @@ def teste_tema_liberado_por_insignia_avisa_uma_vez(t):
 
 def teste_prancheta_letra_vira_tinta_ao_enviar(t):
     """No tema Prancheta, a letra a lápis (Caveat) vira a letra do jogo no meio do giro, uma por uma."""
+    t.rapido = False                     # confere o meio da animação de verdade
     ctx = t.contexto(armazenamento="localStorage.setItem('palpite:seen','true');localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));localStorage.setItem('palpite:looks',JSON.stringify(['prancheta']));")
     pg = t.pagina(ctx)
     pg.evaluate("store.set('skin', 'prancheta'); store.set('seasonOff', (seasonalSkin() || {}).key || ''); applySkin('prancheta')")

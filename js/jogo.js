@@ -746,7 +746,7 @@ function rejectGuess(message, fromRemote) {
 }
 
 /** Tempo das peças girando antes de mostrar o resultado. */
-const flipDuration = () => game.L * 220 + 520;
+const flipDuration = () => animationMs(game.L * 220 + 520);
 
 /**
  * Envia o palpite da linha atual.
@@ -934,7 +934,7 @@ function finishGame() {
     }
   }
   if (game.reason === 'time') toast('Tempo esgotado');
-  const delay = stamped ? 1500 : game.won ? 900 : 500;
+  const delay = animationMs(stamped ? 1500 : game.won ? 900 : 500);
   if (game.vs) return setTimeout(showRoundEnd, delay);
   if (game.mode === 'torneio') {        // torneios não entram nas estatísticas
     if (game.tor.kind === 'local') recordLocalTurn();
