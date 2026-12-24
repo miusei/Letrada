@@ -73,9 +73,35 @@ $('#kb').addEventListener('click', event => {
   else typeLetter(key);
 });
 
-$('#hLetter').addEventListener('click', () => useHint('letter'));
-$('#hElim').addEventListener('click', () => useHint('elim'));
-$('#hCtx').addEventListener('click', () => useHint('ctx'));
+/** Como cada dica se chama na pergunta de confirmação. */
+const HINT_ASK_NAMES = { letter: 'Revelar uma letra', elim: 'Eliminar letras', ctx: 'A dica do tema' };
+const HINT_NO_ASK_KEY = 'dicaSemPerguntar';
+
+/**
+ * Dica pedida pelo botão. Na primeira vez, confirma o custo (tentativa ou, no versus por
+ * pontos, pontos): o botão fica na zona do polegar, logo acima do teclado. Com "Não perguntar
+ * de novo" marcado (vem marcado), as próximas vão direto. Dica bloqueada vai direto para useHint,
+ * que diz o motivo.
+ * @param {'letter'|'elim'|'ctx'} kind
+ */
+function askHint(kind) {
+  if (!game || animating || store.get(HINT_NO_ASK_KEY, false) || hintBlockReason()) return useHint(kind);
+  const points = game.vs && game.vs.cfg.fmt === 'points';
+  const cost = points ? `${Math.abs(VERSUS_POINTS.hint)} pontos` : '1 tentativa';
+  openModal(`<h2>${HINT_ASK_NAMES[kind]} custa ${cost}. Usar?</h2>
+    <label class="ask-again"><input type="checkbox" id="hintNoAsk" checked> Não perguntar de novo</label>
+    <div class="btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-hint-yes>Usar a dica</button></div>`);
+  $('#md').onclick = event => {
+    if (!event.target.closest('[data-hint-yes]')) return;
+    if ($('#hintNoAsk').checked) store.set(HINT_NO_ASK_KEY, true);
+    closeModal();
+    useHint(kind);
+  };
+}
+
+$('#hLetter').addEventListener('click', () => askHint('letter'));
+$('#hElim').addEventListener('click', () => askHint('elim'));
+$('#hCtx').addEventListener('click', () => askHint('ctx'));
 
 $('#hAgain').addEventListener('click', () => { const next = nextStepAction(); if (next) next.run(); });
 

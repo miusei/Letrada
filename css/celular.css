@@ -199,8 +199,9 @@
   .wrap {
     padding: 4px 0;
   }
+  /* dicas: pelo menos 16 px até a fileira de cima do teclado (toque sem querer custa tentativa) */
   .hints {
-    padding: 2px 0 6px;
+    padding: 0 0 14px;
   }
   .hb {
     min-height: 42px;
@@ -267,8 +268,11 @@
   .pc b {
     font-size: 19px;
   }
+  .wrap {
+    padding: 2px 0; /* devolve ao tabuleiro parte do vão maior entre as dicas e o teclado */
+  }
   .hints {
-    padding: 2px 0 4px;
+    padding: 0 0 14px;
   }
   .hb {
     min-height: 36px;
