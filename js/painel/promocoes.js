@@ -80,8 +80,8 @@ function formPromoHtml(p, preco) {
   return `<div class="form pr-form" id="formPromo" data-preco="${preco}" ${ed ? `data-id="${p.id}"` : ''}>
     <div class="cols">
       <label class="fld">Nome <small>(aparece em destaque na faixa; opcional)</small><input type="text" maxlength="40" placeholder="ex.: Lançamento" value="${esc(p.nome || '')}" data-p-nome></label>
-      <label class="fld">Começa <input type="date" value="${esc(p.de || '')}" data-p-de></label>
-      <label class="fld">Termina <small>(o dia inteiro)</small><input type="date" value="${esc(p.ate || '')}" data-p-ate></label>
+      <label class="fld">Começa <input type="date" value="${esc(p.de || '')}" data-p-de data-extenso="começa"></label>
+      <label class="fld">Termina <small>(o dia inteiro)</small><input type="date" value="${esc(p.ate || '')}" data-p-ate data-extenso="termina"></label>
     </div>
     <div class="cols">
       <label class="fld">Desconto (%) <input type="text" inputmode="decimal" placeholder="ex.: 50" value="${pct}" data-p-pct></label>
@@ -188,7 +188,8 @@ secao({
     }
     if ('promoEncerrar' in d) {
       const p = achar(d.promoEncerrar), ontem = dataISO(meiaNoiteBR(hojeBR(), -1));
-      if (!p || !confirm(`Encerrar "${p.nome || 'a promoção'}" agora? O preço volta ao normal e a faixa some do jogo. Os números ficam guardados.`)) return;
+      if (!p || !(await confirmar({ titulo: `Encerrar "${p.nome || 'a promoção'}" agora?`, sim: 'Encerrar', perigo: true,
+        texto: 'O preço volta ao normal e a faixa some do jogo. Os números ficam guardados.' }))) return;
       // termina ontem: some na hora; se começou hoje, não há o que guardar, então apaga
       const { data: r } = p.de > ontem ? await chamar('admin_promocao_apagar', { id: p.id })
         : await chamar('admin_promocao_salvar', { id: p.id, nome: p.nome, de: p.de, ate: ontem, promo: p.promo, aviso: p.aviso, contagem: p.contagem, estilo: p.estilo, antecedencia: p.antecedencia, previa: p.previa });
@@ -199,7 +200,8 @@ secao({
       const p = achar(d.promoApagar);
       if (!p) return;
       const aviso = p.situacao === 'agendada' ? 'Ela não vai mais acontecer.' : 'Os números dela (quem viu, apoios no período) somem desta lista. Os apoios continuam registrados.';
-      if (!confirm(`Apagar "${p.nome || 'a promoção'}" (${dataBR(p.de)} a ${dataBR(p.ate)})? ${aviso}`)) return;
+      const ok = await confirmar({ titulo: `Apagar "${p.nome || 'a promoção'}" (${dataBR(p.de)} a ${dataBR(p.ate)})?`, sim: 'Apagar', perigo: true, texto: aviso });
+      if (!ok) return;
       const { data: r } = await chamar('admin_promocao_apagar', { id: p.id });
       if (!r || r.erro) return avisarErro(r, ERROS_PROMO);
       if (this.editando === p.id) this.editando = null;

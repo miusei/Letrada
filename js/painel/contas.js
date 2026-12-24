@@ -77,7 +77,8 @@ secao({
     const d = b.dataset, campo = sel => $(sel).value.trim();
     if ('contaSalvar' in d) {
       const valor = numero(campo('[data-conta-valor]'));
-      if (campo('[data-conta-nome]').length < 2 || !(valor > 0)) return alert('Escreva o nome da conta e o valor.');
+      if (campo('[data-conta-nome]').length < 2) return erroNoCampo('[data-conta-nome]', 'Escreva o nome da conta (pelo menos 2 letras).');
+      if (!(valor > 0)) return erroNoCampo('[data-conta-valor]', 'Escreva o valor da conta, ex.: 40,00.');
       const id = contaEditando;
       contaEditando = null;
       return this.salvar('admin_conta_fixa_salvar', { id, nome: campo('[data-conta-nome]'), valor, recorrencia: $('[data-conta-tipo]').value,
@@ -90,13 +91,18 @@ secao({
       return;
     }
     if (d.contaApagar) {
-      if (!confirm('Tirar esta conta da lista? Os pagamentos já lançados continuam no Balanço.')) return;
+      const { data: cf } = await chamar('admin_contas_fixas');
+      const c = cf && cf.contas && cf.contas.find(x => x.id === +d.contaApagar);
+      const ok = await confirmar({ titulo: `Tirar "${c ? c.nome : 'esta conta'}" da lista?`, sim: 'Tirar da lista', perigo: true,
+        texto: `${c ? reais(c.valor) + ' · ' : ''}Some só o lembrete: os pagamentos já lançados continuam no Balanço.` });
+      if (!ok) return;
       return this.salvar('admin_conta_fixa_apagar', { id: +d.contaApagar });
     }
     if (d.contaPagou) {
       const { data: cf } = await chamar('admin_contas_fixas');
       const c = cf && cf.contas && cf.contas.find(x => x.id === +d.contaPagou);
-      if (!c || !confirm(`Lançar ${reais(c.valor)} de "${c.nome}" como custo pago hoje?`)) return;
+      if (!c || !(await confirmar({ titulo: `Lançar o pagamento de "${c.nome}"?`, sim: 'Lançar',
+        texto: `${reais(c.valor)} entra como custo pago hoje, com a categoria e a frequência da conta.` }))) return;
       return this.salvar('admin_conta_paguei', { id: c.id });
     }
   },

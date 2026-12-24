@@ -160,7 +160,9 @@ secao({
       ({ data: r } = await chamar('admin_aparencia_salvar', { id: t.id, nome: t.nome, descricao: t.descricao || null, claro: t.claro, escuro: t.escuro, marca: t.marca }));
       if (r && !r.erro) editandoTema = null;
     } else if ('temaApagar' in d) {
-      if (!confirm(`Apagar a aparência "${a.nome}"? Quem estiver usando volta para Papel e tinta, e as insígnias que a liberavam ficam sem aparência.`)) return;
+      const ok = await confirmar({ titulo: `Apagar a aparência "${a.nome}"?`, sim: 'Apagar', perigo: true,
+        texto: 'Quem estiver usando volta para Papel e tinta, e as insígnias que a liberavam ficam sem aparência. Não dá para desfazer.' });
+      if (!ok) return;
       ({ data: r } = await chamar('admin_aparencia_apagar', { id: a.id }));
     } else return;
     if (!r || r.erro) return avisarErro(r, { dados: 'Confira: nome de 2 a 24 letras e identificador só com letras minúsculas, números e hífen (3 a 24, começando com letra).', nome_em_uso: 'Esse identificador é de uma aparência embutida. Escolha outro.' });

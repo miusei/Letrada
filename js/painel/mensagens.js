@@ -43,16 +43,21 @@ secao({
     if (acao === 'responder') { const f = card.querySelector('.resp-form'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('textarea').focus(); return; }
     if (acao === 'enviar_resposta' || acao === 'apagar_resposta') {
       const texto = acao === 'apagar_resposta' ? '' : card.querySelector('.resp-form textarea').value.trim();
-      if (acao === 'enviar_resposta' && !texto) return alert('Escreva a resposta.');
+      if (acao === 'enviar_resposta' && !texto) return erroNoCampo(card.querySelector('.resp-form textarea'), 'Escreva a resposta.');
       alvo.disabled = true;
       const { data: r } = await chamar('admin_responder', { id: +card.dataset.m, resposta: texto });
-      if (!r || r.erro) alert('Não deu certo. Tente de novo.');
+      if (!r || r.erro) avisar('Não deu certo. Tente de novo.');
       return this.carregar();
     }
-    if (acao === 'apagar' && !confirm('Apagar esta mensagem? Não dá para desfazer.')) return;
+    if (acao === 'apagar') {
+      const trecho = card.querySelector('.texto')?.textContent.trim() || '';
+      const ok = await confirmar({ titulo: 'Apagar esta mensagem?', sim: 'Apagar', perigo: true,
+        texto: `"${trecho.length > 120 ? trecho.slice(0, 120) + '…' : trecho}" e a sua resposta, se houver, somem para sempre. Não dá para desfazer.` });
+      if (!ok) return;
+    }
     alvo.disabled = true;
     const { data: r } = await chamar('admin_mensagem', { id: +card.dataset.m, acao });
-    if (!r || r.erro) alert('Não deu certo. Tente de novo.');
+    if (!r || r.erro) avisar('Não deu certo. Tente de novo.');
     this.carregar();
   },
 });
@@ -68,6 +73,38 @@ const ERROS_AVISO = {
 };
 
 const MAX_OPCOES = 5;
+
+/**
+ * Alertas de pontuação do aviso (não impedem publicar): espaço antes de "!", "?", ":" ou ";" e
+ * pontuação repetida ("!!!", "! ! !", "??", mais de três pontos). Devolve as frases do alerta.
+ */
+function alertasPontuacao(texto) {
+  const alertas = [];
+  if (/\S\s+[!?;:](?=\s|$)/.test(texto)) alertas.push('Tem espaço antes de "!", "?", ":" ou ";". Em português a pontuação vem colada: "Inauguração!".');
+  if (/([!?])(\s*\1)+|\.{4,}|,\s*,/.test(texto)) alertas.push('Tem pontuação repetida. Uma só basta: "Inauguração!" em vez de "Inauguração ! ! !".');
+  return alertas;
+}
+
+/** Mostra (ou tira) o alerta de pontuação logo abaixo do campo do aviso. */
+function alertarPontuacao(campo) {
+  const id = `${campo.dataset.avTitulo !== undefined ? 'alertaTitulo' : 'alertaTexto'}`;
+  const alertas = alertasPontuacao(campo.value);
+  let caixa = document.getElementById(id);
+  const outros = (campo.getAttribute('aria-describedby') || '').split(' ').filter(x => x && x !== id);
+  if (!alertas.length) {
+    caixa?.remove();
+    if (outros.length) campo.setAttribute('aria-describedby', outros.join(' '));
+    else campo.removeAttribute('aria-describedby');
+    return;
+  }
+  if (!caixa) {
+    caixa = Object.assign(document.createElement('p'), { id, className: 'campo-alerta' });
+    caixa.setAttribute('role', 'status');
+    campo.closest('label').after(caixa);
+  }
+  caixa.textContent = alertas.join(' ');
+  campo.setAttribute('aria-describedby', [...outros, id].join(' '));
+}
 
 /** Resultado de uma enquete: uma barra por opção, com votos e porcentagem. */
 function resultadoEnquete(a) {
@@ -132,6 +169,9 @@ secao({
   mudar(evento) {
     if (evento.target.name === 'avTipo') $('#novoAviso').classList.toggle('is-enquete', evento.target.value === 'enquete');
   },
+  digitar(evento) {
+    if (evento.target.matches('[data-av-titulo], [data-av-texto]')) alertarPontuacao(evento.target);
+  },
   async agir(evento) {
     const alvo = evento.target.closest('button');
     if (!alvo) return;
@@ -141,8 +181,14 @@ secao({
       const enquete = box.classList.contains('is-enquete');
       const acao = enquete ? null : val('[data-av-acao]') || null;
       const opcoes = [...box.querySelectorAll('[data-av-opcao]')].map(i => i.value.trim()).filter(Boolean);
-      if (enquete && opcoes.length < 2) return alert('Escreva pelo menos duas opções.');
-      if (!confirm(`Publicar ${enquete ? 'esta enquete' : 'este aviso'} para todos os jogadores?`)) return;
+      if (enquete && opcoes.length < 2) {
+        const vazia = [...box.querySelectorAll('[data-av-opcao]')].find(i => !i.value.trim());
+        return erroNoCampo(vazia, 'Escreva pelo menos duas opções.');
+      }
+      const pontuacao = alertasPontuacao(`${val('[data-av-titulo]')} ${val('[data-av-texto]')}`);
+      const ok = await confirmar({ titulo: `Publicar ${enquete ? 'esta enquete' : 'este aviso'} para todos os jogadores?`, sim: 'Publicar',
+        texto: `"${val('[data-av-titulo]')}" aparece no jogo de todo mundo, com ou sem conta.${pontuacao.length ? ' Atenção: ' + pontuacao.join(' ') : ''}` });
+      if (!ok) return;
       r = await publicarAviso({
         titulo: val('[data-av-titulo]'), texto: val('[data-av-texto]'),
         formato: enquete ? 'janela' : box.querySelector('[name=avFormato]:checked').value,
@@ -151,7 +197,10 @@ secao({
         opcoes: enquete ? opcoes : null, resultado_publico: enquete && box.querySelector('[data-av-publico]').checked,
       });
     } else if (alvo.dataset.encerrarAviso) {
-      if (!confirm('Tirar este aviso do ar agora?')) return;
+      const titulo = alvo.closest('tr')?.querySelector('b')?.textContent || 'este aviso';
+      const ok = await confirmar({ titulo: `Tirar "${titulo}" do ar agora?`, sim: alvo.textContent.trim(), perigo: true,
+        texto: 'Ele some do jogo e do quadro de avisos na hora. Os votos de uma enquete ficam guardados aqui.' });
+      if (!ok) return;
       ({ data: r } = await chamar('admin_anuncio_encerrar', { id: +alvo.dataset.encerrarAviso }));
     } else return;
     if (!r || r.erro) return avisarErro(r, ERROS_AVISO);

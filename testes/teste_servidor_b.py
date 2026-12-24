@@ -174,6 +174,9 @@ def teste_avisos_para_todos(t):
     pg = t.pagina(ctx)
     entrar(t, pg)
     pg.evaluate("closeModal()")
+    # o jogo busca os avisos uma vez, 2 s depois de abrir (initServer): espera essa busca passar, senão
+    # esta aba pode ver o aviso publicado abaixo antes do reload e marcá-lo como visto
+    pg.wait_for_function("performance.now() > 4000", timeout=10000)
     painel = _abrir_painel(t, ctx, "avisos")
     t.confere("AVISOS PARA TODOS" in painel.inner_text("#conteudo").upper(), "seção de avisos no painel")
     painel.fill("[data-av-titulo]", "Torneio de Natal!")
@@ -281,14 +284,14 @@ def teste_painel_torneio_com_palavras_escolhidas_e_sistema(t):
     pg = t.pagina(ctx)
     entrar(t, pg)
     painel = _abrir_painel(t, ctx, "torneios")
-    alertas = []
-    painel.on("dialog", lambda d: alertas.append(d.message))
     painel.fill("[data-t-nome]", "Torneio de Natal")
     painel.check("[name=tPal][value=escolher]")
     painel.fill("[data-t-palavras]", "TERRA, xyzzq, livro")
     painel.click("[data-criar-torneio]")
     painel.wait_for_timeout(500)
-    t.confere(any("xyzzq" in m.lower() for m in alertas), "aponta a palavra que não vale: %r" % alertas)
+    erro = painel.evaluate("(() => { const c = document.querySelector('[data-t-palavras]'); const e = document.getElementById(c.getAttribute('aria-describedby') || '-'); "
+                           "return c.getAttribute('aria-invalid') === 'true' && e ? e.textContent : ''; })()")
+    t.confere("xyzzq" in erro.lower(), f"aponta a palavra que não vale, junto do campo: {erro!r}")
     painel.fill("[data-t-palavras]", "terra, livro, prato")
     painel.click("[data-criar-torneio]")
     painel.wait_for_timeout(600)
@@ -610,3 +613,139 @@ def teste_apoio_pede_o_id_no_comentario_do_pix(t):
     aviso = pg.inner_text("#md .pixbadge")
     t.confere(f"#{codigo}" in aviso and "nome" not in aviso, "com conta: mostra o ID, sem pedir nome")
     t.confere(pg.locator("#md [data-copy-player-id]").count() == 1, "com botão de copiar o ID")
+
+
+CAMPO_COM_ERRO = """sel => { const c = document.querySelector(sel); const e = document.getElementById((c.getAttribute('aria-describedby') || '').split(' ').pop() || '-');
+  return { invalido: c.getAttribute('aria-invalid') === 'true', texto: e ? e.textContent : '', foco: document.activeElement === c }; }"""
+
+
+def teste_painel_erro_junto_do_campo_e_confirmacao_propria(t):
+    """Sem alert nem confirm: o erro aparece sob o campo (aria-invalid) e apagar abre a janela do painel, que diz o que some."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx, aceitar=False)
+    _ir_para(painel, "lancamentos")
+    painel.wait_for_selector("#formLanc", timeout=5000)
+    painel.fill("[data-lanc-desc]", "Domínio")
+    painel.click("[data-lanc-salvar]")                                   # sem valor
+    erro = painel.evaluate(CAMPO_COM_ERRO, "[data-lanc-valor]")
+    t.confere(erro["invalido"] and "valor" in erro["texto"].lower() and erro["foco"], f"erro sob o campo do valor, com o foco nele: {erro}")
+    painel.type("[data-lanc-valor]", "40")
+    t.confere(not painel.evaluate(CAMPO_COM_ERRO, "[data-lanc-valor]")["invalido"], "corrigiu: o erro some")
+    t.igual(painel.locator(".campo-erro").count(), 0, "sem mensagem sobrando")
+    painel.click("[data-lanc-salvar]")
+    painel.wait_for_selector("tr:has-text('Domínio') [data-lanc-apagar]", timeout=5000)
+
+    painel.click("tr:has-text('Domínio') [data-lanc-apagar]")
+    janela = painel.locator("dialog.confirmar[open]")
+    janela.wait_for(timeout=3000)
+    texto = janela.inner_text()
+    t.confere("Domínio" in texto and "R$ 40,00" in texto and "Não dá para desfazer" in texto, f"a janela diz o que vai ser apagado: {texto!r}")
+    t.confere(painel.evaluate("document.activeElement.matches('dialog.confirmar [data-nao]')"), "apagar: o foco começa em Cancelar")
+    t.confere(painel.evaluate("getComputedStyle(document.querySelector('dialog.confirmar [data-sim]')).backgroundColor") != "rgba(0, 0, 0, 0)",
+              "o botão de apagar é cheio (vermelho)")
+    painel.keyboard.press("Escape")
+    painel.wait_for_timeout(300)
+    t.confere(not janela.count() and "Domínio" in painel.inner_text("#conteudo .scroll"), "Esc cancela e nada some")
+    painel.click("tr:has-text('Domínio') [data-lanc-apagar]")
+    painel.click("dialog.confirmar [data-sim]")
+    painel.wait_for_timeout(500)
+    t.igual(painel.locator("tr:has-text('Domínio')").count(), 0, "confirmou: apagado")
+
+    _ir_para(painel, "apoios")
+    painel.wait_for_selector("#novoApoio", timeout=5000)
+    painel.fill("[data-apoio-valor]", "10")
+    painel.click("[data-apoio-registrar]")
+    erro = painel.evaluate(CAMPO_COM_ERRO, "[data-apoio-id]")
+    t.confere(erro["invalido"] and "ID" in erro["texto"], f"apoio sem ID: erro junto do campo: {erro}")
+    painel.fill("[data-apoio-id]", "#ZZZZZZ")
+    painel.click("[data-apoio-registrar]")
+    painel.click("dialog.confirmar [data-sim]")
+    painel.wait_for_timeout(500)
+    erro = painel.evaluate(CAMPO_COM_ERRO, "[data-apoio-id]")
+    t.confere(erro["invalido"] and "Nenhum jogador" in erro["texto"], f"ID que não existe: erro do servidor junto do campo: {erro}")
+
+
+def teste_painel_lancamentos_com_rotulos_segmento_e_data_por_extenso(t):
+    """Lançamentos: rótulo à vista em cada campo, tipo com visual de segmento (diferente do filtro) e a data por extenso."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx)
+    _ir_para(painel, "lancamentos")
+    painel.wait_for_selector("#formLanc", timeout=5000)
+    rotulos = painel.evaluate("""[...document.querySelectorAll('#formLanc input, #formLanc select')].map(c => {
+      const l = c.closest('label'); const r = l && l.getBoundingClientRect(), cr = c.getBoundingClientRect();
+      return [c.dataset ? Object.keys(c.dataset)[0] : c.name, l ? l.innerText.split('\\n')[0].trim() : '', !!l && r.top < cr.top]; })""")
+    t.confere(all(r[1] and r[2] for r in rotulos), f"cada campo com rótulo visível acima dele: {rotulos}")
+    t.confere(not painel.evaluate("[...document.querySelectorAll('#formLanc [aria-label]')].length"), "rótulo de verdade, não só aria-label")
+    seg = painel.evaluate("""(() => { const s = document.querySelector('.segmento [aria-pressed=true]'), f = document.querySelector('.periodos .btn.pri');
+      const cs = getComputedStyle(s), cf = getComputedStyle(f); return [s.textContent, cs.backgroundColor !== cf.backgroundColor, document.querySelectorAll('.segmento [aria-pressed]').length]; })()""")
+    t.igual(seg, ["Custo", True, 3], "tipo: segmento com o ligado marcado (aria-pressed) e visual diferente do filtro")
+    painel.fill("[data-lanc-dia]", "2026-12-26")
+    t.igual(painel.inner_text("#formLanc .data-extenso"), "sáb., 26/12", "data por extenso ao lado do campo")
+    painel.fill("[data-lanc-dia]", "2027-01-01")
+    t.igual(painel.inner_text("#formLanc .data-extenso"), "sex., 01/01/2027", "de outro ano, com o ano")
+    painel.click("[data-lanc-tipo=anuncios]")
+    painel.wait_for_selector("[data-lanc-tipo=anuncios][aria-pressed=true]", timeout=3000)
+    t.confere(painel.inner_text("#formLanc .data-extenso").endswith("de 2026"), "AdSense: o mês por extenso")
+    _ir_para(painel, "promocoes")
+    painel.wait_for_selector("#formPromo", timeout=5000)
+    painel.fill("[data-p-de]", "2026-12-26")
+    t.igual(painel.evaluate("document.querySelector('[data-p-de]').nextElementSibling.textContent"), "começa sáb., 26/12", "promoção: começa por extenso")
+
+
+def teste_painel_no_celular_tem_atalhos_fixos(t):
+    """No celular, as 4 seções mais usadas ficam num atalho fixo embaixo, sem abrir o menu."""
+    ctx = t.contexto(data=DIA, largura=390, altura=844)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx)
+    painel.wait_for_selector("#atalhos:not([hidden])", timeout=5000)
+    nomes = painel.evaluate("[...document.querySelectorAll('#atalhos button')].map(b => b.innerText.trim())")
+    t.igual(nomes, ["Visão geral", "Apoios", "Mensagens", "Moderação"], "as 4 seções mais usadas")
+    caixa = painel.evaluate("(() => { const r = document.getElementById('atalhos').getBoundingClientRect(); return [Math.round(r.bottom), getComputedStyle(document.getElementById('atalhos')).position]; })()")
+    t.igual(caixa, [844, "fixed"], "fixo no pé da tela")
+    altura = painel.evaluate("Math.min(...[...document.querySelectorAll('#atalhos button')].map(b => b.getBoundingClientRect().height))")
+    t.confere(altura >= 44, f"alvos de toque grandes: {altura}")
+    painel.click("#atalhos [data-aba=apoios]")
+    painel.wait_for_selector("#novoApoio", timeout=5000)
+    t.igual(painel.evaluate("document.querySelector('#atalhos [aria-current=page]').dataset.aba"), "apoios", "marca a seção aberta")
+    painel.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    t.confere(painel.evaluate("document.querySelector('main').getBoundingClientRect().bottom - document.getElementById('atalhos').getBoundingClientRect().top >= 0 && "
+                              "parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom) >= document.getElementById('atalhos').offsetHeight"),
+              "o fim da página não fica escondido atrás do atalho")
+    ctx3 = t.contexto(data=DIA, largura=360, altura=640)
+    pg3 = t.pagina(ctx3)
+    entrar(t, pg3)
+    estreito = _abrir_painel(t, ctx3)
+    estreito.wait_for_selector("#atalhos:not([hidden])", timeout=5000)
+    t.confere(estreito.evaluate("document.getElementById('sair').getBoundingClientRect().right <= innerWidth"), "360 px: o Sair cabe no topo")
+    ctx2 = t.contexto(data=DIA, largura=1366, altura=768)
+    pg2 = t.pagina(ctx2)
+    entrar(t, pg2)
+    t.confere(not _abrir_painel(t, ctx2).is_visible("#atalhos"), "no computador, o menu lateral basta")
+
+
+def teste_painel_avisos_alerta_de_pontuacao_sem_bloquear(t):
+    """Avisos: espaço antes de "!" e pontuação repetida geram um alerta (não um bloqueio)."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    entrar(t, pg)
+    painel = _abrir_painel(t, ctx, "avisos")
+    painel.fill("[data-av-titulo]", "Inauguração ! ! !")
+    alerta = painel.inner_text("#alertaTitulo")
+    t.confere("espaço antes" in alerta and "repetida" in alerta, f"alerta no título: {alerta!r}")
+    t.igual(painel.get_attribute("[data-av-titulo]", "aria-describedby"), "alertaTitulo", "o alerta é lido junto do campo")
+    painel.fill("[data-av-texto]", "O beta termina em 01/01/2027.")
+    t.confere(not painel.locator("#alertaTexto").count(), "texto bem pontuado: sem alerta")
+    painel.fill("[data-av-texto]", "Fim do beta previsto para 01/01/2027!!")
+    t.confere("repetida" in painel.inner_text("#alertaTexto"), "pontuação repetida no texto")
+    painel.click("[data-publicar-aviso]")
+    painel.wait_for_timeout(600)
+    confirmacao = painel.evaluate("__confirmacoes.at(-1)")
+    t.confere("Atenção" in confirmacao, f"a confirmação lembra o alerta: {confirmacao!r}")
+    t.confere("NO AR" in painel.inner_text("#conteudo").upper(), "mesmo assim publica (é alerta, não bloqueio)")
+    painel.fill("[data-av-titulo]", "Inauguração!")
+    t.confere(not painel.locator("#alertaTitulo").count(), "corrigiu: o alerta some")
