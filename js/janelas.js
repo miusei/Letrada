@@ -256,6 +256,13 @@ function endRankingHtml() {
   return `<div class="box end-rank"><button class="btn btn-block" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>${join}</div>`;
 }
 
+/**
+ * Sugestão de outro modo no fim da Palavra do dia ("Hoje experimente: …"). O texto vem de
+ * suggestModeHtml(), feita junto com a descoberta dos modos; enquanto ela não existir, fica vazio.
+ * (Lida por window porque pode ainda não existir; quando existir, dá para chamá-la direto.)
+ */
+const endSuggestionHtml = () => (typeof window.suggestModeHtml === 'function' ? window.suggestModeHtml() || '' : '');
+
 /** Links pequenos do pé da janela do fim: avisar um erro e apoiar. */
 function endLinksHtml() {
   const links = [
@@ -311,6 +318,7 @@ function showGameEnd() {
     </div>
     <div class="btns end-btns end-top">${actions}</div>
     <button class="nudge share-image" data-share-image>${svgIcon(ICONS.image)}Compartilhar como imagem</button>
+    ${daily ? endSuggestionHtml() : ''}
     ${counted ? endExtrasHtml() : ''}
     ${multi ? '' : endVerbeteHtml(game.ans)}
     ${details}

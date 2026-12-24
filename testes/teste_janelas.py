@@ -118,6 +118,18 @@ def teste_janela_do_fim_em_ordem_fixa(t):
     t.confere("Aparência" in t.texto_modal(pg), "na primeira vitória, onde trocar o visual")
 
 
+def teste_fim_da_palavra_do_dia_tem_lugar_para_sugerir_um_modo(t):
+    """Com suggestModeHtml() definida, a sugestão de modo entra logo abaixo do compartilhar."""
+    pg = t.pagina(inicio=True)
+    pg.evaluate("window.suggestModeHtml = () => '<p class=\"sug-teste\">Hoje experimente: Frase</p>'")
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    ordem = pg.evaluate("""(() => {
+      const md = document.getElementById('md'), todos = [...md.querySelectorAll('*')];
+      return ['[data-share-image]', '.sug-teste', '.stats'].map(s => todos.indexOf(md.querySelector(s)));
+    })()""")
+    t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"sugestão depois do compartilhar: {ordem}")
+
+
 def teste_proxima_conquista_nunca_revela_segredo(t):
     """A conquista oculta (Abre-alas) e as secretas nunca aparecem como próxima conquista."""
     pg = t.pagina()
