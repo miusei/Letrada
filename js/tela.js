@@ -655,15 +655,20 @@ function suggestedModeName(m) {
   return m.id === 'frase' ? 'Modo Frase' : m.name;
 }
 
+/** O modo sugerido no dia (rodízio pelo número do dia), ou null se nenhum estiver liberado. */
+function suggestedModeOfDay(day = todayNumber()) {
+  const options = DAILY_MODE_SUGGESTIONS.map(id => MODES.find(m => m.id === id)).filter(m => m && !m.lock && !m.off);
+  return options.length ? options[((day % options.length) + options.length) % options.length] : null;
+}
+
 /**
  * Linha "Hoje experimente: Modo Frase" para a janela do fim da Palavra do dia: um modo
  * diferente por dia (pelo número do dia), que abre com um toque.
  * @param {number} [day] dia da Palavra do dia (padrão: hoje)
  */
 function suggestModeHtml(day = todayNumber()) {
-  const options = DAILY_MODE_SUGGESTIONS.map(id => MODES.find(m => m.id === id)).filter(m => m && !m.lock && !m.off);
-  if (!options.length) return '';
-  const m = options[((day % options.length) + options.length) % options.length];
+  const m = suggestedModeOfDay(day);
+  if (!m) return '';
   return `<p class="note u-center sugere-modo">Hoje experimente: <button class="linkish" data-pick="${m.id}">${escapeHtml(suggestedModeName(m))} →</button></p>`;
 }
 

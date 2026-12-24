@@ -112,7 +112,7 @@ const progressHtml = (done, total, caption) => `<div class="tprog">
 /** Tela "Torneios", com as três abas. */
 function showTournaments(tab) {
   if (TOUR_TABS.some(([id]) => id === tab)) tourTab = tab;
-  openModal(`${backButton('root', 'Outros modos')}<h2>Torneios</h2>
+  openModal(`${backButton('root', MODES_TITLE)}<h2>Torneios</h2>
     <div class="stabs" role="tablist">${TOUR_TABS.map(([id, label]) =>
       `<button role="tab" data-ttab="${id}" aria-selected="${tourTab === id}">${label}</button>`).join('')}</div>
     <div class="stab-body tour-body" role="tabpanel" id="tourBody">${tourLoading}</div>`, true);

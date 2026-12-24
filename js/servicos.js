@@ -399,12 +399,7 @@ function renderNewsButton() {
 /** Quadro de avisos: todos os avisos no ar, para reler depois de fechar. */
 function noticeBoardHtml() {
   if (!activeAnnouncements.length) return '<p class="note dist-empty">Nenhum aviso no momento.</p>';
-  return activeAnnouncements.map(a => `<section class="news ann-card">
-      <div class="nh"><b>${escapeHtml(a.titulo)}</b>${seenAnnouncements().includes(a.id) ? '' : '<span class="tag">novo</span>'}<small>até ${tourDate(a.fim)}</small></div>
-      <p class="ann-body">${escapeHtml(a.texto)}</p>
-      ${pollHtml(a)}
-      ${announcementButtonHtml(a).replace('btn pri', 'btn pri sm')}
-    </section>`).join('');
+  return noticeListHtml(activeAnnouncements);   // os mais novos abertos, o resto recolhido (avisos.js)
 }
 
 /** Data 'AAAA-MM-DD' por extenso curto: '9 de dezembro'. */
@@ -419,13 +414,10 @@ function showNews(tab) {
   const seenBefore = store.get('newsSeen', '');
   const hasBoard = activeAnnouncements.length > 0;
   const current = hasBoard && tab !== 'novidades' ? 'avisos' : 'novidades';
-  const entry = (n, i) => `<section class="news${i === 0 ? ' top' : ''}">
-    <div class="nh"><b>${escapeHtml(n.titulo)}</b>${n.data > seenBefore && seenBefore ? '<span class="tag">novo</span>' : ''}<small>${newsDate(n.data)}</small></div>
-    <ul>${n.itens.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul></section>`;
   const version = appVersion ? `<p class="sub ver-line">Você está na versão ${escapeHtml(appVersion.versao)}</p>` : '';
   const tabs = hasBoard ? `<div class="stabs" role="tablist">${[['avisos', `Avisos (${activeAnnouncements.length})`], ['novidades', 'Novidades']].map(([id, label]) =>
     `<button role="tab" data-news-tab="${id}" aria-selected="${current === id}">${label}</button>`).join('')}</div>` : '';
-  const body = current === 'avisos' ? noticeBoardHtml() : `${version}${NOVIDADES.map(entry).join('')}`;
+  const body = current === 'avisos' ? noticeBoardHtml() : `${version}${newsListHtml(NOVIDADES, seenBefore)}`;
   openModal(`<h2>${hasBoard ? 'Avisos e novidades' : 'Novidades'}</h2>${tabs}<div class="stab-body">${body}</div>
     <div class="btns"><button class="btn pri" data-keep>Bora jogar</button></div>`);
   $('#md').onclick = event => {

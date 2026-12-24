@@ -476,7 +476,11 @@ MEDIR_CONTRASTE = r"""
     // confirmação da dica, sugestão de modo e o selo da promoção no coração)
     semNet: letra('#sondaNovas .sem-net'), tour: letra('#sondaNovas .tour b'), tourPasso: letra('#sondaNovas .tour-passo'),
     tourPri: letra('#sondaNovas .tour .btn.pri'), tourPular: letra('#sondaNovas .tour .btn.discreto'),
-    novo: letra('#sondaNovas .tag-novo'), verbete: letra('#sondaNovas .end-verbete summary'),
+    novo: letra('#sondaNovas .tag-novo'), verbete: letra('#sondaNovas .end-row summary span'),
+    gavetaTom: letra('#sondaNovas .gv-card[data-tone="tijolo"] > i'), gavetaSub: letra('#sondaNovas .gv-card .gv-tx small'),
+    gavetaDia: letra('#sondaNovas .gv-card[data-tone="dia"] > i'), gavetaPilula: letra('#sondaNovas .gv-pilula'),
+    menuSub: letra('#sondaNovas .mais-it small'), menuApoio: letra('#sondaNovas .mais-apoio small'),
+    anteriores: letra('#sondaNovas .news-old summary small'),
     proxima: letra('#sondaNovas .end-next'), erroCampo: letra('#sondaNovas .field-err'),
     naoPerguntar: letra('#sondaNovas .ask-again'), sugestao: letra('#sondaNovas .sugere-modo .linkish'),
     seloPromo: razao(cor('var(--on-mid)'), cor('var(--mid)')),
@@ -495,7 +499,8 @@ MINIMOS = {
     "bordaVazia": 3, "amarela": 3,
     "teclaAxTecla": 1.1,          # a tecla ausente continua diferente da não usada
     "semNet": 4.5, "tour": 4.5, "tourPasso": 4.5, "tourPri": 4.5, "tourPular": 4.5, "novo": 4.5,
-    "verbete": 4.5, "proxima": 4.5, "erroCampo": 4.5, "naoPerguntar": 4.5, "sugestao": 4.5, "seloPromo": 4.5,
+    "verbete": 4.5, "gavetaTom": 3, "gavetaSub": 4.5, "gavetaDia": 3, "gavetaPilula": 4.5, "menuSub": 4.5, "menuApoio": 4.5,
+    "anteriores": 4.5, "proxima": 4.5, "erroCampo": 4.5, "naoPerguntar": 4.5, "sugestao": 4.5, "seloPromo": 4.5,
 }
 
 
@@ -518,7 +523,12 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
       n.innerHTML = `<span class="sem-net">Sem internet</span>
         <div class="tour"><small class="tour-passo">1 de 3</small><b>Estatísticas</b>
           <button class="btn discreto btn-p">Pular</button><button class="btn pri btn-p">Próximo</button></div>
-        <small class="tag tag-novo">Novo</small><details class="end-verbete"><summary>Ver o verbete</summary></details>
+        <small class="tag tag-novo">Novo</small><details class="end-row"><summary><span>O que significa</span></summary></details>
+        <button class="gv-card" data-tone="tijolo"><i>i</i><span class="gv-tx"><b>Speedrun</b><small>Contra o relógio</small></span></button>
+        <button class="gv-card" data-tone="dia"><i>i</i><span class="gv-tx"><b>Palavra do dia</b></span><small class="gv-pilula">Jogar</small></button>
+        <div class="mais"><button class="mais-it"><span><b>Novidades</b><small>Mais fácil de ler</small></span></button>
+          <button class="mais-it mais-apoio"><span><b>Apoiar o Letrada</b><small>Ajude a manter o jogo</small></span></button></div>
+        <details class="news-old"><summary>Ver anteriores <small>(40)</small></summary></details>
         <p class="end-next">Próxima conquista: <b>Constância</b></p><p class="field-err">Escreva um nome para entrar</p>
         <label class="ask-again"><input type="checkbox"> Não perguntar de novo</label>
         <p class="note sugere-modo">Hoje experimente: <button class="linkish">Modo Frase →</button></p>`;
@@ -542,7 +552,8 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
 def teste_contraste_de_todos_os_temas(t):
     """Todo tema de SKINS (os de data e os exclusivos também), no claro e no escuro, com e sem alto
     contraste: letra × casa ≥ 3:1, letra × tecla ≥ 4,5:1, texto secundário ≥ 4,5:1 (também na faixa de
-    aviso e no cartão do Como jogar), peças novas (selo "Sem internet", tour, "Novo", verbete, próxima
+    aviso e no cartão do Como jogar), peças novas (selo "Sem internet", tour, "Novo", linhas do fim, gaveta de
+    modos, menu ☰, "Ver anteriores" das Novidades, próxima
     conquista, erro de campo, confirmação da dica, sugestão de modo, selo da promoção) ≥ 4,5:1 e borda da
     casa vazia ≥ 3:1. Um tema novo sem contraste falha aqui."""
     medidas = medir_contraste_de_todos_os_temas(t)
