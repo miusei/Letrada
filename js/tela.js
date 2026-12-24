@@ -47,6 +47,7 @@ function render() {
   renderKeys();
   renderTimer();
   renderSide();
+  renderRace();                 // painel do Speedrun (corrida.js); fora do modo, escondido
   syncTurnLook();
   syncPromo();
   syncPhoneAd();                   // espaço de anúncio do celular: vazio durante a partida (publicidade.js)
@@ -453,6 +454,7 @@ function announceNewRows() {
 function nextStepAction() {
   if (!game.over || game.anim >= 0) return null;
   if (game.frase && game.won && game.frase.feitas.length < game.frase.alvos.length) return null;   // Modo Frase: vem a próxima palavra
+  if (game.corrida) return game.corrida.fase === 'fim' ? { label: 'Correr de novo', run: () => newGame('corrida') } : null;   // Speedrun
   if (game.mode === 'torneio' && game.tor) {
     const t = game.tor;
     if (t.kind === 'chave') return { label: 'Ver a chave', run: () => showBracket(t.codigo) };

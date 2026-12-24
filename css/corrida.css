@@ -1,0 +1,470 @@
+/* =====================================================================
+   SPEEDRUN (js/corrida.js)
+   Painel com cara de corrida ao vivo: fundo escuro semitransparente por cima do
+   tema, cronômetro grande e divisões em verde (à frente), vermelho (atrás) e
+   ouro (melhor divisão da história). Tudo preso a .cr e .modo-corrida: fora do
+   modo, o painel fica [hidden] e nada aqui reserva altura.
+   ===================================================================== */
+
+.cr {
+  --cr-fundo: rgb(12 14 19 / 0.86);
+  --cr-tinta: #f2f4f7;
+  --cr-mudo: #a9b0bb;
+  --cr-verde: #4ade80;
+  --cr-vermelho: #ff7676;
+  --cr-ouro: #fcc63a;
+  flex: 1 1 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "rel lista bot";
+  align-items: center;
+  column-gap: 12px;
+  padding: 7px 7px 7px 12px;
+  border-radius: 14px;
+  background: var(--cr-fundo);
+  color: var(--cr-tinta);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: 0 6px 18px -10px rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+}
+/* no modo, a linha de tamanho e as informações dão lugar ao painel */
+.modo-corrida .bar > .lens,
+.modo-corrida .bar > .info {
+  display: none;
+}
+.modo-corrida .bar {
+  padding: 4px 0 6px;
+}
+/* sem faixa de promoção nem anúncio lateral enquanto se está no modo */
+.app.modo-corrida #promo,
+.app.modo-corrida #sideAd {
+  display: none !important;
+}
+
+/* ---------- cronômetro ---------- */
+.cr-relogio {
+  grid-area: rel;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cr-tempo {
+  font:
+    600 34px/1 Inter,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--cr-tinta);
+  white-space: nowrap;
+}
+:root[data-corrida="pronto"] .cr-tempo {
+  color: var(--cr-mudo);
+}
+:root[data-corrida="fim"] .cr-tempo {
+  color: var(--cr-verde);
+}
+.cr-tempo.cr-perdeu,
+:root[data-corrida="fim"] .cr-tempo.cr-perdeu {
+  color: var(--cr-vermelho);
+}
+/* ---------- categoria (embaixo do cronômetro) e botões ---------- */
+.cr-botoes {
+  grid-area: bot;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cr-ic {
+  height: 30px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.09);
+  color: var(--cr-tinta);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background 0.15s;
+}
+.cr-ic:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+.cr-cat {
+  align-self: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cr-mudo);
+  border-bottom: 1px dashed rgb(255 255 255 / 0.3);
+}
+.cr-cat:hover {
+  color: var(--cr-tinta);
+}
+.cr-cat svg {
+  width: 13px;
+  height: 13px;
+}
+.cr-cat span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr-ic {
+  flex: none;
+  min-width: 30px;
+  padding: 0 6px;
+}
+.cr svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.cr-re span {
+  display: none;
+}
+.cr button:focus-visible {
+  outline: 2px solid var(--cr-ouro);
+  outline-offset: 1px;
+}
+
+/* ---------- divisões ---------- */
+.cr-lista {
+  grid-area: lista;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.cr-toda,
+.cr-soma {
+  display: none;
+}
+.cr-div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  white-space: nowrap;
+  min-width: 0;
+}
+.cr-n {
+  flex: none;
+  width: 1.4em;
+  color: var(--cr-mudo);
+  text-align: right;
+}
+.cr-w {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.04em;
+}
+.cr-s {
+  font-weight: 600;
+}
+.cr-t {
+  color: var(--cr-mudo);
+}
+.cr-d {
+  margin-left: auto;
+  font-weight: 600;
+}
+.cr-vez .cr-n,
+.cr-vez .cr-s {
+  color: var(--cr-mudo);
+  font-weight: 500;
+}
+.cr-vez .cr-n::before {
+  content: "▸";
+  margin-right: 1px;
+  color: var(--cr-tinta);
+}
+.cr-falta {
+  opacity: 0.5;
+}
+.cr-dica {
+  font-size: 12px;
+  color: var(--cr-mudo);
+  white-space: normal;
+}
+.cr-rp {
+  margin-top: 2px;
+  color: var(--cr-tinta);
+  font-weight: 600;
+}
+.cr-frente .cr-d {
+  color: var(--cr-verde);
+}
+.cr-atras .cr-d,
+.cr-d.cr-atras {
+  color: var(--cr-vermelho);
+}
+.cr-ouro .cr-d,
+.cr-ouro .cr-s,
+.cr-d.cr-ouro {
+  color: var(--cr-ouro);
+}
+.cr-ouro .cr-n::after {
+  content: "★";
+  margin-left: 1px;
+  font-size: 9px;
+  vertical-align: 1px;
+  color: var(--cr-ouro);
+}
+.cr-pula .cr-s,
+.cr-pula .cr-d {
+  color: var(--cr-mudo);
+  font-style: italic;
+}
+
+/* ---------- somas (Melhor possível, Recorde pessoal) ---------- */
+.cr-soma {
+  margin: 0;
+  font-size: 13px;
+}
+.cr-soma div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}
+.cr-soma dt {
+  color: var(--cr-mudo);
+}
+.cr-soma dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 400px) {
+  .cr-tempo {
+    font-size: 36px;
+  }
+}
+/* celulares estreitos (360 px): cronômetro um pouco menor para a categoria caber */
+@media (max-width: 370px) {
+  .cr {
+    column-gap: 9px;
+    padding-left: 10px;
+  }
+  .cr-tempo {
+    font-size: 30px;
+  }
+}
+/* celular baixo (ex.: 360 × 640): uma divisão só à vista */
+@media (max-height: 680px) and (max-width: 899px) {
+  .cr-curta .cr-div:not(:nth-last-child(-n + 2)) {
+    display: none;
+  }
+}
+
+/* computador e tablet deitado: painel na coluna da direita, com a lista inteira */
+@media (min-width: 900px) and (min-height: 600px) {
+  .cr {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "rel bot" "lista lista" "soma soma";
+    align-items: start;
+    row-gap: 10px;
+    padding: 12px 14px;
+  }
+  .cr-tempo {
+    font-size: 48px;
+  }
+  .cr-curta {
+    display: none;
+  }
+  .cr-toda {
+    display: block;
+    max-height: 40vh;
+    overflow-y: auto;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .cr-toda .cr-div {
+    padding: 2px 0;
+    border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  }
+  .cr-soma {
+    display: block;
+    grid-area: soma;
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+    padding-top: 6px;
+  }
+  .cr-re span {
+    display: inline;
+  }
+  .cr-botoes {
+    flex-direction: row;
+  }
+  .cr-cat {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- troca de palavra e peças rápidas ---------- */
+#board.cr-troca {
+  animation: cr-entra 0.22s ease-out;
+}
+@keyframes cr-entra {
+  from {
+    opacity: 0.3;
+    transform: translateY(8px);
+  }
+}
+.modo-corrida #board .row.flip .tile {
+  animation-duration: 0.24s !important;
+  animation-delay: calc(var(--i) * 0.06s) !important;
+}
+
+/* =====================================================================
+   JANELAS (fim da corrida e recordes): cores do tema de quem joga
+   ===================================================================== */
+
+.cr-fim,
+.cr-tabela,
+.cr-soma-rec {
+  --cr-verde: light-dark(#15803d, #4ade80);
+  --cr-vermelho: light-dark(#c62828, #ff7b7b);
+  --cr-ouro: light-dark(#9a6700, #fcc63a);
+  --cr-mudo: var(--mute);
+  --cr-tinta: var(--ink);
+}
+.cr-fim {
+  text-align: center;
+}
+.cr-fim-cat {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.cr-fim .cr-fim-titulo {
+  position: relative;
+  display: inline-block;
+  margin: 4px 0 2px;
+  overflow: hidden;
+}
+.cr-fim .cr-fim-tempo {
+  margin: 0 0 4px;
+  font:
+    600 44px/1.1 Inter,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.cr-fim.cr-fim-perdida .cr-fim-tempo {
+  color: var(--cr-vermelho);
+}
+.cr-fim-ouro {
+  margin: 8px 0 0;
+  font-weight: 600;
+  color: var(--cr-ouro);
+}
+.cr-fim-ouro::before {
+  content: "★ ";
+}
+/* NOVO RECORDE: título dourado com um brilho que passa (parado: só o dourado e a moldura) */
+.cr-novo .cr-fim-titulo {
+  color: var(--cr-ouro);
+  padding: 2px 12px;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  letter-spacing: 0.06em;
+}
+.cr-novo .cr-fim-titulo::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: translateX(-150%) skewX(-12deg);
+  animation: cr-brilho 1.4s ease-in-out 0.2s 2 both;
+  pointer-events: none;
+}
+.cr-fim.cr-novo .cr-fim-tempo {
+  color: var(--cr-ouro);
+  animation: cr-pulo 0.6s ease-out both;
+}
+@keyframes cr-brilho {
+  to {
+    transform: translateX(350%) skewX(-12deg);
+  }
+}
+@keyframes cr-pulo {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+:root[data-motion] .cr-novo .cr-fim-titulo::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cr-novo .cr-fim-titulo::after {
+    display: none;
+  }
+}
+
+.cr-tabela {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surf);
+  border: 1px solid var(--line);
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.cr-tabela .cr-div + .cr-div {
+  border-top: 1px solid var(--line);
+}
+.cr-soma-fim,
+.cr-soma-rec {
+  display: block;
+  margin: 12px 0 4px;
+  text-align: left;
+}
+.cr-soma-fim dt,
+.cr-soma-rec dt {
+  color: var(--mute);
+}
+.cr-fim .nudge {
+  margin-top: 10px;
+}
+.cr-ultimos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.cr-ultimos li {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cr-ultimos small {
+  color: var(--mute);
+}
