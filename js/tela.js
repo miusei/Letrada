@@ -153,6 +153,7 @@ function renderSide() {
   el.innerHTML = `<div class="st"><h4>Palavra do dia ${dailyLabel(todayNumber())}</h4>${button}</div><p>${status}</p>`
     + (streak ? `<p class="streak-line">${FLAME.replace('<svg', '<svg class="fl"')} Sequência: <b>${streak} ${streak === 1 ? 'dia' : 'dias'}</b></p>` : '');
   updateCountdowns();
+  if (typeof renderSideRank === 'function') renderSideRank();   // ranking resumido na coluna do computador (js/lateral.js)
 }
 
 /** Carimbo que aparece sobre o tabuleiro na vitória. */

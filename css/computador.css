@@ -1,0 +1,272 @@
+/* =====================================================================
+   COMPUTADOR (a partir de 1024 px de largura e 600 px de altura)
+   Carregado depois de css/celular.css e antes de css/acesso.css (veja index.html).
+   O layout do celular não é esticado: a tela grande ganha um arranjo próprio.
+
+   - 1024 a 1279 px: duas colunas. Tabuleiro e teclado à esquerda; à direita, modos, tamanho,
+     dicas e, embaixo, a coluna lateral (.tips): resumo do dia, anúncio e, se couber, o ranking.
+   - 1280 px ou mais: três colunas.
+       esquerda: modos, tamanho, dicas e mensagens (o que se escolhe antes e durante a partida);
+       centro: tabuleiro e teclado, com a altura toda;
+       direita (.tips): resumo da Palavra do dia, anúncio fixo, ranking de hoje resumido e,
+       se sobrar altura, a ajuda do teclado.
+     A janela do fim abre sobre a coluna da esquerda: o tabuleiro e a coluna da direita ficam à vista.
+
+   Regiões, e não peças: cada parte vai para uma área da grade pela classe do contêiner
+   (.modes, .bar, .hints, .log, .linha-extra, .wrap, .kb, .tips). O que mudar dentro delas
+   (botão de modo, chip de tamanho, dicas em pílulas) se ajusta sozinho.
+
+   Anúncio da coluna (#sideAd, js/publicidade.js): altura reservada desde a abertura (rótulo +
+   250 px; rótulo + 600 px em tela alta), parado (sticky), longe do teclado e dos botões. Conta sem
+   anúncios: o espaço nem existe e a coluna fecha o buraco.
+   ===================================================================== */
+
+/* ---------- comum às duas faixas ---------- */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .tips {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
+    border-top: 0;
+    padding-top: 0;
+    scrollbar-width: thin;
+  }
+  .tips > * {
+    flex: none;
+  }
+  .tips .side {
+    margin-bottom: 0;
+  }
+  /* anúncio: parado no lugar, mesmo se a coluna rolar (zoom, texto grande) */
+  .tips .side-ad {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-base);
+    background: var(--bg);
+  }
+  .tips .side-ad .ad-label {
+    text-align: center;
+  }
+  /* ajuda do teclado separada do que vem acima */
+  .tips .kbhelp {
+    padding-top: var(--s3);
+    border-top: 1px solid var(--line);
+  }
+  .tips .tip-report:not([hidden]) {
+    margin-top: 0;
+  }
+
+  /* ---------- ranking de hoje resumido (js/lateral.js) ---------- */
+  .side-rank:not([hidden]) {
+    display: block;
+    color: var(--ink);
+    min-height: 9.5rem; /* o resultado chega sem mexer no que vem abaixo */
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: var(--s3) var(--s4);
+    background: var(--surf);
+    font-size: var(--t-ui);
+  }
+  .side-rank .st {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+  .side-rank h4 {
+    margin: 0;
+    font: 700 1.0625rem var(--f-titulo);
+  }
+  .side-rank .linkish {
+    min-height: var(--alvo-min);
+    padding: 0;
+    color: var(--ink);
+    font-size: var(--t-sm);
+    font-weight: 600;
+  }
+  .side-rank .sub {
+    margin: var(--s2) 0 0;
+    color: var(--mute);
+    font-size: var(--t-sm);
+  }
+  .side-rank-list {
+    list-style: none;
+    margin: var(--s2) 0 0;
+    padding: 0;
+  }
+  .side-rank-list li {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 1.75rem;
+  }
+  .side-rank-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .side-rank-list .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .side-rank-list .nm em {
+    font-style: normal;
+    color: var(--mute);
+  }
+  .side-rank-list .me {
+    font-weight: 700;
+  }
+  .side-rank-list .dt {
+    color: var(--mute);
+    font-size: var(--t-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  .side-rank-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.side-rank {
+  display: none;
+}
+
+/* ---------- 1024 a 1279 px: duas colunas (tabuleiro | controles e coluna lateral) ---------- */
+@media (min-width: 1024px) and (max-width: 1279.98px) and (min-height: 600px) {
+  /* logo abaixo das dicas (e não no pé): o resumo do dia, desenhado depois, cresce para baixo
+     sem empurrar a coluna para cima */
+  .tips {
+    align-self: start;
+    margin-bottom: 0;
+  }
+  /* a coluna divide a altura com modos e dicas: ranking e ajuda só com altura de sobra */
+  .side-rank:not([hidden]) {
+    display: none;
+  }
+}
+/* janela do fim sobre a coluna da direita, com o tabuleiro à vista (de 1100 px em diante isso já
+   vem de css/janelas.css; aqui vale desde 1024 px) */
+@media (min-width: 1024px) and (max-width: 1279.98px) and (min-height: 600px) {
+  .ov:has(.end-top) {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 68px max(var(--s4), calc((100vw - 1060px) / 2 - 8px)) var(--s4) var(--s4);
+    background: color-mix(in srgb, var(--shade) 35%, transparent);
+  }
+  .ov:has(.end-top) .md,
+  .ov:has(.end-top) .md-ad {
+    max-width: 380px;
+  }
+  .ov:has(.end-top) .md {
+    max-height: calc(100% - 8px);
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) and (min-height: 1000px) {
+  .side-rank:not([hidden]) {
+    display: block;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279.98px) and (max-height: 1099.98px) {
+  .tips .kbhelp {
+    display: none;
+  }
+}
+
+/* ---------- 1280 px ou mais: três colunas ---------- */
+@media (min-width: 1280px) and (min-height: 600px) {
+  .app {
+    max-width: 1320px;
+  }
+  .main {
+    grid-template-columns: 16.5rem minmax(0, 1fr) 300px; /* 300 px: a largura do anúncio */
+    column-gap: clamp(var(--s5), 3vw, var(--s7));
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "modes board tips"
+      "bar   board tips"
+      "hints board tips"
+      "log   board tips"
+      "log   kb    tips";
+  }
+  /* Speedrun: o cronômetro em cima do tabuleiro, no centro */
+  .app.modo-corrida .main {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "modes extra tips"
+      "bar   board tips"
+      "hints board tips"
+      "log   board tips"
+      "log   board tips"
+      "log   kb    tips";
+  }
+  .tips {
+    align-self: stretch;
+    max-height: none;
+    min-height: 0;
+    padding-top: var(--s5); /* alinhado com os modos */
+    margin-bottom: 0;
+  }
+  .wrap {
+    padding: var(--s5) 0 var(--s3);
+  }
+  .kb {
+    max-width: 35rem;
+  }
+  /* ranking resumido: só com altura para ele e o anúncio juntos */
+  .side-rank:not([hidden]) {
+    display: block;
+  }
+  /* avisos curtos no pé da coluna da esquerda, longe do tabuleiro e do anúncio
+     (":root" para vencer a regra de css/janelas.css) */
+  :root .toasts {
+    left: max(calc(var(--s3) + 8.25rem), calc(50% - 660px + var(--s3) + 8.25rem));
+    width: 16.5rem;
+  }
+  :root .toast {
+    max-width: 16.5rem;
+  }
+  /* janela do fim: sobre a coluna da esquerda (modos e dicas não importam no fim); tabuleiro e
+     coluna da direita à vista */
+  .ov:has(.end-top) {
+    align-items: flex-start; /* a .ov é uma coluna (css/janelas.css): align-items é o eixo horizontal */
+    justify-content: center;
+    padding: 68px var(--s4) var(--s4) max(var(--s4), calc((100vw - 1320px) / 2 + var(--s1)));
+    background: color-mix(in srgb, var(--shade) 35%, transparent);
+  }
+  .ov:has(.end-top) .md,
+  .ov:has(.end-top) .md-ad {
+    max-width: min(380px, calc((100vw - 1320px) / 2 + 380px));
+  }
+  .ov:has(.end-top) .md {
+    max-height: calc(100% - 8px);
+  }
+}
+@media (min-width: 1280px) and (max-height: 699.98px) {
+  .side-rank:not([hidden]) {
+    display: none;
+  }
+}
+/* ajuda do teclado só com altura de sobra (com o anúncio alto, ela sai) */
+@media (min-width: 1280px) and (max-height: 899.98px), (min-width: 1280px) and (min-height: 1040px) {
+  .tips .kbhelp {
+    display: none;
+  }
+}
+/* tela alta: as peças chegam ao tamanho máximo (fitBoard, em js/tela.js) e sobra altura. O
+   tabuleiro desce para perto do teclado e a sobra se divide entre cima e o vão até o teclado,
+   em vez de ficar toda entre os dois */
+@media (min-width: 1024px) and (min-height: 960px) {
+  .wrap {
+    align-items: end;
+    padding-bottom: clamp(var(--s4), calc((100dvh - 960px) / 2), var(--s7));
+  }
+}
+/* tela alta: anúncio 300×600 (rótulo + 600 px), reservado desde a abertura */
+@media (min-width: 1280px) and (min-height: 1040px) {
+  .side-ad.ad-reservado {
+    height: 622px;
+  }
+}

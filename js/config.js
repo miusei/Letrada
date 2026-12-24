@@ -78,11 +78,16 @@ const SITE = {
    modais: anúncio nas janelas de resultado, estatísticas e ranking. Desligado desde 21/12/2026:
      o AdSense recusou por "anúncios em telas sem conteúdo do editor". Os anúncios ficam junto do
      texto "Sobre o Letrada" (abaixo do jogo) e no painel lateral do computador.
+   slots: um bloco próprio do AdSense para cada espaço, para ver no AdSense quanto rende cada um.
+     Vazio = usa o `slot` acima (reserva). Espaços: lateral (coluna do computador), artigo1 e
+     artigo2 (texto "Sobre o Letrada"), celular (abaixo do teclado, depois da partida) e janelas
+     (só com modais: true).
    Quem apoiou com pelo menos o preço de "sem anúncios" (painel → Apoios) não vê anúncios.
    ===================================================================== */
 const ADS = {
   client: 'ca-pub-4063759559656648',
   slot: '6266841979',
+  slots: { lateral: '', artigo1: '', artigo2: '', celular: '', janelas: '' },
   gapMs: 60000,
   modais: false,
   /* celular: espaço fixo abaixo do teclado, só com a partida acabada (js/publicidade.js).

@@ -155,7 +155,7 @@ EXCECOES_ESCALA = [
     (r"^\.md$", "raio da janela (20 px), mais aberto que o dos cartões"),
     (r"\.cr-tempo|\.cr-fim-tempo|\.code\b|\.tcode-big|\.pc b|\.pc-i|\.pcard h2|\.md h2$|\.sobre h2|\.inv-|\.react-pop"
      r"|\.adblock-icon|\.tmedal|\.ach-ic|\.step ", "números grandes, emojis e títulos de destaque (24 a 44 px)"),
-    (r"\.score-pop|\.prize|\.streak b|\.side h4|\.frase-strip|\.md h2\.sec",
+    (r"\.score-pop|\.prize|\.streak b|\.side h4|\.side-rank h4|\.frase-strip|\.md h2\.sec",
      "títulos pequenos de 17 a 19 px (Lexend e Fraunces), entre dois passos da escala"),
     (r"\.ad-label|\.pr-oque|\.cr-n::after", "etiquetas minúsculas (9 e 10 px) de enfeite"),
 ]
