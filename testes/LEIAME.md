@@ -16,7 +16,7 @@ Depois, na pasta do projeto:
 ```
 python testes/rodar.py            # todos, um de cada vez
 python testes/rodar.py diaria     # só os que têm "diaria" no nome
-sh testes/tudo.sh                 # todos, em paralelo (um trabalhador por núcleo; uns 5 minutos em 2 núcleos)
+sh testes/tudo.sh                 # todos, em paralelo (um trabalhador por núcleo; uns 6 minutos)
 sh testes/tudo.sh basico online   # só esses grupos, em paralelo
 sh testes/escolher.sh             # só os grupos afetados pelo que mudou (veja abaixo)
 ```
@@ -83,9 +83,18 @@ Um teste que confere a animação de verdade (o meio de um giro, o que aparece d
 `t.rapido = False` antes de abrir a página; `t.contexto(rapido=False)` desliga só naquele aparelho.
 `LETRADA_RAPIDO=0 python testes/rodar.py ...` desliga em tudo, para comparar.
 
+## Data fixa
+
+Sem `data`, `t.contexto` e `t.pagina` abrem o jogo em **15/12/2026 12:00 de Brasília**
+(`DATA_PADRAO`, em `apoio.py`): um dia comum, sem tema de data. Assim o Natal (24 e 25/12), o
+Ano-Novo (31/12 e 01/01) e as outras datas especiais não ligam sozinhos e mudam o resultado da
+suíte conforme o dia em que ela roda. Teste de tema de data, de Palavra do dia ou de virada de dia
+passa a própria `data` (`t.contexto(data="2026-12-24T10:00:00-03:00")`); `data=False` usa o
+relógio de verdade. O servidor de salas local usa o relógio de verdade de qualquer jeito.
+
 ## No GitHub
 
-A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **Actions**). Um ✓ verde ao lado do envio quer dizer que tudo passou; um ✗ vermelho mostra qual teste quebrou. O site continua sendo publicado de qualquer jeito: os testes só avisam.
+A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **Actions**), com o mesmo `sh testes/tudo.sh`; o passo falha se o resumo tiver um ✗ ou não terminar em `FIM`, e aí mostra a saída completa. Um ✓ verde ao lado do envio quer dizer que tudo passou; um ✗ vermelho mostra qual teste quebrou. O site continua sendo publicado de qualquer jeito: os testes só avisam.
 
 ## Arquivos
 
@@ -98,13 +107,20 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_salas.py` | Online pelo servidor de salas (local, mesmas regras da Cloudflare): partidas, quedas e reconexões |
 | `teste_mudanca.py` | Mudança de endereço: do antigo para o oficial com o progresso junto, escolha quando há progresso nos dois |
 | `teste_corrida.py` | Modo Speedrun: cronômetro na primeira letra, divisões, recordes, sem servidor, layout no celular |
+| `teste_celular.py` | Celular em pé (360×640, 390×844, 430×932): nada estoura, avisos e promoção em camada sem mexer no tabuleiro, selo de pontos do versus, espaço de anúncio, linha extra do Speedrun, sala online |
+| `teste_servidor.py`, `teste_servidor_b.py` | Conta Google, ranking, Palavra do dia com conta (inclusive com o servidor ainda sem o SQL novo), progresso na nuvem, painel (com o servidor de mentira de `mock_supabase.js`) |
+| `teste_progresso.py` | Guardar progresso: exportar num aparelho e importar em outro |
+| `teste_verbetes.py` | O fim da partida mostra o verbete das palavras pouco comuns |
+| `teste_carregamento.py` | O jogo abre antes de a lista de palavras chegar (internet lenta) |
+| `teste_revisao.py` | Pontos de revisões passadas: cada teste garante que um problema relatado não volta |
+| `teste_zz_auditoria.py` | Só tira fotos das telas para revisão (fica fora do `tudo.sh`) |
 | `teste_extras.py` | Modo Frase, compartilhar como imagem, lembrete diário (com o servidor de salas local), erros automáticos e limites grátis no painel |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
 | `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |
 | `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC |
 | `teste_atualizacao.py` | Aviso de versão nova e número da versão |
 | `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal |
-| `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados; nenhuma palavra de `ferramentas/bloqueio.txt` nas listas |
+| `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados; nenhuma palavra de `ferramentas/bloqueio.txt` em lista nenhuma e as de `so-palpite.txt` só como palpite, nunca como resposta |
 | `teste_qualidade.py` | ESLint, HTML/CSS organizados e as regras puras de `logica.test.mjs` |
 | `logica.test.mjs` | Regras puras sem navegador, no node: cores do palpite e pontos do versus (`node testes/logica.test.mjs`) |
 

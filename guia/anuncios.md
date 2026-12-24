@@ -22,9 +22,10 @@ registro de apoios no painel: `painel.md`.
   O index.html precisa ter texto de verdade: o jogo ocupa a tela (`.app` com 100dvh) e, abaixo,
   para quem rola, vem o artigo "Sobre o Letrada" (como jogar, modos, dicas, perguntas). Texto
   sempre à vista de quem rola, nunca escondido (texto escondido para robô é proibido). Manter
-  esse texto fiel ao jogo quando regras mudarem. `robots.txt` e `sitemap.xml` na raiz. Nunca em menus cheios de botões, perto do teclado
-  ou do tabuleiro no celular, nem trocando sozinho: um lugar só pede anúncio novo quando a
-  pessoa reabre a janela e depois de `ADS.gapMs`. Sem anúncios: conta com `sem_anuncios` (servidor), liberada pelo dono no painel → Apoios ao
+  esse texto fiel ao jogo quando regras mudarem. `robots.txt` e `sitemap.xml` na raiz. Nunca em menus cheios de botões, por cima do
+  tabuleiro ou entre o tabuleiro e o teclado, nem trocando sozinho: um lugar só pede anúncio novo
+  quando a pessoa reabre a janela e depois de `ADS.gapMs`. A única exceção perto do teclado é o
+  espaço do celular abaixo dele, nas condições do item seguinte. Sem anúncios: conta com `sem_anuncios` (servidor), liberada pelo dono no painel → Apoios ao
   registrar um Pix de pelo menos o preço do momento (R$ 19,99; promoções pelo painel: 25% poucas vezes
   ao ano, 50% no máximo uma vez, nunca abaixo de R$ 9,99). Todo apoio dá a insígnia de Apoiador.
   Pagamento automático fica para a Play Store (o "sem anúncios" mora na conta, então qualquer porta
@@ -33,3 +34,15 @@ registro de apoios no painel: `painel.md`.
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
   vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce
   fixo com 'strict-dynamic' e toda tag de script precisa dele (o teste de segurança confere).
+- Anúncio no celular abaixo do teclado (`#phoneAd`, `ADS.celular` em `js/config.js`): **aceito pelo
+  Raphael em 24/12/2026**. Substitui a regra antiga "nunca perto do teclado no celular", mas vale
+  **só** nestas condições (`syncPhoneAd`, em `js/publicidade.js`, e `css/celular.css`):
+  - só no celular em pé e com altura de sobra (`AD_PHONE_MEDIA`: até 600 px de largura e pelo
+    menos 740 px de altura); em tela mais baixa o espaço nem existe, para não tirar altura do tabuleiro;
+  - espaço de altura fixa (68 px, faixa 320×50), com 12 px de margem e uma linha separando das
+    teclas, e o rótulo "Publicidade": o anúncio entrar ou sair nunca mexe no tabuleiro;
+  - vazio durante a partida: o anúncio só é pedido depois do fim, com as letras já viradas, sem
+    janela aberta, com a aba à vista e depois de `AD_PHONE_CALM_MS` (2,5 s) sem toque nem tecla no
+    jogo (contra toque sem querer); começou outra partida, sai na hora;
+  - nada troca sozinho (respeita `ADS.gapMs`) e contas sem anúncios não têm o espaço.
+  Para desligar: `ADS.celular: false` (o espaço some inteiro e o tabuleiro e o teclado ficam com a altura toda).

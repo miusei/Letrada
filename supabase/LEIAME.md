@@ -8,7 +8,7 @@ Ranking da Palavra do dia e progresso salvo com login Google. O jogo continua fu
 |---|---|---|
 | `estrutura.sql` | Tabelas, regras de segurança, funções que conferem os palpites, rankings e limpeza automática (o original, para editar) | Sim |
 | `estrutura-parte1.sql`, `estrutura-parte2.sql`, ... | O mesmo `estrutura.sql` dividido em partes que cabem no SQL Editor (ele corta colagens com mais de ~100 mil caracteres). **É isto que se roda à mão no Supabase** (a Action aplica o `estrutura.sql` sozinha) | Sim |
-| `palavras.sql` | Palavras aceitas como palpite e datas especiais (gerado) | Sim |
+| `palavras.sql` | Palavras aceitas como palpite e datas especiais (gerado; a Action aplica sozinha depois da estrutura) | Sim |
 | `bloqueadas.sql` | Lista inicial de palavras proibidas em apelidos e nomes reservados | Sim |
 | `diarias.sql` | **Ordem secreta** das palavras do dia (gerado) | **Não** (está no `.gitignore`) |
 | `teste/` | Testes num PostgreSQL local | Sim |
@@ -37,8 +37,8 @@ No [Google Cloud Console](https://console.cloud.google.com): crie um projeto →
 
 ## Atualizar
 
-- Mudou `estrutura.sql`: gere as partes com `python ferramentas/divide_estrutura.py` e envie para a `main`. A Action **Estrutura do servidor** (`.github/workflows/estrutura.yml`) testa o SQL e, se passar, aplica o `estrutura.sql` no Supabase numa transação só, com o mesmo segredo `SUPABASE_DB_URL` da cópia de segurança (veja abaixo). Também dá para mandar rodar em **Actions → Estrutura do servidor → Run workflow**. Sem a Action (emergência): rode cada parte, em ordem, numa query nova do SQL Editor (não apaga nada). Detalhes em `guia/servidor.md`.
-- Mudou a lista de palavras do jogo (ou a lista de bloqueio, `ferramentas/bloqueio.txt`): `python ferramentas/filtra_palavras.py`, `python ferramentas/gera_supabase.py` e rode o `palavras.sql` novo (ele também tira do servidor as palavras bloqueadas). **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco).
+- Mudou `estrutura.sql`: gere as partes com `python ferramentas/divide_estrutura.py` e envie para a `main`. A Action **Estrutura do servidor** (`.github/workflows/estrutura.yml`) testa o SQL e, se passar, aplica o `estrutura.sql` no Supabase numa transação só (e depois o `palavras.sql`), com o mesmo segredo `SUPABASE_DB_URL` da cópia de segurança (veja abaixo). Também dá para mandar rodar em **Actions → Estrutura do servidor → Run workflow**. Sem a Action (emergência): rode cada parte, em ordem, numa query nova do SQL Editor (não apaga nada). Detalhes em `guia/servidor.md`.
+- Mudou a lista de palavras do jogo (ou `ferramentas/bloqueio.txt` ou `so-palpite.txt`): `python ferramentas/filtra_palavras.py`, `python ferramentas/gera_supabase.py` e `node ferramentas/respostas_servidor.mjs`, e envie para a `main`: a mesma Action aplica o `palavras.sql` novo depois da estrutura (ele também tira do servidor as palavras bloqueadas). Sem a Action, rode o `palavras.sql` no SQL Editor. **Não** rode o `diarias.sql` novo: rodar de novo não muda os dias que já existem, só acrescentaria palavras no fim. Guarde o `diarias.sql` original fora do GitHub (ou não guarde: a ordem já está no banco). Dias que já tinham caído numa palavra que não pode ser resposta: `troca-ofensivas.sql`, à mão e nunca no GitHub.
 
 ## Painel
 
@@ -119,7 +119,7 @@ O plano grátis do Supabase não guarda cópias. Há dois jeitos de ter uma:
 
 1. No Supabase: botão **Connect** → **Connection String** → escolha **Session pooler**. Copie o endereço (começa com `postgresql://postgres.zmusrjsmulrnkufqemjb:`) e troque `[YOUR-PASSWORD]` pela senha do banco, a que você criou com o projeto. Esqueceu? Em **Project Settings → Database → Reset database password** você cria outra.
 2. No GitHub: repositório Letrada → **Settings → Secrets and variables → Actions → New repository secret**, e crie dois segredos:
-   - `SUPABASE_DB_URL`: o endereço do passo 1, já com a senha. A Action **Estrutura do servidor** usa este mesmo segredo para aplicar o `estrutura.sql`.
+   - `SUPABASE_DB_URL`: o endereço do passo 1, já com a senha. A Action **Estrutura do servidor** usa este mesmo segredo para aplicar o `estrutura.sql` e o `palavras.sql`.
    - `BACKUP_SENHA`: uma senha nova, só para abrir as cópias. Guarde no seu gerenciador de senhas; sem ela, as cópias não abrem.
 3. Para testar: **Actions → Cópia de segurança → Run workflow**. Em um minuto aparece um arquivo `letrada-backup-AAAA-MM-DD.7z` no fim da página da execução.
 

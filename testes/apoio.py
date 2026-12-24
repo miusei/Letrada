@@ -24,6 +24,10 @@ RAPIDO_JS = open(os.path.join(PASTA, "rapido.js"), encoding="utf-8").read()
 # LETRADA_RAPIDO=0 desliga em tudo (para comparar); t.rapido = False desliga num teste só.
 RAPIDO_PADRAO = os.environ.get("LETRADA_RAPIDO", "1") != "0"
 
+# Data de todos os testes que não pedem uma: um dia comum, sem tema de data (Natal, Ano-Novo...),
+# para o resultado não mudar conforme o dia em que a suíte roda. data=False usa o relógio de verdade.
+DATA_PADRAO = "2026-12-15T12:00:00-03:00"
+
 # Jogador que já conhece o jogo: sem "Como jogar" e sem aviso de novidades.
 JA_JOGOU = ("localStorage.setItem('palpite:seen','true');"
             "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));")
@@ -144,12 +148,15 @@ class Teste:
 
     # ---------- abrir o jogo ----------
     def contexto(self, largura=390, altura=844, data=None, armazenamento=JA_JOGOU, online=False, salas="", **opcoes):
-        """Um "aparelho" novo (sem nada salvo). Use .pagina(ctx) para abrir o jogo nele."""
+        """Um "aparelho" novo (sem nada salvo). Use .pagina(ctx) para abrir o jogo nele.
+        data: o "agora" do navegador (ISO com fuso); sem ela, DATA_PADRAO; False, a hora de verdade."""
         # bypass_csp: a política de segurança do site proíbe "eval", que o Playwright usa em wait_for_function
         rapido = opcoes.pop("rapido", self.rapido)
         ctx = self.navegador.new_context(viewport={"width": largura, "height": altura}, bypass_csp=True, **opcoes)
         if rapido:
             ctx.add_init_script(RAPIDO_JS)
+        if data is None:
+            data = DATA_PADRAO
         if data:
             ctx.add_init_script(data_fixa(data))
         if online and not salas:

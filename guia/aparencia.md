@@ -47,5 +47,26 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   lado; abaixo de 440px os botões descem para baixo do nome.
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
 
+### Celular em pé
+
+- `css/celular.css` (até 600 px de largura, em pé) é carregado por último e vence as regras gerais.
+  Cabeçalho, abas, placar e linhas de informação mais baixos: a altura vai para o tabuleiro e o
+  teclado (em tela alta sem o espaço de anúncio, teclas maiores).
+- Camadas (`z-index`) só pelas variáveis de `css/base.css`, de baixo para cima: `--z-base`,
+  `--z-avisos`, `--z-janelas`, `--z-toasts`, `--z-alertas`, `--z-efeitos`. Número solto só dentro
+  de um componente que já tem a própria camada.
+- Nada tampa palpites nem o teclado: a faixa de aviso (`#ann`) e a da promoção (`#promo`) flutuam
+  logo abaixo do cabeçalho, por cima das abas (camada de avisos), sem empurrar o tabuleiro; os
+  avisos rápidos vão para o mesmo lugar (`placeToasts`, no máximo `TOAST_PHONE_MAX` = 2 de cada
+  vez) e, com janela aberta, logo acima dela. Os pontos do versus viram um selo "+4" sobre o
+  cartão de quem pontuou (`scoreNotice`; no online, a mensagem leva `p`, e a versão antiga do jogo
+  ignora e mostra o aviso comum).
+- Online: a linha de informações encolhe com reticências e "Sair" e a reação ficam sempre à vista;
+  o relógio divide a linha com a barra de tempo. Na Palavra do dia, a linha "5 letras · 6
+  tentativas" sai.
+- Linha extra entre a barra e o tabuleiro (`#linhaExtra`): só existe com `.modo-corrida` no `.app`
+  (hoje, o painel do Speedrun mora nela); fora disso, nenhuma altura.
+- Espaço de anúncio abaixo do teclado: em `anuncios.md`.
+
 A janela de apoio e o coração do topo estão em `anuncios.md`; o visual do online na troca de vez,
 em `servidor.md` (Salas online).

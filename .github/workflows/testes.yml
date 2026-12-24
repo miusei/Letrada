@@ -27,5 +27,15 @@ jobs:
         run: |
           pip install -r testes/requisitos.txt
           python -m playwright install --with-deps chromium
+      # Os grupos rodam em paralelo (um trabalhador por núcleo), como no computador. tudo.sh não
+      # falha sozinho: o passo confere o resumo (um ✗ ou faltar o FIM do fim é falha) e, se falhou,
+      # mostra a saída completa com o tempo de cada teste.
       - name: Rodar os testes
-        run: python testes/rodar.py
+        run: |
+          sh testes/tudo.sh
+          cat testes/resultado.txt
+          if grep -q "✗" testes/resultado.txt || [ "$(tail -n 1 testes/resultado.txt)" != "FIM" ]; then
+            echo "::error::Algum teste falhou (detalhes acima e em resultado-completo.txt, abaixo)."
+            cat testes/resultado-completo.txt
+            exit 1
+          fi

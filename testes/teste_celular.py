@@ -45,6 +45,10 @@ def teste_nada_estoura_e_tabuleiro_com_tamanho_minimo(t):
                 _versus_com_tempo(pg)
             else:
                 pg.evaluate(f"closeModal(); setMode('{modo}')")
+                if modo == "frase":
+                    # a frase é sorteada e o tamanho da palavra muda o tabuleiro (8 letras é limitado pela
+                    # largura): sorteia de novo até cair numa de 5, para comparar sempre a mesma coisa
+                    pg.evaluate("for (let i = 0; i < 60 && game.L !== 5; i++) newGame('frase')")
                 pg.wait_for_timeout(400)
                 pg.evaluate("closeModal()")
             t.palpitar(pg, t.outra_palavra(pg), esperar=1900)
@@ -157,16 +161,22 @@ def teste_espaco_de_anuncio_do_celular(t):
 
 
 def teste_linha_extra_so_no_modo_corrida(t):
-    """A linha acima do tabuleiro (Speedrun) não ocupa nada fora do modo."""
+    """A linha acima do tabuleiro é a do painel do Speedrun: só existe no modo, sem sobrar altura fora dele."""
     pg = t.pagina()
+    pg.wait_for_function("fullDictionary", timeout=15000)
     antes = pg.evaluate(CAIXA + "('#board')")
     t.igual(pg.evaluate(CAIXA + "('#linhaExtra')"), None, "fora do modo: nem altura nem margem")
-    pg.evaluate("document.getElementById('linhaExtra').innerHTML = '<div style=\"height:40px\">0:12.3</div>'")
-    t.igual(pg.evaluate(CAIXA + "('#board')"), antes, "conteúdo sem a classe não aparece")
-    pg.evaluate("document.querySelector('.app').classList.add('modo-corrida')")
+    t.confere(pg.evaluate("!!document.querySelector('#linhaExtra > #corrida')"), "o painel do Speedrun mora na linha extra")
+    pg.evaluate("setMode('corrida')")
     pg.wait_for_timeout(300)
-    linha, tabuleiro = pg.evaluate(CAIXA + "('#linhaExtra')"), pg.evaluate(CAIXA + "('#board')")
-    t.confere(linha and linha["h"] == 40 and linha["b"] <= tabuleiro["t"], f"com .modo-corrida: linha acima do tabuleiro ({linha}, {tabuleiro})")
+    linha, tabuleiro, barra = (pg.evaluate(CAIXA + f"('{s}')") for s in ("#linhaExtra", "#board", ".bar"))
+    t.confere(linha and linha["h"] > 0 and linha["b"] <= tabuleiro["t"] and linha["t"] >= barra["b"] - 1,
+              f"no Speedrun: linha entre a barra e o tabuleiro ({barra}, {linha}, {tabuleiro})")
+    t.confere(barra["h"] <= 1, f"no Speedrun, a barra vazia não ocupa altura: {barra}")
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate(CAIXA + "('#linhaExtra')"), None, "de volta ao Clássico, a linha some")
+    t.igual(pg.evaluate(CAIXA + "('#board')"), antes, "e o tabuleiro volta ao mesmo lugar e tamanho")
 
 
 def teste_sala_online_no_celular(t):

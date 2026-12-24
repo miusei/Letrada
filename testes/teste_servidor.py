@@ -741,6 +741,23 @@ def teste_diaria_jogada_sem_conta_sobe_ao_entrar(t):
     t.confere(jogos[0]["ganhou"] is True and len(jogos[0]["palpites"]) == 2, f"com os dois palpites e a vitória: {jogos}")
 
 
+def teste_diaria_sobe_com_servidor_sem_comeco(t):
+    """Site novo com o SQL antigo (a Action ainda não terminou): jogar_dia sem "comeco" e a partida sobe igual."""
+    pg = t.pagina(data=DIA)
+    pg.evaluate("__mockSrv.semComeco = true")
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(400)
+    t.palpitar(pg, _palavra_errada(t, pg))
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    pg.evaluate("closeModal()")
+    entrar(t, pg)
+    pg.wait_for_function("Object.values(__mockSrv.state.games).some(j => j.palpites.length === 2)", timeout=5000)
+    jogos = pg.evaluate("Object.values(__mockSrv.state.games)")
+    t.confere(jogos[0]["ganhou"] is True, f"subiu inteira, com a vitória: {jogos}")
+    t.igual(pg.evaluate("__mockSrv.comecos"), [None, None], "os dois palpites foram sem comeco, depois da recusa")
+    t.confere(pg.evaluate("dailySyncedDay === game.day"), "e o dia ficou sincronizado")
+
+
 def teste_diaria_sem_contar_terminada_nao_sobe(t):
     pg = t.pagina(data=DIA, armazenamento=JA_JOGOU + COM_CONTA, inicio=True)
     t.palpitar(pg, t.resposta(pg), esperar=800)

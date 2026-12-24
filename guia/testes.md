@@ -8,7 +8,10 @@ publicar fica no próprio `GUIA.md`. Detalhes em `testes/LEIAME.md`.
 ```
 sh ferramentas/checar.sh               # eslint + prettier (segundos)
 sh ferramentas/checar.sh online        # + testes de uma área
-sh ferramentas/checar.sh tudo          # + todos os testes em 3 filas (~10 min)
+sh ferramentas/checar.sh tudo          # + todos os testes, em paralelo (uns 6 min)
+sh testes/tudo.sh                      # só os testes, em paralelo (resumo em testes/resultado.txt)
+sh testes/escolher.sh                  # só os grupos afetados pelo que mudou
+node testes/logica.test.mjs            # regras puras, sem navegador (milissegundos)
 python ferramentas/foto.py --tema dourado --escuro --palpites PRATO --recorte 0,180,390,420
 python ferramentas/medir.py abertura   # tempo para abrir no 4G e 3G
 python ferramentas/medir.py fluidez    # quadros por segundo de cada tema
@@ -19,5 +22,14 @@ sh supabase/teste/rodar.sh             # testes do SQL num PostgreSQL local (pre
 ```
 
 Testes: ajudantes em `testes/apoio.py` (`t.pagina`, `t.contexto(data=..., online=True)`,
-`t.palpitar`, `t.resposta`), servidor de mentira em `testes/mock_supabase.js`. Para testes do
+`t.palpitar`, `t.resposta`, `t.esperar_relogio`), servidor de mentira em `testes/mock_supabase.js`.
+
+- Data fixa: sem `data`, todo teste roda em 15/12/2026 12:00 de Brasília (`DATA_PADRAO`), um dia
+  sem tema de data, para a suíte dar o mesmo resultado no Natal, no Ano-Novo ou em qualquer dia.
+  Teste de tema de data ou de virada de dia passa a própria `data`; `data=False` usa o relógio de verdade.
+- Modo rápido (padrão): animações quase instantâneas (`animationMs` em `js/util.js`, que o
+  Speedrun também usa) e `wait_for_timeout` que termina quando a página assenta. O que depende do
+  relógio de verdade (cronômetro do Speedrun, meia-noite) usa `wait_for_function` ou
+  `t.esperar_relogio`; teste que confere o meio de uma animação põe `t.rapido = False`.
+- No GitHub, a Action Testes roda `sh testes/tudo.sh` e falha se o resumo tiver um ✗ ou não terminar em FIM. Para testes do
 painel e do servidor, `entrar`, `_abrir_painel` e `_outro_jogador` ficam em `testes/teste_servidor.py`.

@@ -1,0 +1,17 @@
+# Palavras que o jogo ACEITA como palpite, mas NUNCA usa como resposta (Clássico, Palavra do
+# dia, salas, torneios e a lista embutida de js/dados.js).
+#
+# Decisão do Raphael em 24/12/2026: são palavras comuns (pinto de galinha, "eu pinto", rola
+# de pássaro, fresco de comida) que também têm um sentido vulgar ou ofensivo. Recusar o palpite
+# atrapalharia quem joga; sortear como resposta, não.
+#
+# Usada por ferramentas/filtra_palavras.py (põe nos palpites aceitos e tira das respostas, dos
+# verbetes e das candidatas a Palavra do dia), por gera_palavras.py e gera_supabase.py, e pelo
+# teste de dados. Uma palavra não pode estar aqui e em bloqueio.txt ao mesmo tempo.
+#
+# Formato: como em bloqueio.txt (sem acento, maiúsculas; "#" começa comentário).
+# Mudar de ideia: passe a palavra para bloqueio.txt (recusada até como palpite) ou apague a
+# linha (volta a poder ser resposta, se as listas de origem a tiverem); depois rode os scripts
+# (veja guia/jogo.md, "Palavras ofensivas").
+
+ROLA ROLAS PICA PICAS PINTO FRESCO FRESCOS GOSTOSA GOSTOSAS

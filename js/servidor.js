@@ -673,13 +673,35 @@ async function pullDailyFromServer() {
   if (p.fim && !local) { recordStats(); renderModes(); renderSide(); }
 }
 
+/** O servidor não conhece a função com estes parâmetros (PostgREST: PGRST202)? */
+const unknownRpcSignature = e => {
+  const server = e && e.server;
+  return !!server && (server.code === 'PGRST202' || /could not find the function/i.test(server.message || ''));
+};
+
+/**
+ * jogar_dia com a hora em que a partida começou (para o tempo do ranking ser justo). Depois de
+ * publicar, o site novo pode chegar antes do SQL novo (a Action "Estrutura do servidor" roda junto
+ * com o GitHub Pages): se o servidor ainda não conhece "comeco", manda de novo sem ele. O palpite
+ * vale do mesmo jeito; só o tempo passa a contar do primeiro palpite, como antes.
+ */
+async function playDailyGuess(guess, comeco) {
+  if (!comeco) return rpc('jogar_dia', { palpite: guess });
+  try {
+    return await rpc('jogar_dia', { palpite: guess, comeco });
+  } catch (e) {
+    if (!unknownRpcSignature(e)) throw e;
+    return rpc('jogar_dia', { palpite: guess });
+  }
+}
+
 /** Manda à conta, na ordem, os palpites de hoje feitos sem ela neste aparelho. */
 async function uploadDailyGuesses() {
   const day = game.day, guesses = game.g.slice();
   const comeco = game.ini ? new Date(game.ini).toISOString() : null;
   for (const [i, guess] of guesses.entries()) {
     let r;
-    try { r = await rpc('jogar_dia', i || !comeco ? { palpite: guess } : { palpite: guess, comeco }); } catch (e) { return; }
+    try { r = await playDailyGuess(guess, i ? null : comeco); } catch (e) { return; }
     if (r.erro || r.dia !== day) return;
     if (Array.isArray(r.insignias_novas) && r.insignias_novas.length) celebrateNewBadges(r.insignias_novas);
   }

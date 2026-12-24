@@ -1,9 +1,14 @@
-# Aplica supabase/estrutura.sql no servidor (Supabase) sozinho.
-# Roda quando um envio para a main muda supabase/estrutura*.sql, ou quando você mandar
-# (Actions → Estrutura do servidor → Run workflow).
-#   1. Testa: roda supabase/teste/rodar.sh num PostgreSQL vazio (inclui reaplicar a estrutura
-#      duas vezes num banco com dados). Se algo falhar, nada é aplicado.
+# Aplica supabase/estrutura.sql e depois supabase/palavras.sql no servidor (Supabase) sozinho.
+# Roda quando um envio para a main muda supabase/estrutura*.sql ou supabase/palavras.sql, ou
+# quando você mandar (Actions → Estrutura do servidor → Run workflow).
+#   1. Testa: roda supabase/teste/rodar.sh num PostgreSQL vazio (inclui reaplicar a estrutura e
+#      as palavras duas vezes num banco com dados). Se algo falhar, nada é aplicado.
 #   2. Aplica: estrutura.sql inteiro numa transação só; se uma linha falhar, nada muda no banco.
+#   3. Aplica: palavras.sql (palpites aceitos na Palavra do dia e datas especiais), também numa
+#      transação só (a dele). Assim o servidor passa a recusar as palavras de
+#      ferramentas/bloqueio.txt sem ninguém rodar nada à mão.
+#   O troca-ofensivas.sql (troca de dias da Palavra do dia) e o diarias.sql nunca vão para o
+#   GitHub: esses continuam manuais, no SQL Editor.
 # Usa o mesmo segredo da Cópia de segurança (SUPABASE_DB_URL, endereço do Session pooler com a
 # senha; veja "Cópia de segurança" em supabase/LEIAME.md). O endereço nunca é impresso.
 name: Estrutura do servidor
@@ -11,7 +16,7 @@ name: Estrutura do servidor
 on:
   push:
     branches: [main]
-    paths: ['supabase/estrutura*.sql']
+    paths: ['supabase/estrutura*.sql', 'supabase/palavras.sql']
   workflow_dispatch:
 
 permissions:
@@ -97,3 +102,12 @@ jobs:
             -c "set local statement_timeout = '5min'" \
             -f supabase/estrutura.sql > /dev/null
           echo "Estrutura aplicada no servidor."
+
+      # Depois da estrutura (precisa das tabelas dela). O arquivo já tem begin/commit: apaga e
+      # põe a lista de novo numa transação só, então pode rodar quantas vezes for preciso.
+      - name: Aplicar palavras.sql
+        run: |
+          set -eu
+          PGOPTIONS='-c client_min_messages=warning -c lock_timeout=15s -c statement_timeout=5min' \
+            psql "$DB" -X -q -v ON_ERROR_STOP=1 -f supabase/palavras.sql > /dev/null
+          echo "Lista de palavras aplicada no servidor."

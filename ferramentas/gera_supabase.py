@@ -30,7 +30,7 @@ import secrets
 import sys
 import unicodedata
 
-from filtra_palavras import bloqueadas
+from filtra_palavras import bloqueadas, so_palpite
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAIDA = os.path.join(RAIZ, "supabase")
@@ -57,18 +57,20 @@ def main():
     aceitas = dados["aceitas"]["5"]
     validas = {aceitas[i:i + 5] for i in range(0, len(aceitas), 5)}
 
-    fora = bloqueadas()                      # ferramentas/bloqueio.txt
+    fora = bloqueadas()                      # ferramentas/bloqueio.txt: nem palpite
+    nunca_do_dia = fora | so_palpite()       # ferramentas/so-palpite.txt: palpite, nunca Palavra do dia
     diarias = []
     vistas = set()
     for palavra in open(os.path.join(RAIZ, "ferramentas", "diarias.txt"), encoding="utf-8").read().split():
         n = normaliza(palavra)
-        if len(n) == 5 and n not in vistas and n not in fora:
+        if len(n) == 5 and n not in vistas and n not in nunca_do_dia:
             vistas.add(n)
             diarias.append((n, palavra.upper()))
     especiais = [(mmdd, normaliza(w), w.upper(), emoji) for mmdd, w, emoji in datas_especiais()]
     especiais = [e for e in especiais if len(e[1]) == 5]
     validas |= {n for n, _ in diarias} | {e[1] for e in especiais}
     validas -= fora                          # palavras ofensivas nunca valem como palpite
+    # (as de so-palpite.txt já vêm do palavras.json e continuam valendo como palpite)
 
     os.makedirs(SAIDA, exist_ok=True)
     texto = "".join(sorted(validas))

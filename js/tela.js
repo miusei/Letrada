@@ -186,6 +186,7 @@ function renderModes() {
   else if (mode === 'coop') label = `<em>Jogar junto ·</em> ${where}`;
   else if (mode === 'versus') label = `<em>${game?.vs?.cfg.dm ? 'Deathmatch' : 'Versus'} ·</em> ${where}`;
   else if (mode === 'torneio' && game && game.tor) label = `<em>${game.tor.kind === 'local' ? 'Vez de' : 'Torneio ·'}</em> ${escapeHtml(game.tor.nome)}`;
+  else if (other && current && current.id !== 'torneio') label = current.name;   // Speedrun, Frase: o nome do modo
   const dailyDot = dailyDoneToday() ? '' : '<i class="dot" aria-hidden="true"></i>';
   $('#modes').innerHTML = `<button class="chip daily" data-m="daily" aria-pressed="${mode === 'daily'}" title="Palavra do dia"${dailyDot ? ' aria-label="Palavra do dia, ainda não jogada hoje"' : ''}>Do dia${dailyDot}</button>
   <button class="chip" data-m="classic" aria-pressed="${mode === 'classic'}">Clássico</button>

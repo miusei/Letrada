@@ -123,7 +123,7 @@ A pasta `testes/` tem testes automáticos que jogam partidas num navegador de ve
 pip install -r testes/requisitos.txt
 python -m playwright install chromium
 python testes/rodar.py            # um de cada vez (uns 20 minutos)
-sh testes/tudo.sh                 # em 3 filas paralelas (uns 7 minutos); resultado em testes/resultado.txt
+sh testes/tudo.sh                 # em paralelo, um trabalhador por núcleo (uns 6 minutos); resultado em testes/resultado.txt
 python testes/rodar.py "online"   # só os testes cujo nome tem "online"
 ```
 

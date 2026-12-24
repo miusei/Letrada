@@ -12,8 +12,9 @@
  * corrida em andamento nunca é guardada: sair do modo ou fechar a página perde.
  * Tudo fica no aparelho ('corrida' e 'corridaCfg'); nada vai ao servidor.
  *
- * O painel (#corrida, dentro de .bar) só existe na tela no modo: fora dele fica
- * [hidden] e a classe .modo-corrida sai do .app, sem reservar altura.
+ * O painel (#corrida, dentro da linha extra #linhaExtra, entre a barra e o tabuleiro) só
+ * existe na tela no modo: fora dele fica [hidden] e a classe .modo-corrida sai do .app, e a
+ * linha extra some junto, sem reservar altura (css/base.css).
  *
  * Estado: game.corrida = { cat, len, pular, fase ('pronto' | 'correndo' | 'fim'), t0,
  * fimMs, divs ([{ ms (acumulado), w, p (pulada), ouro }]), usadas, ref (recorde no
@@ -241,7 +242,7 @@ function finishRace() {
   if (finished) playSound('win');
   checkAchievements();
   render();
-  setTimeout(() => { if (game && game.corrida === c) showRaceEnd(); }, c.perdida ? 700 : 350);
+  setTimeout(() => { if (game && game.corrida === c) showRaceEnd(); }, animationMs(c.perdida ? 700 : 350));
 }
 
 /** Depois que as peças viram. Chamada por afterGuessRevealed (que para por aqui no modo). */
@@ -264,13 +265,13 @@ function playRaceSwap() {
   if (motionReduced()) return;
   void board.offsetWidth;
   board.classList.add('cr-troca');
-  setTimeout(() => board.classList.remove('cr-troca'), 260);
+  setTimeout(() => board.classList.remove('cr-troca'), animationMs(260));
 }
 
-/** Quanto as peças levam para virar na corrida (bem mais rápido que no jogo normal). */
+/** Quanto as peças levam para virar na corrida (bem mais rápido que no jogo normal; no modo rápido dos testes, quase nada). */
 function raceRevealMs() {
-  if (motionReduced()) return 90;
-  return game.won ? 360 : game.L * 60 + 300;
+  if (motionReduced()) return animationMs(90);
+  return animationMs(game.won ? 360 : game.L * 60 + 300);
 }
 
 /** Recomeçar: na hora, ou com confirmação se a corrida já passou de 1 minuto. */
@@ -288,7 +289,7 @@ function restartRace() {
 }
 
 /* =====================================================================
-   PAINEL NA TELA (acima do tabuleiro; no computador, a coluna da direita)
+   PAINEL NA TELA (na linha extra acima do tabuleiro; no computador, a coluna da direita)
    ===================================================================== */
 
 let raceFrame = 0;

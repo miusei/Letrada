@@ -587,7 +587,12 @@
       if (fim && visitante) { st.visits = st.visits || {}; st.visits[day + ':' + visitante] = { dia: day, visitante, diaria: ganhou ? palpites.length : 0 }; save(); }
       return { dia: day, cores, fim, ganhou, ...(fim ? { palavra: a.n, emoji: a.emoji } : {}) };
     },
-    jogar_dia({ palpite }) {
+    jogar_dia({ palpite, ...resto }) {
+      // servidor ainda com o SQL antigo (o site novo chegou antes da Action): não conhece "comeco"
+      if (window.__mockSrv.semComeco && 'comeco' in resto) {
+        throw Object.assign(new Error('Could not find the function public.jogar_dia(comeco, palpite) in the schema cache'), { code: 'PGRST202' });
+      }
+      window.__mockSrv.comecos = [...(window.__mockSrv.comecos || []), resto.comeco || null];
       const p = player(), day = today(), a = answerFor(day), g = String(palpite || '').toUpperCase();
       if (!valid(g)) return { erro: 'palavra_invalida' };
       const key = p.id + ':' + day;
@@ -924,7 +929,7 @@
           async signOut() { session = null; localStorage.removeItem('letrada-auth'); setTimeout(() => emit('SIGNED_OUT'), 0); return { error: null }; },
         },
         async rpc(name, args) {
-          try { return { data: call(name, args), error: null }; } catch (e) { return { data: null, error: { message: e.message } }; }
+          try { return { data: call(name, args), error: null }; } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; }
         },
       };
     },

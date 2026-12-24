@@ -9,16 +9,30 @@ em `../GUIA.md`. Detalhes de montagem em `supabase/LEIAME.md` e `salas/LEIAME.md
   (`create ... if not exists`, `create or replace`, `on conflict do nothing`). Toda mudança na
   estrutura continua assim; não há pasta de migrações.
 - A Action `Estrutura do servidor` (`.github/workflows/estrutura.yml`) roda quando um envio para a
-  `main` muda `supabase/estrutura*.sql` (ou por Actions → Estrutura do servidor → Run workflow):
+  `main` muda `supabase/estrutura*.sql` ou `supabase/palavras.sql` (ou por Actions → Estrutura do
+  servidor → Run workflow):
   1. testa o SQL num PostgreSQL vazio com `supabase/teste/rodar.sh`, que no fim reaplica a
-     estrutura duas vezes num banco com dados; se algo falhar, nada é aplicado;
+     estrutura e as palavras duas vezes num banco com dados; se algo falhar, nada é aplicado;
   2. aplica `estrutura.sql` inteiro no Supabase numa transação só (`psql --single-transaction`,
-     `ON_ERROR_STOP`): se uma linha falhar, nada muda no banco.
+     `ON_ERROR_STOP`): se uma linha falhar, nada muda no banco;
+  3. depois, aplica `palavras.sql` (palpites aceitos na Palavra do dia e datas especiais), que
+     apaga e põe a lista de novo dentro da própria transação: pode rodar quantas vezes for
+     preciso, e o servidor passa a recusar as palavras de `ferramentas/bloqueio.txt` sozinho.
 - A conexão vem do segredo `SUPABASE_DB_URL`, o mesmo da Cópia de segurança (endereço do Session
   pooler com a senha). Nunca é impresso.
 - Nunca escreva no `estrutura.sql` algo que só pode rodar uma vez (apagar dados, embaralhar de
   novo): se precisar, proteja com uma marca em `privado.config`, como `embaralhar_lancamento`.
-- `palavras.sql`, `bloqueadas.sql` e `diarias.sql` não são aplicados pela Action.
+- `bloqueadas.sql` (apelidos proibidos), `diarias.sql` e `troca-ofensivas.sql` não são aplicados
+  pela Action. Os dois últimos nunca vão para o GitHub (`.gitignore`) e rodam à mão no SQL Editor.
+- **Site novo com servidor velho.** Depois do envio, o GitHub Pages e a Action rodam ao mesmo
+  tempo: por alguns minutos, o jogo novo pode falar com o SQL antigo (e o jogo antigo, que fica
+  nos aparelhos até atualizar, com o SQL novo). Toda mudança de função vale para os dois lados:
+  parâmetro novo sempre com `default` (o jogo antigo continua chamando sem ele) e o jogo novo, se
+  o servidor recusar o parâmetro (PostgREST `PGRST202`), tenta de novo sem ele. Exemplo:
+  `jogar_dia(palpite, comeco default null)` e `playDailyGuess` em `js/servidor.js` (sem `comeco`,
+  o tempo conta do primeiro palpite, como antes). Mudança que não dá para fazer assim (tirar uma
+  função, mudar o que ela devolve): primeiro o SQL (Run workflow), conferir o ✓, e só depois
+  enviar o jogo.
 
 ### Aplicar à mão (emergência)
 

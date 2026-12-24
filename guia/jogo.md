@@ -27,6 +27,16 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
 
 ### Palavra do dia e lançamento
 
+- Palavra do dia com conta (`js/servidor.js`): o palpite espera a conta carregar
+  (`waitForSavedSession`) em vez de ir sem ela; se a sessão caiu sem a pessoa sair, pergunta antes
+  do 1º palpite ("Entrar" ou "Jogar sem contar", `confirmDailyWithoutAccount`). A partida de hoje
+  feita sem conta neste aparelho sobe para a conta ao entrar, na ordem e também já terminada
+  (`syncDailyWithServer` → `pullDailyFromServer`/`uploadDailyGuesses`, uma conversa por vez); só
+  não sobe a terminada com "Jogar sem contar" (`game.semConta`) ou quando a conta já tem palpites
+  de hoje (vale a da conta, para continuar em outro aparelho). O 1º palpite enviado leva `comeco`
+  (`game.ini`, a hora do começo no aparelho): o tempo do ranking conta desde o começo de verdade,
+  sem tempo zero. `ranking_do_mes` usa `privado.hoje()`, o mesmo dia da semana e do `jogar_dia`.
+
 - Lançamento (01/01/2027, `DAILY.launch` no jogo e `privado.dia_lancamento()` = 24 no servidor):
   a Palavra do dia volta a aparecer como "nº 1" (`dailyNumber`/`dailyLabel`), mas o número
   interno continua (coleção, ranking e partidas guardam o interno; nunca recomeçar de verdade).
@@ -37,6 +47,45 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
   palavras do dia 24 em diante: o `diarias.sql` local não é mais a ordem real (o banco é);
   rodar o `diarias.sql` de novo não muda nada (não sobrescreve). O `sw.js` (`LANCAMENTO`) mostra o
   nº certo na notificação do lembrete.
+
+### Speedrun
+
+- Speedrun (`js/corrida.js`, `css/corrida.css`), em Outros modos: corrida contra o relógio, toda
+  no aparelho (nada vai ao servidor; recordes em `corrida`, a escolha em `corridaCfg`).
+  Categorias: 1, 5 ou 10 palavras, ou quantas acertar em 3 minutos; de 4 a 8 letras; "Pular com
+  +30 s" opcional (recordes à parte). O cronômetro começa na primeira letra; cada acerto é uma
+  divisão, comparada com o recorde pessoal (verde à frente, vermelho atrás, dourado na melhor
+  divisão da história). Sem dicas e sem pausa: errar perde a corrida (nos 3 minutos, só passa) e
+  sair do modo ou fechar a página perde a corrida em andamento (nunca é guardada). Esc recomeça
+  (depois de 1 minuto, pergunta antes).
+- O painel mora na linha extra entre a barra e o tabuleiro (`#linhaExtra`, que só existe com
+  `.modo-corrida` no `.app`); no computador, na coluna da direita. Fora do modo, nada reserva
+  altura. O botão de modos mostra "Speedrun", como os outros modos mostram o próprio nome.
+  Avisos (conquista, "Era …") vão para a camada de avisos, nunca sobre o tabuleiro.
+- As peças viram mais rápido no modo (`raceRevealMs`, que respeita `animationMs` dos testes).
+  Conquistas Corredor e Relâmpago (grupo "Speedrun").
+
+### Palavras ofensivas
+
+Três listas em `ferramentas/`, uma palavra só em uma delas (o teste de dados confere):
+
+- `bloqueio.txt`: fora de tudo, nem palpite nem resposta (palavrões, insultos preconceituosos,
+  termos sexuais, com as flexões). Palavras comuns que colidem com termos bloqueados (cágado,
+  gozado, transe, judia, broche, Paraíba) ficam no jogo.
+- `so-palpite.txt`: valem como palpite, mas **nunca** como resposta (Clássico, Palavra do dia,
+  salas, torneios, lista embutida). Decisão do Raphael em 24/12/2026: ROLA, ROLAS, PICA, PICAS,
+  PINTO, FRESCO, FRESCOS, GOSTOSA e GOSTOSAS (pinto de galinha, "eu pinto", rola de pássaro…).
+- `duvidosas.txt`: palavras comuns com sentido ofensivo secundário que ficaram no jogo como
+  qualquer outra (decisão de 24/12/2026: só nomes de animais e insultos leves; DÉBIL, GOZAR, BURRA
+  e PORCA foram para o bloqueio).
+
+Mudar uma palavra de lista: edite os `.txt` e rode, nesta ordem, `python ferramentas/filtra_palavras.py`
+(palpites aceitos em `palavras*.json`, respostas, `significados.json` e `ferramentas/diarias.txt`),
+`python ferramentas/gera_supabase.py` (`supabase/palavras.sql`) e `node ferramentas/respostas_servidor.mjs`
+(`salas/src/respostas.js`). `gera_palavras.py`, quando as listas de origem forem geradas de novo,
+aplica as mesmas regras. No servidor, o `palavras.sql` novo entra sozinho pela Action (veja
+`servidor.md`). Dia da Palavra do dia que já tinha caído numa palavra que não pode ser resposta é
+trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub.
 
 ### Conquistas
 

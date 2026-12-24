@@ -11,8 +11,9 @@ const MAX_LETTERS = 8;
  * Modo rápido dos testes automáticos: testes/apoio.py define window.__letradaRapido antes de a
  * página abrir. Nunca liga para jogadores. Só encurta animações e as esperas que acompanham uma
  * animação (peças girando, abertura, janela do fim); as regras e os outros tempos não mudam.
+ * Fora do navegador (scripts de ferramentas/ que leem as listas no node), nunca liga.
  */
-const FAST_TESTS = window.__letradaRapido === true;
+const FAST_TESTS = typeof window !== 'undefined' && window.__letradaRapido === true;
 
 /** Duração de uma animação (ou da espera por ela): no modo rápido dos testes, quase nada. */
 const animationMs = ms => (FAST_TESTS ? Math.min(ms, 30) : ms);

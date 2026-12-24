@@ -48,7 +48,10 @@ for f in $ARQUIVOS; do
     salas/*) REGRAS=1; junta salas online extras ;;
     js/salas.js|js/online.js|js/convites.js) junta salas online varias_palavras dicas_e_versus mudanca servidor_b ;;
     js/servidor.js|js/torneios.js|js/conquistas.js) junta servidor servidor_b extras palavra_do_dia progresso mudanca ;;
-    js/promocao.js|js/faixa-promocao.js|js/publicidade.js|css/promocao.css) junta extras servidor servidor_b aparencia ;;
+    js/promocao.js|js/faixa-promocao.js|js/publicidade.js|css/promocao.css) junta extras servidor servidor_b aparencia celular ;;
+    # Speedrun e o layout do celular
+    js/corrida.js|css/corrida.css) junta corrida celular telas ;;
+    css/celular.css) junta celular aparencia qualidade revisao telas basico corrida ;;
     js/frase.js|js/imagem.js|js/lembrete.js) junta extras ;;
     js/novidades.js) junta segredos_e_novidades dados ;;
     js/avisos.js|js/servicos.js) junta servidor servidor_b extras segredos_e_novidades mudanca ;;

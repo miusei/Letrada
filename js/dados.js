@@ -130,9 +130,14 @@ function conjugations(infinitive) {
   return out;
 }
 
-/* Formas que as regras acima geram (BICHO → feminino, pintar → 1ª pessoa) mas que estão em
-   ferramentas/bloqueio.txt; o teste de dados confere que nada da lista de bloqueio fica aqui. */
-const FALLBACK_SKIP = new Set(splitWords('bicha bichas porca porcas teta tetas pinto').map(normalizeWord));
+/* Formas que as regras acima geram (BICHO → feminino) mas que estão em ferramentas/bloqueio.txt;
+   o teste de dados confere que nada da lista de bloqueio fica aqui. PINTO (pintar → eu pinto)
+   fica: está em ferramentas/so-palpite.txt, vale como palpite e nunca é sorteado. */
+const FALLBACK_SKIP = new Set(splitWords('bicha bichas porca porcas teta tetas').map(normalizeWord));
+
+/* Aceitas como palpite, nunca sorteadas: também têm um sentido ofensivo (ferramentas/so-palpite.txt).
+   Por isso ficam fora de EXTRA_NOUNS, que também dá respostas. */
+const GUESS_ONLY_WORDS = 'fresco frescos';
 
 /** Palavras aceitas como palpite enquanto a lista completa não chega (formas flexionadas incluídas). */
 const FALLBACK_ACCEPTED = (() => {
@@ -146,6 +151,7 @@ const FALLBACK_ACCEPTED = (() => {
   splitWords(EXTRA_NOUNS).map(normalizeWord).forEach(w => inflections(w).forEach(add));
   splitWords(SHORT_WORDS).map(normalizeWord).forEach(w => inflections(w).forEach(add));
   splitWords(EXTRA_WORDS).map(normalizeWord).forEach(add);
+  splitWords(GUESS_ONLY_WORDS).map(normalizeWord).forEach(add);
   splitWords(IRREGULAR_FORMS).map(normalizeWord).forEach(add);
   verbs.forEach(v => { add(v); conjugations(v).forEach(add); });
   return set;

@@ -11,18 +11,18 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 
 | Assunto | Parte | O que tem |
 |---|---|---|
-| Jogo e modos | `guia/jogo.md` | Modo difícil, Modo Frase, Palavra do dia e lançamento, conquistas, compartilhar, lembrete |
-| Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, temas (de apoiador, de data, Prancheta), janelas, conta, lista de amigos |
-| Servidor, SQL e salas | `guia/servidor.md` | SQL automático (Action), Supabase × Cloudflare, endereço oficial, salas online, conta no online, palavra protegida, amizade |
+| Jogo e modos | `guia/jogo.md` | Modo difícil, Modo Frase, Palavra do dia (com conta) e lançamento, Speedrun, palavras ofensivas (bloqueio, só palpite, duvidosas), conquistas, compartilhar, lembrete |
+| Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, temas (de apoiador, de data, Prancheta), janelas, conta, lista de amigos, celular em pé (camadas, avisos, linha extra) |
+| Servidor, SQL e salas | `guia/servidor.md` | SQL automático (Action: estrutura e palavras), site novo com servidor velho, Supabase × Cloudflare, endereço oficial, salas online, conta no online, palavra protegida, amizade |
 | Painel e finanças | `guia/painel.md` | Finanças (Resumo, Lançamentos, Contas, Balanço, Apoios, Promoções), erros automáticos, limites grátis |
-| Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços, sem anúncios, bloqueador, CSP, janela de apoio, insígnia de Apoiador |
-| Testes e publicação | `guia/testes.md` | Comandos, ajudantes dos testes |
+| Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços (inclusive o do celular abaixo do teclado), sem anúncios, bloqueador, CSP, janela de apoio, insígnia de Apoiador |
+| Testes e publicação | `guia/testes.md` | Comandos, ajudantes dos testes, data fixa, modo rápido |
 | Regras e segurança | `guia/regras.md` | Decisões gerais, segurança em detalhe |
 
 ## Regras que sempre valem
 
 - Português do Brasil em tudo; datas e horas no horário de Brasília.
-- Nunca enviar `supabase/diarias.sql` nem `diarias-continuacao.sql` (estão no `.gitignore`).
+- Nunca enviar `supabase/diarias.sql`, `diarias-continuacao.sql` nem `troca-ofensivas.sql` (estão no `.gitignore`).
 - Segredos (chave `service_role`, senha do banco, segredo do Google, `CLOUDFLARE_API_TOKEN`,
   `SUPABASE_DB_URL`) ficam só no Supabase, na Cloudflare e nos segredos do GitHub: nunca no código,
   em registros, mensagens ou `echo` dos workflows. No código só o endereço do Supabase e a chave
@@ -30,6 +30,10 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 - Texto de jogador ou do servidor no HTML só por `escapeHtml()` (no painel, `esc()`).
 - Novidades nunca citam palavras, modos ou temas secretos.
 - `supabase/estrutura.sql` tem de poder rodar de novo sem apagar nada (veja `guia/servidor.md`).
+- Jogo e SQL chegam ao mesmo tempo (GitHub Pages e a Action): o jogo novo precisa funcionar com o
+  SQL antigo e o antigo com o novo (veja "Site novo com servidor velho" em `guia/servidor.md`).
+- Palavra ofensiva: em `ferramentas/bloqueio.txt` (fora de tudo) ou `so-palpite.txt` (palpite,
+  nunca resposta), nunca direto nas listas geradas (veja `guia/jogo.md`).
 - Detalhes em `guia/regras.md`.
 
 ## Commits
@@ -44,7 +48,7 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Assunto | Arquivo |
 |---|---|
 | Regras do jogo, partidas, estatísticas, coleção, segredos | `js/jogo.js` |
-| Tela principal: tabuleiro, teclado, placar, tema da vez no online | `js/tela.js` |
+| Tela principal: tabuleiro, teclado, placar, tema da vez no online, selo de pontos do versus (`scoreNotice`) | `js/tela.js` |
 | Janelas, Como jogar, estatísticas, formulários, menu de modos | `js/janelas.js` |
 | Configurações, acessibilidade, temas (`SKINS`), `THEME_FX`, prévia, sons | `js/aparencia.js` |
 | Conta, ranking, torneios | `js/torneios.js` |
@@ -52,6 +56,8 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Progresso, atualização, novidades, sugestões, apoio (Pix) | `js/servicos.js` |
 | Online (salas, coop, versus) | `js/online.js` |
 | Modo Frase (lista de frases e a troca palavra a palavra) | `js/frase.js` |
+| Modo Speedrun (cronômetro, divisões, recordes, painel na linha extra) | `js/corrida.js` + `css/corrida.css` |
+| Anúncios (AdSense, espaços, inclusive o do celular `#phoneAd`) | `js/publicidade.js` (`ADS` em `js/config.js`) |
 | Compartilhar como imagem | `js/imagem.js` |
 | Lembrete diário (notificação) | `js/lembrete.js` + `salas/src/lembretes.js` + `push` no `sw.js` |
 | Conexão com o servidor de salas (WebSocket, com a cara de Peer/DataConnection) | `js/salas.js` |
@@ -62,10 +68,12 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Endereço do servidor, do servidor de salas (`ROOMS`), chave pública, Pix | `js/config.js` |
 | Liga os eventos e abre o jogo | `js/main.js` |
 | Efeito de cada tema (baixado só por quem usa) | `js/temas/<id>.js` + `css/temas/<id>.css` |
-| Visual (a ordem importa) | `css/base.css` … `css/animacoes.css` e `css/datas.css` (cores dos temas de data), ordem em `index.html` |
+| Visual (a ordem importa) | `css/base.css` (com a escala de camadas `--z-*`) … `css/animacoes.css`, `css/datas.css` (cores dos temas de data), `css/corrida.css` e, por último, `css/celular.css` (celular em pé); ordem em `index.html` |
+| Listas de palavras e palavras ofensivas | `palavras*.json`, `ferramentas/bloqueio.txt`, `so-palpite.txt`, `duvidosas.txt`, `filtra_palavras.py`, `gera_supabase.py`, `respostas_servidor.mjs` (veja `guia/jogo.md`) |
 | Painel de administração | `painel.html`, `js/painel/*.js`, `css/painel.css` |
 | Servidor (tabelas, segurança, funções) | `supabase/estrutura.sql` |
-| Aplicar a estrutura no servidor sozinho | `.github/workflows/estrutura.yml` (veja `guia/servidor.md`) |
+| Aplicar a estrutura e as palavras no servidor sozinho | `.github/workflows/estrutura.yml` (veja `guia/servidor.md`) |
+| Testes (navegador, em paralelo; regras puras no node) | `testes/` (`tudo.sh`, `escolher.sh`, `apoio.py`, `rapido.js`, `logica.test.mjs`; veja `testes/LEIAME.md`) |
 | Cópia guardada no aparelho, versão | `sw.js` (`VERSAO`) e `versao.json` |
 
 Os scripts não são módulos: rodam na ordem do `index.html` e dividem o mesmo espaço de nomes.
@@ -78,10 +86,11 @@ Antes de criar um nome, procure se já existe (`grep -n "nome" js/*.js`).
    os jogadores continuam com os arquivos antigos (o jogo abre pela cópia guardada).
 3. Novidade visível para o jogador? Uma entrada curta no topo de `js/novidades.js`. Correções
    pequenas não entram, para não encher a janela.
-4. Mudou o servidor (`supabase/estrutura.sql`)? Rodar `python ferramentas/divide_estrutura.py`
+4. Mudou o servidor (`supabase/estrutura.sql` ou `palavras.sql`)? Rodar `python ferramentas/divide_estrutura.py`
    (as partes de emergência ficam em dia) e `sh supabase/teste/rodar.sh` num banco vazio. Ao
-   enviar, a Action `Estrutura do servidor` testa e aplica sozinha no Supabase; confira o ✓ em
-   Actions. Se ela falhar, nada foi aplicado (veja `guia/servidor.md`).
+   enviar, a Action `Estrutura do servidor` testa e aplica sozinha no Supabase (estrutura, depois
+   palavras); confira o ✓ em Actions. Se ela falhar, nada foi aplicado (veja `guia/servidor.md`).
+   O jogo novo pode chegar antes do SQL: ele precisa aguentar o servidor antigo por alguns minutos.
 5. Mudou `salas/`? Rodar `python testes/rodar.py salas`. Ao enviar, a Action `Servidor de salas`
    publica sozinha na Cloudflare. Se mudou o jeito de conversar (mensagens), o jogo e o servidor
    precisam continuar se entendendo com a versão anterior do jogo, que ainda fica nos aparelhos
