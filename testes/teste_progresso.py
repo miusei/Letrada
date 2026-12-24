@@ -15,7 +15,7 @@ def teste_codigo_leva_o_progresso_para_outro_aparelho(t):
     jogadas = pg.evaluate("store.get('stats', {}).classic.played")
 
     outro = t.pagina()
-    outro.click("#bSet")
+    t.menu(outro, "Configurações")
     outro.click("[data-stab=dados]")
     outro.click("[data-backup]")
     outro.fill("#bkCode", codigo)
@@ -33,7 +33,7 @@ def teste_codigo_leva_o_progresso_para_outro_aparelho(t):
 def teste_arquivo_baixado_pode_ser_importado(t):
     pg = t.pagina(accept_downloads=True)
     _jogar_e_ganhar(t, pg)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-stab=dados]")
     pg.click("[data-backup]")
     with pg.expect_download() as baixado:
@@ -42,7 +42,7 @@ def teste_arquivo_baixado_pode_ser_importado(t):
     t.confere(baixado.value.suggested_filename.startswith("letrada-progresso-"), "nome do arquivo")
 
     outro = t.pagina()
-    outro.click("#bSet")
+    t.menu(outro, "Configurações")
     outro.click("[data-stab=dados]")
     outro.click("[data-backup]")
     outro.set_input_files("#bkFile", caminho)
@@ -57,7 +57,7 @@ def teste_codigo_invalido_ou_cancelado_nao_muda_nada(t):
     _jogar_e_ganhar(t, pg)
     codigo = pg.evaluate("backupCode()")
     outro = t.pagina()
-    outro.click("#bSet")
+    t.menu(outro, "Configurações")
     outro.click("[data-stab=dados]")
     outro.click("[data-backup]")
     for lixo in ("abc", "LETRADA1.%%%", '{"app":"outro","dados":{}}'):

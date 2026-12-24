@@ -6,7 +6,7 @@ def teste_palavras_com_efeito(t):
     """POKEMON só faz o efeito (sem tema, texto ou tentativa); TERMO continua um palpite normal."""
     pg = t.pagina()
     t.confere(not pg.evaluate("MODES.some(m => m.id === 'pokemon') || 'pokemon' in WORD_SOURCES"), "não pode existir tema Pokémon")
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     pg.keyboard.type("POKEMON")
     pg.wait_for_timeout(500)
@@ -23,7 +23,7 @@ def teste_palavras_com_efeito(t):
 def teste_primeira_visita_ve_como_jogar(t):
     pg = t.pagina(armazenamento="")
     t.igual(pg.inner_text("#md h2"), "Como jogar", "primeira visita")
-    t.confere(not pg.is_visible("#bNews .dot"), "na primeira visita não há novidade pendente")
+    t.confere(not pg.is_visible("#bMenu .dot"), "na primeira visita não há novidade pendente")
 
 
 def teste_quem_ja_jogava_recebe_novidades(t):
@@ -39,7 +39,7 @@ def teste_novidades_uma_vez_por_dia(t):
     pg.reload()
     pg.wait_for_timeout(2600)
     t.confere(not pg.evaluate("isModalOpen()"), "no mesmo dia, o aviso não abre de novo")
-    pg.click("#bNews")
+    t.menu(pg, "Novidades")
     pg.wait_for_timeout(200)
     t.igual(pg.inner_text("#md h2"), "Novidades", "o botão abre a lista quando a pessoa quiser")
 
@@ -137,8 +137,11 @@ def teste_animacoes_de_entrada_e_erro(t):
     t.confere(pg.evaluate("document.querySelector('#board').classList.contains('intro-new')"), "nova partida entra numa onda")
     pg.wait_for_timeout(1000)
     t.confere(not pg.evaluate("document.querySelector('#board').className.includes('intro')"), "a animação termina sozinha")
-    pg.click("#lens [data-l=next]")
-    t.confere(pg.evaluate("document.querySelector('#board').classList.contains('intro-grow')"), "mais letras: entram da esquerda")
+    pg.evaluate("""window.__intros = []; new MutationObserver(() => __intros.push(document.querySelector('#board').className))
+      .observe(document.querySelector('#board'), { attributes: true, attributeFilter: ['class'] })""")
+    pg.click("#modes [data-tam]")
+    pg.click("#tamMenu [data-tam-op='6']")   # duas etapas (chip e opção): confere pela classe que passou, não pela que sobrou
+    t.confere(pg.evaluate("__intros.some(c => c.includes('intro-grow'))"), "mais letras: entram da esquerda")
     pg.wait_for_timeout(1000)
     pg.keyboard.type("XQZWK")
     pg.keyboard.press("Enter")

@@ -5,7 +5,7 @@ import json
 def teste_versao_nas_configuracoes_e_aviso_de_versao_nova(t):
     ctx = t.contexto()
     pg = t.pagina(ctx)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-stab=sobre]")
     pg.wait_for_timeout(300)
     versao = json.load(open(__file__.replace("testes/teste_atualizacao.py", "versao.json")))["versao"]

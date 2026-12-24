@@ -254,7 +254,9 @@ def teste_layout_no_celular(t):
         t.confere(m["crBottom"] <= m["boardTop"] + 1, f"{largura}x{altura}: o painel não cobre o tabuleiro")
         t.confere(m["boardBottom"] <= m["kbTop"] + 1 and m["kbBottom"] <= m["altura"], f"{largura}x{altura}: tabuleiro e teclado inteiros: {m}")
         t.confere(m["cr"] <= 84, f"{largura}x{altura}: painel compacto ({m['cr']}px)")
-        t.confere(m["tile"] >= classico - 2, f"{largura}x{altura}: o tabuleiro não encolhe ({m['tile']} contra {classico} no Clássico)")
+        # o Clássico ganhou a altura da linha de modo única e das dicas em pílulas; o painel do Speedrun
+        # ocupa uma linha a mais (sem dicas): até 4 px menor, nunca menos
+        t.confere(m["tile"] >= classico - 4, f"{largura}x{altura}: o tabuleiro não encolhe ({m['tile']} contra {classico} no Clássico)")
         if largura == 390:
             pg.screenshot(path="/tmp/speedrun-celular-390.png")
 
@@ -294,7 +296,7 @@ def teste_no_menu_de_modos_e_nos_temas(t):
     pg.click("#md [data-pick=corrida]")
     pg.wait_for_timeout(400)
     t.igual(pg.evaluate("game.mode"), "corrida", "o Speedrun está em Outros modos")
-    t.igual(pg.inner_text("#modes [data-more] span").strip(), "Speedrun", "o botão de modos mostra o nome do modo atual")
+    t.igual(pg.inner_text("#modes .modo-nome").strip(), "Speedrun", "o botão de modos mostra o nome do modo atual")
     for tema, escuro in (("realeza", False), ("prancheta", False), ("neon", True)):
         pg.evaluate(f"applySkin('{tema}'); applyTheme('{'dark' if escuro else 'light'}')")
         pg.wait_for_timeout(300)

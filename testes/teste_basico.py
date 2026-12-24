@@ -36,15 +36,19 @@ def teste_derrota_mostra_resposta(t):
 
 
 def teste_seletor_de_tamanho(t):
+    """Chip "5 letras ⌄": abre a escolha de 4 a 8 letras, com o tamanho atual marcado."""
     pg = t.pagina()
-    pg.click("[data-l=next]")
+    t.tamanho(pg, 6)
+    t.igual(pg.evaluate("game.L"), 6, "depois de escolher 6")
+    t.igual(pg.inner_text("#modes [data-tam]").strip(), "6 letras", "o chip mostra o tamanho")
+    pg.click("#modes [data-tam]")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#tamMenu [data-tam-op]')].map(b => b.dataset.tamOp)"),
+            ["4", "5", "6", "7", "8"], "de 4 a 8 letras no Clássico")
+    t.igual(pg.get_attribute("#tamMenu [data-tam-op='6']", "aria-pressed"), "true", "o atual marcado")
+    pg.click("#tamMenu [data-tam-op='4']")
     pg.wait_for_timeout(200)
-    t.igual(pg.evaluate("game.L"), 6, "depois de ›")
-    for _ in range(3):
-        pg.click("[data-l=prev]", force=True)
-        pg.wait_for_timeout(150)
-    t.igual(pg.evaluate("game.L"), 4, "não pode passar de 4")
-    t.confere(pg.is_disabled("[data-l=prev]"), "a seta ‹ deveria ficar desligada em 4 letras")
+    t.igual(pg.evaluate("game.L"), 4, "4 letras")
+    t.confere(not pg.locator("#tamMenu").count(), "escolheu: o menu fecha")
 
 
 def teste_nova_partida_pede_confirmacao(t):
@@ -81,12 +85,8 @@ def teste_tocar_na_letra_apaga(t):
 
 def teste_custo_da_dica_em_tela_baixa(t):
     pg = t.pagina(t.contexto(largura=360, altura=640))
-    t.confere(pg.is_visible("#hLetter .cs") and pg.inner_text("#hLetter .cs") == "−1", "mostra −1 em tela baixa")
-    nome = pg.evaluate("""(() => { const b = document.querySelector('#hLetter');
-      return [...b.querySelectorAll('b, .cl')].map(e => e.textContent).join(' '); })()""")
-    t.igual(nome, "Revelar letra −1 tentativa", "o leitor de tela ouve a palavra tentativa")
-    t.confere(pg.get_attribute("#hLetter .cs", "aria-hidden") == "true", "o −1 curto fica fora do leitor de tela")
-    t.confere(pg.evaluate("getComputedStyle(document.querySelector('#hLetter .cl')).display") != "none", "texto longo continua no leitor de tela")
+    t.confere(pg.is_visible("#hLetter .custo") and pg.inner_text("#hLetter .custo") == "−1", "mostra −1 em tela baixa")
+    t.igual(pg.get_attribute("#hLetter", "aria-label"), "Revelar uma letra, custa 1 tentativa", "o leitor de tela ouve o custo inteiro")
     def rgb(css):
         nums = [float(x) for x in re.findall(r"[\d.]+", css)][:3]
         return nums if css.startswith("rgb") else [x * 255 for x in nums]
@@ -97,7 +97,7 @@ def teste_custo_da_dica_em_tela_baixa(t):
     for tema in ("light", "dark"):
         pg.evaluate(f"applyTheme('{tema}')")
         pg.wait_for_timeout(400)
-        frente = rgb(pg.evaluate("getComputedStyle(document.querySelector('#hLetter small')).color"))
+        frente = rgb(pg.evaluate("getComputedStyle(document.querySelector('#hLetter .custo')).color"))
         fundo = rgb(pg.evaluate("getComputedStyle(document.querySelector('#hLetter')).backgroundColor"))
         a, b = sorted([lum(frente), lum(fundo)])
         razao = (b + 0.05) / (a + 0.05)
@@ -106,7 +106,7 @@ def teste_custo_da_dica_em_tela_baixa(t):
 
 def teste_teclado_limpo_ao_sair_da_palavra_do_dia(t):
     pg = t.pagina(data="2026-12-09T10:00:00-03:00")
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.outra_palavra(pg))
     t.palpitar(pg, t.resposta(pg), esperar=3500)

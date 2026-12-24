@@ -5,7 +5,7 @@ import os
 
 def teste_menu_troca_tema_animacao_e_som(t):
     pg = t.pagina()
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-appearance]")
     pg.wait_for_timeout(300)
     pg.click("[data-look-themes]")
@@ -606,14 +606,14 @@ def teste_texto_grande_cresce_um_quarto_e_respeita_o_aparelho(t):
 
 
 def teste_tela_estreita_com_texto_grande_sem_nada_cortado(t):
-    """320 px com texto grande: "Mais" no lugar de "Outros modos" (o nome acessível continua), nada
-    passa da largura e as abas de Configurações rolam de lado, com sombra indicando que há mais."""
+    """320 px com texto grande: o botão de modo fica só com o nome (sem o "Modos"; o nome acessível
+    continua), nada passa da largura e as abas de Configurações rolam de lado, com sombra indicando que há mais."""
     pg = t.pagina(largura=320, altura=568)
     pg.evaluate("a11y.text = 'lg'; applyAccessibility(); fitBoard()")
     pg.wait_for_timeout(200)
-    t.igual(pg.inner_text("#modes .chip.more").strip(), "Mais", "rótulo curto")
-    t.igual(pg.get_attribute("#modes .chip.more", "aria-label"), "Outros modos", "nome acessível completo")
-    cortados = pg.evaluate("""[...document.querySelectorAll('#modes .chip, #modes .chip span, .hb b, .topbar .brand')]
+    t.confere(pg.is_hidden("#modes .modo-tx"), "sem o \"Modos\" em 320 px com texto grande")
+    t.confere(pg.get_attribute("#modes [data-more]", "aria-label").startswith("Modo: Clássico. Trocar de modo"), "nome acessível completo")
+    cortados = pg.evaluate("""[...document.querySelectorAll('#modes .modo-nome, #modes .tam-chip, .pilula, .hb b, .topbar .brand')]
       .filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())""")
     t.igual(cortados, [], "rótulos cortados")
     t.confere(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "nada passa da largura da tela")
@@ -625,7 +625,7 @@ def teste_tela_estreita_com_texto_grande_sem_nada_cortado(t):
     pg.set_viewport_size({"width": 390, "height": 844})
     pg.evaluate("closeModal(); a11y.text = 'md'; applyAccessibility()")
     pg.wait_for_timeout(200)
-    t.igual(pg.inner_text("#modes .chip.more").strip(), "Outros modos", "com espaço, o nome inteiro")
+    t.confere(pg.is_visible("#modes .modo-tx"), "com espaço, o \"Modos\" volta")
 
 
 def teste_alvos_de_toque_de_pelo_menos_32_px(t):

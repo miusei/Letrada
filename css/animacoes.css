@@ -546,26 +546,8 @@
     transform: scale(1.05);
   }
 }
-/* novidades: o brilho gira e o pontinho pulsa enquanto houver algo não visto */
-#bNews.has-new svg {
-  animation: sparkle 4s ease-in-out infinite;
-  transform-origin: center;
-  color: var(--ok);
-}
-@keyframes sparkle {
-  0%,
-  70%,
-  100% {
-    transform: rotate(0) scale(1);
-  }
-  78% {
-    transform: rotate(-14deg) scale(1.2);
-  }
-  86% {
-    transform: rotate(12deg) scale(1.1);
-  }
-}
-#bNews.has-new .dot {
+/* novidade não vista: a bolinha do menu ☰ pulsa */
+#bMenu.has-new .dot {
   animation: dot-ping 2s ease-out infinite;
 }
 @keyframes dot-ping {

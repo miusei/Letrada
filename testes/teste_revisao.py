@@ -10,7 +10,7 @@ def _versus(pg):
 def teste_apagar_estatisticas_pede_confirmacao(t):
     pg = t.pagina()
     pg.evaluate("store.set('stats', { classic: { played: 3, wins: 2, streak: 1, best: 1, dist: { 3: 2 } } })")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-stab=dados]")
     pg.click("[data-reset]")
     t.confere("Não dá para desfazer" in t.texto_modal(pg), "pede confirmação")

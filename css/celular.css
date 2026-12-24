@@ -8,8 +8,8 @@
      cartão de quem pontuou (scoreNotice, em js/tela.js). Nada disso tampa palpites nem o teclado.
    - Promoção (#promo): uma linha no fluxo, só antes da primeira partida da abertura; depois,
      um selo no coração do topo (js/promocao.js).
-   - Espaço: cabeçalho, abas, placar e linhas de informação mais baixos, para o tabuleiro e o
-     teclado ficarem com a altura.
+   - Espaço: cabeçalho com três ícones, uma linha só para o modo e o tamanho, dicas em pílulas e
+     placar e linhas de informação mais baixos, para o tabuleiro e o teclado ficarem com a altura.
    - Online: a linha de informações encolhe com reticências e os botões da sala ficam sempre à
      vista; o relógio divide a linha com a barra de tempo.
    - Anúncio: espaço fixo abaixo do teclado (#phoneAd), só com :root.ad-celular (js/publicidade.js).
@@ -27,7 +27,7 @@
   /* ---------- camadas: o aviso por cima, sem empurrar o jogo ---------- */
   .ann {
     position: absolute;
-    top: calc(env(safe-area-inset-top, 0px) + var(--topo) + 6px);
+    top: calc(env(safe-area-inset-top, 0px) + var(--topo) + 2px);
     left: max(10px, env(safe-area-inset-left, 0px));
     right: max(10px, env(safe-area-inset-right, 0px));
     z-index: var(--z-avisos);
@@ -37,7 +37,7 @@
   }
 
   /* ---------- faixa da promoção: uma linha só, no lugar logo abaixo do cabeçalho ----------
-     Fica no fluxo (não cobre as abas nem o "‹ 5 letras ›") e só antes da primeira partida da
+     Fica no fluxo (não cobre o botão de modo nem o chip de tamanho) e só antes da primeira partida da
      abertura; depois vira o selo do coração do topo (js/promocao.js). Selo, nome, preço novo,
      contagem e seta: se faltar espaço, sai o nome; a contagem e o preço nunca são cortados. */
   .promo {
@@ -125,14 +125,20 @@
     pointer-events: none;
   }
 
-  /* ---------- abas de modo ---------- */
+  /* ---------- botão de modo e chip de tamanho ---------- */
   .modes {
-    gap: 6px;
-    padding: 6px 0 2px;
+    padding: var(--s2) 0 2px;
   }
-  .chip {
-    height: 36px;
-    padding: 0 14px;
+  /* o aviso flutua sobre a linha do modo: título e texto na mesma linha, para ele ficar baixo e
+     não chegar às casas */
+  .ann {
+    padding: 5px 6px 5px 12px;
+  }
+  .ann-tx {
+    display: block;
+  }
+  .ann-tx b {
+    margin-right: 6px;
   }
 
   /* ---------- linha de informações, placar e relógio ---------- */
@@ -234,9 +240,10 @@
   .wrap {
     padding: 4px 0;
   }
-  /* dicas: pelo menos 16 px até a fileira de cima do teclado (toque sem querer custa tentativa) */
+  /* dicas: o toque (44 px) fica a pelo menos 16 px da fileira de cima do teclado (toque sem querer
+     custa tentativa) */
   .hints {
-    padding: 0 0 14px;
+    padding: 2px 0 var(--s4);
   }
   .hb {
     min-height: 42px;
@@ -281,10 +288,23 @@
     --topo: 42px;
   }
   .modes {
-    padding-top: 4px;
+    padding: 2px 0 0;
   }
-  .chip {
-    height: 34px;
+  .modo-btn,
+  .tam-chip {
+    height: 40px;
+  }
+  /* online com tempo: o relógio sobe para a linha da sala e a barra de tempo fica fininha embaixo */
+  .bar:has(.info.room) .clock {
+    order: 4;
+  }
+  .bar:has(.info.room) .info.room {
+    order: 5;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .bar:has(.info.room) .tbar {
+    flex: 1 1 100%;
   }
   .bar {
     gap: 4px 8px;
@@ -300,7 +320,7 @@
     padding: 2px 0; /* devolve ao tabuleiro parte do vão maior entre as dicas e o teclado */
   }
   .hints {
-    padding: 0 0 14px;
+    padding: 0 0 var(--s4);
   }
   .hb {
     min-height: 36px;
