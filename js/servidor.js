@@ -510,9 +510,13 @@ async function waitForSavedSession(ms = 8000) {
 async function checkDailyGuess(guess, allGuesses) {
   await waitForSavedSession();
   if (signedIn()) {
+    // palpites feitos antes de a conta carregar sobem primeiro, para a partida da conta ficar na ordem certa
+    if (game.g.length && dailySyncedDay !== game.day) await syncDailyWithServer();
     const r = await rpc('jogar_dia', { palpite: guess });
+    if (r.erro) return r;
+    dailySyncedDay = r.dia;
     if (Array.isArray(r.insignias_novas) && r.insignias_novas.length) celebrateNewBadges(r.insignias_novas);
-    return r.erro ? r : { ...r, cores: r.cores };
+    return r;
   }
   const r = await rpc('conferir_dia', { palpites: allGuesses, visitante: visitorId() });
   return r.erro ? r : { ...r, cores: r.cores[r.cores.length - 1] };
@@ -538,21 +542,23 @@ function applyDailyEnd(r) {
 }
 
 let dailyPending = false;
-let dailyGuestOk = -1;   // dia em que a pessoa escolheu jogar sem a conta (sessão caiu)
+let dailySync = null;       // conversa com o servidor sobre a partida de hoje, em andamento
+let dailySyncedDay = -1;    // dia em que a partida deste aparelho já bate com a da conta
 
 /**
  * A sessão caiu sem a pessoa sair (ou ainda não voltou): antes do 1º palpite, pergunta se entra de
  * novo, para a partida contar no ranking e na sequência da conta. Devolve true para seguir sem conta.
  */
 async function confirmDailyWithoutAccount() {
-  if (signedIn() || !serverEnabled() || !store.get('comConta') || dailyGuestOk === game.day || game.g.length) return true;
+  if (signedIn() || !serverEnabled() || !store.get('comConta') || game.semConta || game.g.length) return true;
   await waitForSavedSession();
   if (signedIn()) return true;
+  if (!game || game.mode !== 'daily') return false;   // saiu da Palavra do dia enquanto esperava
   openModal(`<h2>Você não está na sua conta</h2>
     <p class="sub">A sessão terminou neste aparelho. Entre de novo para esta Palavra do dia contar no ranking e na sequência da sua conta.</p>
     <div class="row"><button class="btn pri" data-login>Entrar</button><button class="btn" data-guest-daily>Jogar sem contar</button></div>`);
   $('#md').onclick = event => {
-    if (event.target.closest('[data-guest-daily]')) { dailyGuestOk = game.day; closeModal(); submitDailyGuess(); }
+    if (event.target.closest('[data-guest-daily]')) { game.semConta = true; closeModal(); submitDailyGuess(); }
   };
   return false;
 }
@@ -583,6 +589,7 @@ async function submitDailyGuess() {
   if (r.erro) return toast('Não deu para conferir agora. Tente de novo.', 2600);
   if (r.dia !== game.day) { toast('Virou o dia: nova Palavra do dia', 2600); return newDailyGame(); }
 
+  if (!game.g.length) game.ini = Date.now();     // começo da partida (se subir depois, o tempo conta daqui)
   game.g.push(guess); game.who.push(0);
   game.e.push([...r.cores]);
   game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
@@ -631,21 +638,30 @@ async function submitTournamentGuess() {
   setTimeout(() => afterGuessRevealed(0, !!r.ganhou), flipDuration());
 }
 
-/** Com conta: a partida de hoje vem do servidor (para continuar em outro aparelho). */
-async function syncDailyWithServer() {
-  if (!signedIn() || !game || game.mode !== 'daily') return;
+/**
+ * Com conta: junta a partida de hoje do aparelho com a da conta. Se a conta já tem palpites, eles
+ * valem (para continuar em outro aparelho). Se não tem, os palpites feitos sem conta neste
+ * aparelho sobem, também com a partida já terminada (a conta demorou a carregar, a sessão
+ * caiu, ou a pessoa entrou depois de jogar), a não ser que ela tenha escolhido "Jogar sem contar".
+ * Uma conversa por vez: quem chama de novo recebe a mesma.
+ */
+function syncDailyWithServer() {
+  if (!signedIn() || !game || game.mode !== 'daily') return Promise.resolve();
+  if (!dailySync) dailySync = pullDailyFromServer().finally(() => { dailySync = null; });
+  return dailySync;
+}
+
+async function pullDailyFromServer() {
   let p;
   try { p = await rpc('partida_de_hoje'); } catch (e) { return; }
   if (!game || game.mode !== 'daily' || p.dia !== game.day) return;
   const local = game.g.length;
   if (p.palpites.length < local) {
-    if (game.over || p.palpites.length) return;   // jogou sem conta hoje: essa partida não entra no ranking
-    // começou sem conta e entrou no meio: manda os palpites que já fez
-    for (const guess of game.g.slice()) {
-      try { const r = await rpc('jogar_dia', { palpite: guess }); if (r.erro) return; } catch (e) { return; }
-    }
+    if (p.palpites.length || (game.over && game.semConta)) return;   // jogou com a conta em outro aparelho, ou não quis contar
+    await uploadDailyGuesses();
     return;
   }
+  dailySyncedDay = game.day;
   if (p.palpites.length === local && !!p.fim === !!game.over) return;
   game.g = p.palpites.slice();
   game.who = game.g.map(() => 0);
@@ -655,6 +671,19 @@ async function syncDailyWithServer() {
   saveGame();
   renderBoard(); renderKeys(); renderBar();
   if (p.fim && !local) { recordStats(); renderModes(); renderSide(); }
+}
+
+/** Manda à conta, na ordem, os palpites de hoje feitos sem ela neste aparelho. */
+async function uploadDailyGuesses() {
+  const day = game.day, guesses = game.g.slice();
+  const comeco = game.ini ? new Date(game.ini).toISOString() : null;
+  for (const [i, guess] of guesses.entries()) {
+    let r;
+    try { r = await rpc('jogar_dia', i || !comeco ? { palpite: guess } : { palpite: guess, comeco }); } catch (e) { return; }
+    if (r.erro || r.dia !== day) return;
+    if (Array.isArray(r.insignias_novas) && r.insignias_novas.length) celebrateNewBadges(r.insignias_novas);
+  }
+  dailySyncedDay = day;
 }
 
 /* =====================================================================

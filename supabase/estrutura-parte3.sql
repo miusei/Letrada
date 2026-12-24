@@ -722,7 +722,7 @@ revoke execute on all functions in schema privado from public;
 do $$ begin
   execute 'revoke execute on all functions in schema privado from anon, authenticated';
 
-  execute 'revoke execute on function public.conferir_dia(text[], uuid), public.jogar_dia(text), public.partida_de_hoje(),
+  execute 'revoke execute on function public.conferir_dia(text[], uuid), public.jogar_dia(text, timestamptz), public.partida_de_hoje(),
     public.meu_perfil(), public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz),
     public.ranking_do_dia(int, boolean), public.ranking_da_semana(boolean), public.ranking_do_mes(boolean),
     public.ranking_de_sequencias(boolean), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
@@ -755,7 +755,7 @@ do $$ begin
     public.torneios(), public.ranking_torneio(int), public.anuncios(), public.aparencias(), public.votar(int, int, uuid),
     public.preco_apoio(), public.registrar_erro(text, text, text, text), public.promo_evento(bigint, text) to anon, authenticated';
   -- com conta Google
-  execute 'grant execute on function public.jogar_dia(text), public.partida_de_hoje(), public.meu_perfil(),
+  execute 'grant execute on function public.jogar_dia(text, timestamptz), public.partida_de_hoje(), public.meu_perfil(),
     public.definir_nome(text), public.salvar_progresso(jsonb, timestamptz), public.apagar_minha_conta(),
     public.denunciar(int), public.adicionar_amigo(text), public.responder_pedido(text, boolean),
     public.remover_amigo(text), public.meus_amigos(), public.painel(int), public.copia_de_seguranca(), public.admin_moderacao(),

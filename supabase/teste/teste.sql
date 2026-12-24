@@ -772,6 +772,88 @@ create or replace function privado.hoje() returns int language sql stable set se
   select ((now() at time zone 'America/Sao_Paulo')::date - date '2026-12-08')::int $$;
 select pg_temp.ok(privado.dia_lancamento() = 24 and privado.sequencia_viva(5::smallint, privado.hoje()::smallint) = 5, 'antes do lançamento nada muda (01/01/2027 é o dia 24)');
 set role authenticated;
+-- ===== vários dias seguidos: a semana e o mês somam todos, a sequência acompanha =====
+-- privado.hoje() é trocado a cada "dia" (e cada jogada num comando separado: função STABLE logo
+-- depois de uma escrita no mesmo comando enxerga a foto antiga). Jogador novo, sem amigos.
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000d1');
+insert into auth.identities values ('00000000-0000-0000-0000-0000000000d1', 'google');
+create or replace function pg_temp.fingir_dia(d int) returns void language plpgsql as $f$
+begin
+  execute format('create or replace function privado.hoje() returns int language sql stable set search_path = '''' as $h$ select %s $h$', d);
+end $f$;
+-- respostas de cada dia lidas antes (quem joga não enxerga o esquema privado)
+create temp table respostas as
+  select d, p.n as resp, (select v.n from privado.palavras_validas v where v.n <> p.n order by v.n limit 1) as erra
+    from generate_series(11, 26) d, lateral privado.palavra(d) p;
+grant select on respostas to authenticated;
+-- vence com n tentativas no dia d (n - 1 erros e o acerto)
+create or replace function pg_temp.vencer(d int, n int) returns jsonb language plpgsql as $f$
+declare
+  r record;
+begin
+  select * into r from pg_temp.respostas where respostas.d = vencer.d;
+  for i in 1 .. n - 1 loop perform public.jogar_dia(r.erra); end loop;
+  return public.jogar_dia(r.resp);
+end $f$;
+-- beta: dias 11, 12 e 13, vencendo na 2ª, 3ª e 4ª (5 + 4 + 3 = 12 pontos)
+select pg_temp.fingir_dia(11);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
+select pg_temp.ok((pg_temp.vencer(11, 2) ->> 'sequencia')::int = 1, 'dia 1 da sequência');
+reset role; select pg_temp.fingir_dia(12); set role authenticated;
+select pg_temp.ok((pg_temp.vencer(12, 3) ->> 'sequencia')::int = 2, 'dia 2 da sequência');
+reset role; select pg_temp.fingir_dia(13); set role authenticated;
+select pg_temp.ok((pg_temp.vencer(13, 4) ->> 'sequencia')::int = 3, 'dia 3 da sequência');
+select pg_temp.ok((select pontos from public.ranking_da_semana() where eu) = 12
+                  and (select dias from public.ranking_da_semana() where eu) = 3, 'semana soma os 3 dias (5 + 4 + 3)');
+select pg_temp.ok((select pontos from public.ranking_do_mes() where eu) = 12
+                  and (select dias from public.ranking_do_mes() where eu) = 3, 'mês soma os 3 dias');
+select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 3 and (public.meu_perfil() ->> 'melhor')::int = 3, 'perfil com sequência 3');
+select pg_temp.ok((select sequencia from public.ranking_de_sequencias() where eu) = 3, 'ranking de sequências com 3');
+select pg_temp.ok((select sequencia from public.ranking_do_dia() where eu) = 3, 'ranking do dia mostra a sequência 3');
+-- no dia seguinte, sem jogar ainda: a sequência continua valendo e a semana ainda soma tudo
+reset role; select pg_temp.fingir_dia(14); set role authenticated;
+select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 3, 'sequência vale até o fim do dia seguinte');
+select pg_temp.ok((select pontos from public.ranking_da_semana() where eu) = 12, 'semana ainda com 12');
+-- pulou um dia: a sequência zera, mas os pontos da semana ficam
+reset role; select pg_temp.fingir_dia(15); set role authenticated;
+select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 0, 'pulou um dia: sequência zera');
+select pg_temp.ok((select pontos from public.ranking_da_semana() where eu) = 12, 'pontos da semana não somem por pular um dia');
+-- a semana é dos últimos 7 dias: no dia 18 o dia 11 já saiu (sobram 4 + 3)
+reset role; select pg_temp.fingir_dia(18); set role authenticated;
+select pg_temp.ok((select pontos from public.ranking_da_semana() where eu) = 7, 'semana: só os últimos 7 dias');
+-- lançamento (dia 24 = 01/01/2027): o beta sai da semana e do mês, e a sequência recomeça
+reset role; select pg_temp.fingir_dia(23); set role authenticated;
+select pg_temp.ok((pg_temp.vencer(23, 1) ->> 'sequencia')::int = 1, 'véspera do lançamento');
+reset role; select pg_temp.fingir_dia(24); set role authenticated;
+select pg_temp.ok((public.meu_perfil() ->> 'sequencia')::int = 0, 'no lançamento, a sequência do beta não vale');
+select pg_temp.ok((pg_temp.vencer(24, 2) ->> 'sequencia')::int = 1, 'lançamento: sequência recomeça em 1');
+reset role; select pg_temp.fingir_dia(25); set role authenticated;
+select pg_temp.ok((pg_temp.vencer(25, 3) ->> 'sequencia')::int = 2, 'dia seguinte ao lançamento: 2');
+reset role; select pg_temp.fingir_dia(26); set role authenticated;
+select pg_temp.ok((pg_temp.vencer(26, 6) ->> 'sequencia')::int = 3, 'acertar na última tentativa também conta');
+select pg_temp.ok((select pontos from public.ranking_da_semana() where eu) = 5 + 4 + 1
+                  and (select dias from public.ranking_da_semana() where eu) = 3, 'semana depois do lançamento: sem o dia 23 do beta');
+select pg_temp.ok((select pontos from public.ranking_do_mes() where eu) = 5 + 4 + 1, 'janeiro começa no lançamento');
+select pg_temp.ok((select sequencia from public.ranking_de_sequencias() where eu) = 3, 'sequência 3 depois do lançamento');
+-- quem jogou sem conta e entrou depois: o tempo conta desde que começou no aparelho, nunca no futuro
+reset role;
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000d2');
+insert into auth.identities values ('00000000-0000-0000-0000-0000000000d2', 'google');
+create or replace function privado.hoje() returns int language sql stable set search_path = '' as $h$
+  select ((now() at time zone 'America/Sao_Paulo')::date - date '2026-12-08')::int $h$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d2', false);
+select public.jogar_dia(current_setting('t.erra'), greatest(now() - interval '10 minutes',
+  ((now() at time zone 'America/Sao_Paulo')::date)::timestamp at time zone 'America/Sao_Paulo'));
+select pg_temp.ok(abs((public.jogar_dia(current_setting('t.resp')) ->> 'segundos')::int
+                      - least(600, extract(epoch from now() - (((now() at time zone 'America/Sao_Paulo')::date)::timestamp at time zone 'America/Sao_Paulo'))::int)) <= 2,
+                  'partida enviada depois conta o tempo desde o começo no aparelho');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
+select pg_temp.ok((public.jogar_dia(current_setting('t.resp'), now() + interval '1 hour') ->> 'segundos')::int = 0, 'começo no futuro não vale');
+reset role;
+set role authenticated;
 -- erros do jogo: sem conta registra; iguais juntam; só o dono vê e resolve
 reset role; set role anon;
 select public.registrar_erro('TypeError: x is null', 'js/tela.js:10:5', '1.46.0', 'Android · Chrome');
