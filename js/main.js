@@ -323,6 +323,24 @@ $('#lens').addEventListener('click', e => {
   if (e.target.closest('[data-rank-login]')) showSettings('geral');
   if (e.target.closest('[data-tour-list]')) showTournaments();
 });
+/** Selo discreto "Sem internet" no cabeçalho enquanto o aparelho estiver sem conexão. */
+function syncOfflineBadge() {
+  let badge = document.getElementById('semNet');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.id = 'semNet';
+    badge.className = 'sem-net';
+    badge.setAttribute('role', 'status');
+    badge.textContent = 'Sem internet';
+    $('.brand').after(badge);
+  }
+  badge.hidden = navigator.onLine;
+  syncOnlineOfflineNote();                 // a tela do online, se estiver aberta (online.js)
+}
+window.addEventListener('online', syncOfflineBadge);
+window.addEventListener('offline', syncOfflineBadge);
+syncOfflineBadge();
+
 applyAccessibility();
 renderSupportButton();
 new ResizeObserver(fitBoard).observe($('#wrap'));

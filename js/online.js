@@ -426,8 +426,37 @@ function setRoomStatus(text) {
   if (el) el.textContent = text;
 }
 
+/** Linha da tela do online quando o aparelho está sem conexão (ou vazio). */
+const OFFLINE_ROOM_NOTE = 'Partidas online precisam de internet';
+const onlineOfflineNote = () => (navigator.onLine ? '' : OFFLINE_ROOM_NOTE);
+
+/** A conexão caiu ou voltou com a tela do online aberta: põe ou tira a linha de aviso. */
+function syncOnlineOfflineNote() {
+  const status = $('#cst');
+  if (!status) return;
+  if (!navigator.onLine) status.textContent = OFFLINE_ROOM_NOTE;
+  else if (status.textContent === OFFLINE_ROOM_NOTE) status.textContent = '';
+}
+
+/** Sem internet: avisa na tela do online e devolve true (não tenta conectar). */
+function offlineForRooms() {
+  if (navigator.onLine) return false;
+  setRoomStatus(OFFLINE_ROOM_NOTE);
+  return true;
+}
+
+/** Sem conta e sem nome escrito: o outro jogador veria um nome genérico. Pede o nome e devolve true. */
+function missingOnlineName() {
+  if (accountNick() || (coopRules.me || '').trim()) return false;
+  setRoomStatus('Escreva seu nome: é ele que o outro jogador vê.');
+  const field = document.querySelector('#md [data-in=me]');
+  if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+  return true;
+}
+
 /** Cria uma sala e espera o convidado. publica: aparece em "Salas abertas" (precisa de conta). */
 async function hostRoom(kind, { publica = false } = {}) {
+  if (offlineForRooms() || missingOnlineName()) return;
   setRoomStatus('Criando sala…');
   hostingMode = kind;
   try { await loadRoomTransport(); } catch (e) { return setRoomStatus('O modo online está indisponível no momento.'); }
@@ -479,6 +508,7 @@ async function refreshLobby(kind) {
 
 /** Partida rápida: entra na sala aberta mais antiga; sem nenhuma, abre uma (com conta) e espera. */
 async function quickMatch(kind) {
+  if (offlineForRooms() || missingOnlineName()) return;
   setRoomStatus('Procurando uma partida…');
   const rooms = (await fetchOpenRooms(kind)).filter(r => r.codigo !== roomCode);
   if (rooms.length) return joinRoom(rooms[0].codigo);
@@ -510,6 +540,7 @@ function bindHostConnections(p) {
 async function joinRoom(typedCode) {
   const code = typedCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 5) return setRoomStatus('O código tem 5 letras ou números.');
+  if (offlineForRooms() || missingOnlineName()) return;
   setRoomStatus('Conectando…');
   try { await loadRoomTransport(); } catch (e) { return setRoomStatus('O modo online está indisponível no momento.'); }
   leaveOnline(true);
@@ -555,18 +586,42 @@ function leaveOnline(silent) {
   if (!silent) toast('Você saiu da sala');
 }
 
-/** Desiste da partida online e volta ao Clássico. */
-function abandonOnlineGame(message) {
+/** Placar final da sala (versus: o da disputa; coop: as palavras acertadas juntos), para a janela de saída. */
+function roomFinalScoreHtml() {
+  if (!isOnline()) return '';
+  const v = game.vs;
+  if (!v) return roomTallyHtml();
+  const byPoints = v.cfg.fmt === 'points';
+  const row = i => `<div class="rs p${i}"><i></i><span>${escapeHtml(playerName(i))}</span>`
+    + `<b>${byPoints ? v.score[i] + (v.roundOver ? 0 : v.rp[i]) : v.wins[i]}</b></div>`;
+  return `<h3>Placar final · ${byPoints ? 'pontos' : 'rodadas'}</h3><div class="rsl">${row(0)}${row(1)}</div>${roomTallyHtml()}`;
+}
+
+/**
+ * Desiste da partida online e volta ao Clássico. Se a partida acabou por causa do outro
+ * jogador (saiu ou a sala fechou), a janela diz o que houve, com o placar final e
+ * "Voltar ao Clássico", e não oferece mais rodada nem revanche.
+ * @param {string} message o motivo (também o título, quando o outro não saiu de propósito)
+ * @param {boolean} [opponentLeft] o outro jogador saiu da sala (mensagem "bye")
+ */
+function abandonOnlineGame(message, opponentLeft = false) {
   reconnectDeadline = 0;
   renderConnectionBanner();
-  toast(message, 2800);
-  if (isSoloMode(mode)) return;
+  if (isSoloMode(mode)) return toast(message, 2800);
+  const other = isOnline() ? playerName(1 - myIndex) : '';
+  const summary = roomFinalScoreHtml();
   closeModal();
   leaveOnline(true);
   mode = 'classic';
   store.set('mode', mode);
   game = null;
   newGame('classic');
+  if (!other) return toast(message, 2800);
+  const title = opponentLeft ? `${escapeHtml(other)} saiu da sala` : escapeHtml(message);
+  openModal(`<h2>${title}</h2>
+    <p class="sub">${opponentLeft ? 'A partida terminou aqui.' : `A partida com ${escapeHtml(other)} terminou.`}</p>
+    ${summary}
+    <div class="btns"><button class="btn pri" data-keep>Voltar ao Clássico</button></div>`);
 }
 
 /* =====================================================================
@@ -637,7 +692,7 @@ const accountNick = () => (typeof profile !== 'undefined' && profile && profile.
 
 /** Nome na sala: com conta, sempre o apelido da conta; sem conta, o nome digitado. */
 function onlineDisplayName() {
-  return accountNick() || (coopRules.me || '').trim() || 'Jogador';
+  return accountNick() || (coopRules.me || '').trim() || 'Convidado';   // sem nome não entra (missingOnlineName); só versões antigas chegam aqui
 }
 
 /**
@@ -703,8 +758,7 @@ const MESSAGE_HANDLERS = {
 
   bye() {
     leaving = true;
-    toast('O outro jogador saiu', 2600);
-    setTimeout(() => { leaving = false; abandonOnlineGame('Partida encerrada'); }, 50);
+    setTimeout(() => { leaving = false; abandonOnlineGame('Partida encerrada', true); }, 50);
   },
 
   /** Anfitrião: convidado entrou ou voltou. */

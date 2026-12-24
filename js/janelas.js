@@ -423,7 +423,7 @@ function readNameInputs(c) {
   document.querySelectorAll('#md [data-in]').forEach(input => {
     const [key, index] = input.dataset.in.split('.'), value = input.value.trim().slice(0, 14);
     if (index !== undefined) c[key][+index] = value || `Jogador ${+index + 1}`;
-    else c[key] = value || 'Jogador';
+    else c[key] = value;             // o nome do online fica vazio: o jogo pede antes de entrar (missingOnlineName)
   });
 }
 
@@ -570,7 +570,7 @@ function showOnlineSetup(kind) {
     // tela curta: jogar agora (salas abertas), entrar com código e, numa tela à parte, criar a sala
     openModal(`${backButton(kind, setupTitle(kind))}<h2>Em aparelhos diferentes</h2>
       <h3>Seu nome</h3>${nameField}
-      <p class="sub u-mt8 u-ink" id="cst" aria-live="polite"></p>
+      <p class="sub u-mt8 u-ink" id="cst" aria-live="polite">${onlineOfflineNote()}</p>
       ${roomServerOn() ? `<div class="box lobby-box"><div class="box-head"><b>Jogar agora</b><button class="btn pri btn-sm" data-quick>Partida rápida</button></div>
         <div id="lobby" class="lobby" aria-live="polite"><p class="note">Procurando salas abertas…</p></div></div>` : ''}
       <div class="box"><b>Entrar com código</b>

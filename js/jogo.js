@@ -212,11 +212,14 @@ let soloRules = { custom: false, timer: 'off', tGame: 180, tMove: 30, att: 0, ma
 
 /** Regras do coop (mesmo aparelho ou online). */
 // eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
-let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
+let coopRules = { names: ['Jogador 1', 'Jogador 2'], me: '', src: 'classic', len: 5, words: 1, custom: false, timer: 'off', tGame: 180, max: DEFAULT_MAX_HINTS, ...store.get('coop', {}) };
 
 /** Regras do versus. */
 // eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
-let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: 'Jogador', src: 'classic', len: 5, words: 1, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
+let versusRules = { names: ['Jogador 1', 'Jogador 2'], me: '', src: 'classic', len: 5, words: 1, dm: false, fmt: 'points', target: 20, best: 3, custom: false, tMove: 30, bank: 90, dmMove: 20, bonus: DEATHMATCH_BONUS, ...store.get('vs', {}) };
+// "Jogador" era o nome de exemplo guardado antes: no online o outro veria um nome genérico
+if (coopRules.me === 'Jogador') coopRules.me = '';
+if (versusRules.me === 'Jogador') versusRules.me = '';
 for (const rules of [coopRules, versusRules]) {      // fonte salva que não existe mais ou foi desligada
   if (!WORD_SOURCES[rules.src] || WORD_SOURCES[rules.src].off) { rules.src = 'classic'; if (rules.len === 'auto') rules.len = 5; }
 }

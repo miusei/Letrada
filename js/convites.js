@@ -88,7 +88,14 @@ function joinFromInvite(code, kind) {
   joinRoom(code);
 }
 
-/** Abriu o jogo por um link de sala (?sala=ABC12): tira o código do endereço e entra. */
+const LINK_JOIN_DELAY_MS = 600;            // o link de sala espera o jogo abrir
+const LINK_PROFILE_WAIT_MS = 3000;         // com conta salva: quanto espera o apelido chegar
+
+/**
+ * Abriu o jogo por um link de sala (?sala=ABC12): tira o código do endereço e entra. Com conta,
+ * entra direto com o apelido; sem conta, escolhe o nome numa janela curta antes (o outro
+ * jogador nunca vê um "Jogador" genérico).
+ */
 function openRoomFromLink() {
   const params = new URLSearchParams(location.search);
   const code = (params.get('sala') || '').toUpperCase();
@@ -96,7 +103,44 @@ function openRoomFromLink() {
   history.replaceState(null, '', location.pathname);
   if (!/^[A-Z0-9]{5}$/.test(code)) return toast('Esse link de sala não vale.', 2600);
   const kind = params.get('modo') === 'versus' ? 'versus' : 'coop';
-  setTimeout(() => joinFromInvite(code, kind), 600);     // depois do jogo abrir
+  setTimeout(async () => {
+    await waitForSavedSession(LINK_PROFILE_WAIT_MS);
+    const until = Date.now() + LINK_PROFILE_WAIT_MS;
+    while (signedIn() && !profile && Date.now() < until) await new Promise(r => setTimeout(r, 120));
+    if (accountNick()) joinFromInvite(code, kind);
+    else showLinkJoinName(code, kind);
+  }, LINK_JOIN_DELAY_MS);
+}
+
+/**
+ * Janela curta do link de sala, para quem entra sem conta: o nome (o último usado já vem
+ * escrito) e "Entrar". Enter também entra.
+ * @param {string} code código da sala
+ * @param {'coop'|'versus'} kind
+ */
+function showLinkJoinName(code, kind) {
+  const saved = (coopRules.me || versusRules.me || '').trim();
+  openModal(`<h2>Entrar na sala ${escapeHtml(code)}</h2>
+    <p class="sub">${INVITE_KINDS[kind]} · o outro jogador vê o seu nome</p>
+    <label class="field-label u-mt16" for="linkName">Seu nome</label>
+    <input class="in" id="linkName" maxlength="14" autocomplete="nickname" enterkeyhint="go" value="${escapeHtml(saved)}" placeholder="Seu nome" aria-describedby="linkNameErr">
+    <p class="sub u-ink" id="linkNameErr" aria-live="polite"></p>
+    <div class="btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-link-join>Entrar</button></div>`);
+  const input = $('#linkName');
+  const go = () => {
+    const name = input.value.trim();
+    if (!name) {
+      input.setAttribute('aria-invalid', 'true');
+      $('#linkNameErr').textContent = 'Escreva um nome para entrar';
+      return input.focus();
+    }
+    saveMyName(name);
+    joinFromInvite(code, kind);
+  };
+  input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); go(); } });
+  $('#md').onclick = event => { if (event.target.closest('[data-link-join]')) go(); };
+  input.focus();
+  input.select();
 }
 
 /* ---------- convites dentro do jogo ---------- */
