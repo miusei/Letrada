@@ -177,6 +177,7 @@ class Teste:
         ctx.add_init_script(MOCK_SUPABASE)        # nenhum teste fala com o servidor de verdade
         # nem com o servidor de salas de verdade: online=True aponta ROOMS.url para um servidor local
         ctx.route(f"**/{PACOTE_JS}", _servidor_de_salas(salas))
+        ctx.route("**/js/config.js", _servidor_de_salas(salas))      # o painel (painel.html) carrega o config.js solto
         self.contextos.append(ctx)
         if rapido:
             _teste_do_contexto[ctx] = self

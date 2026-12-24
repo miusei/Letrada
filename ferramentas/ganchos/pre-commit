@@ -1,0 +1,10 @@
+#!/bin/sh
+# Antes de cada commit: o pacote (pacote/letrada.js e pacote/letrada.css) precisa corresponder aos
+# arquivos de js/ e css/. Se não corresponder, gera de novo e para o commit, para você incluí-lo.
+# Ligar uma vez, na pasta do projeto:  git config core.hooksPath ferramentas/ganchos
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python3 ferramentas/juntar.py >/dev/null || exit 1
+if ! git diff --quiet -- pacote/; then
+  echo "O pacote foi gerado de novo (js/ ou css/ mudaram). Rode: git add pacote/ e faça o commit de novo."
+  exit 1
+fi
