@@ -561,3 +561,62 @@ def teste_alto_contraste_vale_em_todos_os_temas(t):
     t.confere(not erradas, "alto contraste ignorado em:\n  " + "\n  ".join(erradas))
     pg.evaluate("a11y.cb = false; applyAccessibility(); setSkinColors('natal')")
     t.confere(pg.evaluate(cores)[1] != padrao["light"][1], "sem alto contraste, o tema mantém as próprias cores")
+
+
+def teste_texto_grande_cresce_um_quarto_e_respeita_o_aparelho(t):
+    """Os textos estão em rem: "Texto grande" deixa tudo cerca de 125% e o tamanho de letra do
+    aparelho (html maior) também vale. Casas e teclas ficam de fora (o tabuleiro se ajusta)."""
+    pg = t.pagina()
+    tamanho = "parseFloat(getComputedStyle(document.querySelector('#info') || document.body).fontSize)"
+    normal = pg.evaluate(tamanho)
+    tecla = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#kb .k')).fontSize)")
+    pg.evaluate("a11y.text = 'lg'; applyAccessibility()")
+    grande = pg.evaluate(tamanho)
+    t.confere(1.2 <= grande / normal <= 1.3, f"texto grande a cerca de 125% ({normal} → {grande})")
+    t.confere(pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#kb .k')).fontSize)") <= tecla * 1.25,
+              "a tecla cresce pouco")
+    pg.evaluate("a11y.text = 'md'; applyAccessibility(); document.documentElement.style.fontSize = '200%'")
+    t.confere(pg.evaluate(tamanho) >= normal * 1.9, "letra do aparelho maior: o texto acompanha")
+
+
+def teste_tela_estreita_com_texto_grande_sem_nada_cortado(t):
+    """320 px com texto grande: "Mais" no lugar de "Outros modos" (o nome acessível continua), nada
+    passa da largura e as abas de Configurações rolam de lado, com sombra indicando que há mais."""
+    pg = t.pagina(largura=320, altura=568)
+    pg.evaluate("a11y.text = 'lg'; applyAccessibility(); fitBoard()")
+    pg.wait_for_timeout(200)
+    t.igual(pg.inner_text("#modes .chip.more").strip(), "Mais", "rótulo curto")
+    t.igual(pg.get_attribute("#modes .chip.more", "aria-label"), "Outros modos", "nome acessível completo")
+    cortados = pg.evaluate("""[...document.querySelectorAll('#modes .chip, #modes .chip span, .hb b, .topbar .brand')]
+      .filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())""")
+    t.igual(cortados, [], "rótulos cortados")
+    t.confere(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "nada passa da largura da tela")
+    pg.evaluate("showSettings()")
+    pg.wait_for_timeout(300)
+    abas = pg.evaluate("""(() => { const s = document.querySelector('.stabs'), cs = getComputedStyle(s);
+      return { rola: s.scrollWidth > s.clientWidth, overflow: cs.overflowX, sombra: cs.backgroundImage.includes('radial-gradient') }; })()""")
+    t.confere(abas["overflow"] == "auto" and abas["sombra"], f"abas com rolagem e sombra na borda: {abas}")
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.evaluate("closeModal(); a11y.text = 'md'; applyAccessibility()")
+    pg.wait_for_timeout(200)
+    t.igual(pg.inner_text("#modes .chip.more").strip(), "Outros modos", "com espaço, o nome inteiro")
+
+
+def teste_alvos_de_toque_de_pelo_menos_32_px(t):
+    """Ícones do cabeçalho, fechar dos avisos, Recordes e Recomeçar do Speedrun, copiar ID e a
+    categoria do Speedrun: área de toque (o botão ou o ::before em volta) de pelo menos 32 px."""
+    pg = t.pagina(largura=320, altura=568)
+    pg.evaluate("""showAnnouncementBar({ id: 'alvo', titulo: 'Aviso', texto: 'Texto' });
+      const d = document.createElement('div'); d.innerHTML = '<button class="acct-id">#K7Q102</button><button class="rk-flag">⚑</button>';
+      document.querySelector('.app').append(d);""")
+    pg.evaluate("setMode('corrida')")
+    pg.wait_for_selector(".cr-cat")
+    medidas = pg.evaluate("""[...document.querySelectorAll('.topbar .ib:not([hidden]), .ann-x, .cr-ic, .cr-cat, .acct-id, .rk-flag')].map(e => {
+      const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::before');
+      const w = a.content !== 'none' && a.position === 'absolute' ? Math.max(r.width, parseFloat(a.width)) : r.width;
+      const h = a.content !== 'none' && a.position === 'absolute' ? Math.max(r.height, parseFloat(a.height)) : r.height;
+      return [e.className, Math.round(w), Math.round(h)]; })""")
+    t.confere(len(medidas) >= 9, f"mediu os botões: {medidas}")
+    pequenos = [m for m in medidas if m[1] < 32 or m[2] < 32]
+    t.igual(pequenos, [], "alvos menores que 32 px")
+    t.igual(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--alvo-min').trim()"), "32px", "token --alvo-min")
