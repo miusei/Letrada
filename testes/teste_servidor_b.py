@@ -190,7 +190,8 @@ def teste_avisos_para_todos(t):
     painel.wait_for_timeout(500)
 
     pg.reload()
-    pg.wait_for_timeout(3500)
+    # a janela do aviso espera as outras janelas da abertura fecharem: espera ela aparecer
+    pg.wait_for_function("isModalOpen() && document.getElementById('md').innerText.includes('Torneio de Natal!')", timeout=10000)
     texto = t.texto_modal(pg)
     t.confere("Torneio de Natal!" in texto and "Ver torneios" in texto, f"janela do aviso: {texto[:120]!r}")
     t.confere(pg.is_visible("#ann") and "Ranking em manutenção" in pg.inner_text("#ann"), "faixa no topo")
