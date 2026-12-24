@@ -98,30 +98,57 @@
 .cr-ic:hover {
   background: rgb(255 255 255 / 0.16);
 }
+/* categoria: um botão de verdade, com "Trocar" à vista */
 .cr-cat {
   align-self: flex-start;
   max-width: 100%;
   min-width: 0;
+  min-height: 24px;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 1px 0;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 1px 2px 1px 7px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 8px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--cr-mudo);
-  border-bottom: 1px dashed rgb(255 255 255 / 0.3);
+  transition: background 0.15s;
 }
 .cr-cat:hover {
   color: var(--cr-tinta);
-}
-.cr-cat svg {
-  width: 13px;
-  height: 13px;
+  background: rgb(255 255 255 / 0.1);
 }
 .cr-cat span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cr-trocar-ic {
+  display: none;
+}
+/* celular até 420 px: no lugar da palavra "Trocar", o ícone de troca (o nome do botão continua dizendo
+   "Trocar"), para sobrar largura para as divisões com a diferença */
+@media (max-width: 419px) {
+  .cr-trocar {
+    display: none;
+  }
+  .cr-cat .cr-trocar-ic {
+    display: block;
+    width: 13px;
+    height: 13px;
+    margin-right: 3px;
+  }
+}
+.cr-trocar {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.14);
+  color: var(--cr-tinta);
+  font-size: 11px;
+  font-weight: 600;
 }
 .cr-ic {
   flex: none;
@@ -160,6 +187,15 @@
 .cr-soma {
   display: none;
 }
+/* cabeçalho mínimo: o que é cada número da linha, nas mesmas colunas */
+.cr-cab,
+.cr-cab > span {
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 500;
+  color: var(--cr-mudo);
+}
+.cr-cab,
 .cr-div {
   display: flex;
   gap: 8px;
@@ -306,9 +342,14 @@
     font-size: 13px;
     line-height: 1.5;
   }
-  .cr-toda .cr-div {
+  .cr-toda .cr-div,
+  .cr-toda .cr-cab {
     padding: 2px 0;
     border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  }
+  .cr-toda .cr-s,
+  .cr-toda .cr-t {
+    min-width: 3.6em;
   }
   .cr-soma {
     display: block;
