@@ -1,0 +1,279 @@
+/* =====================================================================
+   CELULAR EM PÉ (até 600 px de largura)
+   Carregado por último (veja index.html): vence as regras gerais dos outros arquivos.
+   - Camadas: a faixa de aviso (#ann) e a da promoção (#promo) flutuam logo abaixo do cabeçalho,
+     por cima das abas de modo (camada --z-avisos, em css/base.css), em vez de empurrar o
+     tabuleiro: abrir ou fechar não muda o tamanho dele. Os avisos rápidos vão para o mesmo
+     lugar (placeToasts, em js/util.js) e os pontos do versus, para o cartão de quem pontuou
+     (scoreNotice, em js/tela.js). Nada disso tampa palpites nem o teclado.
+   - Espaço: cabeçalho, abas, placar e linhas de informação mais baixos, para o tabuleiro e o
+     teclado ficarem com a altura.
+   - Online: a linha de informações encolhe com reticências e os botões da sala ficam sempre à
+     vista; o relógio divide a linha com a barra de tempo.
+   - Anúncio: espaço fixo abaixo do teclado (#phoneAd), só com :root.ad-celular (js/publicidade.js).
+   ===================================================================== */
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .app {
+    position: relative;
+    --topo: 46px; /* altura do cabeçalho; as camadas flutuantes começam logo abaixo */
+  }
+  .topbar {
+    height: var(--topo);
+  }
+
+  /* ---------- camadas: aviso e promoção por cima, sem empurrar o jogo ---------- */
+  .ann,
+  .promo {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + var(--topo) + 6px);
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    z-index: var(--z-avisos);
+    margin: 0;
+    box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.35);
+  }
+  /* a faixa de aviso já é opaca; a da promoção ganha fundo para o X não ficar sobre o jogo */
+  .promo {
+    border-radius: 14px;
+    background: var(--bg);
+  }
+  .ann {
+    background: color-mix(in srgb, var(--ok) 12%, var(--bg));
+  }
+  /* faixa da promoção mais baixa: nome e texto numa linha só (com reticências), preço e prazo
+     embaixo; assim ela fica sobre as abas e o seletor, sem chegar ao tabuleiro */
+  .promo .pr-faixa {
+    min-height: 0;
+    padding: 6px 8px 6px 8px;
+    gap: 10px;
+  }
+  .promo .pr-tx {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+    line-height: 1.25;
+  }
+  .promo .pr-oque,
+  .promo .pr-linha {
+    flex: 1 1 100%;
+  }
+  .promo .pr-tx b {
+    flex: none;
+    font-size: 13.5px;
+  }
+  .promo .pr-tx > span:not(.pr-linha) {
+    flex: 1 1 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .promo .pr-linha {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 1px;
+  }
+  .promo .pr-tempo {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 11.5px;
+  }
+  .promo .pr-selo {
+    min-width: 46px;
+    height: 32px;
+    font-size: 13.5px;
+  }
+  .promo .pr-x {
+    width: 30px;
+  }
+
+  /* ---------- abas de modo ---------- */
+  .modes {
+    gap: 6px;
+    padding: 6px 0 2px;
+  }
+  .chip {
+    height: 36px;
+    padding: 0 14px;
+  }
+
+  /* ---------- linha de informações, placar e relógio ---------- */
+  .bar {
+    gap: 6px 8px;
+    padding: 4px 0;
+  }
+  .info.room {
+    display: flex; /* online: sempre à vista, até em tela baixa (os botões da sala moram aqui) */
+    flex: 1 1 100%;
+    align-items: center;
+    gap: 6px;
+    margin-left: 0;
+    font-size: 12.5px;
+  }
+  .info-tx {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Palavra do dia: "5 letras · 6 tentativas" não muda (sem dicas); a linha sai e o tabuleiro sobe */
+  .bar:has(.daily-row) .info {
+    display: none;
+  }
+  .info.room .i-src {
+    display: none; /* "Clássico" no online: a aba de modo já diz o que é */
+  }
+  .info.room .info-react,
+  .info.room .info-leave {
+    flex: none;
+    margin-left: 0;
+    min-height: 30px;
+  }
+  .info.room .info-react {
+    min-width: 36px;
+  }
+  .info.room .info-leave {
+    padding: 3px 11px;
+  }
+  /* relógio e barra de tempo dividem a mesma linha */
+  .clock {
+    order: 5;
+    padding: 2px 8px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .tbar {
+    order: 6;
+    flex: 1 1 55%;
+    align-self: center;
+  }
+
+  /* placar do versus em duas linhas: nome em cima; pontos, tempo e o tema embaixo */
+  .sb {
+    gap: 6px;
+  }
+  .pc {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "nm nm nm" "b sm lk";
+    align-items: baseline;
+    column-gap: 8px;
+    padding: 5px 10px 6px;
+    border-radius: 12px;
+  }
+  .pc.p1 {
+    grid-template-areas: "nm nm nm" "lk sm b";
+  }
+  .pc .nm {
+    grid-area: nm;
+    font-size: 12.5px;
+  }
+  .pc b {
+    grid-area: b;
+    font-size: 21px;
+    line-height: 1.1;
+  }
+  .pc small {
+    grid-area: sm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pc .lk {
+    grid-area: lk;
+    align-self: center;
+    margin: 0;
+    padding: 3px;
+  }
+  .pc .lk span {
+    display: none; /* só a bolinha com a cor do tema; o nome fica no title */
+  }
+  .mid {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  /* ---------- tabuleiro, dicas e teclado ---------- */
+  .wrap {
+    padding: 4px 0;
+  }
+  .hints {
+    padding: 2px 0 6px;
+  }
+  .hb {
+    min-height: 42px;
+  }
+
+  /* ---------- espaço de anúncio abaixo do teclado ---------- */
+  :root.ad-celular .phone-ad {
+    display: block;
+    height: 68px; /* fixo: o anúncio entrar ou sair nunca mexe no tabuleiro */
+    margin-top: 12px; /* longe das teclas, contra toque sem querer */
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .phone-ad .ad-label {
+    margin: 0 0 2px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+  .phone-ad .ad-note {
+    padding-top: 10px;
+  }
+}
+
+/* alto e sem o espaço de anúncio: a altura que sobra vai para teclas maiores */
+@media (max-width: 600px) and (orientation: portrait) and (min-height: 800px) {
+  :root:not(.ad-celular) .k {
+    height: 58px;
+  }
+}
+
+/* bem estreito: na faixa da promoção, o preço novo e o prazo ficam; o antigo sai (o selo já diz o desconto) */
+@media (max-width: 370px) and (orientation: portrait) {
+  .promo .pr-precos s {
+    display: none;
+  }
+}
+
+/* estreito: "Sair" no lugar de "Sair da sala" (o nome inteiro fica no aria-label) */
+@media (max-width: 400px) and (orientation: portrait) {
+  .info-leave .i-long {
+    display: none;
+  }
+}
+
+/* baixo (360×640 e parecidos): menos respiro em cima para o tabuleiro não ficar miúdo */
+@media (max-width: 600px) and (orientation: portrait) and (max-height: 700px) {
+  .app {
+    --topo: 42px;
+  }
+  .modes {
+    padding-top: 4px;
+  }
+  .chip {
+    height: 34px;
+  }
+  .bar {
+    gap: 4px 8px;
+    padding: 3px 0;
+  }
+  .pc {
+    padding: 3px 9px 4px;
+  }
+  .pc b {
+    font-size: 19px;
+  }
+  .hints {
+    padding: 2px 0 4px;
+  }
+  .hb {
+    min-height: 36px;
+  }
+  .kb {
+    gap: 6px;
+  }
+}

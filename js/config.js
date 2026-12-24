@@ -85,6 +85,9 @@ const ADS = {
   slot: '6266841979',
   gapMs: 60000,
   modais: false,
+  /* celular: espaço fixo abaixo do teclado, só com a partida acabada (js/publicidade.js).
+     false tira o espaço inteiro (o tabuleiro e o teclado ficam com a altura toda). */
+  celular: true,
 };
 
 /* =====================================================================

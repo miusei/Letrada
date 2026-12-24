@@ -8,6 +8,10 @@
      abaixo da janela (#mdAd), separado dos botões, e fica o mesmo enquanto a pessoa troca de
      aba dentro da mesma janela.
    - Computador: um espaço no painel lateral (#sideAd), longe do teclado e do tabuleiro.
+   - Celular (ADS.celular): um espaço de altura fixa abaixo do teclado (#phoneAd), só em telas
+     altas o bastante para o tabuleiro não perder tamanho por causa dele. Fica vazio durante a
+     partida; o anúncio só é pedido depois do fim, com a janela de fim fechada e AD_PHONE_CALM_MS
+     sem a pessoa tocar no jogo (contra toque sem querer). Começou outra partida, sai na hora.
    - Nunca durante a partida no celular, em menus cheios de botões, em pop-up ou por cima do jogo.
    - Nada troca sozinho: um lugar só pede anúncio novo quando a pessoa reabre a janela
      e depois de ADS.gapMs. Sem número de unidade (ADS.slot), nada aparece.
@@ -23,7 +27,12 @@ const AD_CHECK_MS = 8000;              // depois de abrir, tempo para o script d
 const AD_NOTICE_RETRY_MS = 4000;
 const AD_PROCESS_MS = 6000;            // tempo para o Google marcar a unidade pedida
 const AD_NOTICE_TRIES = 150;
+const AD_PHONE_HEIGHT = 50;            // faixa 320×50: a única que cabe sem roubar o tabuleiro
+const AD_PHONE_CALM_MS = 2500;         // fim de partida sem janela e sem toque por este tempo (a janela de fim abre antes)
+// só no celular em pé e com altura de sobra (abaixo disso o espaço tiraria altura do tabuleiro)
+const AD_PHONE_MEDIA = '(max-width: 600px) and (orientation: portrait) and (min-height: 740px)';
 let adBlocked = false;
+let adsChecked = false;                // o teste do bloqueador já rodou (startAds)
 
 /** Conta "sem anúncios" (apoiou com pelo menos o preço; marcado no servidor). Guardado para não piscar ao abrir. */
 const accountAdFree = () => !!((typeof profile !== 'undefined' && profile && profile.sem_anuncios) || store.get('semAnuncios', false));
@@ -103,7 +112,66 @@ function onModalChange() {
   adState.wanted = null;
   if (isModalOpen()) queueMicrotask(syncModalAd);
   else syncModalAd();                  // fechou: o cartão sai junto, na hora
+  syncPhoneAd();
 }
+
+/* ---------- celular: espaço fixo abaixo do teclado ---------- */
+
+let phoneAdTimer = null;
+let lastGameTouch = 0;
+let phoneAdSince = 0;                  // desde quando é hora de mostrar (0: não é)
+
+/** O espaço existe? (liga e desliga pelo ADS.celular; contas sem anúncios não têm o espaço) */
+const phoneAdSpace = () => !!ADS.celular && adsReady() && matchMedia(AD_PHONE_MEDIA).matches;
+/** Hora de mostrar: partida acabada (letras já viradas), sem janela por cima e com a aba à vista. */
+const phoneAdMoment = () => !!(typeof game !== 'undefined' && game && game.over) && !(typeof animating !== 'undefined' && animating)
+  && !isModalOpen() && !document.hidden;
+
+/**
+ * Reserva (ou tira) o espaço e põe ou tira o anúncio. Chamada a cada desenho da tela, ao abrir e
+ * fechar janelas e quando a aba volta. O espaço tem altura fixa: o tabuleiro nunca pula quando o
+ * anúncio entra ou sai.
+ */
+function syncPhoneAd() {
+  const slot = $('#phoneAd');
+  if (!slot) return;
+  const space = phoneAdSpace();
+  if (slot.hidden === space) {
+    slot.hidden = !space;
+    document.documentElement.classList.toggle('ad-celular', space);
+    fitBoard();
+  }
+  clearTimeout(phoneAdTimer);
+  if (!space || !phoneAdMoment()) {
+    slot.replaceChildren();            // partida em andamento (ou janela aberta): o espaço fica vazio
+    phoneAdSince = 0;
+    return;
+  }
+  phoneAdSince = phoneAdSince || Date.now();
+  if (slot.childElementCount || !adsChecked) return;   // nada troca sozinho
+  const calm = AD_PHONE_CALM_MS - (Date.now() - Math.max(lastGameTouch, phoneAdSince));
+  if (calm > 0) {
+    phoneAdTimer = setTimeout(syncPhoneAd, calm);
+    return;
+  }
+  const gap = ADS.gapMs - (Date.now() - (adState.last.celular || 0));
+  if (gap > 0) {                       // pediu há pouco: espera o intervalo, sem recarregar nada
+    phoneAdTimer = setTimeout(syncPhoneAd, gap);
+    return;
+  }
+  if (!adAllowed('celular')) return;
+  const box = adUnit(AD_PHONE_HEIGHT);
+  slot.append(box);
+  requestAd(box);
+}
+
+// toque ou tecla no jogo: o anúncio espera a pessoa parar (nunca aparece embaixo de um dedo)
+document.addEventListener('pointerdown', event => {
+  if (event.target.closest('.main')) lastGameTouch = Date.now();
+}, { capture: true, passive: true });
+document.addEventListener('keydown', () => { lastGameTouch = Date.now(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => syncPhoneAd());
+matchMedia(AD_PHONE_MEDIA).addEventListener('change', () => syncPhoneAd());
 
 /**
  * Há bloqueador? Três sinais juntos, para pegar os tipos comuns:
@@ -169,9 +237,11 @@ function startAds() {
   if (!adsReady()) return;
   setTimeout(() => {
     adBlocked = detectAdBlock();
+    adsChecked = true;
     if (adBlocked) showAdBlockNotice();
     startSideAd();
     startArticleAd();
+    syncPhoneAd();
   }, AD_CHECK_MS);
 }
 
@@ -214,7 +284,7 @@ function startSideAd() {
 
 /** "Apoie pelo Pix" na linha que fica no lugar do anúncio. */
 document.addEventListener('click', event => {
-  if (event.target.closest('#mdAd [data-ad-support], #sideAd [data-ad-support], [data-article-ad] [data-ad-support]')) showDonation();
+  if (event.target.closest('#mdAd [data-ad-support], #sideAd [data-ad-support], #phoneAd [data-ad-support], [data-article-ad] [data-ad-support]')) showDonation();
 });
 
 /** A conta acabou de ficar "sem anúncios" (ou entrou com ela): tira o que estiver na tela. */
@@ -226,4 +296,5 @@ function removeAds() {
     const box = $(id);
     if (box) { box.replaceChildren(); box.hidden = true; }
   }
+  syncPhoneAd();                       // o espaço do celular some junto (o tabuleiro cresce)
 }

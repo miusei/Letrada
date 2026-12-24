@@ -755,7 +755,7 @@
   left: 50%;
   top: calc(62px + env(safe-area-inset-top));
   transform: translateX(-50%);
-  z-index: 45;
+  z-index: var(--z-alertas);
   display: flex;
   align-items: center;
   gap: 10px;

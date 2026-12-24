@@ -49,6 +49,7 @@ function render() {
   renderSide();
   syncTurnLook();
   syncPromo();
+  syncPhoneAd();                   // espaço de anúncio do celular: vazio durante a partida (publicidade.js)
   if (newerVersion && $('#upd').hidden) showUpdateBar();
 }
 
@@ -198,14 +199,21 @@ function renderBar() {
   else renderLengthOrTurn();
   const source = WORD_SOURCES[game.src];
   const showsLength = !game.vs && !game.coop && game.mode !== 'daily' && game.mode !== 'torneio' && !game.frase;   // o seletor já diz o tamanho
-  $('#info').textContent = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `${game.L} letras · `) + attemptsText(availableRows())   // diminui quando uma dica gasta uma tentativa
-    + (game.custom ? ' · Personalizado' : '')
-    + (game.coop ? ' · ' + source.name : '')
-    + (isOnline() ? ' · Sala ' + (game.coop.room || roomCode) : '');
+  const room = isOnline() ? game.coop.room || roomCode : '';
+  // cada pedaço num <span>: no celular, o texto encolhe com reticências e o que é menos útil some
+  // (css/celular.css), para os botões da sala nunca saírem da tela
+  const text = (showsLength && lengthPref[game.mode] !== 'auto' ? '' : `<span class="i-len">${game.L} letras · </span>`)
+    + `<span class="i-try">${attemptsText(availableRows())}</span>`   // diminui quando uma dica gasta uma tentativa
+    + (game.custom ? '<span class="i-cus"> · Personalizado</span>' : '')
+    + (game.coop ? `<span class="i-src"> · ${escapeHtml(source.name)}</span>` : '')
+    + (room ? `<span class="i-room"> · Sala ${escapeHtml(room)}</span>` : '');
+  const info = $('#info');
+  info.classList.toggle('room', !!room);
+  info.innerHTML = `<span class="info-tx">${text}</span>`;
   // online: botão de sair da sala sempre à mão (no coop e no versus)
-  if (isOnline()) {
-    $('#info').insertAdjacentHTML('beforeend', ' <button class="info-react" data-react-open aria-label="Mandar uma reação" aria-expanded="false">😊</button>'
-      + '<button class="info-leave" data-leave-room>Sair da sala</button>');
+  if (room) {
+    info.insertAdjacentHTML('beforeend', '<button class="info-react" data-react-open aria-label="Mandar uma reação" aria-expanded="false">😊</button>'
+      + '<button class="info-leave" data-leave-room aria-label="Sair da sala">Sair<span class="i-long"> da sala</span></button>');
   }
 }
 
@@ -226,6 +234,33 @@ function renderScoreboard() {
   $('#sb').innerHTML = card(0)
     + `<div class="mid"><small>Rodada ${v.round}</small><small>${byPoints ? 'até ' + v.cfg.target : 'melhor de ' + v.cfg.best}</small></div>`
     + card(1);
+}
+
+/**
+ * Aviso de pontos do versus ("+4 para Ana"): um selo curto sobre o cartão de quem pontuou, no
+ * placar, em vez de um aviso sobre o tabuleiro (tampava os palpites no celular). O leitor de tela
+ * ouve o texto inteiro. Sem o placar à vista, vira um aviso rápido comum.
+ */
+const SCORE_POP_MS = 1500;
+function scoreNotice(text, player) {
+  const card = document.querySelector(`#sb:not([hidden]) .pc.p${player}`);
+  if (!card || !card.getClientRects().length) return toast(text);
+  const rect = card.getBoundingClientRect();
+  const pop = document.createElement('div');
+  const [points, ...rest] = text.split(' para ');
+  pop.className = `score-pop p${player}`;
+  pop.setAttribute('role', 'status');
+  pop.textContent = points;
+  if (rest.length) {
+    const who = document.createElement('span');
+    who.className = 'sr';                       // só para o leitor de tela: o cartão já diz de quem é
+    who.textContent = ' para ' + rest.join(' para ');
+    pop.append(who);
+  }
+  pop.style.left = Math.round(rect.left + rect.width / 2) + 'px';
+  pop.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+  document.body.append(pop);
+  setTimeout(() => pop.remove(), SCORE_POP_MS);
 }
 
 /** Atualiza todos os contadores "próxima palavra em…" da tela (chamado pelo relógio). */

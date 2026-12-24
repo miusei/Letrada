@@ -387,9 +387,11 @@ function stateForGuest() {
 }
 
 /** Mostra um aviso nos dois aparelhos. */
-function announce(text) {
-  toast(text);
-  if (isHost()) sendMessage({ t: 'msg', text });
+function announce(text, player) {
+  const scored = player === 0 || player === 1;
+  if (scored) scoreNotice(text, player);
+  else toast(text);
+  if (isHost()) sendMessage(scored ? { t: 'msg', text, p: player } : { t: 'msg', text });   // versão antiga ignora "p" e mostra o aviso comum
 }
 
 /** Mostra ao outro jogador o que está sendo digitado. */
@@ -752,7 +754,11 @@ const MESSAGE_HANDLERS = {
     if (game.over && game.anim < 0 && !(previous && previous.over && previous.anim < 0)) finishGame();
   },
 
-  msg(m) { toast(String(m.text || '').slice(0, 80)); },
+  msg(m) {
+    const text = String(m.text || '').slice(0, 80);
+    if (m.p === 0 || m.p === 1) scoreNotice(text, m.p);
+    else toast(text);
+  },
 
   /** Reação do outro jogador (no máximo uma a cada 0,7 s chega à tela). */
   react(m) {

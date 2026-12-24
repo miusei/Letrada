@@ -72,8 +72,8 @@ kbd {
   .main {
     grid-template-columns: minmax(0, 1fr) 320px;
     column-gap: 40px;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "board modes" "board bar" "board hints" "board log" "board tips" "kb tips";
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "board modes" "board bar" "board extra" "board hints" "board log" "board tips" "kb tips";
     padding-bottom: 14px;
   }
   .modes {
@@ -184,8 +184,8 @@ kbd {
   .main {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 20px;
-    grid-template-rows: auto auto auto auto minmax(0, 1fr);
-    grid-template-areas: "board modes" "board bar" "board log" "board hints" "board kb";
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "board modes" "board bar" "board extra" "board log" "board hints" "board kb";
   }
   .modes {
     padding-top: 8px;
@@ -241,7 +241,7 @@ kbd {
   flex-direction: column;
   gap: 6px;
   align-items: center;
-  z-index: 30;
+  z-index: var(--z-toasts);
   pointer-events: none;
 }
 .toast {
@@ -263,7 +263,7 @@ kbd {
   display: none;
   align-items: flex-end;
   justify-content: center;
-  z-index: 20;
+  z-index: var(--z-janelas);
   padding: 16px;
 }
 .ov.on {

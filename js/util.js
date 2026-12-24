@@ -72,11 +72,22 @@ const isHexColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
 const safeColor = c => (isHexColor(c) ? c : '#888888');
 
 /** Mensagem curta que some sozinha no topo da tela. */
-/** Onde os avisos rápidos aparecem: sobre o tabuleiro; com janela aberta, logo acima dela. */
+/** Celular em pé: o layout de css/celular.css (camadas por cima do jogo, topo enxuto). */
+const PHONE_LAYOUT = '(max-width: 600px) and (orientation: portrait)';
+const isPhoneLayout = () => matchMedia(PHONE_LAYOUT).matches;
+const TOAST_PHONE_MAX = 2;
+
+/**
+ * Onde os avisos rápidos aparecem: com janela aberta, logo acima dela; no celular, numa camada
+ * logo abaixo do cabeçalho (sobre as abas de modo, sem tampar palpites nem teclado); no resto,
+ * sobre o tabuleiro (no computador o CSS leva para o pé da coluna da direita).
+ */
 function placeToasts() {
   const box = $('#toasts'), board = $('#board'), panel = document.getElementById('md');
   const sheetOpen = document.getElementById('ov') && document.getElementById('ov').classList.contains('on');
+  const topbar = document.querySelector('.topbar');
   if (sheetOpen && panel) box.style.top = Math.max(12, Math.round(panel.getBoundingClientRect().top) - 52) + 'px';
+  else if (isPhoneLayout() && topbar) box.style.top = Math.round(topbar.getBoundingClientRect().bottom) + 6 + 'px';
   else if (board && board.offsetParent) box.style.top = Math.max(8, Math.round(board.getBoundingClientRect().top) + 10) + 'px';
 }
 
@@ -87,6 +98,8 @@ function toast(message, duration = 1800) {
   const box = $('#toasts');
   // sobre o tabuleiro (e não em cima das abas de modo)
   placeToasts();
+  // no celular, no máximo dois de cada vez: uma pilha comprida descia sobre o tabuleiro
+  if (isPhoneLayout()) [...box.querySelectorAll('.toast')].slice(0, -(TOAST_PHONE_MAX - 1)).forEach(old => old.remove());
   box.append(el);
   setTimeout(() => el.remove(), duration);
 }
