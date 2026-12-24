@@ -23,6 +23,7 @@ import http.server
 import importlib.util
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -143,9 +144,17 @@ def trabalhador(fila, grupos):
     sys.exit(1 if falhou else 0)
 
 
+def juntar():
+    """Os testes rodam no que o jogador recebe: gera de novo o pacote (pacote/) se os arquivos de js/ ou css/ mudaram."""
+    r = subprocess.run([sys.executable, os.path.join(RAIZ, "ferramentas", "juntar.py")], cwd=RAIZ)
+    if r.returncode != 0:
+        sys.exit("ferramentas/juntar.py falhou: o pacote não corresponde aos arquivos (veja acima).")
+
+
 def main():
-    if len(sys.argv) > 2 and sys.argv[1] == "--fila":
+    if len(sys.argv) > 2 and sys.argv[1] == "--fila":      # testes/tudo.sh já gerou o pacote
         return trabalhador(sys.argv[2], sys.argv[3:])
+    juntar()
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     testes = carregar_testes(filtro)
     if not testes:

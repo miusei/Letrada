@@ -4,7 +4,8 @@ Os dois endereços são de mentira: o navegador pede https://miusei.github.io/Le
 https://jogueletrada.com.br/..., e os testes entregam os arquivos do servidor local.
 """
 import json
-import re
+
+from apoio import PACOTE_JS, trocar_config
 
 ANTIGO = "https://miusei.github.io/Letrada/"
 NOVO = "https://jogueletrada.com.br/"
@@ -32,8 +33,8 @@ def _aparelho(t, novo_no_ar=True, scripts=(), **opcoes):
             caminho = r.request.url[len(prefixo):].split("#")[0] or "index.html"
             resposta = r.fetch(url=base + caminho)
             corpo = resposta.body()
-            if caminho.split("?")[0].endswith("js/config.js"):     # como nos outros testes: sem servidor de salas
-                corpo = re.sub(r"slot: '[0-9]*'", "slot: ''", re.sub(r"url: 'wss://[^']*'", "url: ''", resposta.text())).encode()
+            if caminho.split("?")[0].endswith(PACOTE_JS):     # como nos outros testes: sem servidor de salas
+                corpo = trocar_config(resposta.text()).encode()
             r.fulfill(response=resposta, body=corpo)
         return rota
 

@@ -558,7 +558,12 @@ function isAcceptedGuess(src, word) {
   return WORD_SOURCES[src].items.some(x => x.n === word);
 }
 
-/** Carrega palavras.json, se existir ao lado do jogo. Falhas são silenciosas. */
+/** Deixa o navegador respirar (desenhar, atender um toque) antes de seguir com um trabalho comprido. */
+const nextTask = () => new Promise(resolve => setTimeout(resolve));
+
+/** Carrega palavras.json, se existir ao lado do jogo. Falhas são silenciosas.
+ *  A montagem é feita em pedaços (um tamanho de cada vez), com pausas entre eles: num celular simples,
+ *  de uma vez só ela travava a tela por uns 200 ms logo depois da abertura. */
 async function loadExternalData() {
   try {
     const response = await fetch('palavras.json');
@@ -567,10 +572,11 @@ async function loadExternalData() {
     const accepted = new Set();
     // cada tamanho vem como uma sequência sem separador: "CASAGATO…" com blocos de L letras
     for (const [length, packed] of Object.entries(data.aceitas)) {
+      await nextTask();
       const L = +length;
       for (let i = 0; i < packed.length; i += L) accepted.add(packed.slice(i, i + L));
-      loadedLengths.add(L);
     }
+    await nextTask();
     // respostas com "*" no fim são plurais (marcadas para um futuro modo só de plurais)
     const answers = uniquePlayable(data.respostas.split(' ').map(word => {
       const plural = word.endsWith('*');
@@ -578,6 +584,7 @@ async function loadExternalData() {
       return { w, n: normalizeWord(w), pl: plural };
     }));
     if (accepted.size > 1000 && answers.length > 500) {
+      Object.keys(data.aceitas).forEach(length => loadedLengths.add(+length));
       answers.forEach(x => accepted.add(x.n));
       fullDictionary = accepted;
       WORD_SOURCES.classic.items = answers;
@@ -587,6 +594,7 @@ async function loadExternalData() {
       if (game && extraLengths.has(game.L)) loadExtraLength(game.L);
     }
   } catch (e) { /* sem o arquivo: usa as listas embutidas */ }
+  await nextTask();               // a troca da partida e o desenho (onWordsLoaded) ficam numa tarefa à parte
 }
 
 /* =====================================================================

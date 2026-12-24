@@ -3,6 +3,8 @@
   python ferramentas/medir.py abertura          # 1ª vez, em 4G bom, 4G fraco e 3G (com gzip, como no GitHub)
   python ferramentas/medir.py fluidez           # quadros por segundo de cada tema ao revelar um palpite
   python ferramentas/medir.py fluidez dourado,natal
+  python ferramentas/medir.py vitais            # 1ª visita no celular simples (4G fraco, CPU 4x): pedidos,
+                                                # bytes com gzip, FCP, LCP e TBT (mediana de 5)
 
 Abertura: até o tabuleiro aparecer e até a lista completa de palavras chegar (mediana de 3).
 Fluidez: [quadros por segundo, quadros lentos (> 34 ms), percentil 95 em ms], com o processador
@@ -98,6 +100,47 @@ def abertura(nav, porta):
         print(f"{nome}: abre {statistics.median(abriu):.1f}s · lista completa {statistics.median(lista):.1f}s", flush=True)
 
 
+# Observa, desde antes do jogo rodar, o maior desenho (LCP) e as tarefas longas (TBT).
+VITAIS_JS = """window.__lcp = 0; window.__longas = [];
+new PerformanceObserver(l => l.getEntries().forEach(e => { window.__lcp = e.startTime; })).observe({ type: 'largest-contentful-paint', buffered: true });
+new PerformanceObserver(l => l.getEntries().forEach(e => window.__longas.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });"""
+VITAIS = """() => {
+  const fcp = (performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || 0;
+  const nav = performance.getEntriesByType('navigation')[0];
+  const recursos = performance.getEntriesByType('resource');
+  const bytes = recursos.reduce((s, r) => s + r.transferSize, nav.transferSize);
+  const tbt = __longas.filter(([ini]) => ini >= fcp).reduce((s, [, d]) => s + Math.max(0, d - 50), 0);
+  const maior = Math.max(0, ...__longas.map(([, d]) => d));
+  return { pedidos: recursos.length + 1, kb: bytes / 1024, fcp, lcp: __lcp, tbt, maior };
+}"""
+
+
+def vitais(nav, porta, vezes=5):
+    """1ª visita no celular simples: o que o Lighthouse chama de FCP, LCP e TBT, medidos pela Performance API."""
+    nome, rede, _ = PERFIS[1]
+    medidas = []
+    for _ in range(vezes):
+        ctx = contexto(nav, is_mobile=True, has_touch=True, device_scale_factor=2)
+        ctx.add_init_script(VITAIS_JS)
+        pg = ctx.new_page()
+        cdp = ctx.new_cdp_session(pg)
+        cdp.send("Network.enable")
+        cdp.send("Network.emulateNetworkConditions", dict(offline=False, **rede))
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        pg.goto(f"http://127.0.0.1:{porta}/index.html", wait_until="commit")
+        pg.wait_for_function(ABRIU, timeout=90000, polling=20)
+        abriu = pg.evaluate("performance.now()")
+        pg.wait_for_function(LISTA, timeout=90000, polling=20)
+        lista = pg.evaluate("performance.now()")
+        pg.wait_for_timeout(3000)            # tarefas longas que chegam logo depois
+        medidas.append(dict(pg.evaluate(VITAIS), tabuleiro=abriu, lista=lista))
+        ctx.close()
+    med = {k: statistics.median(m[k] for m in medidas) for k in medidas[0]}
+    print(f"{nome}, CPU 4x, 1ª visita (mediana de {vezes}): {med['pedidos']:.0f} pedidos · {med['kb']:.0f} KB com gzip · "
+          f"FCP {med['fcp'] / 1000:.2f}s · LCP {med['lcp'] / 1000:.2f}s · TBT {med['tbt']:.0f}ms (maior tarefa {med['maior']:.0f}ms) · "
+          f"tabuleiro {med['tabuleiro'] / 1000:.2f}s · lista {med['lista'] / 1000:.2f}s", flush=True)
+
+
 def fluidez(nav, porta, temas):
     for tema in temas:
         ctx = contexto(nav, device_scale_factor=2)
@@ -115,7 +158,7 @@ def fluidez(nav, porta, temas):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("abertura", "fluidez"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("abertura", "fluidez", "vitais"):
         print(__doc__)
         return
     srv, porta = servidor()
@@ -123,6 +166,8 @@ def main():
         nav = pw.chromium.launch()
         if sys.argv[1] == "abertura":
             abertura(nav, porta)
+        elif sys.argv[1] == "vitais":
+            vitais(nav, porta)
         else:
             temas = sys.argv[2].split(",") if len(sys.argv) > 2 else None
             if not temas:

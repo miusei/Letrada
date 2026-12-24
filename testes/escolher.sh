@@ -31,12 +31,15 @@ for f in $ARQUIVOS; do
   case "$f" in
     # só texto, sem efeito no jogo
     *.md|LICENSE|LICENCAS|CNAME|ads.txt|robots.txt|sitemap.xml|.gitignore|.prettierrc.json|.github/*) ;;
-    testes/escolher.sh|testes/requisitos.txt|ferramentas/foto.py|ferramentas/medir.py) ;;
+    testes/escolher.sh|testes/requisitos.txt|ferramentas/foto.py|ferramentas/medir.py|ferramentas/ganchos/*) ;;
     # um arquivo de teste: o próprio grupo
     testes/teste_zz_auditoria.py) ;;
     testes/teste_*.py) junta "$(basename "$f" .py | sed 's/^teste_//')" ;;
     # a base dos testes: todos
     testes/*) TUDO=1 ;;
+    # o pacote (gerado de js/ e css/, que já escolhem os grupos) e o jeito de gerá-lo
+    pacote/*) junta carregamento atualizacao ;;
+    ferramentas/juntar.py|ferramentas/pacote.json) TUDO=1 ;;
     # painel
     painel.html|js/painel/*|css/painel.css) junta servidor servidor_b extras ;;
     # temas

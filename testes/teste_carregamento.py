@@ -1,4 +1,7 @@
 """O jogo abre antes de a lista de palavras chegar (internet lenta)."""
+import re
+
+from apoio import PACOTE_JS
 
 
 def _lenta(t, atraso=4.0, falha=False, **opcoes):
@@ -73,8 +76,8 @@ def teste_espacos_de_anuncio_reservados_desde_a_abertura(t):
     """Os espaços do painel lateral e do texto já nascem com a altura do anúncio: ele chega sem empurrar nada."""
     import os
     ctx = t.contexto(largura=1366, altura=768)
-    config = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "js", "config.js")
-    ctx.route("**/js/config.js", lambda rota: rota.fulfill(path=config))     # com o número da unidade de anúncio, como no site
+    pacote = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *PACOTE_JS.split("/"))
+    ctx.route(f"**/{PACOTE_JS}", lambda rota: rota.fulfill(path=pacote))     # com o número da unidade de anúncio, como no site
     ctx.add_init_script(MUDANCAS)
     pg = t.pagina(ctx, inicio=True)
     t.confere(pg.evaluate("adsReady()"), "jogo com anúncios")
@@ -133,3 +136,25 @@ def teste_partes_sob_demanda(t):
     pg.unroute("**/js/imagem.js")
     pg.evaluate("loadModule('imagem')")
     t.confere(pg.evaluate("!lazyBridges.has(window.shareResultImage) && typeof drawShareImage === 'function'"), "na segunda vez carrega")
+
+
+def teste_abertura_num_pacote_so(t):
+    """A abertura baixa um script e um estilo do jogo (pacote/, gerado por ferramentas/juntar.py), nenhum
+    arquivo solto de js/ ou css/, e um erro no pacote chega ao painel com o nome do arquivo de verdade."""
+    pg = t.pagina()
+    pedidos = pg.evaluate("performance.getEntriesByType('resource').filter(r => r.name.startsWith(location.origin))"
+                          ".map(r => new URL(r.name).pathname.split('/').slice(-2).join('/'))")
+    t.igual(sorted(p for p in pedidos if p.startswith("pacote/")), ["pacote/letrada.css", "pacote/letrada.js"], "os dois pacotes")
+    soltos = [p for p in pedidos if re.match(r"(js|css)/[^/]+\.(js|css)$", p)]
+    t.igual(soltos, [], "nenhum arquivo solto de js/ ou css/ na abertura")
+    t.igual(pg.evaluate("[...document.querySelectorAll('script[src]')].map(s => s.getAttribute('src')).filter(s => !/^(https?:|js\\/temas\\/)/.test(s))"), ["pacote/letrada.js"],
+            "uma tag de script do jogo (fora o efeito do tema e o anúncio)")
+    # os scripts continuam no mesmo escopo global, na ordem: o de baixo enxerga o de cima e vice-versa
+    t.confere(pg.evaluate("typeof game !== 'undefined' && typeof DONATION === 'object' && typeof LAZY_MODULES === 'object' && typeof setMode === 'function'"),
+              "nomes do topo de cada arquivo continuam globais")
+    t.igual(pg.evaluate("document.styleSheets.length && [...document.styleSheets].filter(s => s.href && s.href.includes('pacote/')).length"), 1, "um estilo do jogo")
+    partes = pg.evaluate("BUNDLE_PARTS")
+    tela = next(p for p in partes if p[1] == "js/tela.js")
+    base = t.url.rsplit("/", 1)[0] + "/"
+    t.igual(pg.evaluate(f"errorWhere({base + 'pacote/letrada.js'!r}, {tela[0] + 1}, 77)"), "js/tela.js:2:77", "linha do pacote → arquivo de verdade")
+    t.igual(pg.evaluate(f"errorWhere({base + 'js/imagem.js'!r}, 5, 3)"), "js/imagem.js:5:3", "arquivo sob demanda: como antes")

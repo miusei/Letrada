@@ -125,7 +125,13 @@ function deviceLabel() {
 function errorWhere(file, line, col) {
   const base = location.origin + location.pathname.replace(/[^/]*$/, '');
   if (!file || !String(file).startsWith(base)) return '';
-  return `${String(file).slice(base.length).split(/[?#]/)[0] || 'index.html'}:${line || 0}:${col || 0}`;
+  const path = String(file).slice(base.length).split(/[?#]/)[0] || 'index.html';
+  // no pacote (ferramentas/juntar.py), cada arquivo começa numa linha: o erro vem com o nome do arquivo de verdade
+  // (a coluna é a do código encolhido: python3 ferramentas/juntar.py --onde mostra o trecho)
+  const part = path.startsWith('pacote/') && Array.isArray(window.BUNDLE_PARTS)
+    && window.BUNDLE_PARTS.filter(([start]) => start <= line).pop();
+  if (part) return `${part[1]}:${line - part[0] + 1}:${col || 0}`;
+  return `${path}:${line || 0}:${col || 0}`;
 }
 
 /** A primeira linha da pilha que é de um arquivo do jogo (para erros de promessas). */
