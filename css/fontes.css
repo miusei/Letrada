@@ -1,0 +1,73 @@
+/* =====================================================================
+ * Fontes do jogo, guardadas no próprio site (pasta fontes/).
+ * Só os caracteres latinos e só os pesos usados: Inter 400 a 600 (textos),
+ * Lexend 500 a 700 (peças e títulos) e Fraunces 600 a 700 (títulos das janelas
+ * e do texto "Sobre"), cada uma num arquivo só (fonte variável).
+ * Inter e Lexend são pré-carregadas no index.html (link rel="preload"), então
+ * quase sempre chegam antes do primeiro desenho da tela.
+ * "Inter reserva": a letra do sistema com o tamanho e a altura acertados para
+ * ocupar o mesmo espaço que a Inter, caso ela ainda não tenha chegado. Assim a
+ * troca de uma pela outra não faz o texto pular (números medidos nas próprias
+ * fontes: Arial no computador e no iPhone, Roboto no Android).
+ * As fontes de alguns temas e estilos (Caveat, JetBrains Mono, Special Elite)
+ * continuam vindo do Google Fonts, só para quem usa (ensureFonts, em js/util.js).
+ * ===================================================================== */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("../fontes/inter.woff2") format("woff2");
+}
+@font-face {
+  font-family: Lexend;
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("../fontes/lexend.woff2") format("woff2");
+}
+@font-face {
+  font-family: Fraunces;
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("../fontes/fraunces.woff2") format("woff2");
+}
+
+/* substitutas acertadas da Inter (só valem enquanto ela não chegou) */
+@font-face {
+  font-family: "Inter reserva";
+  font-weight: 400 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("LiberationSans");
+  size-adjust: 105.98%;
+  ascent-override: 91.41%;
+  descent-override: 22.76%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter reserva";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold");
+  size-adjust: 100.92%;
+  ascent-override: 95.99%;
+  descent-override: 23.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter reserva android";
+  font-weight: 400 500;
+  src: local("Roboto"), local("Roboto-Regular"), local("Roboto Regular");
+  size-adjust: 106.95%;
+  ascent-override: 90.58%;
+  descent-override: 22.55%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Inter reserva android";
+  font-weight: 600 700;
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  size-adjust: 107.52%;
+  ascent-override: 90.1%;
+  descent-override: 22.43%;
+  line-gap-override: 0%;
+}

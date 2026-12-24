@@ -17,7 +17,10 @@
 <meta name="description" content="Letrada é um jogo de adivinhar palavras em português: a Palavra do dia, partidas sem limite, duas ou quatro palavras de uma vez, temas, frases e partidas online com amigos. Grátis, no navegador.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB4PSIyNCIgeT0iMjQiIHdpZHRoPSI0NjQiIGhlaWdodD0iNDY0IiByeD0iMTA0IiBmaWxsPSIjMmY3YTRhIi8+CiAgPHJlY3QgeD0iMjQiIHk9IjI0IiB3aWR0aD0iNDY0IiBoZWlnaHQ9IjQzMCIgcng9IjEwNCIgZmlsbD0iIzNkOGI1NiIvPgogIDxwYXRoIGZpbGw9IiNmYWY2ZWUiIGQ9Ik0xNTAgMTE4aDEzOHYzNGgtMzZ2MjAyaDExOGwxMi01OGg0MGwtOCA5OEgxNTB2LTM0aDM2VjE1MmgtMzZ6Ii8+CiAgPGNpcmNsZSBjeD0iMzcyIiBjeT0iMTUwIiByPSIzMCIgZmlsbD0iI2UzYWQzYyIvPgo8L3N2Zz4K">
 <meta name="claude:search" content="Letrada: jogo de adivinhar palavras em português no estilo Wordle e Termo. O jogador escolhe o modo (Clássico, Palavra do dia, Dupla, Quadra ou temas como Comidas e Lugares) e o tamanho da palavra, digita palpites num teclado na tela e as letras ficam verdes, amarelas ou cinzas. Tem modos coop e versus (no mesmo aparelho ou online), temporizador, dicas, estatísticas e modo escuro, num visual limpo e moderno.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<!-- letras do jogo, guardadas no próprio site (css/fontes.css): pedidas já, junto com o visual, para chegarem antes do primeiro desenho -->
+<link rel="preload" href="fontes/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fontes/lexend.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/tabuleiro.css">
 <link rel="stylesheet" href="css/janelas.css">
@@ -31,8 +34,6 @@
 <link rel="stylesheet" href="css/promocao.css">
 <link rel="stylesheet" href="css/corrida.css">
 <link rel="stylesheet" href="css/celular.css">
-<!-- só as letras do dia a dia; as de alguns temas e estilos chegam quando usadas (ensureFonts, em js/util.js) -->
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -65,7 +66,7 @@
 </div>
 <div class="kb" id="kb"></div>
 <aside class="phone-ad" id="phoneAd" aria-label="Publicidade" hidden></aside>
-<div class="tips"><div class="side" id="side"></div><div class="side-ad" id="sideAd" hidden></div><div class="kbhelp"><b>Jogando no computador</b><p>Digite com o teclado. <kbd>Enter</kbd> envia o palpite e <kbd>Backspace</kbd> apaga. Acentos e ç não precisam ser digitados.</p></div><button class="tip-report" id="bReport" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Achou um erro ou tem uma ideia? <b>Avisar</b></button></div>
+<div class="tips"><div class="side" id="side"></div><div class="side-ad ad-reservado" id="sideAd"></div><div class="kbhelp"><b>Jogando no computador</b><p>Digite com o teclado. <kbd>Enter</kbd> envia o palpite e <kbd>Backspace</kbd> apaga. Acentos e ç não precisam ser digitados.</p></div><button class="tip-report" id="bReport" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Achou um erro ou tem uma ideia? <b>Avisar</b></button></div>
 </div>
 </div>
 
@@ -129,6 +130,8 @@
 <!-- Ordem importa: cada arquivo usa o que os anteriores definem. -->
 <!-- "defer": os scripts baixam todos juntos enquanto a página é lida e rodam na ordem abaixo (no celular, abre bem mais rápido) -->
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/util.js" defer></script>
+<!-- partes que não são da abertura (js/imagem.js…) chegam só quando usadas: js/modulos.js -->
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/modulos.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/config.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/novidades.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/dados.js" defer></script>
@@ -140,7 +143,6 @@
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/servidor.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/tela.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/janelas.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/imagem.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/publicidade.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/aparencia.js" defer></script>
 <script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/torneios.js" defer></script>

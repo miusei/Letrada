@@ -95,10 +95,15 @@ def teste_tema_que_nasceu_escuro_e_sempre_escuro(t):
 
 
 def teste_letras_de_tema_so_chegam_quando_usadas(t):
-    """A abertura pede ao Google só as letras do dia a dia; as de temas e estilos chegam quando usados."""
+    """As letras do dia a dia vêm do próprio site; as de temas e estilos chegam do Google só quando usadas."""
     pg = t.pagina()
     pedidas = "[...document.querySelectorAll('link[href*=\"fonts.googleapis.com/css2\"]')].map(l => l.href).join(' ')"
-    t.confere(not any(f in pg.evaluate(pedidas) for f in ("Caveat", "JetBrains", "Special")), "abertura sem as letras de tema")
+    t.igual(pg.evaluate(pedidas), "", "a abertura não pede nada ao Google Fonts")
+    proprias = pg.evaluate("Promise.all(['400 16px Inter', '700 16px Lexend', '700 16px Fraunces'].map(f => document.fonts.load(f)))"
+                           ".then(l => l.map(f => f.length && f[0].status))")
+    t.igual(proprias, ["loaded"] * 3, "Inter, Lexend e Fraunces carregam do próprio site")
+    pre = pg.evaluate("[...document.querySelectorAll('link[rel=preload][as=font]')].map(l => l.getAttribute('href'))")
+    t.igual(pre, ["fontes/inter.woff2", "fontes/lexend.woff2"], "Inter e Lexend pré-carregadas")
     pg.evaluate("setSkinColors('terminal')")
     t.confere("JetBrains" in pg.evaluate(pedidas), "tema Terminal baixa a letra dele")
     pg.evaluate("applyAnim('maquina')")
