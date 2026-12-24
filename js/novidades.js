@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-24 10',
+    titulo: 'Speedrun e celular com mais espaço',
+    itens: [
+      'Novo modo Speedrun, em Outros modos: corra contra o relógio com 1, 5 ou 10 palavras, ou veja quantas acerta em 3 minutos. O tempo começa na primeira letra, com divisões, comparação com o seu recorde e divisões de ouro.',
+      'No celular, o tabuleiro ficou maior: o topo está mais enxuto e os avisos aparecem por cima, sem empurrar o jogo.',
+      'No online, a linha da sala não corta mais no celular e os pontos de cada rodada aparecem no placar de quem pontuou.',
+      'Correção: a Palavra do dia jogada logo ao abrir o jogo, antes de a conta carregar, agora conta no ranking. Se a sua sessão terminar, o jogo avisa antes do primeiro palpite.',
+      'Revisamos a lista de palavras e tiramos termos ofensivos.',
+    ],
+  },
+  {
     data: '2026-12-21 11',
     titulo: 'Mais frases',
     itens: ['Trinta frases novas no Modo Frase, daquelas que todo mundo já ouviu por aí.'],
