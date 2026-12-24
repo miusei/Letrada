@@ -158,10 +158,12 @@ def teste_proxima_conquista_nunca_revela_segredo(t):
 
 
 def teste_computador_largo_mostra_o_tabuleiro_ao_lado_do_fim(t):
-    """No computador (≥ 1100 px), a janela do fim fica na coluna da direita e o tabuleiro à vista."""
+    """No computador (≥ 1100 px), a janela do fim fica ao lado do tabuleiro (na coluna da direita até
+    1279 px; na da esquerda, sobre os modos, de 1280 px em diante) e o tabuleiro fica à vista."""
     pg = t.pagina(largura=1366, altura=768)
     t.palpitar(pg, t.resposta(pg), esperar=3800)
-    lado = pg.evaluate("document.getElementById('md').getBoundingClientRect().left >= document.getElementById('board').getBoundingClientRect().right")
+    lado = pg.evaluate("""(() => { const md = document.getElementById('md').getBoundingClientRect(), b = document.getElementById('board').getBoundingClientRect();
+      return md.left >= b.right || md.right <= b.left; })()""")
     t.confere(lado, "a janela do fim não cobre o tabuleiro")
     pg.set_viewport_size({"width": 390, "height": 844})
     pg.wait_for_timeout(200)

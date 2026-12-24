@@ -58,5 +58,7 @@ def teste_coluna_lateral_no_computador(t):
         pg.wait_for_timeout(300)
         folga = pg.evaluate("""(() => { const fim = Math.max(...[...document.querySelectorAll('#log span')].map(e => e.getBoundingClientRect().bottom));
           const tips = document.querySelector('.tips'); if (getComputedStyle(tips).display === 'none') return 99;
-          return tips.getBoundingClientRect().top - fim; })()""")
+          const log = document.getElementById('log').getBoundingClientRect(), painel = tips.getBoundingClientRect();
+          if (painel.left >= log.right || painel.right <= log.left) return 99;   // computador largo: o painel é outra coluna
+          return painel.top - fim; })()""")
         t.confere(folga >= 8, f"altura {altura}: etiquetas longe da linha do painel (folga {folga:.0f}px)")

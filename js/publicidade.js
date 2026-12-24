@@ -7,7 +7,10 @@
    - Janelas de leitura (só com ADS.modais): fim da partida, estatísticas e ranking. O anúncio fica num cartão
      abaixo da janela (#mdAd), separado dos botões, e fica o mesmo enquanto a pessoa troca de
      aba dentro da mesma janela.
-   - Computador: um espaço no painel lateral (#sideAd), longe do teclado e do tabuleiro.
+   - Computador: um espaço na coluna lateral (#sideAd), longe do teclado e do tabuleiro, com a altura
+     reservada desde a abertura (300×250; 300×600 em tela alta, AD_SIDE_TALL_MEDIA). Fica parado
+     (sticky) mesmo durante a partida, porque está fora da área de jogo. Só é pedido quando está à
+     vista: com a coluna escondida (tela baixa ou estreita), nada é pedido.
    - Celular (ADS.celular): um espaço de altura fixa abaixo do teclado (#phoneAd), só em telas
      altas o bastante para o tabuleiro não perder tamanho por causa dele. Fica vazio durante a
      partida; o anúncio só é pedido depois do fim, com a janela de fim fechada e AD_PHONE_CALM_MS
@@ -15,6 +18,7 @@
    - Nunca durante a partida no celular, em menus cheios de botões, em pop-up ou por cima do jogo.
    - Nada troca sozinho: um lugar só pede anúncio novo quando a pessoa reabre a janela
      e depois de ADS.gapMs. Sem número de unidade (ADS.slot), nada aparece.
+   - Cada espaço tem o seu bloco no AdSense (ADS.slots, em js/config.js); sem ele, usa ADS.slot.
    - Com bloqueador de anúncios: um aviso amigável uma única vez (nunca no meio da partida) e,
      depois, só uma linha discreta nos lugares onde estaria o anúncio. O jogo nunca trava.
    ===================================================================== */
@@ -23,6 +27,9 @@ const adState = { wanted: null, shown: null, last: {} };
 const AD_MODAL_HEIGHT = 100;
 const AD_SIDE_HEIGHT = 250;
 const AD_SIDE_MEDIA = '(min-width: 1000px)';
+const AD_SIDE_TALL = 600;              // 300×600 na coluna lateral quando a tela é alta (css/computador.css)
+const AD_SIDE_TALL_MEDIA = '(min-width: 1280px) and (min-height: 1040px)';
+const AD_LABEL_HEIGHT = 22;            // rótulo "Publicidade" acima da unidade (.ad-reservado em css/base.css)
 const AD_CHECK_MS = 8000;              // depois de abrir, tempo para o script do Google carregar (internet lenta)
 const AD_NOTICE_RETRY_MS = 4000;
 const AD_PROCESS_MS = 6000;            // tempo para o Google marcar a unidade pedida
@@ -36,7 +43,12 @@ let adsChecked = false;                // o teste do bloqueador já rodou (start
 
 /** Conta "sem anúncios" (apoiou com pelo menos o preço; marcado no servidor). Guardado para não piscar ao abrir. */
 const accountAdFree = () => !!((typeof profile !== 'undefined' && profile && profile.sem_anuncios) || store.get('semAnuncios', false));
-const adsReady = () => !!ADS.slot && !!ADS.client && !accountAdFree();
+
+/** Espaço → chave em ADS.slots (as janelas de leitura dividem um bloco só). */
+const AD_PLACES = { lateral: 'lateral', articleAd: 'artigo1', articleAd2: 'artigo2', celular: 'celular' };
+/** O bloco do AdSense deste espaço: o próprio (ADS.slots) ou, sem ele, o de reserva (ADS.slot). */
+const adSlotFor = place => ((ADS.slots && ADS.slots[AD_PLACES[place] || 'janelas']) || ADS.slot || '');
+const adsReady = () => !!ADS.client && (!!ADS.slot || Object.values(ADS.slots || {}).some(Boolean)) && !accountAdFree();
 
 /** No lugar do anúncio, para quem usa bloqueador: uma linha discreta. */
 function adBlockedNote() {
@@ -47,7 +59,7 @@ function adBlockedNote() {
 }
 
 /** Um cartão "Publicidade" com uma unidade do AdSense de altura fixa (não empurra a tela). */
-function adUnit(height) {
+function adUnit(height, place) {
   if (adBlocked) return adBlockedNote();
   const box = document.createElement('div');
   box.className = 'ad-box';
@@ -58,7 +70,7 @@ function adUnit(height) {
   unit.className = 'adsbygoogle';
   unit.style.cssText = `display:block;width:100%;height:${height}px`;
   unit.dataset.adClient = ADS.client;
-  unit.dataset.adSlot = ADS.slot;
+  unit.dataset.adSlot = adSlotFor(place);
   box.append(label, unit);
   return box;
 }
@@ -74,9 +86,9 @@ function requestAd(box) {
   }
 }
 
-/** Pode pedir anúncio novo para este lugar? (só uma vez a cada ADS.gapMs) */
+/** Pode pedir anúncio novo para este lugar? (só uma vez a cada ADS.gapMs e só com um bloco para ele) */
 function adAllowed(place) {
-  if (!adsReady() || Date.now() - (adState.last[place] || 0) < ADS.gapMs) return false;
+  if (!adsReady() || !adSlotFor(place) || Date.now() - (adState.last[place] || 0) < ADS.gapMs) return false;
   adState.last[place] = Date.now();
   return true;
 }
@@ -100,7 +112,7 @@ function syncModalAd() {
   slot.hidden = true;
   adState.shown = null;
   if (!wanted || !adAllowed(wanted)) return;
-  const box = adUnit(AD_MODAL_HEIGHT);
+  const box = adUnit(AD_MODAL_HEIGHT, wanted);
   slot.append(box);
   slot.hidden = false;
   adState.shown = wanted;
@@ -160,7 +172,7 @@ function syncPhoneAd() {
     return;
   }
   if (!adAllowed('celular')) return;
-  const box = adUnit(AD_PHONE_HEIGHT);
+  const box = adUnit(AD_PHONE_HEIGHT, 'celular');
   slot.append(box);
   requestAd(box);
 }
@@ -284,7 +296,7 @@ function startArticleAd() {
         slot.append(adBlockedNote());
         releaseAdSpace(slot);
       } else {
-        const box = adUnit(AD_SIDE_HEIGHT);
+        const box = adUnit(AD_SIDE_HEIGHT, slot.id);
         slot.append(box);
         requestAd(box);
       }
@@ -304,14 +316,40 @@ function startArticleAd() {
   }
 }
 
-/** Espaço do painel lateral, no computador: pedido uma vez ao abrir o jogo. */
+/** O espaço está mesmo à vista? (com tamanho, sem estar escondido pelo CSS e dentro da tela) */
+function adVisible(slot) {
+  const box = slot.getBoundingClientRect();
+  return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight;
+}
+
+let sideAdWatch = null;
+
+/**
+ * Espaço da coluna lateral, no computador: pedido uma vez só, ao abrir o jogo, e só se estiver à
+ * vista. Escondido (tela baixa, janela estreita), espera aparecer (por exemplo, ao aumentar a
+ * janela) e só então pede. Nunca troca sozinho.
+ */
 function startSideAd() {
   const slot = $('#sideAd');
-  if (!slot || !matchMedia(AD_SIDE_MEDIA).matches || !adAllowed('lateral')) return;
+  if (!slot || slot.childElementCount || !matchMedia(AD_SIDE_MEDIA).matches || !adsReady()) return;
   slot.classList.add('ad-reservado');
-  const box = adUnit(AD_SIDE_HEIGHT);
-  slot.append(box);
   slot.hidden = false;
+  if (!adVisible(slot)) {
+    if (!sideAdWatch && 'IntersectionObserver' in window) {
+      sideAdWatch = new IntersectionObserver(entries => {
+        if (!entries.some(e => e.isIntersecting)) return;
+        sideAdWatch.disconnect();
+        sideAdWatch = null;
+        startSideAd();
+      }, { threshold: 0.5 });
+      sideAdWatch.observe(slot);
+    }
+    return;
+  }
+  if (!adAllowed('lateral')) return;
+  const tall = matchMedia(AD_SIDE_TALL_MEDIA).matches && slot.clientHeight >= AD_SIDE_TALL + AD_LABEL_HEIGHT;
+  const box = adUnit(tall ? AD_SIDE_TALL : AD_SIDE_HEIGHT, 'lateral');
+  slot.append(box);
   requestAd(box);
 }
 
@@ -325,9 +363,14 @@ function removeAds() {
   const slot = $('#mdAd');
   if (slot) { slot.replaceChildren(); slot.hidden = true; }
   adState.shown = null;
+  if (sideAdWatch) { sideAdWatch.disconnect(); sideAdWatch = null; }
   for (const id of ['#sideAd', '#articleAd', '#articleAd2']) {
     const box = $(id);
     if (box) { box.replaceChildren(); box.hidden = true; box.classList.remove('ad-reservado'); }
   }
   syncPhoneAd();                       // o espaço do celular some junto (o tabuleiro cresce)
 }
+
+// conta sem anúncios já conhecida neste aparelho: o espaço lateral sai antes do primeiro desenho
+// do jogo (main.js), para a coluna não fechar o buraco diante da pessoa
+if (accountAdFree() || !adsReady()) dropSideAdSpace();
