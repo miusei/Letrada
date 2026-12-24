@@ -134,10 +134,15 @@ secao({
     let r, recarregarBusca = false;
     if (alvo.dataset.acao) {
       const jogador = +card.dataset.j, acao = alvo.dataset.acao, motivo = motivoDoCartao().trim();
-      if (PENALIDADES.includes(acao) && motivo.length < 3) return alert(ERROS.motivo);
+      if (PENALIDADES.includes(acao) && motivo.length < 3) return erroNoCampo(card.querySelector('[data-motivo]'), ERROS.motivo);
       const campoTermo = card.querySelector('[data-termo]');
       const termo = campoTermo ? campoTermo.value : null, inteira = !!(card.querySelector('[data-inteira]') || {}).checked;
-      if (acao === 'bloquear' && !confirm('Trocar o apelido e impedir este jogador de escolher outro?')) return;
+      if (acao === 'bloquear') {
+        const nome = card.querySelector('h3')?.firstChild?.textContent.trim();
+        const ok = await confirmar({ titulo: nome ? `Bloquear o apelido "${nome}"?` : 'Bloquear o apelido deste jogador?', sim: 'Bloquear', perigo: true,
+          texto: 'O apelido é trocado por um automático e a pessoa não pode escolher outro até você desbloquear.' });
+        if (!ok) return;
+      }
       alvo.disabled = true;
       ({ data: r } = await chamar('admin_acao', { jogador, acao, termo, inteira, motivo: motivo || null }));
       recarregarBusca = !!card.closest('#achado');
@@ -150,30 +155,32 @@ secao({
       const tinhaCargo = card.querySelector('[data-cargo-ficha]').hasAttribute('data-tem-cargo');
       if (!cargo && !tinhaCargo) return;
       if (!cargo && !(motivo && motivo.length >= 3)) {
-        motivo = pedirMotivo('Por que tirar da equipe?', true);
+        motivo = await pedirMotivo('Tirar esta pessoa da equipe?', true, 'Ela perde o acesso ao painel na hora.');
         if (!motivo) return;
       }
       ({ data: r } = await chamar('admin_membro', { codigo: $('#busca input').value, cargo, motivo }));
       recarregarBusca = true;
     } else if (alvo.dataset.tirarIns) {
-      const motivo = motivoDoCartao().trim().length >= 3 ? motivoDoCartao().trim() : pedirMotivo('Por que tirar esta insígnia?', true);
+      const motivo = motivoDoCartao().trim().length >= 3 ? motivoDoCartao().trim()
+        : await pedirMotivo('Tirar esta insígnia?', true, 'Ela some do cartão desta pessoa.');
       if (!motivo) return;
       ({ data: r } = await chamar('admin_dar_insignia', { jogador: +card.dataset.j, insignia: +alvo.dataset.tirarIns, dar: false, motivo }));
       recarregarBusca = true;
     } else if ('proibirTermo' in alvo.dataset) {
       const box = $('#novoTermo'), motivo = box.querySelector('[data-motivo]').value.trim();
-      if (motivo.length < 3) return alert(ERROS.motivo);
+      if (motivo.length < 3) return erroNoCampo(box.querySelector('[data-motivo]'), ERROS.motivo);
       ({ data: r } = await chamar('admin_termo', { termo: box.querySelector('input[type=text]').value, inteira: box.querySelector('input[type=checkbox]').checked, motivo }));
     } else if (alvo.dataset.remover) {
-      const motivo = pedirMotivo(`Tirar "${alvo.dataset.remover}" da lista de termos proibidos? Motivo`, false);
+      const motivo = await pedirMotivo(`Tirar "${alvo.dataset.remover}" da lista de termos proibidos?`, false,
+        'Apelidos com esse termo voltam a ser aceitos.');
       if (motivo === null) return;
       ({ data: r } = await chamar('admin_termo', { termo: alvo.dataset.remover, remover: true, motivo: motivo || null }));
     } else if (alvo.dataset.desbloquear) {
       ({ data: r } = await chamar('admin_acao', { jogador: +alvo.dataset.desbloquear, acao: 'desbloquear' }));
     } else return;
     if (!r || r.erro) { alvo.disabled = false; return avisarErro(r); }
-    if (alvo.dataset.acao === 'liberar_troca') alert('Pronto: essa pessoa já pode trocar o apelido.');
-    if (r.outros_trocados) alert(`Pronto. Mais ${r.outros_trocados} ${r.outros_trocados === 1 ? 'apelido usava' : 'apelidos usavam'} esse termo e ${r.outros_trocados === 1 ? 'foi trocado' : 'foram trocados'}.`);
+    if (alvo.dataset.acao === 'liberar_troca') avisar('Pronto: essa pessoa já pode trocar o apelido.', 'ok');
+    if (r.outros_trocados) avisar(`Pronto. Mais ${r.outros_trocados} ${r.outros_trocados === 1 ? 'apelido usava' : 'apelidos usavam'} esse termo e ${r.outros_trocados === 1 ? 'foi trocado' : 'foram trocados'}.`, 'ok');
     if (recarregarBusca) return buscarJogador();
     this.carregar();
   },

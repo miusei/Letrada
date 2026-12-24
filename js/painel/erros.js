@@ -30,7 +30,9 @@ secao({
     const b = e.target.closest('button');
     if (!b) return;
     if ('errosLimpar' in b.dataset) {
-      if (!confirm('Apagar os erros marcados como resolvidos?')) return;
+      const ok = await confirmar({ titulo: 'Apagar os erros resolvidos?', sim: 'Apagar', perigo: true,
+        texto: `${b.textContent.match(/\d+/)?.[0] || 'Os'} marcados como "Resolvido" saem da lista. Os outros ficam.` });
+      if (!ok) return;
       const { data: r } = await chamar('admin_erro', { assinatura: '', acao: 'apagar_resolvidos' });
       if (!r || r.erro) return avisarErro(r);
       return this.carregar();

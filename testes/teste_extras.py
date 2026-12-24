@@ -89,6 +89,15 @@ def teste_compartilhar_como_imagem(t):
         t.palpitar(pg, t.outra_palavra(pg))
     pg.wait_for_timeout(1200)
     t.confere(pg.is_visible("#md [data-share-image]"), "o fim da partida oferece compartilhar como imagem")
+    # js/imagem.js não é da abertura: chega só no primeiro toque em compartilhar (js/modulos.js)
+    t.confere(pg.evaluate("typeof drawShareImage === 'undefined' && !document.querySelector('script[src=\"js/imagem.js\"]')"),
+              "a abertura não baixa o desenho da imagem")
+    with pg.expect_download() as baixado:
+        pg.click("#md [data-share-image]")
+    t.confere(baixado.value.suggested_filename.endswith(".png"), "o primeiro toque carrega a parte e já baixa o PNG")
+    t.igual(pg.evaluate("document.querySelectorAll('script[src=\"js/imagem.js\"]').length"), 1, "carregada uma vez")
+    t.confere(pg.evaluate("document.querySelector('script[src=\"js/imagem.js\"]').nonce === document.querySelector('script[src=\"js/main.js\"]').nonce"),
+              "com o mesmo nonce dos outros scripts")
     tamanho = pg.evaluate("drawShareImage().then(c => [c.width, c.height])")
     t.igual(tamanho, [1080, 1350], "imagem no tamanho de post")
     cores = pg.evaluate("""drawShareImage().then(c => { const d = c.getContext('2d').getImageData(540, 5, 1, 1).data; return [d[0], d[1], d[2]]; })""")
@@ -96,7 +105,7 @@ def teste_compartilhar_como_imagem(t):
     t.confere(f"{cores[0]}, {cores[1]}, {cores[2]}" in fundo, f"fundo com a cor do tema ({cores} × {fundo})")
     with pg.expect_download() as baixado:
         pg.click("#md [data-share-image]")
-    t.confere(baixado.value.suggested_filename.endswith(".png"), "sem compartilhar arquivos, baixa o PNG")
+    t.confere(baixado.value.suggested_filename.endswith(".png"), "de novo, já carregada: sem compartilhar arquivos, baixa o PNG")
 
 
 def teste_erro_do_jogo_vai_para_o_painel(t):
@@ -106,6 +115,7 @@ def teste_erro_do_jogo_vai_para_o_painel(t):
     pg.evaluate("appVersion = { versao: '1.46.0' }")
     for _ in range(3):                                                             # o mesmo erro (em js/frase.js) vai uma vez só
         pg.evaluate("setTimeout(phraseStripHtml, 0)")
+    pg.evaluate("loadModule('imagem')")                                          # js/imagem.js chega sob demanda
     pg.evaluate("setTimeout(() => { const g = game; game = null; setTimeout(() => { game = g; }); shareGrids(); }, 0)")   # js/imagem.js
     pg.evaluate("setTimeout(() => { throw new Error('de fora'); }, 0)")           # código que não é do jogo: fica de fora
     pg.wait_for_timeout(800)

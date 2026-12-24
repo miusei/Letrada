@@ -81,7 +81,7 @@ async function salvarTorneio() {
   const palavras = escolher ? val('[data-t-palavras]').split(/[\s,;]+/).filter(Boolean) : null;
   const travado = box.querySelector('[data-t-palavras]').disabled;   // já começou: as palavras não mudam mais
   if (escolher && !travado && editandoTorneio && editandoTorneio.id && !palavras.length && editandoTorneio.escolhidas) {
-    return alert('Escreva a lista de palavras de novo (por segurança, o painel não mostra as atuais aqui).');
+    return erroNoCampo(box.querySelector('[data-t-palavras]'), 'Escreva a lista de palavras de novo (por segurança, o painel não mostra as atuais aqui).');
   }
   const args = {
     id: editandoTorneio && editandoTorneio.id ? editandoTorneio.id : null,
@@ -93,7 +93,7 @@ async function salvarTorneio() {
   };
   const { data: r } = await chamar('admin_torneio_salvar', args);
   if (!r || r.erro) {
-    if (r && r.erro === 'palavra') return alert(`"${r.palavra}" não serve: precisa ter 5 letras e estar na lista de palavras aceitas.`);
+    if (r && r.erro === 'palavra') return erroNoCampo(box.querySelector('[data-t-palavras]'), `"${r.palavra}" não serve: precisa ter 5 letras e estar na lista de palavras aceitas.`);
     return avisarErro(r, ERROS_TORNEIO);
   }
   const aviso = box.querySelector('[data-t-aviso]');
@@ -103,7 +103,7 @@ async function salvarTorneio() {
       titulo: args.nome.slice(0, 60), formato: 'janela', inicio: args.inicio, fim: args.fim, botao: 'Ver torneios', acao: 'torneios', link: null,
       texto: `${args.descricao ? args.descricao + ' ' : ''}${plural(args.quantidade, 'palavra', 'palavras')}${premio ? `, e o campeão ganha a insígnia ${premio.i} ${premio.n}` : ''}. Jogue em Outros modos → Torneios.`.slice(0, 400),
     });
-    if (!a || a.erro) alert('O torneio foi criado, mas o aviso não. Publique pela seção Avisos.');
+    if (!a || a.erro) avisar('O torneio foi criado, mas o aviso não. Publique pela seção Avisos.');
   }
   editandoTorneio = null;
   return true;
@@ -140,7 +140,9 @@ secao({
     }
     const extra = item && item.querySelector('.item-x');
     if ('tPalavrasVer' in d) {
-      if (!confirm('Mostrar as palavras deste torneio? Fica registrado no histórico (e você não deveria jogar depois de ver).')) return;
+      const ok = await confirmar({ titulo: `Mostrar as palavras de "${t.nome}"?`, sim: 'Mostrar',
+        texto: 'Fica registrado no histórico, e você não deveria jogar este torneio depois de ver.' });
+      if (!ok) return;
       ({ data: r } = await chamar('admin_torneio_palavras', { id: t.id }));
       if (!Array.isArray(r)) return avisarErro(r);
       extra.hidden = false;
@@ -158,10 +160,15 @@ secao({
       return;
     }
     if ('tEncerrar' in d) {
-      if (!confirm(`Encerrar "${t.nome}" agora? O líder atual vira campeão e recebe o prêmio.`)) return;
+      const ok = await confirmar({ titulo: `Encerrar "${t.nome}" agora?`, sim: 'Encerrar', perigo: true,
+        texto: 'O líder atual vira campeão e recebe o prêmio. Ninguém mais joga este torneio.' });
+      if (!ok) return;
       ({ data: r } = await chamar('admin_torneio_encerrar', { id: t.id }));
     } else if (d.apagarTorneio) {
-      if (!confirm('Apagar este torneio e todas as partidas dele? Não dá para desfazer.')) return;
+      const nome = (torneiosCache.find(x => x.id === +d.apagarTorneio) || {}).nome;
+      const ok = await confirmar({ titulo: nome ? `Apagar o torneio "${nome}"?` : 'Apagar este torneio?', sim: 'Apagar', perigo: true,
+        texto: 'Somem o torneio, todas as partidas e o ranking dele. Não dá para desfazer.' });
+      if (!ok) return;
       ({ data: r } = await chamar('admin_torneio_apagar', { id: +d.apagarTorneio }));
     } else return;
     if (!r || r.erro) return avisarErro(r, ERROS_TORNEIO);

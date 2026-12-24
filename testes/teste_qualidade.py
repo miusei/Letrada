@@ -114,3 +114,14 @@ def teste_animacoes_dos_temas_nao_redesenham_a_tela(t):
                     ruins.append(f"{nome} › {m.group(1)}: {linha.strip()}")
     t.igual(ruins, [], "propriedades que redesenham a tela dentro de @keyframes")
 
+
+
+def teste_painel_sem_dialogos_do_navegador(t):
+    """O painel não usa alert, confirm nem prompt: erro junto do campo e confirmação numa janela própria (js/painel/base.js)."""
+    import glob
+    achados = []
+    for arquivo in sorted(glob.glob(os.path.join(RAIZ, "js", "painel", "*.js"))):
+        for n, linha in enumerate(open(arquivo, encoding="utf-8"), 1):
+            if re.search(r"(?<![\w.])(alert|confirm|prompt)\(", linha):
+                achados.append(f"{os.path.relpath(arquivo, RAIZ)}:{n}")
+    t.igual(achados, [], "diálogos do navegador no painel")

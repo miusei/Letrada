@@ -63,11 +63,22 @@ arquivo para rodar no navegador, com uma função de entrada própria
 ---------------------------------------------------------
 - PeerJS 1.5.4 (modo online) — licença MIT — https://github.com/peers/peerjs
   Carregado de unpkg.com ou cdn.jsdelivr.net quando o jogador entra numa sala.
-- Fontes Fraunces, Lexend, Inter, Caveat e JetBrains Mono — SIL Open Font License 1.1 —
+- Fontes Caveat e JetBrains Mono — SIL Open Font License 1.1 —
   https://openfontlicense.org
 - Fonte Special Elite (Astigmatic) — Apache License 2.0 —
   https://www.apache.org/licenses/LICENSE-2.0
-  Carregadas do Google Fonts.
+  Carregadas do Google Fonts, só nos temas e estilos que as usam.
+
+
+5. FONTES DO JOGO (pasta fontes/)
+---------------------------------
+Inter, Lexend e Fraunces — SIL Open Font License 1.1. Texto completo e
+créditos: LICENCAS/OFL-fontes.txt.
+
+Alteração feita no Letrada: só os caracteres latinos e só os pesos usados
+pelo jogo (Inter 400 a 600, Lexend 500 a 700, Fraunces 600 a 700). Na
+Fraunces, o tamanho óptico foi fixado em 28 (o dos títulos do jogo), o que
+deixa o arquivo com metade do tamanho. Os nomes das fontes não foram alterados.
 
 
 4. VERBETES (significados.json)

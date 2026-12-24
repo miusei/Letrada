@@ -21,21 +21,23 @@ function filtrarLancamentos(linhas) {
     && (!busca || String(l.descricao || '').toLowerCase().includes(busca)));
 }
 
-/** Formulário de lançar (ou corrigir, com os campos preenchidos e o tipo travado). */
+/** Formulário de lançar (ou corrigir, com os campos preenchidos e o tipo travado). Rótulos sempre à vista. */
 function formularioLancamento(editando) {
   const tipo = editando ? editando.tipo : lancEstado.tipo, v = editando || {};
-  const abas = editando ? '' : `<div class="row">${['custo', 'anuncios', 'receita'].map(t => `<button class="btn sm${t === tipo ? ' pri' : ''}" data-lanc-tipo="${t}">${TIPOS_LANC[t]}</button>`).join('')}</div>`;
+  // o tipo é um seletor de segmento (um só ligado), com outro visual que o dos filtros de período
+  const abas = editando ? '' : `<div class="segmento" role="group" aria-label="Tipo de lançamento">${['custo', 'anuncios', 'receita']
+    .map(t => `<button type="button" aria-pressed="${t === tipo}" data-lanc-tipo="${t}">${TIPOS_LANC[t]}</button>`).join('')}</div>`;
   const data = tipo === 'anuncios'
-    ? `<label class="fld inline">Mês em que o AdSense pagou <input type="month" value="${esc((v.dia || hojeBR()).slice(0, 7))}" data-lanc-dia></label>`
-    : `<label class="fld inline">Data <input type="date" value="${esc(v.dia || hojeBR())}" data-lanc-dia></label>`;
+    ? `<label class="fld">Mês em que o AdSense pagou<input type="month" value="${esc((v.dia || hojeBR()).slice(0, 7))}" data-lanc-dia></label>`
+    : `<label class="fld">Data<input type="date" value="${esc(v.dia || hojeBR())}" data-lanc-dia></label>`;
   const descricao = tipo === 'anuncios' ? ''
-    : `<input type="text" maxlength="80" placeholder="${tipo === 'custo' ? 'O quê, ex.: Domínio' : 'De onde, ex.: Patrocínio'}" aria-label="Descrição" value="${esc(v.descricao || '')}" data-lanc-desc>`;
-  const extras = tipo === 'custo' ? `<select data-lanc-cat aria-label="Categoria">${opcoesCategoria(v.categoria)}</select>
-    <select data-lanc-freq aria-label="Frequência" title="Anual pode ser diluído em 12 meses no Balanço">${opcoesFrequencia(v.recorrencia)}</select>` : '';
+    : `<label class="fld lanc-desc">${tipo === 'custo' ? 'O quê' : 'De onde'}<input type="text" maxlength="80" placeholder="${tipo === 'custo' ? 'ex.: Domínio' : 'ex.: Patrocínio'}" value="${esc(v.descricao || '')}" data-lanc-desc></label>`;
+  const extras = tipo === 'custo' ? `<label class="fld">Categoria<select data-lanc-cat>${opcoesCategoria(v.categoria)}</select></label>
+    <label class="fld">Frequência<select data-lanc-freq title="Anual pode ser diluído em 12 meses no Balanço">${opcoesFrequencia(v.recorrencia)}</select></label>` : '';
   return `${editando ? `<h3>Corrigindo: ${esc(TIPOS_LANC[tipo])} de ${dataBR(v.dia)}</h3>` : abas}
-    <div class="row" id="formLanc">${data}${descricao}${extras}
-      <input type="text" inputmode="decimal" placeholder="Valor, ex.: 35,40" aria-label="Valor" value="${v.valor ? esc(String(v.valor).replace('.', ',')) : ''}" data-lanc-valor>
-      <button class="btn sm pri" data-lanc-salvar>${editando ? 'Salvar correção' : 'Lançar'}</button>${editando ? '<button class="btn sm" data-lanc-cancelar>Cancelar</button>' : ''}</div>
+    <div class="form-lanc" id="formLanc">${data}${descricao}${extras}
+      <label class="fld">Valor (R$)<input type="text" inputmode="decimal" placeholder="ex.: 35,40" value="${v.valor ? esc(String(v.valor).replace('.', ',')) : ''}" data-lanc-valor></label>
+      <div class="row lanc-btns"><button class="btn sm pri" data-lanc-salvar>${editando ? 'Salvar correção' : 'Lançar'}</button>${editando ? '<button class="btn sm" data-lanc-cancelar>Cancelar</button>' : ''}</div></div>
     <p class="note">${tipo === 'anuncios' ? 'AdSense: uma vez por mês, o valor que caiu na conta (lançar de novo o mesmo mês substitui).'
       : tipo === 'custo' ? 'Custo: o que foi pago, no dia em que foi pago. Frequência "Anual" pode ser diluída em 12 meses no Balanço. Conta cadastrada? Use "Paguei" em Contas a pagar.'
       : 'Outra receita: qualquer entrada que não seja apoio nem AdSense (patrocínio, venda, prêmio...).'}</p>`;
@@ -108,10 +110,15 @@ secao({
     const tipo = editando ? editando.tipo : lancEstado.tipo, valor = numero(val('[data-lanc-valor]'));
     let dia = val('[data-lanc-dia]');
     if (tipo === 'anuncios' && dia) dia += '-01';
-    if (!dia || !(valor > 0) || (tipo !== 'anuncios' && !val('[data-lanc-desc]'))) return alert('Preencha a data, o valor e, se pedir, a descrição.');
+    if (!dia) return erroNoCampo('#formLanc [data-lanc-dia]', tipo === 'anuncios' ? 'Escolha o mês em que o AdSense pagou.' : 'Escolha a data do lançamento.');
+    if (tipo !== 'anuncios' && !val('[data-lanc-desc]')) return erroNoCampo('#formLanc [data-lanc-desc]', ERROS_FIN.descricao);
+    if (!(valor > 0)) return erroNoCampo('#formLanc [data-lanc-valor]', 'Escreva o valor, ex.: 35,40.');
     const args = { dia, valor, descricao: val('[data-lanc-desc]') || null, categoria: val('[data-lanc-cat]') || 'outros', recorrencia: val('[data-lanc-freq]') || 'unico' };
     const { data: r } = editando ? await chamar('admin_financas_editar', { id: editando.id, ...args }) : await chamar('admin_financas_salvar', { tipo, ...args });
-    if (!r || r.erro) return avisarErro(r, ERROS_FIN);
+    if (!r || r.erro) {
+      const campo = { valor: '[data-lanc-valor]', descricao: '[data-lanc-desc]', mes_ja_lancado: '[data-lanc-dia]' }[r && r.erro];
+      return avisarErro(r, ERROS_FIN, campo ? `#formLanc ${campo}` : null);
+    }
     lancEstado.editando = null;
     this.carregar();
   },
@@ -132,7 +139,10 @@ secao({
       return;
     }
     if (d.lancApagar) {
-      if (!confirm('Apagar este lançamento? Ele sai do Balanço e da planilha.')) return;
+      const l = (this.linhas || []).find(x => x.id === +d.lancApagar);
+      const ok = await confirmar({ titulo: 'Apagar este lançamento?', sim: 'Apagar', perigo: true,
+        texto: `${l ? `${l.tipo === 'anuncios' ? l.descricao : `${TIPOS_LANC[l.tipo]} de ${dataBR(l.dia)}${l.descricao ? ': ' + l.descricao : ''}`} (${reais(l.valor)}). ` : ''}Ele sai do Balanço e da planilha. Não dá para desfazer.` });
+      if (!ok) return;
       const { data: r } = await chamar('admin_financas_apagar', { id: +d.lancApagar });
       if (!r || r.erro) return avisarErro(r, ERROS_FIN);
       return this.carregar();

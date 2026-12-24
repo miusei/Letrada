@@ -116,6 +116,8 @@ body {
   color: var(--ink);
   font:
     16px/1.5 Inter,
+    "Inter reserva",
+    "Inter reserva android",
     system-ui,
     sans-serif;
   overflow-x: hidden;
@@ -883,4 +885,22 @@ button:focus-visible {
 }
 .article-ad {
   margin: 24px 0;
+}
+/* espaço de anúncio reservado desde a abertura (js/publicidade.js, reserveAdSpaces): altura fixa
+   do rótulo "Publicidade" mais a unidade de 250 px, para o anúncio chegar sem empurrar nada */
+.article-ad.ad-reservado,
+.side-ad.ad-reservado {
+  height: 272px;
+  overflow: hidden;
+}
+/* o do painel lateral só existe no computador (AD_SIDE_MEDIA, em js/publicidade.js) */
+@media (max-width: 999.98px) {
+  .side-ad {
+    display: none;
+  }
+}
+.ad-reservado > .ad-note {
+  display: grid;
+  place-items: center;
+  height: 100%;
 }

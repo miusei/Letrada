@@ -141,6 +141,7 @@ def teste_painel(t):
     pg = t.pagina(ctx)
     pg.wait_for_timeout(1500)                 # registra a visita
     painel = ctx.new_page()
+    _aceitar_confirmacoes(t, painel)
     painel.goto(t.url.replace("index.html", "") + "painel.html")
     painel.wait_for_timeout(800)
     t.confere("Entrar com Google" in painel.inner_text("body"), "sem login, pede para entrar")
@@ -169,7 +170,7 @@ def teste_moderacao_pelo_painel(t):
       s.players['outro'] = {id: 77, nome: 'Nome Feio', jogos: 0, vitorias: 0, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0,0,0,0,0,0], den: [1, 2]};
       localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
     painel = ctx.new_page()
-    painel.on("dialog", lambda d: d.accept())
+    _aceitar_confirmacoes(t, painel)
     painel.goto(t.url.replace("index.html", "") + "painel.html")
     painel.wait_for_timeout(600)
     painel.click("#entrar")
@@ -211,6 +212,7 @@ def teste_id_publico_no_perfil_e_busca_no_painel(t):
     pg.wait_for_timeout(300)
     t.confere(codigo in pg.inner_text("#toasts"), "copiar o ID (ou mostrar para copiar à mão)")
     painel = ctx.new_page()
+    _aceitar_confirmacoes(t, painel)
     painel.goto(t.url.replace("index.html", "") + "painel.html")
     painel.wait_for_timeout(600)
     painel.evaluate("__mockSrv.admin = true; aba = 'moderacao'; atualizar()")
@@ -318,6 +320,28 @@ def teste_amigos(t):
     t.confere("Estranho" in t.texto_modal(pg), "aba Todos com todo mundo")
 
 
+# O painel não usa os diálogos do navegador (alert, confirm, prompt): confirma numa janela própria
+# (<dialog class="confirmar">). Nos testes, ela é aceita sozinha, como quem clica no botão principal;
+# o texto de cada uma fica em window.__confirmacoes. Diálogo do navegador no painel é erro.
+ACEITAR_CONFIRMACOES = """(() => { window.__confirmacoes = [];
+  new MutationObserver(() => {
+    const d = document.querySelector('dialog.confirmar[open]:not([data-visto])');
+    if (!d) return;
+    d.dataset.visto = '1';
+    __confirmacoes.push(d.innerText);
+    const motivo = d.querySelector('[data-motivo-janela]');
+    if (motivo && !motivo.value) motivo.value = 'motivo do teste';
+    setTimeout(() => d.querySelector('[data-sim]').click(), 0);
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+})()"""
+
+
+def _aceitar_confirmacoes(t, painel):
+    """Aceita as confirmações do painel sozinho (chame antes de abrir a página)."""
+    painel.add_init_script(ACEITAR_CONFIRMACOES)
+    painel.on("dialog", lambda d: (t.erros.append(f"diálogo do navegador no painel: {d.message}"), d.dismiss()))
+
+
 def _ir_para(painel, aba):
     """Troca de seção pelo menu, como no celular: abre "Seções" se ele estiver à vista."""
     if painel.is_visible("#menuSecoes"):
@@ -325,9 +349,13 @@ def _ir_para(painel, aba):
     painel.click(f"[data-aba={aba}]")
 
 
-def _abrir_painel(t, ctx, aba=""):
+def _abrir_painel(t, ctx, aba="", aceitar=True):
+    """Abre o painel já com a conta de dono. aceitar=False: as confirmações esperam o teste responder."""
     painel = ctx.new_page()
-    painel.on("dialog", lambda d: d.accept())
+    if aceitar:
+        _aceitar_confirmacoes(t, painel)
+    else:
+        painel.on("dialog", lambda d: (t.erros.append(f"diálogo do navegador no painel: {d.message}"), d.dismiss()))
     painel.goto(t.url.replace("index.html", "") + "painel.html")
     painel.wait_for_timeout(600)
     if painel.is_visible("#entrar"):             # na segunda vez a sessão já está aberta
@@ -559,7 +587,7 @@ def teste_apoio_registrado_no_painel_tira_os_anuncios(t):
     entrar(t, pg)
     codigo = pg.evaluate("profile.codigo")
     painel = ctx.new_page()
-    painel.on("dialog", lambda d: d.accept())
+    _aceitar_confirmacoes(t, painel)
     painel.goto(t.url.replace("index.html", "") + "painel.html")
     painel.wait_for_timeout(600)
     painel.evaluate("__mockSrv.admin = true; atualizar()")

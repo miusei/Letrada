@@ -40,10 +40,13 @@ secao({
   async registrar() {
     const box = $('#novoApoio'), codigo = box.querySelector('[data-apoio-id]').value.trim();
     const valor = numero(box.querySelector('[data-apoio-valor]').value);
-    if (!codigo || !(valor > 0)) return alert('Escreva o ID e o valor recebido.');
-    if (!confirm(`Registrar ${reais(valor)} de ${codigo}?`)) return;
+    if (!codigo) return erroNoCampo('[data-apoio-id]', 'Escreva o ID que veio no comentário do Pix.');
+    if (!(valor > 0)) return erroNoCampo('[data-apoio-valor]', 'Escreva o valor recebido, ex.: 19,99.');
+    const ok = await confirmar({ titulo: 'Registrar este apoio?', sim: 'Registrar',
+      texto: `${reais(valor)} de ${codigo}. A pessoa ganha a insígnia de Apoiador e recebe um aviso de agradecimento no jogo.` });
+    if (!ok) return;
     const { data: r } = await chamar('admin_apoio_registrar', { codigo, valor });
-    if (!r || r.erro) return avisarErro(r, ERROS_APOIO);
+    if (!r || r.erro) return avisarErro(r, ERROS_APOIO, r && r.erro === 'nao_encontrado' ? '[data-apoio-id]' : null);
     await this.carregar();
     $('#apoioFeito').textContent = `Pronto: ${r.nome} (#${r.codigo}) ganhou a insígnia de Apoiador${r.liberou_agora ? ' e ficou sem anúncios' : r.sem_anuncios ? ' (já estava sem anúncios)' : ''}.`;
   },
@@ -54,7 +57,7 @@ secao({
     if ('apoioRegistrar' in d) return this.registrar();
     if ('precoSalvar' in d) {
       const { data: r } = await chamar('admin_apoio_preco', { preco: numero(campo('#precoApoio [data-preco]')) });
-      if (!r || r.erro) return avisarErro(r, ERROS_APOIO);
+      if (!r || r.erro) return avisarErro(r, ERROS_APOIO, '#precoApoio [data-preco]');
       return this.carregar();
     }
   },

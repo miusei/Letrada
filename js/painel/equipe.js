@@ -42,12 +42,17 @@ secao({
       const box = $('#novoMembro');
       ({ data: r } = await chamar('admin_membro', { codigo: box.querySelector('input').value, cargo: +box.querySelector('select').value }));
     } else if (d.tirarMembro) {
-      const motivo = pedirMotivo('Por que tirar da equipe?', true);
+      const nome = alvo.closest('tr')?.querySelector('td')?.textContent.trim() || `#${d.tirarMembro}`;
+      const motivo = await pedirMotivo(`Tirar ${nome} da equipe?`, true, 'A pessoa perde o acesso ao painel na hora.');
       if (!motivo) return;
       ({ data: r } = await chamar('admin_membro', { codigo: d.tirarMembro, cargo: null, motivo }));
     } else if ('salvarCargo' in d || 'apagarCargo' in d) {
       const box = alvo.closest('[data-cargo]'), id = +box.dataset.cargo;
-      if ('apagarCargo' in d && !confirm('Apagar este cargo? Quem tinha fica sem cargo.')) return;
+      if ('apagarCargo' in d) {
+        const ok = await confirmar({ titulo: `Apagar o cargo "${box.querySelector('[data-cnome]').value}"?`, sim: 'Apagar cargo', perigo: true,
+          texto: 'Quem tinha este cargo continua na equipe, mas fica sem cargo (e sem as permissões dele).' });
+        if (!ok) return;
+      }
       ({ data: r } = await chamar('admin_cargo', 'apagarCargo' in d ? { acao: 'apagar', id } : {
         acao: 'editar', id, nome: box.querySelector('[data-cnome]').value,
         insignia: +box.querySelector('[data-cins]').value || null,
@@ -196,7 +201,10 @@ secao({
         entrega_de: val('[data-i-de]') || null, entrega_ate: val('[data-i-ate]') || null,
         cor: val('[data-i-cor]'), descricao: val('[data-i-desc]') || null, visual: val('[data-i-visual]') || null }));
     } else if (d.apagarIns) {
-      if (!confirm('Apagar esta insígnia? Ela some de todos que a têm.')) return;
+      const nome = alvo.closest('[data-ins-id]')?.querySelector('[data-i-nome]')?.value || 'esta insígnia';
+      const ok = await confirmar({ titulo: `Apagar a insígnia "${nome}"?`, sim: 'Apagar', perigo: true,
+        texto: 'Ela some do cartão de todos que a têm. Não dá para desfazer.' });
+      if (!ok) return;
       ({ data: r } = await chamar('admin_insignia_apagar', { id: +d.apagarIns }));
     } else return;
     todasInsignias = null;

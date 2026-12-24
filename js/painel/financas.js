@@ -95,7 +95,7 @@ function trocarPeriodo(estado, b) {
   if ('periodoAplicar' in b.dataset) {
     const de = $('[data-periodo-de]').value, ate = $('[data-periodo-ate]').value;
     if (!de || !ate || ate < de) {
-      alert('Escolha as duas datas, a primeira antes da segunda.');
+      erroNoCampo(!de ? '[data-periodo-de]' : '[data-periodo-ate]', 'Escolha as duas datas, a primeira antes da segunda.');
       return false;
     }
     Object.assign(estado, { de, ate });

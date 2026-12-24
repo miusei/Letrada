@@ -104,7 +104,9 @@ secao({
     const b = e.target.closest('button');
     if (!b) return;
     if ('limpeza' in b.dataset) {
-      if (!confirm('Rodar a limpeza agora?')) return;
+      const ok = await confirmar({ titulo: 'Rodar a limpeza agora?', sim: 'Rodar a limpeza',
+        texto: 'Apaga já o que passou do prazo (o mesmo que a limpeza automática apagaria).' });
+      if (!ok) return;
       b.disabled = true;
       const { data: r } = await chamar('admin_limpeza_agora');
       if (!r || r.erro) return avisarErro(r);
@@ -112,7 +114,9 @@ secao({
     }
     if (b.dataset.verPalavra) {
       const d = +b.dataset.verPalavra;
-      if (!confirm(`Mostrar a Palavra do dia de ${['ontem', 'hoje', 'amanhã'][d + 1]}? Fica registrado no histórico.`)) return;
+      const ok = await confirmar({ titulo: `Mostrar a Palavra do dia de ${['ontem', 'hoje', 'amanhã'][d + 1]}?`, sim: 'Mostrar',
+        texto: 'Fica registrado no histórico.' });
+      if (!ok) return;
       const { data: r } = await chamar('admin_palavra_do_dia', { deslocamento: d });
       if (!r || r.erro) return avisarErro(r);
       $('#palavraVista').innerHTML = `Nº ${r.numero}: <b class="mono">${esc(String(r.palavra).toUpperCase())}</b>`;

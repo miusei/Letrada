@@ -2,17 +2,20 @@
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
 const VERSAO = 'letrada-1.53.0';
-const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/base.css', 'css/tabuleiro.css', 'css/janelas.css', 'css/apoio.css', 'css/momentos.css', 'css/conta.css', 'css/torneios.css', 'css/extras.css', 'css/animacoes.css', 'css/datas.css', 'css/promocao.css', 'css/corrida.css', 'css/celular.css', 'css/privacidade.css',
-  'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/frase.js', 'js/corrida.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/imagem.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/lembrete.js', 'js/faixa-promocao.js', 'js/promocao.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
-  'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];
+const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/fontes.css', 'css/base.css', 'css/tabuleiro.css', 'css/janelas.css', 'css/apoio.css', 'css/momentos.css', 'css/conta.css', 'css/torneios.css', 'css/extras.css', 'css/animacoes.css', 'css/datas.css', 'css/promocao.css', 'css/corrida.css', 'css/celular.css', 'css/privacidade.css',
+  'js/util.js', 'js/modulos.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/frase.js', 'js/corrida.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/imagem.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/lembrete.js', 'js/faixa-promocao.js', 'js/promocao.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
+  'fontes/inter.woff2', 'fontes/lexend.woff2', 'fontes/fraunces.woff2',
+  'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt', 'LICENCAS/OFL-fontes.txt'];
 
 // Cópia guardada vem primeiro: abrir o jogo de novo é quase instantâneo, até no 3G.
 // Cada versão tem a sua caixa (VERSAO). Quando sai versão nova, o navegador baixa este arquivo
-// mudado, o service worker novo guarda tudo de novo (direto da internet, sem cache do navegador)
-// e apaga a caixa antiga; a partir daí o jogo abre na versão nova.
+// mudado, o service worker novo guarda tudo de novo e apaga a caixa antiga; a partir daí o jogo
+// abre na versão nova. Cada arquivo é conferido com o site ('no-cache'): o que não mudou volta
+// como "igual ao que você tem" (304, sem baixar de novo) e o que mudou vem inteiro. Assim a
+// primeira visita não baixa tudo duas vezes e a atualização só baixa o que mudou.
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO)
-    .then(c => c.addAll(ARQUIVOS.map(f => new Request(f, { cache: 'reload' }))))
+    .then(c => c.addAll(ARQUIVOS.map(f => new Request(f, { cache: 'no-cache' }))))
     .then(() => self.skipWaiting()));
 });
 
@@ -52,7 +55,8 @@ function buscarEGuardar(req) {
 // Arquivos do próprio site: a cópia guardada desta versão; o que ainda não foi guardado
 // (efeitos dos temas, listas de 7 e 8 letras, verbetes) vem da internet e fica guardado.
 // O versao.json sempre vai à internet: é ele que avisa que saiu versão nova. O painel também.
-// Fontes e as bibliotecas de outros sites não passam por aqui.
+// As fontes do jogo (fontes/) são do próprio site e ficam na caixa; as de alguns temas (Google)
+// e as bibliotecas de outros sites não passam por aqui.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;

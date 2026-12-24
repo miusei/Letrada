@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <!-- Política de segurança: só carrega scripts do próprio site e das duas CDNs das bibliotecas, e só conversa com o servidor do jogo e o do modo online. Se trocar o servidor (SERVER em js/config.js), troque o endereço aqui também. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co https://letrada-salas.letrada.workers.dev; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co https://letrada-salas.letrada.workers.dev; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Painel — Letrada</title>
 <meta name="theme-color" content="#faf6ee">
 <link rel="icon" href="icones/letrada-192.png">
+<link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/painel.css">
 <link rel="stylesheet" href="css/promocao.css">
 </head>
@@ -26,6 +27,8 @@
   <nav class="side" id="abas" aria-label="Seções do painel" hidden></nav>
   <main id="conteudo"><p class="note">Carregando…</p></main>
 </div>
+<!-- no celular: atalho fixo, embaixo, para as seções mais usadas -->
+<nav class="atalhos" id="atalhos" aria-label="Atalhos do painel" hidden></nav>
 
 <script src="js/config.js" defer></script>
 <script src="js/painel/base.js" defer></script>

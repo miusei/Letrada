@@ -118,9 +118,15 @@ def teste_palavras_bloqueadas_e_so_palpite(t):
 def teste_arquivos_de_publicacao(t):
     """sw.js, versão e novidades prontos para publicar."""
     sw = ler("sw.js")
-    arquivos = re.findall(r"'([^']+\.(?:html|json|js|css|png|svg|webmanifest))'", sw)
+    arquivos = re.findall(r"'([^']+\.(?:html|json|js|css|png|svg|webmanifest|woff2|txt))'", sw)
     faltando = [a for a in arquivos if not os.path.exists(os.path.join(RAIZ, a))]
     t.confere(not faltando, f"o sw.js guarda arquivos que não existem: {faltando}")
+    # tudo o que a abertura pede (e as partes que chegam sob demanda) precisa estar guardado, para abrir sem internet
+    index = ler("index.html")
+    abertura = re.findall(r'(?:src|href)="((?:js|css|fontes)/[^"]+)"', index)
+    sob_demanda = [f"js/{m}.js" for m in re.findall(r"^\s+(\w+): \[", ler("js/modulos.js").split("LAZY_MODULES = {")[1].split("};")[0], re.M)]
+    t.confere(sob_demanda, "js/modulos.js sem partes sob demanda")
+    t.igual([a for a in abertura + sob_demanda if a not in arquivos], [], "arquivos do index.html que o sw.js não guarda")
     t.confere(re.search(r"VERSAO = 'letrada-\d+\.\d+\.\d+'", sw), "o sw.js precisa de uma VERSAO no formato letrada-1.2.3")
     versao = json.loads(ler("versao.json"))["versao"]
     t.confere(re.fullmatch(r"\d+\.\d+\.\d+", versao), f"versão fora do formato 1.2.3: {versao!r}")

@@ -52,7 +52,43 @@ function secao(def) { SECOES.push(def); }
 const secaoAtual = () => SECOES.find(s => s.id === aba);
 
 /** Põe o conteúdo da seção na tela. */
-function mostrar(html) { $('#conteudo').innerHTML = html; }
+function mostrar(html) {
+  $('#conteudo').innerHTML = html;
+  marcarDatas();
+}
+
+/* ---------- datas por extenso ao lado dos campos ----------
+   O campo de data mostra o formato do navegador (mm/dd/aaaa num navegador em inglês). Ao lado
+   dele vai a data por extenso, para conferir: "sáb., 26/12", "começa sáb., 26/12 às 18:00",
+   "dezembro de 2026". O texto antes vem de data-extenso no campo (ex.: "começa"). */
+const DIAS_SEMANA = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
+const MESES_EXTENSO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const anoBR = () => +new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 4);
+
+/** "2026-12-26" → "sáb., 26/12"; com hora, "… às 18:00"; "2026-12" → "dezembro de 2026". De outro ano, com o ano. */
+function dataPorExtenso(valor, tipo = 'date') {
+  if (!valor) return '';
+  const [dia, hora] = valor.split('T');
+  const [a, m, d] = dia.split('-').map(Number);
+  if (!a || !m) return '';
+  if (tipo === 'month' || !d) return `${MESES_EXTENSO[m - 1]} de ${a}`;
+  const semana = DIAS_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
+  const dd = String(d).padStart(2, '0'), mm = String(m).padStart(2, '0');
+  return `${semana}, ${dd}/${mm}${a !== anoBR() ? '/' + a : ''}${hora ? ' às ' + hora.slice(0, 5) : ''}`;
+}
+
+/** Põe (ou atualiza) a data por extenso de cada campo de data do conteúdo. */
+function marcarDatas() {
+  for (const campo of $('#conteudo').querySelectorAll('input[type=date], input[type=month], input[type=datetime-local]')) {
+    let ext = campo.nextElementSibling;
+    if (!ext || !ext.classList.contains('data-extenso')) {
+      ext = Object.assign(document.createElement('small'), { className: 'data-extenso' });
+      campo.after(ext);
+    }
+    const texto = campo.value ? `${campo.dataset.extenso ? campo.dataset.extenso + ' ' : ''}${dataPorExtenso(campo.value, campo.type)}` : '';
+    if (ext.textContent !== texto) ext.textContent = texto;
+  }
+}
 
 /** Cabeçalho de seção: título, explicação curta e, à direita, controles. */
 const cabecalho = (titulo, explicacao, extra = '') => `<div class="head">
@@ -83,16 +119,123 @@ const ERROS = {
   dono: 'O cargo de dono não muda pelo painel.',
   nao_existe: 'Isso não existe mais. Atualize a página.',
 };
-/** Avisa um erro vindo do servidor (com mensagens próprias da seção, se houver). */
-const avisarErro = (r, proprios = {}) => alert(proprios[r && r.erro] || ERROS[r && r.erro] || 'Não deu certo. Tente de novo.');
+/* ---------- avisos, erros nos campos e confirmações ----------
+   No lugar de alert, confirm e prompt do navegador (que interrompem tudo e somem ao fechar):
+   o erro de um campo fica junto dele; o resto vira um aviso no canto, que não trava a página;
+   e as confirmações abrem uma janela do próprio painel que diz o que vai acontecer. */
 
-/** Pede o motivo numa caixinha (para ações fora de um formulário). Vazio = cancelou, se for obrigatório. */
-function pedirMotivo(texto, obrigatorio) {
-  const m = prompt(texto + (obrigatorio ? ' (obrigatório; a pessoa vê)' : ' (opcional)'));
-  if (m === null) return null;
-  if (obrigatorio && m.trim().length < 3) { alert(ERROS.motivo); return null; }
-  return m.trim();
+/** O campo (elemento ou seletor) dentro do conteúdo. */
+const campoDe = c => (typeof c === 'string' ? $('#conteudo').querySelector(c) : c);
+
+/** Tira a marca de erro de um campo (quando a pessoa corrige). */
+function limparErro(campo) {
+  const el = campoDe(campo);
+  if (!el || el.getAttribute('aria-invalid') !== 'true') return;
+  el.removeAttribute('aria-invalid');
+  const id = el.dataset.erroId;
+  if (id) document.getElementById(id)?.remove();
+  const ligado = (el.getAttribute('aria-describedby') || '').split(' ').filter(x => x && x !== id).join(' ');
+  if (ligado) el.setAttribute('aria-describedby', ligado);
+  else el.removeAttribute('aria-describedby');
+  delete el.dataset.erroId;
 }
+
+let erroSeq = 0;
+/**
+ * Mostra o erro logo abaixo do campo (aria-invalid e o texto ligado por aria-describedby) e põe o
+ * foco nele. Some sozinho quando a pessoa mexe no campo. Sem o campo na tela, vira um aviso.
+ */
+function erroNoCampo(campo, texto) {
+  const el = campoDe(campo);
+  if (!el) return avisar(texto);
+  limparErro(el);
+  const id = `erro-campo-${++erroSeq}`;
+  const msg = document.createElement('p');
+  msg.className = 'campo-erro';
+  msg.id = id;
+  msg.textContent = texto;
+  (el.closest('.campo') || el).after(msg);
+  el.setAttribute('aria-invalid', 'true');
+  el.setAttribute('aria-describedby', [el.getAttribute('aria-describedby'), id].filter(Boolean).join(' '));
+  el.dataset.erroId = id;
+  el.addEventListener('input', () => limparErro(el), { once: true });
+  el.addEventListener('change', () => limparErro(el), { once: true });
+  el.focus();
+}
+
+/** Aviso no canto da tela (erro ou "pronto"), que não trava a página e some sozinho. */
+function avisar(texto, tipo = 'erro') {
+  let caixa = $('#avisosPainel');
+  if (!caixa) {
+    caixa = document.createElement('div');
+    caixa.id = 'avisosPainel';
+    caixa.className = 'avisos';
+    document.body.append(caixa);
+  }
+  const aviso = document.createElement('div');
+  aviso.className = `aviso-p ${tipo}`;
+  aviso.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
+  aviso.innerHTML = `<p>${esc(texto)}</p><button class="aviso-x" aria-label="Fechar aviso">×</button>`;
+  aviso.querySelector('button').onclick = () => aviso.remove();
+  caixa.append(aviso);
+  setTimeout(() => aviso.remove(), tipo === 'erro' ? 10000 : 6000);
+}
+
+/** Avisa um erro vindo do servidor (com mensagens próprias da seção, se houver), junto do campo se ele for dado. */
+const avisarErro = (r, proprios = {}, campo = null) => {
+  const texto = proprios[r && r.erro] || ERROS[r && r.erro] || 'Não deu certo. Tente de novo.';
+  return campo ? erroNoCampo(campo, texto) : avisar(texto);
+};
+
+/**
+ * Janela de confirmação do painel (um <dialog>: o foco fica nela, Esc cancela e o fundo não
+ * responde). Diz o que vai acontecer; "perigo" pinta o botão de vermelho (apagar, encerrar).
+ * Com "motivo", pede um texto (obrigatorio: pelo menos 3 letras). Devolve true/false, ou o
+ * texto do motivo (null se cancelou).
+ */
+function confirmar({ titulo, texto = '', sim = 'Confirmar', perigo = false, motivo = null, obrigatorio = false }) {
+  document.getElementById('confirmar')?.remove();
+  const janela = document.createElement('dialog');
+  janela.id = 'confirmar';
+  janela.className = 'confirmar';
+  janela.setAttribute('aria-labelledby', 'confirmarTitulo');
+  if (texto) janela.setAttribute('aria-describedby', 'confirmarTexto');
+  janela.innerHTML = `<form method="dialog">
+      <h2 id="confirmarTitulo">${esc(titulo)}</h2>
+      ${texto ? `<p id="confirmarTexto">${esc(texto)}</p>` : ''}
+      ${motivo !== null ? `<label class="campo"><span>${esc(motivo)}${obrigatorio ? ' (obrigatório; a pessoa vê)' : ' (opcional)'}</span>
+        <textarea data-motivo-janela rows="2" maxlength="200"></textarea></label>` : ''}
+      <div class="row confirmar-btns">
+        <button class="btn" value="nao" data-nao>Cancelar</button>
+        <button class="btn ${perigo ? 'danger cheio' : 'pri'}" value="sim" data-sim>${esc(sim)}</button>
+      </div>
+    </form>`;
+  document.body.append(janela);
+  const caixa = janela.querySelector('[data-motivo-janela]');
+  return new Promise(resolve => {
+    janela.querySelector('[data-sim]').addEventListener('click', e => {
+      if (caixa && obrigatorio && caixa.value.trim().length < 3) {
+        e.preventDefault();
+        janela.querySelector('.campo-erro')?.remove();
+        caixa.setAttribute('aria-invalid', 'true');
+        caixa.setAttribute('aria-describedby', 'confirmarErro');
+        caixa.closest('.campo').insertAdjacentHTML('afterend', `<p class="campo-erro" id="confirmarErro">${esc(ERROS.motivo)}</p>`);
+        caixa.focus();
+      }
+    });
+    janela.addEventListener('close', () => {
+      const aceitou = janela.returnValue === 'sim';
+      const valor = caixa ? (aceitou ? caixa.value.trim() : null) : aceitou;
+      janela.remove();
+      resolve(valor);
+    });
+    janela.showModal();
+    (caixa || janela.querySelector(perigo ? '[data-nao]' : '[data-sim]')).focus();
+  });
+}
+
+/** Pede o motivo numa janela do painel (para ações fora de um formulário). Devolve null se cancelou. */
+const pedirMotivo = (titulo, obrigatorio, texto = '') => confirmar({ titulo, texto, motivo: 'Motivo', obrigatorio, sim: 'Continuar' });
 
 /* ---------- entrada e acesso ---------- */
 
@@ -116,6 +259,7 @@ async function iniciar() {
 function esconderMoldura() {
   $('#acoes').hidden = true;
   $('#abas').hidden = true;
+  $('#atalhos').hidden = true;
   document.body.classList.remove('logado');
 }
 
@@ -136,12 +280,25 @@ function desenharMenu() {
     return `<div class="grp"><span class="grp-n">${g}</span>${itens.map(s => `<button data-aba="${s.id}" aria-current="${s.id === aba ? 'page' : 'false'}">
       ${icone(s.icone)}<span>${s.nome}</span>${s.contador ? `<span class="badge" id="${s.contador}" hidden></span>` : ''}</button>`).join('')}</div>`;
   }).join('');
+  desenharAtalhos();
 }
 
 /** Marca no menu a seção aberta. */
 function marcarMenu() {
-  document.querySelectorAll('#abas [data-aba]').forEach(b => b.setAttribute('aria-current', b.dataset.aba === aba ? 'page' : 'false'));
+  document.querySelectorAll('#abas [data-aba], #atalhos [data-aba]').forEach(b => b.setAttribute('aria-current', b.dataset.aba === aba ? 'page' : 'false'));
   desenharBotaoSecoes();
+}
+
+/** Celular: atalho fixo, embaixo, para as seções mais usadas (as que a pessoa pode ver). */
+const ATALHOS = ['visao', 'apoios', 'mensagens', 'moderacao'];
+function desenharAtalhos() {
+  const nav = $('#atalhos');
+  if (!nav) return;
+  const itens = ATALHOS.map(id => SECOES.find(s => s.id === id && s.ver())).filter(Boolean);
+  nav.hidden = itens.length < 2;
+  const pendente = s => s.contador && document.getElementById(s.contador) && !document.getElementById(s.contador).hidden;
+  nav.innerHTML = itens.map(s => `<button data-aba="${s.id}" aria-current="${s.id === aba ? 'page' : 'false'}">${icone(s.icone)}<span>${s.nome}</span>${pendente(s)
+    ? '<i class="ponto" aria-hidden="true"></i><span class="sr">(há pendências)</span>' : ''}</button>`).join('');
 }
 
 /** Celular: botão com o nome da seção aberta (e um ponto se algo precisa de atenção). */
@@ -168,6 +325,7 @@ function contador(id, n) {
   b.hidden = !n;
   b.textContent = n > 99 ? '99+' : n || '';
   desenharBotaoSecoes();
+  desenharAtalhos();
 }
 
 /** Confere o acesso (uma vez) e abre a seção atual. */
@@ -225,7 +383,7 @@ async function baixarBackup() {
   botao.disabled = true; botao.textContent = 'Preparando…';
   const { data, error } = await chamar('copia_de_seguranca');
   botao.disabled = false; botao.textContent = 'Baixar cópia de segurança';
-  if (error || !data || data.erro) return alert('Não deu para gerar a cópia agora.');
+  if (error || !data || data.erro) return avisar('Não deu para gerar a cópia agora.');
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -237,6 +395,7 @@ async function baixarBackup() {
 /** Liga os eventos da moldura (chamado depois que todas as seções se registraram). */
 function ligarPainel() {
   $('#abas').onclick = e => { const b = e.target.closest('[data-aba]'); if (b) abrir(b.dataset.aba); };
+  $('#atalhos').onclick = e => { const b = e.target.closest('[data-aba]'); if (b) abrir(b.dataset.aba); };
   $('#conteudo').addEventListener('click', e => {
     const ir = e.target.closest('[data-ir]');             // atalhos da visão geral
     if (ir) return abrir(ir.dataset.ir);
@@ -245,6 +404,8 @@ function ligarPainel() {
   });
   $('#conteudo').addEventListener('change', e => { const s = secaoAtual(); if (s && s.mudar) s.mudar(e); });
   $('#conteudo').addEventListener('input', e => { const s = secaoAtual(); if (s && s.digitar) s.digitar(e); });
+  $('#conteudo').addEventListener('input', e => { if (e.target.matches('input[type=date], input[type=month], input[type=datetime-local]')) marcarDatas(); });
+  new MutationObserver(marcarDatas).observe($('#conteudo'), { childList: true, subtree: true });   // partes redesenhadas sem mostrar()
   $('#conteudo').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA') return;
     const s = secaoAtual();

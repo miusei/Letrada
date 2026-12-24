@@ -232,9 +232,39 @@ function showAdBlockNotice(tries = 0) {
   $('#md').onclick = event => { if (event.target.closest('[data-ad-support]')) showDonation(); };
 }
 
-/** Ao abrir o jogo: confere o bloqueador e só então monta o espaço do painel lateral. */
+/**
+ * Espaços com altura fixa (css/base.css, .ad-reservado), para o anúncio chegar sem empurrar nada.
+ * O do painel lateral já vem reservado no index.html (está na tela desde o primeiro desenho); os do
+ * texto "Sobre" (abaixo da tela) são reservados aqui, ao abrir o jogo.
+ */
+function reserveAdSpaces() {
+  for (const slot of document.querySelectorAll('[data-article-ad]')) {
+    slot.classList.add('ad-reservado');
+    slot.hidden = false;
+  }
+}
+
+/** Sem anúncios (conta que apoiou ou sem unidade): o espaço do painel lateral sai. */
+function dropSideAdSpace() {
+  const side = $('#sideAd');
+  if (side && !side.childElementCount) {
+    side.hidden = true;
+    side.classList.remove('ad-reservado');
+  }
+}
+
+/**
+ * Com bloqueador, o espaço do texto "Sobre" vira só uma linha. Ele encolhe apenas fora da tela
+ * (abaixo do que a pessoa vê), para nada pular diante dela; na tela, a linha fica no espaço reservado.
+ */
+function releaseAdSpace(slot) {
+  if (slot.getBoundingClientRect().top > innerHeight) slot.classList.remove('ad-reservado');
+}
+
+/** Ao abrir o jogo: reserva os espaços, confere o bloqueador e só então pede os anúncios. */
 function startAds() {
-  if (!adsReady()) return;
+  if (!adsReady()) return dropSideAdSpace();
+  reserveAdSpaces();
   setTimeout(() => {
     adBlocked = detectAdBlock();
     adsChecked = true;
@@ -250,8 +280,10 @@ function startArticleAd() {
   for (const slot of document.querySelectorAll('[data-article-ad]')) {
     const show = () => {
       if (slot.childElementCount || !adAllowed(slot.id)) return;
-      if (adBlocked) slot.innerHTML = adBlockedNote();
-      else {
+      if (adBlocked) {
+        slot.append(adBlockedNote());
+        releaseAdSpace(slot);
+      } else {
         const box = adUnit(AD_SIDE_HEIGHT);
         slot.append(box);
         requestAd(box);
@@ -276,6 +308,7 @@ function startArticleAd() {
 function startSideAd() {
   const slot = $('#sideAd');
   if (!slot || !matchMedia(AD_SIDE_MEDIA).matches || !adAllowed('lateral')) return;
+  slot.classList.add('ad-reservado');
   const box = adUnit(AD_SIDE_HEIGHT);
   slot.append(box);
   slot.hidden = false;
@@ -294,7 +327,7 @@ function removeAds() {
   adState.shown = null;
   for (const id of ['#sideAd', '#articleAd', '#articleAd2']) {
     const box = $(id);
-    if (box) { box.replaceChildren(); box.hidden = true; }
+    if (box) { box.replaceChildren(); box.hidden = true; box.classList.remove('ad-reservado'); }
   }
   syncPhoneAd();                       // o espaço do celular some junto (o tabuleiro cresce)
 }
