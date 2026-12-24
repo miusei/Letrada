@@ -2,8 +2,8 @@
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
 const VERSAO = 'letrada-1.52.2';
-const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/base.css', 'css/tabuleiro.css', 'css/janelas.css', 'css/apoio.css', 'css/momentos.css', 'css/conta.css', 'css/torneios.css', 'css/extras.css', 'css/animacoes.css', 'css/datas.css', 'css/promocao.css', 'css/privacidade.css',
-  'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/frase.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/imagem.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/lembrete.js', 'js/faixa-promocao.js', 'js/promocao.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
+const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'css/base.css', 'css/tabuleiro.css', 'css/janelas.css', 'css/apoio.css', 'css/momentos.css', 'css/conta.css', 'css/torneios.css', 'css/extras.css', 'css/animacoes.css', 'css/datas.css', 'css/promocao.css', 'css/corrida.css', 'css/privacidade.css',
+  'js/util.js', 'js/config.js', 'js/novidades.js', 'js/dados.js', 'js/jogo.js', 'js/frase.js', 'js/corrida.js', 'js/salas.js', 'js/online.js', 'js/servidor.js', 'js/tela.js', 'js/janelas.js', 'js/imagem.js', 'js/publicidade.js', 'js/aparencia.js', 'js/torneios.js', 'js/avisos.js', 'js/servicos.js', 'js/lembrete.js', 'js/faixa-promocao.js', 'js/promocao.js', 'js/animacoes.js', 'js/efeitos.js', 'js/conquistas.js', 'js/convites.js', 'js/main.js', 'js/vendor/qrcode.js',
   'icones/letrada.svg', 'icones/letrada-192.png', 'icones/letrada-512.png', 'icones/letrada-maskable-192.png', 'icones/letrada-maskable-512.png', 'LICENCAS/LEIAME.txt'];
 
 // Cópia guardada vem primeiro: abrir o jogo de novo é quase instantâneo, até no 3G.

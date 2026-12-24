@@ -37,6 +37,7 @@ const MODES = [
   { id: 'daily', name: 'Palavra do dia', short: 'Do dia' },
   { id: 'dupla', name: 'Dupla', words: 2, desc: 'Duas palavras com os mesmos palpites', icon: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/>' },
   { id: 'quadra', name: 'Quadra', words: 4, desc: 'Quatro palavras de uma vez', icon: '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>' },
+  { id: 'corrida', name: 'Speedrun', desc: 'Contra o relógio: divisões e recordes, como nas corridas ao vivo', icon: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5V6M18.5 6.5l1.5-1.5"/>' },
   { id: 'frase', name: 'Frase', desc: 'Complete ditados e frases conhecidas, uma palavra por vez', icon: '<path d="M4 7h16M4 12h10M4 17h7"/><path d="M15 17h5"/>' },
   { id: 'food', name: 'Comidas', theme: true, desc: 'Frutas, pratos, doces e bebidas', icon: '<path d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1-4 3.5-4 7v3h4"/>' },
   { id: 'places', name: 'Lugares', theme: true, desc: 'Países, capitais, estados e cidades', icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z"/>' },
@@ -345,6 +346,7 @@ function newGame(modeId = mode, players) {
   if (!isSoloMode(modeId) && isGuest() && !players) return sendMessage({ t: 'new' });
   if (modeId === 'daily') return newDailyGame();
   if (modeId === 'frase') return newPhraseGame();      // frase.js
+  if (modeId === 'corrida') return newRaceGame();      // corrida.js
   if (modeId === 'versus') return startMatch(players || game.coop);
 
   let options;
@@ -403,6 +405,7 @@ function afterStateChange() {
 /** Salva a partida no navegador (a online não, porque depende da conexão). */
 function saveGame() {
   if (game && game.mode === 'torneio') return;      // o torneio fica no servidor
+  if (game && game.corrida) return;                 // Speedrun: corrida no meio nunca é guardada
   if (game && !isOnline()) store.set('game', game);
   if (game && game.mode === 'daily') store.set('daily', game);
 }
@@ -676,6 +679,7 @@ function typeLetter(letter) {
     }
   }
   if (!canEditRow()) return;
+  if (game.corrida) raceFirstLetter();     // Speedrun: o cronômetro começa na primeira letra
   const cells = currentCells(), at = chaosTypingSpot(cells, cursorIndex());   // no CAOS, às vezes a letra foge
   cells[at] = letter;
   setCurrentCells(cells);
@@ -746,7 +750,7 @@ function rejectGuess(message, fromRemote) {
 }
 
 /** Tempo das peças girando antes de mostrar o resultado. */
-const flipDuration = () => game.L * 220 + 520;
+const flipDuration = () => (game.corrida ? raceRevealMs() : game.L * 220 + 520);   // Speedrun: peças mais rápidas
 
 /**
  * Envia o palpite da linha atual.
@@ -815,6 +819,7 @@ function applyGuessResults(player, boards, results) {
   const solved = solvedCount() === boards;
   if (solved) { game.over = true; game.won = true; }
   else if (game.g.length >= availableRows()) game.over = true;
+  if (game.corrida) raceGuessDone(solved);    // Speedrun: a divisão vale a hora do Enter (corrida.js)
 
   animating = true;
   renderBoard();
@@ -840,6 +845,7 @@ function afterGuessRevealed(player, solved) {
   renderBoard(); renderBar(); renderKeys(); renderHints();
   syncTurnLook();                       // a vez mudou: o tema da vez acompanha (sem redesenhar a tela inteira)
   if (game.over && game.frase && game.won && advancePhrase()) return syncState();   // Modo Frase: vem a próxima palavra
+  if (game.corrida) return raceAfterReveal();     // Speedrun: próxima palavra ou fim da corrida (corrida.js)
   if (game.over) finishGame();
   saveGame();
   syncState();
@@ -1328,7 +1334,7 @@ const PAUSE_DAYS = 7;
 
 /** Guarda a partida solo em andamento antes de trocar de modo. */
 function pauseCurrentGame() {
-  if (!game || game.over || game.mode === 'daily' || game.mode === 'torneio' || !isSoloMode(game.mode) || !game.g) return;
+  if (!game || game.over || game.mode === 'daily' || game.mode === 'torneio' || game.corrida || !isSoloMode(game.mode) || !game.g) return;
   const started = game.g.length || game.hints || (game.cur && game.cur.trim());   // palpite, dica ou letras digitadas
   if (!started) return;
   const paused = store.get('paused', {});

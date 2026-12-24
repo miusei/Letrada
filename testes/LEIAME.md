@@ -34,6 +34,7 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_online.py` | Coop e versus online entre duas abas |
 | `teste_salas.py` | Online pelo servidor de salas (local, mesmas regras da Cloudflare): partidas, quedas e reconexões |
 | `teste_mudanca.py` | Mudança de endereço: do antigo para o oficial com o progresso junto, escolha quando há progresso nos dois |
+| `teste_corrida.py` | Modo Speedrun: cronômetro na primeira letra, divisões, recordes, sem servidor, layout no celular |
 | `teste_extras.py` | Modo Frase, compartilhar como imagem, lembrete diário (com o servidor de salas local), erros automáticos e limites grátis no painel |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
 | `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |

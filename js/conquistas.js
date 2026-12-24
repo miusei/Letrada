@@ -92,6 +92,11 @@ const ACHIEVEMENTS = [
     value: c => openThemes().reduce((t, m) => t + ((c.stats[m.id] || {}).wins || 0), 0), desc: g => `Acerte ${g} palavras nos temas` },
   { id: 'explorador', group: 'Outros modos', icon: '🧭', name: 'Explorador', goals: [3, 5],
     value: c => statModes().filter(m => (c.stats[m.id] || {}).played).length, desc: g => `Jogue ${g} modos diferentes` },
+  // ----- Speedrun (corrida.js)
+  { id: 'corrida', group: 'Speedrun', icon: '🏁', name: 'Corredor', goals: [1, 10, 50],
+    value: c => c.corrida.terminadas, desc: g => (g === 1 ? 'Termine uma corrida no Speedrun' : `Termine ${g} corridas no Speedrun`) },
+  { id: 'relampago', group: 'Speedrun', icon: '⏱️', name: 'Relâmpago', goals: [1],
+    value: c => c.corrida.relampago, desc: () => 'Faça 5 palavras em menos de 2 minutos no Speedrun (sem pulos)' },
   // ----- com amigos (coop e versus, online ou no mesmo aparelho)
   { id: 'parceria', group: 'Com amigos', icon: '🤝', name: 'Parceria', goals: [1, 10, 50, 100],
     value: c => c.social.jogos || 0, desc: g => (g === 1 ? 'Jogue uma partida de coop ou versus' : `Jogue ${g} partidas de coop ou versus`) },
@@ -138,6 +143,7 @@ function achievementContext() {
     won: parseCollection().filter(e => e.won).length,
     found: word => (secrets.found.includes(word) ? 1 : 0),
     abreAlas: store.get('abreAlas', {}).best || 0,
+    corrida: raceTotals(),
   };
 }
 

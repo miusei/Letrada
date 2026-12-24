@@ -1,0 +1,584 @@
+/**
+ * Letrada — modo Speedrun (corrida contra o relógio, neste aparelho).
+ *
+ * A pessoa escolhe a categoria (1, 5 ou 10 palavras, ou 3 minutos) e o número de
+ * letras. O tabuleiro já fica pronto e o cronômetro parado: o tempo começa na primeira
+ * letra digitada. Cada palavra acertada vira uma divisão, comparada com o recorde
+ * pessoal (verde à frente, vermelho atrás) e com a melhor divisão daquela posição
+ * (dourado quando bate a melhor da história).
+ *
+ * Regras: sem dicas; errar a palavra perde a corrida (ou, com "Pular com +30 s", soma
+ * 30 s e segue). Nos 3 minutos, errar só passa para a próxima. Não há pausa, e a
+ * corrida em andamento nunca é guardada: sair do modo ou fechar a página perde.
+ * Tudo fica no aparelho ('corrida' e 'corridaCfg'); nada vai ao servidor.
+ *
+ * O painel (#corrida, dentro de .bar) só existe na tela no modo: fora dele fica
+ * [hidden] e a classe .modo-corrida sai do .app, sem reservar altura.
+ *
+ * Estado: game.corrida = { cat, len, pular, fase ('pronto' | 'correndo' | 'fim'), t0,
+ * fimMs, divs ([{ ms (acumulado), w, p (pulada), ouro }]), usadas, ref (recorde no
+ * começo), ouroAntes, perdida, palavraPerdida, pend, mostrada, novoRecorde }.
+ * Depende de: util.js, config.js, jogo.js; na hora de desenhar, tela.js e janelas.js.
+ */
+
+/** Categorias: quantas palavras ou quanto tempo (a ordem das chaves é a da tela). */
+const RACE_CATS = {
+  1: { nome: '1 palavra', curto: '1 palavra', palavras: 1 },
+  5: { nome: '5 palavras', curto: '5 palavras', palavras: 5 },
+  10: { nome: '10 palavras', curto: '10 palavras', palavras: 10 },
+  '3m': { nome: '3 minutos', curto: '3 min', limite: 180000 },
+};
+const RACE_LENGTHS = [4, 5, 6, 7, 8];
+const RACE_PENALTY_MS = 30000;
+const RACE_RECENT = 10;                     // últimos tempos guardados por categoria
+const RACE_CONFIRM_MS = 60000;              // recomeçar pede confirmação depois de 1 minuto
+const RACE_COMPACT_ROWS = 2;                // divisões à vista no celular (mais a da vez)
+
+/** Configuração escolhida (guardada entre as visitas). */
+const raceCfg = { cat: '5', len: 5, pular: false, ...store.get('corridaCfg', {}) };
+raceCfg.cat = String(raceCfg.cat);
+if (!RACE_CATS[raceCfg.cat]) raceCfg.cat = '5';
+if (!RACE_LENGTHS.includes(raceCfg.len)) raceCfg.len = 5;
+
+/** Chave dos recordes de uma combinação (pular conta só nas categorias de palavras). */
+const raceKey = (cat, len, pular) => `${cat}-${len}${pular && cat !== '3m' ? 'p' : ''}`;
+/** Nome da categoria para mostrar. */
+const raceCatName = (cat, len, pular) => `${RACE_CATS[cat].nome} · ${len} letras${pular && cat !== '3m' ? ' · com pulos' : ''}`;
+
+/** Recordes de todas as categorias: { chave: { pb, ouro, corridas, terminadas, ultimos } }. */
+function raceRecords() {
+  const all = store.get('corrida', {});
+  return all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+}
+const emptyRaceRecord = () => ({ pb: null, ouro: [], corridas: 0, terminadas: 0, ultimos: [] });
+const raceRecord = key => ({ ...emptyRaceRecord(), ...(raceRecords()[key] || {}) });
+function saveRaceRecord(key, record) {
+  const all = raceRecords();
+  all[key] = record;
+  store.set('corrida', all);
+}
+
+/* =====================================================================
+   TEMPOS NA TELA
+   ===================================================================== */
+
+const pad2 = n => String(n).padStart(2, '0');
+/** Cronômetro: 00:42.17 (minutos, segundos e centésimos). */
+function raceClock(ms) {
+  const cs = Math.floor(Math.max(0, ms) / 10);
+  return `${pad2(Math.floor(cs / 6000))}:${pad2(Math.floor(cs / 100) % 60)}.${pad2(cs % 100)}`;
+}
+/** Tempo de uma divisão: 8.34, 12.34 ou 1:02.45. */
+function raceTime(ms) {
+  const cs = Math.floor(Math.max(0, ms) / 10), m = Math.floor(cs / 6000), s = Math.floor(cs / 100) % 60;
+  return m ? `${m}:${pad2(s)}.${pad2(cs % 100)}` : `${s}.${pad2(cs % 100)}`;
+}
+/** Diferença para o recorde: −1,24 ou +0,87 (com vírgula, como se fala). */
+function raceDelta(ms) {
+  const sign = ms < 0 ? '−' : '+', cs = Math.round(Math.abs(ms) / 10), m = Math.floor(cs / 6000);
+  const s = Math.floor(cs / 100) % 60, c = pad2(cs % 100);
+  return m ? `${sign}${m}:${pad2(s)},${c}` : `${sign}${s},${c}`;
+}
+
+/* =====================================================================
+   CORRIDA
+   ===================================================================== */
+
+/** Tempo da corrida agora (com as penalidades). */
+const raceNow = c => (c.fase === 'correndo' ? performance.now() - c.t0 : c.fase === 'fim' ? c.fimMs : 0);
+/** Duração da divisão i. */
+const splitMs = (c, i) => c.divs[i].ms - (i ? c.divs[i - 1].ms : 0);
+
+/** Respostas que servem para a corrida (as mesmas do Clássico, do tamanho escolhido). */
+function racePool(len) {
+  const pool = WORD_SOURCES.classic.items.filter(x => x.n.length === len);
+  return pool.length ? pool : WORD_SOURCES.classic.items.filter(x => x.n.length === 5);
+}
+
+/** Arruma o tabuleiro para a próxima palavra (a partida continua a mesma). */
+function setRaceWord() {
+  const c = game.corrida, pool = racePool(c.len);
+  const fresh = pool.filter(x => !c.usadas.includes(x.n));
+  const answer = randomItem(fresh.length ? fresh : pool);
+  c.usadas.push(answer.n);
+  const L = answer.n.length;
+  Object.assign(game, {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    ans: answer, L, rows: ATTEMPTS_BY_LENGTH[L],
+    g: [], e: [], who: [], cur: '', pos: 0, blocked: 0, rev: {}, elim: [], over: false, won: false, reason: '', log: [], anim: -1, used: -1,
+  });
+}
+
+/** Começa uma corrida nova (tabuleiro pronto, cronômetro parado até a primeira letra). */
+function newRaceGame() {
+  const cat = raceCfg.cat, len = raceCfg.len, pular = raceCfg.pular && cat !== '3m';
+  const record = raceRecord(raceKey(cat, len, pular));
+  game = createGame({ mode: 'corrida', src: 'classic', len, words: 1, maxH: 0 });
+  game.fb = false;               // a corrida não é trocada quando a lista completa chega
+  game.corrida = {
+    cat, len, pular, fase: 'pronto', t0: 0, fimMs: 0, divs: [], usadas: [],
+    ref: record.pb, ouroAntes: [...record.ouro], perdida: false, palavraPerdida: null, pend: false, mostrada: false, novoRecorde: false,
+  };
+  setRaceWord();
+  afterStateChange();
+  // a lista completa ainda está chegando: troca a palavra enquanto ninguém começou
+  if (!fullDictionary && wordsLoading) {
+    const race = game.corrida;
+    wordsLoading.then(() => {
+      if (!game || game.corrida !== race || race.fase !== 'pronto' || (game.cur && game.cur.trim())) return;
+      race.usadas = [];
+      setRaceWord();
+      render();
+    });
+  }
+}
+
+let raceDeadlineTimer = null;
+
+/** Primeira letra da corrida: o cronômetro começa agora. Chamada por typeLetter. */
+function raceFirstLetter() {
+  const c = game.corrida;
+  if (c.fase !== 'pronto') return;
+  c.fase = 'correndo';
+  c.t0 = performance.now();
+  const key = raceKey(c.cat, c.len, c.pular), record = raceRecord(key);
+  record.corridas++;
+  saveRaceRecord(key, record);
+  clearTimeout(raceDeadlineTimer);
+  if (RACE_CATS[c.cat].limite) raceDeadlineTimer = setTimeout(() => checkRaceDeadline(c), RACE_CATS[c.cat].limite + 20);
+  renderRace();
+}
+
+/** 3 minutos: acabou o tempo (pelo quadro de animação ou, com a aba escondida, pelo aviso de reserva). */
+function checkRaceDeadline(c) {
+  if (!game || game.corrida !== c || c.fase !== 'correndo') return false;
+  const limit = RACE_CATS[c.cat].limite;
+  if (!limit || performance.now() - c.t0 < limit) return false;
+  c.fase = 'fim';
+  c.fimMs = limit;
+  c.pend = false;
+  game.over = true;
+  game.cur = '';
+  animating = false;
+  finishRace();
+  return true;
+}
+
+/**
+ * Logo depois de cada palpite (antes das peças virarem). Chamada por applyGuessResults.
+ * Marca a divisão na hora do Enter, para o tempo ser o do palpite e não o da animação.
+ */
+function raceGuessDone(solved) {
+  const c = game.corrida;
+  if (c.fase !== 'correndo') return;
+  c.pend = true;
+  const now = performance.now() - c.t0, words = RACE_CATS[c.cat].palavras;
+  if (RACE_CATS[c.cat].limite && now >= RACE_CATS[c.cat].limite) return;   // o tempo acabou antes do Enter
+  if (solved) {
+    addRaceSplit(c, now, false);
+    if (words && c.divs.length >= words) endRace(c, now);
+    return;
+  }
+  if (!game.over || c.cat === '3m') return;          // ainda há tentativas; nos 3 minutos, errar só passa
+  if (c.pular) {
+    c.t0 -= RACE_PENALTY_MS;                         // +30 s no relógio
+    addRaceSplit(c, now + RACE_PENALTY_MS, true);
+    if (c.divs.length >= words) endRace(c, now + RACE_PENALTY_MS);
+    return;
+  }
+  c.perdida = true;
+  c.palavraPerdida = { ...game.ans };
+  endRace(c, now);
+}
+
+/** Guarda a divisão e atualiza a melhor daquela posição. */
+function addRaceSplit(c, ms, skipped) {
+  const i = c.divs.length, split = ms - (i ? c.divs[i - 1].ms : 0);
+  const best = c.ouroAntes[i];
+  c.divs.push({ ms, w: wordDisplay(game.ans), p: skipped, ouro: !skipped && best != null && split < best });
+  if (skipped) return;
+  const key = raceKey(c.cat, c.len, c.pular), record = raceRecord(key);
+  if (record.ouro[i] == null || split < record.ouro[i]) {
+    record.ouro[i] = Math.round(split);
+    saveRaceRecord(key, record);
+  }
+}
+
+/** O relógio para (a janela de fim vem depois que as peças viram). */
+function endRace(c, ms) {
+  c.fase = 'fim';
+  c.fimMs = ms;
+}
+
+/** O resultado de uma corrida terminada é melhor que o recorde? */
+function raceBeats(c, pb) {
+  if (RACE_CATS[c.cat].limite) {
+    const n = c.divs.length, ms = n ? c.divs[n - 1].ms : 0;
+    return n > 0 && (!pb || n > pb.n || (n === pb.n && ms < pb.ms));
+  }
+  return !c.perdida && (!pb || c.fimMs < pb.ms);
+}
+
+/** Fim da corrida: guarda recorde, últimos tempos e mostra a janela. */
+function finishRace() {
+  const c = game.corrida;
+  if (c.mostrada) return;
+  c.mostrada = true;
+  clearTimeout(raceDeadlineTimer);
+  const key = raceKey(c.cat, c.len, c.pular), record = raceRecord(key);
+  const finished = !c.perdida;
+  if (finished) {
+    const n = c.divs.length, ms = RACE_CATS[c.cat].limite ? (n ? c.divs[n - 1].ms : 0) : c.fimMs;
+    record.terminadas++;
+    record.ultimos = [{ ms: Math.round(ms), n, d: brasiliaDate() }, ...record.ultimos].slice(0, RACE_RECENT);
+    c.novoRecorde = raceBeats(c, record.pb);
+    if (c.novoRecorde) {
+      record.pb = { ms: Math.round(ms), n, divs: c.divs.map(d => Math.round(d.ms)), palavras: c.divs.map(d => d.w), d: brasiliaDate() };
+    }
+  }
+  saveRaceRecord(key, record);
+  vibrate(c.novoRecorde ? [30, 60, 30, 60, 120] : finished ? [30, 60, 30] : 250);
+  if (finished) playSound('win');
+  checkAchievements();
+  render();
+  setTimeout(() => { if (game && game.corrida === c) showRaceEnd(); }, c.perdida ? 700 : 350);
+}
+
+/** Depois que as peças viram. Chamada por afterGuessRevealed (que para por aqui no modo). */
+function raceAfterReveal() {
+  const c = game.corrida;
+  if (!c.pend) return;                               // palpite de uma corrida que já foi trocada
+  c.pend = false;
+  if (c.fase === 'fim') return finishRace();
+  if (!game.over) return;                            // errou, mas ainda há tentativas
+  if (!game.won) toast(`Era ${wordDisplay(game.ans)}`, 1400);   // passou da palavra (3 minutos ou pulo)
+  setRaceWord();
+  render();
+  playRaceSwap();
+}
+
+/** A próxima palavra entra com uma transição curtinha (parada com "Reduzir animações"). */
+function playRaceSwap() {
+  const board = $('#board');
+  board.classList.remove('cr-troca');
+  if (motionReduced()) return;
+  void board.offsetWidth;
+  board.classList.add('cr-troca');
+  setTimeout(() => board.classList.remove('cr-troca'), 260);
+}
+
+/** Quanto as peças levam para virar na corrida (bem mais rápido que no jogo normal). */
+function raceRevealMs() {
+  if (motionReduced()) return 90;
+  return game.won ? 360 : game.L * 60 + 300;
+}
+
+/** Recomeçar: na hora, ou com confirmação se a corrida já passou de 1 minuto. */
+function restartRace() {
+  const c = game && game.corrida;
+  if (!c) return;
+  if (c.fase === 'correndo' && raceNow(c) > RACE_CONFIRM_MS) {
+    openModal(`<h2>Recomeçar a corrida?</h2><p>Esta corrida já passou de 1 minuto e será perdida.</p>
+      <div class="btns"><button class="btn" data-keep>Continuar correndo</button><button class="btn pri" data-cr-restart-yes>Recomeçar</button></div>`);
+    $('#md').onclick = event => { if (event.target.closest('[data-cr-restart-yes]')) { closeModal(); newGame('corrida'); } };
+    return;
+  }
+  closeModal();
+  newGame('corrida');
+}
+
+/* =====================================================================
+   PAINEL NA TELA (acima do tabuleiro; no computador, a coluna da direita)
+   ===================================================================== */
+
+let raceFrame = 0;
+
+/** Comparação de uma divisão com o recorde: classe e texto. */
+function raceCompare(c, i) {
+  const d = c.divs[i], ref = c.ref && c.ref.divs && c.ref.divs[i];
+  if (d.p) return { cls: 'cr-pula', text: `+${RACE_PENALTY_MS / 1000} s` };
+  const gold = d.ouro ? 'cr-ouro' : '';
+  if (ref == null) return { cls: gold, text: '' };
+  const diff = d.ms - ref;
+  return { cls: gold || (diff <= 0 ? 'cr-frente' : 'cr-atras'), text: raceDelta(diff) };
+}
+
+/** Soma das melhores divisões (nas categorias de mais de uma palavra, quando todas existem). */
+function raceBestPossible(cat, ouro) {
+  const n = RACE_CATS[cat].palavras;
+  if (!n || n < 2 || ouro.length < n || ouro.slice(0, n).some(x => x == null)) return null;
+  return ouro.slice(0, n).reduce((a, b) => a + b, 0);
+}
+/** A categoria mostra "Melhor possível"? */
+const raceHasBestPossible = cat => (RACE_CATS[cat].palavras || 0) > 1;
+
+/** Texto do recorde pessoal (tempo, ou palavras nos 3 minutos). */
+const racePbText = (cat, pb) => (!pb ? '—' : RACE_CATS[cat].limite ? `${plural(pb.n, 'palavra', 'palavras')} · ${raceTime(pb.ms)}` : raceTime(pb.ms));
+
+/** Uma linha da lista de divisões. */
+function raceRowHtml(c, i, withWord) {
+  const d = c.divs[i], cmp = raceCompare(c, i);
+  return `<li class="cr-div ${cmp.cls}"><span class="cr-n">${i + 1}</span>${withWord ? `<span class="cr-w">${escapeHtml(d.w)}</span>` : ''}`
+    + `<span class="cr-s">${d.p ? 'pulada' : raceTime(splitMs(c, i))}</span><span class="cr-t">${raceTime(d.ms)}</span>`
+    + `<span class="cr-d">${escapeHtml(cmp.text)}</span></li>`;
+}
+
+/** Linha da palavra da vez (com o tempo do recorde nessa divisão, quando há). */
+function raceCurrentRowHtml(c, withWord) {
+  const i = c.divs.length, ref = c.ref && c.ref.divs && c.ref.divs[i];
+  return `<li class="cr-div cr-vez"><span class="cr-n">${i + 1}</span>${withWord ? '<span class="cr-w">…</span>' : ''}`
+    + `<span class="cr-s">${ref != null ? 'RP' : ''}</span><span class="cr-t">${ref != null ? raceTime(ref) : ''}</span><span class="cr-d" id="crVivo"></span></li>`;
+}
+
+/** Desenha o painel (ou o esconde fora do modo). Chamada por render(). */
+function renderRace() {
+  const el = $('#corrida'), c = game && game.corrida;
+  const on = Boolean(c);
+  el.hidden = !on;
+  $('.app').classList.toggle('modo-corrida', on);
+  if (on) document.documentElement.dataset.corrida = c.fase;
+  else delete document.documentElement.dataset.corrida;
+  cancelAnimationFrame(raceFrame);
+  if (!on) { if (el.innerHTML) el.innerHTML = ''; return; }
+
+  const words = RACE_CATS[c.cat].palavras, limit = RACE_CATS[c.cat].limite;
+  const total = words || Math.max(c.divs.length + 1, c.ref ? c.ref.n : 0);
+  const showCurrent = c.fase !== 'fim' && (!words || c.divs.length < words);
+  const recent = c.divs.map((_, i) => i).slice(-RACE_COMPACT_ROWS);
+  const compact = c.fase === 'pronto'
+    ? `<li class="cr-dica">O tempo começa na primeira letra</li>${c.ref ? `<li class="cr-dica cr-rp">RP ${escapeHtml(racePbText(c.cat, c.ref))}</li>` : ''}`
+    : recent.map(i => raceRowHtml(c, i, false)).join('') + (showCurrent ? raceCurrentRowHtml(c, false) : '');
+  const full = [...Array(total).keys()].map(i => {
+    if (i < c.divs.length) return raceRowHtml(c, i, true);
+    if (i === c.divs.length && showCurrent) return raceCurrentRowHtml(c, true);
+    const ref = c.ref && c.ref.divs && c.ref.divs[i];
+    return `<li class="cr-div cr-falta"><span class="cr-n">${i + 1}</span><span class="cr-w"></span><span class="cr-s"></span><span class="cr-t">${ref != null ? raceTime(ref) : ''}</span><span class="cr-d"></span></li>`;
+  }).join('');
+  const best = raceBestPossible(c.cat, c.ouroAntes);
+  el.classList.toggle('cr-uma', words === 1);
+  el.innerHTML = `<div class="cr-relogio">
+      <span class="cr-tempo${c.perdida ? ' cr-perdeu' : ''}" id="crTempo" role="timer" aria-label="${limit ? 'Tempo restante' : 'Cronômetro'}">${raceClock(limit ? limit - raceNow(c) : raceNow(c))}</span>
+      <button class="cr-cat" data-cr-cat aria-label="Categoria: ${escapeHtml(raceCatName(c.cat, c.len, c.pular))}. Trocar">
+        <span>${escapeHtml(RACE_CATS[c.cat].curto)} · ${c.len} letras${c.pular ? ' · pulos' : ''}</span>${svgIcon('<path d="M6 9l6 6 6-6"/>')}</button>
+    </div>
+    <div class="cr-botoes">
+      <button class="cr-ic" data-cr-rec aria-label="Recordes" title="Recordes">${svgIcon(ICONS.trophy)}</button>
+      <button class="cr-ic cr-re" data-cr-restart aria-label="Recomeçar" title="Recomeçar (Esc)">${svgIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>')}<span>Recomeçar</span></button>
+    </div>
+    <ol class="cr-lista cr-curta" aria-label="Últimas divisões">${compact}</ol>
+    <ol class="cr-lista cr-toda" aria-label="Divisões">${full}</ol>
+    <dl class="cr-soma">${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
+      <div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, c.ref))}</dd></div></dl>`;
+  if (c.fase === 'correndo') raceFrame = requestAnimationFrame(() => tickRace(c));
+}
+
+/** Um quadro do cronômetro (só enquanto a corrida está rodando). */
+function tickRace(c) {
+  if (!game || game.corrida !== c || c.fase !== 'correndo') return;
+  if (checkRaceDeadline(c)) return;
+  const limit = RACE_CATS[c.cat].limite, now = raceNow(c);
+  const clock = $('#crTempo');
+  if (clock) clock.textContent = raceClock(limit ? limit - now : now);
+  // atrás do recorde na divisão da vez: a diferença aparece ao vivo, em vermelho
+  const ref = c.ref && c.ref.divs && c.ref.divs[c.divs.length], behind = ref != null && now > ref;
+  document.querySelectorAll('#corrida .cr-vez .cr-d').forEach(live => {
+    live.textContent = behind ? raceDelta(now - ref) : '';
+    live.classList.toggle('cr-atras', behind);
+  });
+  raceFrame = requestAnimationFrame(() => tickRace(c));
+}
+
+/* =====================================================================
+   JANELAS: CATEGORIA, FIM DA CORRIDA E RECORDES
+   ===================================================================== */
+
+/** Opções curtas do seletor (cabem quatro lado a lado no celular). */
+const RACE_CAT_OPTIONS = () => Object.entries(RACE_CATS).map(([id, x]) => [id, x.limite ? '3 min' : String(x.palavras)]);
+
+/** Texto curto da regra de cada categoria. */
+const raceRuleText = cat => (cat === '3m' ? 'Quantas palavras você acerta em 3 minutos. Errar uma só passa para a próxima.'
+  : cat === '1' ? 'Uma palavra só, no menor tempo.' : `Acerte ${RACE_CATS[cat].palavras} palavras seguidas no menor tempo.`);
+
+/** Escolha da categoria, do número de letras e da opção de pular. */
+function showRaceSetup() {
+  const c = { cat: raceCfg.cat, len: raceCfg.len, pular: raceCfg.pular };
+  const draw = keep => {
+    openModal(`<h2>Speedrun</h2><p class="sub u-mb14">Contra o relógio, neste aparelho. O tempo começa na primeira letra; não há dicas nem pausa.</p>
+      <h3>Palavras</h3>${segmented(c, 'cat', RACE_CAT_OPTIONS())}
+      <p class="note">${raceRuleText(c.cat)}</p>
+      <h3>Letras</h3>${segmented(c, 'len', RACE_LENGTHS.map(n => [n, String(n)]))}
+      ${c.cat === '3m' ? '' : toggle(c, 'pular', 'Pular com +30 s', 'Errar a palavra soma 30 segundos em vez de perder a corrida (recordes à parte)')}
+      <div class="btns"><button class="btn" data-cr-rec>Recordes</button><button class="btn pri" data-cr-ok>Pronto</button></div>`, keep);
+    $('#md').onclick = event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if ('crRec' in button.dataset) return showRaceRecords(() => draw(false));
+      if (applyFormClick(c, button.dataset)) {
+        c.cat = String(c.cat);
+        return draw(true);
+      }
+      if (!('crOk' in button.dataset)) return;
+      const changed = c.cat !== raceCfg.cat || c.len !== raceCfg.len || Boolean(c.pular) !== Boolean(raceCfg.pular);
+      Object.assign(raceCfg, { cat: c.cat, len: c.len, pular: Boolean(c.pular) });
+      store.set('corridaCfg', raceCfg);
+      if (changed || game.corrida.fase === 'fim') restartRace();
+      else closeModal();
+    };
+  };
+  draw(false);
+}
+
+/** Tabela de divisões da janela de fim (com as palavras). */
+const raceTableHtml = c => (c.divs.length ? `<ol class="cr-tabela">${c.divs.map((_, i) => raceRowHtml(c, i, true)).join('')}</ol>` : '');
+
+/** Janela do fim da corrida. */
+function showRaceEnd() {
+  const c = game.corrida, limit = RACE_CATS[c.cat].limite;
+  const golds = c.divs.filter(d => d.ouro).length;
+  const title = c.perdida ? 'Corrida perdida' : c.novoRecorde ? 'NOVO RECORDE!' : 'Corrida concluída';
+  const big = limit ? plural(c.divs.length, 'palavra', 'palavras') : raceClock(c.fimMs);
+  const record = raceRecord(raceKey(c.cat, c.len, c.pular)), best = raceBestPossible(c.cat, record.ouro);
+  let compare = '';
+  if (!c.perdida && !limit && c.ref) compare = `${raceDelta(c.fimMs - c.ref.ms)} ${c.novoRecorde ? 'no recorde anterior' : 'do recorde'}`;
+  openModal(`<div class="cr-fim${c.novoRecorde ? ' cr-novo' : ''}${c.perdida ? ' cr-fim-perdida' : ''}">
+    <p class="cr-fim-cat">${escapeHtml(raceCatName(c.cat, c.len, c.pular))}</p>
+    <h2 class="cr-fim-titulo">${title}</h2>
+    <p class="cr-fim-tempo">${big}</p>
+    ${limit && c.divs.length ? `<p class="sub u-center">Última em ${raceTime(c.divs[c.divs.length - 1].ms)}</p>` : ''}
+    ${compare ? `<p class="sub u-center cr-fim-dif">${compare}</p>` : ''}
+    ${c.perdida ? `<p class="sub u-center">Parou na palavra ${c.divs.length + 1}. A palavra era</p>${answersHtml(true)}` : ''}
+    ${golds ? `<p class="cr-fim-ouro">${plural(golds, 'divisão de ouro', 'divisões de ouro')}</p>` : ''}
+    ${RACE_CATS[c.cat].palavras === 1 ? '' : raceTableHtml(c)}
+    <dl class="cr-soma cr-soma-fim">${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
+      <div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, record.pb))}</dd></div></dl>
+    <button class="nudge" data-cr-rec>${svgIcon(ICONS.trophy)}Ver recordes</button>
+    <div class="btns end-btns"><button class="btn" data-cr-share>Compartilhar</button><button class="btn pri" data-cr-again>Correr de novo</button></div></div>`);
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if ('crAgain' in button.dataset) { closeModal(); newGame('corrida'); }
+    else if ('crShare' in button.dataset) shareRace();
+    else if ('crRec' in button.dataset) showRaceRecords(showRaceEnd);
+  };
+  if (c.novoRecorde && !motionReduced()) celebrateWin();
+}
+
+/** Texto de compartilhar: categoria, tempo, recorde e um quadradinho por divisão (sem as palavras). */
+function raceShareText() {
+  const c = game.corrida, limit = RACE_CATS[c.cat].limite, record = raceRecord(raceKey(c.cat, c.len, c.pular));
+  const square = (d, i) => {
+    if (d.p) return '⏭️';
+    if (d.ouro) return '🟨';
+    const ref = c.ref && c.ref.divs && c.ref.divs[i];
+    if (ref == null) return '⬜';
+    return d.ms <= ref ? '🟩' : '🟥';
+  };
+  const result = c.perdida ? `parou em ${c.divs.length}/${RACE_CATS[c.cat].palavras}` : limit ? plural(c.divs.length, 'palavra', 'palavras') : raceClock(c.fimMs);
+  const squares = c.divs.map(square).join('') + (c.perdida ? '❌' : '');
+  return `Letrada · Speedrun · ${raceCatName(c.cat, c.len, c.pular)}\n⏱️ ${result}${c.novoRecorde ? ' · novo recorde!' : ''}\n`
+    + `Recorde: ${racePbText(c.cat, record.pb)}${squares ? `\n${squares}` : ''}`;
+}
+
+/** Copia o texto (ou mostra para copiar à mão). */
+async function shareRace() {
+  const text = raceShareText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Resultado copiado');
+  } catch (e) {
+    $('#md').insertAdjacentHTML('beforeend', `<textarea rows="5" readonly>${escapeHtml(text)}</textarea>`);
+    $('#md textarea').select();
+  }
+}
+
+/** Data guardada ('AAAA-MM-DD') como dd/mm. */
+const raceShortDate = iso => String(iso || '').split('-').reverse().slice(0, 2).join('/');
+
+/** Tela "Recordes" de uma categoria, com o botão de zerar. */
+function showRaceRecords(back) {
+  const c = { cat: raceCfg.cat, len: raceCfg.len, pular: raceCfg.pular };
+  const draw = keep => {
+    const pular = Boolean(c.pular) && c.cat !== '3m';
+    const key = raceKey(c.cat, c.len, pular), record = raceRecord(key), pb = record.pb;
+    const best = raceBestPossible(c.cat, record.ouro);
+    const rows = pb ? pb.divs.map((ms, i) => {
+      const split = ms - (i ? pb.divs[i - 1] : 0), gold = record.ouro[i];
+      return `<li class="cr-div"><span class="cr-n">${i + 1}</span><span class="cr-w">${escapeHtml(pb.palavras[i] || '')}</span>`
+        + `<span class="cr-s">${raceTime(split)}</span><span class="cr-t">${raceTime(ms)}</span>`
+        + `<span class="cr-d cr-ouro">${gold != null && gold < split ? `ouro ${raceTime(gold)}` : ''}</span></li>`;
+    }).join('') : '';
+    const recent = record.ultimos.map(r => `<li><span>${RACE_CATS[c.cat].limite ? `${plural(r.n, 'palavra', 'palavras')} · ` : ''}${raceTime(r.ms)}</span><small>${escapeHtml(raceShortDate(r.d))}</small></li>`).join('');
+    openModal(`${back ? `<button class="backb" data-cr-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Voltar</button>` : ''}<h2>Recordes</h2>
+      <h3>Palavras</h3>${segmented(c, 'cat', RACE_CAT_OPTIONS())}
+      <h3>Letras</h3>${segmented(c, 'len', RACE_LENGTHS.map(n => [n, String(n)]))}
+      ${c.cat === '3m' ? '' : toggle(c, 'pular', 'Com pulos (+30 s)', 'Os recordes com pulos ficam à parte')}
+      <dl class="cr-soma cr-soma-rec"><div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, pb))}</dd></div>
+        ${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
+        <div><dt>Corridas</dt><dd>${record.corridas} · ${plural(record.terminadas, 'terminada', 'terminadas')}</dd></div></dl>
+      ${pb ? `<h3>Divisões do recorde <small class="sub">· ${escapeHtml(String(pb.d).split('-').reverse().join('/'))}</small></h3><ol class="cr-tabela">${rows}</ol>` : '<p class="note">Ainda sem recorde nesta categoria. Termine uma corrida para marcar o primeiro.</p>'}
+      ${recent ? `<h3>Últimas corridas</h3><ol class="cr-ultimos">${recent}</ol>` : ''}
+      ${record.corridas || pb ? '<button class="btn btn-block danger u-mt16" data-cr-zerar>Zerar recordes desta categoria</button>' : ''}`, keep);
+    $('#md').onclick = event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if ('crBack' in button.dataset) return back();
+      if (applyFormClick(c, button.dataset)) {
+        c.cat = String(c.cat);
+        return draw(true);
+      }
+      if ('crZerar' in button.dataset) confirmRaceReset(key, raceCatName(c.cat, c.len, pular), () => draw(false));
+    };
+  };
+  draw(false);
+}
+
+/** Pergunta antes de apagar os recordes de uma categoria. */
+function confirmRaceReset(key, name, back) {
+  openModal(`<h2>Zerar recordes?</h2><p>O recorde, as divisões de ouro, a contagem e as últimas corridas de <b>${escapeHtml(name)}</b> serão apagados deste aparelho. Não dá para desfazer.</p>
+    <div class="btns"><button class="btn" data-cr-nao>Cancelar</button><button class="btn danger" data-cr-sim>Zerar</button></div>`);
+  $('#md').onclick = event => {
+    if (event.target.closest('[data-cr-nao]')) return back();
+    if (!event.target.closest('[data-cr-sim]')) return;
+    const all = raceRecords();
+    delete all[key];
+    store.set('corrida', all);
+    toast('Recordes zerados');
+    const c = game && game.corrida;
+    if (c && raceKey(c.cat, c.len, c.pular) === key && c.fase === 'pronto') {
+      c.ref = null;
+      c.ouroAntes = [];
+      renderRace();
+    }
+    back();
+  };
+}
+
+/** Totais para as conquistas: corridas terminadas e se já fez 5 palavras em menos de 2 minutos. */
+function raceTotals() {
+  const all = Object.entries(raceRecords());
+  return {
+    terminadas: all.reduce((t, [, r]) => t + ((r && r.terminadas) || 0), 0),
+    relampago: all.some(([key, r]) => key.startsWith('5-') && !key.endsWith('p') && r && r.pb && r.pb.ms < 120000) ? 1 : 0,
+  };
+}
+
+/* =====================================================================
+   EVENTOS
+   ===================================================================== */
+
+$('#corrida').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || !game || !game.corrida) return;
+  if ('crCat' in button.dataset) showRaceSetup();
+  else if ('crRec' in button.dataset) showRaceRecords();
+  else if ('crRestart' in button.dataset) restartRace();
+});
+
+// Esc recomeça (com a janela aberta, o Esc só fecha a janela, em main.js). Este ouvinte vem antes
+// do de main.js: sem parar aqui, ele fecharia na hora a confirmação que acabou de abrir.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || isModalOpen() || !game || !game.corrida) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  restartRace();
+});

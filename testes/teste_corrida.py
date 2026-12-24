@@ -1,0 +1,303 @@
+"""Modo Speedrun (js/corrida.js): cronômetro, divisões, recordes e layout. Tudo local."""
+
+
+def _corrida(t, pg, cat="5", letras=5, pular=False):
+    """Abre o Speedrun na categoria pedida, com a lista completa já carregada."""
+    pg.wait_for_function("fullDictionary", timeout=15000)
+    pg.evaluate(f"""closeModal(); Object.assign(raceCfg, {{ cat: '{cat}', len: {letras}, pular: {'true' if pular else 'false'} }});
+      store.set('corridaCfg', raceCfg); setMode('corrida')""")
+    pg.wait_for_timeout(300)
+
+
+def _acertar(pg, esperar=700):
+    """Digita a resposta da palavra da vez e envia."""
+    pg.keyboard.type(pg.evaluate("game.ans.n"))
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(esperar)
+
+
+def _terminar(t, pg, palavras):
+    for _ in range(palavras):
+        _acertar(pg)
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=5000)
+
+
+def _tempo(pg):
+    return pg.inner_text("#crTempo")
+
+
+def teste_cronometro_parado_ate_a_primeira_letra(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    t.igual(_tempo(pg), "00:00.00", "antes de digitar, o cronômetro fica parado")
+    t.confere("O tempo começa na primeira letra" in pg.inner_text("#corrida"), "a dica aparece no painel")
+    pg.wait_for_timeout(700)
+    t.igual(_tempo(pg), "00:00.00", "esperar não faz o tempo andar")
+    t.igual(pg.evaluate("game.corrida.fase"), "pronto", "a corrida ainda não começou")
+    t.confere(pg.evaluate("document.querySelector('#hints').style.display === 'none'"), "sem dicas no Speedrun")
+    pg.keyboard.type("A")
+    pg.wait_for_timeout(600)
+    t.igual(pg.evaluate("game.corrida.fase"), "correndo", "a primeira letra começa a corrida")
+    primeiro = _tempo(pg)
+    t.confere(primeiro != "00:00.00", f"o cronômetro anda depois da primeira letra: {primeiro}")
+    pg.wait_for_timeout(500)
+    t.confere(_tempo(pg) > primeiro, "e continua andando (requestAnimationFrame)")
+    t.confere(len(_tempo(pg)) == 8 and _tempo(pg)[2] == ":" and _tempo(pg)[5] == ".", f"formato mm:ss.cc: {_tempo(pg)}")
+
+
+def teste_primeira_letra_pelo_teclado_da_tela(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    pg.click("#kb [data-k=E]")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.corrida.fase"), "correndo", "o teclado da tela também começa a corrida")
+
+
+def teste_acertar_cria_divisao_e_terminar_grava_recorde(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    antes = pg.evaluate("JSON.stringify(store.get('stats', {}))")
+    _acertar(pg)
+    t.igual(pg.evaluate("game.corrida.divs.length"), 1, "acertar cria uma divisão")
+    t.igual(pg.evaluate("game.g.length"), 0, "a próxima palavra vem na hora")
+    t.confere(not pg.evaluate("game.over"), "a corrida continua")
+    t.confere(pg.evaluate("document.querySelectorAll('#corrida .cr-curta .cr-div').length") >= 1, "a divisão aparece no painel")
+    _terminar(t, pg, 4)
+    texto = t.texto_modal(pg)
+    t.confere("NOVO RECORDE!" in texto, f"a primeira corrida terminada é recorde: {texto[:200]!r}")
+    rec = pg.evaluate("store.get('corrida')['5-5']")
+    t.igual(len(rec["pb"]["divs"]), 5, "o recorde guarda as 5 divisões")
+    t.igual(rec["corridas"], 1, "conta a corrida")
+    t.igual(rec["terminadas"], 1, "e a corrida terminada")
+    t.igual(len(rec["ultimos"]), 1, "guarda o tempo nos últimos")
+    t.igual(len(rec["ouro"]), 5, "guarda a melhor divisão de cada posição")
+    t.igual(pg.evaluate("JSON.stringify(store.get('stats', {}))"), antes, "não mexe nas estatísticas do Clássico")
+    t.confere(pg.evaluate("store.get('game', {}).mode") != "corrida", "a corrida nunca é guardada como partida")
+    compartilhado = pg.evaluate("raceShareText()")
+    t.confere(compartilhado.startswith("Letrada · Speedrun · 5 palavras · 5 letras"), compartilhado)
+    palavras = pg.evaluate("game.corrida.divs.map(d => d.w)")
+    t.confere(not any(p in compartilhado.upper() for p in palavras), "o texto não mostra as palavras")
+    t.confere(all(p in texto for p in palavras), "a janela de fim mostra a palavra de cada divisão")
+    t.confere(pg.evaluate("ACHIEVEMENTS.some(a => a.id === 'corrida') && savedAchievements().corrida"), "conquista Corredor")
+    pg.wait_for_timeout(1200)
+    pg.screenshot(path="/tmp/speedrun-fim.png")
+
+
+def teste_segunda_corrida_mostra_diferenca_e_divisao_de_ouro(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    # recorde de mentira: divisões lentas (5 s cada) e uma melhor divisão inalcançável na 2ª posição
+    pg.evaluate("""store.set('corrida', { '5-5': { pb: { ms: 25000, n: 5, divs: [5000, 10000, 15000, 20000, 25000], palavras: [], d: '2026-12-20' },
+      ouro: [4000, 1, 4000, 4000, 4000], corridas: 1, terminadas: 1, ultimos: [] } }); newGame('corrida')""")
+    pg.wait_for_timeout(200)
+    _acertar(pg)
+    linha = pg.query_selector("#corrida .cr-curta .cr-div")
+    t.confere("cr-ouro" in linha.get_attribute("class"), "mais rápido que a melhor divisão: ouro")
+    t.confere(pg.inner_text("#corrida .cr-curta .cr-div .cr-d").startswith("−"), "à frente do recorde: diferença negativa")
+    _acertar(pg)
+    segunda = pg.query_selector_all("#corrida .cr-curta .cr-div")[1]
+    classe = segunda.get_attribute("class")
+    t.confere("cr-frente" in classe and "cr-ouro" not in classe, f"sem ouro, mas na frente (verde): {classe}")
+    cor = pg.evaluate("getComputedStyle(document.querySelectorAll('#corrida .cr-curta .cr-div .cr-d')[1]).color")
+    t.igual(cor, "rgb(74, 222, 128)", "a diferença à frente fica verde")
+    # agora atrás do recorde: um recorde rapidíssimo
+    pg.evaluate("""store.set('corrida', { '5-5': { pb: { ms: 5, n: 5, divs: [1, 2, 3, 4, 5], palavras: [], d: '2026-12-20' },
+      ouro: [1, 1, 1, 1, 1], corridas: 1, terminadas: 1, ultimos: [] } }); newGame('corrida')""")
+    pg.wait_for_timeout(200)
+    _acertar(pg)
+    linha = pg.query_selector("#corrida .cr-curta .cr-div")
+    t.confere("cr-atras" in linha.get_attribute("class"), f"atrás do recorde: vermelho: {linha.get_attribute('class')} {pg.evaluate('JSON.stringify(game.corrida.divs)')}")
+    t.confere(pg.inner_text("#corrida .cr-curta .cr-div .cr-d").startswith("+"), "diferença positiva")
+    cor = pg.evaluate("getComputedStyle(document.querySelector('#corrida .cr-curta .cr-div .cr-d')).color")
+    t.igual(cor, "rgb(255, 118, 118)", "a diferença atrás fica vermelha")
+
+
+def teste_errar_perde_a_corrida(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    _acertar(pg)
+    for _ in range(pg.evaluate("availableRows()")):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=700)
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=5000)
+    texto = t.texto_modal(pg)
+    t.confere("Corrida perdida" in texto and "A palavra era" in texto, f"fim com a palavra: {texto[:200]!r}")
+    rec = pg.evaluate("store.get('corrida')['5-5']")
+    t.igual(rec["terminadas"], 0, "corrida perdida não conta como terminada")
+    t.igual(rec["pb"], None, "nem vira recorde")
+    t.igual(pg.evaluate("document.querySelector('#hAgain').innerText.trim()"), "Correr de novo", "botão para correr de novo")
+
+
+def teste_pular_com_penalidade(t):
+    pg = t.pagina()
+    _corrida(t, pg, pular=True)
+    for _ in range(pg.evaluate("availableRows()")):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=900)
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.corrida.divs.length"), 1, "a palavra errada vira uma divisão pulada")
+    t.confere(pg.evaluate("game.corrida.divs[0].p && game.corrida.divs[0].ms >= 30000"), "com +30 s")
+    t.confere(pg.evaluate("game.corrida.fase === 'correndo' && !game.over"), "e a corrida segue")
+
+
+def teste_recomecar(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    _acertar(pg)
+    pg.click("#corrida [data-cr-restart]")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.corrida.fase"), "pronto", "Recomeçar volta ao começo")
+    t.igual(_tempo(pg), "00:00.00", "com o cronômetro zerado")
+    pg.keyboard.type("AB")
+    pg.evaluate("game.corrida.t0 -= 61000")                # já passou de 1 minuto
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere("Recomeçar a corrida?" in t.texto_modal(pg), f"depois de 1 minuto, Esc pede confirmação: {pg.evaluate('[game.corrida.fase, raceNow(game.corrida), isModalOpen()]')}")
+    pg.click("#md [data-cr-restart-yes]")
+    pg.wait_for_timeout(200)
+    t.igual(pg.evaluate("game.corrida.fase"), "pronto", "confirmado, recomeça")
+    pg.keyboard.type("A")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere(not pg.evaluate("isModalOpen()") and pg.evaluate("game.corrida.fase") == "pronto", "antes de 1 minuto, Esc recomeça na hora")
+
+
+def teste_tres_minutos_e_uma_palavra(t):
+    pg = t.pagina()
+    _corrida(t, pg, cat="3m")
+    t.igual(_tempo(pg), "03:00.00", "os 3 minutos contam para baixo")
+    _acertar(pg)
+    pg.evaluate("game.corrida.t0 -= 181000")
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=4000)
+    t.confere("1 palavra" in t.texto_modal(pg), "no fim, quantas palavras")
+    t.igual(pg.evaluate("store.get('corrida')['3m-5'].pb.n"), 1, "recorde em palavras")
+    _corrida(t, pg, cat="1")
+    t.confere(pg.evaluate("document.querySelector('#corrida').classList.contains('cr-uma')"), "1 palavra: painel mínimo")
+    _acertar(pg)
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=4000)
+    t.igual(pg.evaluate("store.get('corrida')['1-5'].pb.divs.length"), 1, "1 palavra tem recorde próprio")
+
+
+def teste_recordes_e_zerar(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    pg.evaluate("""store.set('corrida', { '5-5': { pb: { ms: 25000, n: 5, divs: [5000, 10000, 15000, 20000, 25000], palavras: ['A','B','C','D','E'], d: '2026-12-20' },
+      ouro: [4000, 4000, 4000, 4000, 4000], corridas: 3, terminadas: 2, ultimos: [{ ms: 25000, n: 5, d: '2026-12-20' }] } })""")
+    pg.click("#corrida [data-cr-rec]")
+    pg.wait_for_timeout(200)
+    texto = t.texto_modal(pg)
+    t.confere("25.00" in texto and "20.00" in texto and "3 · 2 terminadas" in texto, f"recorde, melhor possível e contagem: {texto[:300]!r}")
+    pg.click("#md [data-cr-zerar]")
+    t.confere("Zerar recordes?" in t.texto_modal(pg), "pede confirmação")
+    pg.click("#md [data-cr-sim]")
+    pg.wait_for_timeout(200)
+    t.confere("5-5" not in pg.evaluate("store.get('corrida')"), "a categoria foi zerada")
+
+
+def teste_nao_chama_o_servidor(t):
+    ctx = t.contexto()
+    pedidos = []
+    ctx.on("request", lambda r: pedidos.append(r.url))
+    pg = t.pagina(ctx)
+    _corrida(t, pg)
+    pg.wait_for_timeout(3000)                          # chamadas da abertura do jogo (visita, preço) já passaram
+    pg.evaluate("window.__pedidos = []; const original = window.fetch; window.fetch = (...a) => { window.__pedidos.push(String((a[0] && a[0].url) || a[0])); return original(...a); }")
+    pedidos.clear()
+    _terminar(t, pg, 5)
+    pg.wait_for_timeout(500)
+    servidor = pg.evaluate("window.__pedidos.filter(u => u.includes(SERVER.url) || /rpc|supabase|workers\\.dev/.test(u))")
+    t.igual(servidor, [], f"nenhum fetch ao servidor durante a corrida (houve: {pg.evaluate('window.__pedidos')})")
+    fora = [u for u in pedidos if "supabase" in u or "workers.dev" in u or u.startswith("ws")]
+    t.igual(fora, [], "nenhum pedido ao servidor")
+
+
+def teste_versao_parada_com_reduzir_animacoes(t):
+    pg = t.pagina()
+    pg.evaluate("a11y.motion = true; applyAccessibility()")
+    _corrida(t, pg)
+    t.igual(pg.evaluate("raceRevealMs()"), 90, "sem animação, as peças não esperam")
+    _acertar(pg, esperar=300)
+    t.confere(not pg.evaluate("document.querySelector('#board').classList.contains('cr-troca')"), "a troca de palavra é direta")
+    pg.evaluate("""store.set('corrida', {}); game.corrida.ref = null""")
+    _terminar(t, pg, 4)
+    anim = pg.evaluate("getComputedStyle(document.querySelector('.cr-novo .cr-fim-titulo'), '::after').display")
+    t.igual(anim, "none", "o brilho do NOVO RECORDE some")
+    t.confere("NOVO RECORDE!" in t.texto_modal(pg), "mas o destaque continua")
+
+
+def _medidas(pg):
+    return pg.evaluate("""(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect();
+      const cr = r('#corrida'), board = r('#board'), kb = r('#kb'), wrap = r('#wrap');
+      const fora = [...document.querySelectorAll('#corrida *')].filter(el => {
+        const b = el.getBoundingClientRect();
+        return b.width && (b.left < cr.left - 0.5 || b.right > cr.right + 0.5 || el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow !== 'ellipsis');
+      }).map(el => el.className);
+      return { cr: cr.height, crBottom: cr.bottom, boardTop: board.top, boardBottom: board.bottom, kbTop: kb.top, kbBottom: kb.bottom,
+        tile: parseFloat(getComputedStyle(document.querySelector('#board')).getPropertyValue('--t')), fora, altura: innerHeight, wrapBottom: wrap.bottom };
+    })()""")
+
+
+def teste_layout_no_celular(t):
+    for largura, altura in ((360, 640), (390, 844), (430, 932)):
+        pg = t.pagina(largura=largura, altura=altura)
+        pg.wait_for_function("fullDictionary", timeout=15000)
+        pg.wait_for_timeout(300)
+        classico = _medidas(pg)["tile"]
+        _corrida(t, pg)
+        pg.keyboard.type("A")
+        pg.evaluate("game.corrida.t0 -= 42170")
+        pg.keyboard.press("Backspace")
+        _acertar(pg)
+        _acertar(pg)
+        m = _medidas(pg)
+        t.confere(m["fora"] == [], f"{largura}x{altura}: nada sai do painel: {m['fora']}")
+        t.confere(m["crBottom"] <= m["boardTop"] + 1, f"{largura}x{altura}: o painel não cobre o tabuleiro")
+        t.confere(m["boardBottom"] <= m["kbTop"] + 1 and m["kbBottom"] <= m["altura"], f"{largura}x{altura}: tabuleiro e teclado inteiros: {m}")
+        t.confere(m["cr"] <= 84, f"{largura}x{altura}: painel compacto ({m['cr']}px)")
+        t.confere(m["tile"] >= classico - 2, f"{largura}x{altura}: o tabuleiro não encolhe ({m['tile']} contra {classico} no Clássico)")
+        if largura == 390:
+            pg.screenshot(path="/tmp/speedrun-celular-390.png")
+
+
+def teste_fora_do_modo_nada_muda(t):
+    pg = t.pagina()
+    pg.wait_for_function("fullDictionary", timeout=15000)
+    antes = pg.evaluate("[document.querySelector('#board').getBoundingClientRect().height, document.querySelector('.bar').getBoundingClientRect().height]")
+    t.confere(pg.evaluate("document.querySelector('#corrida').hidden"), "fora do modo, o painel fica escondido")
+    _corrida(t, pg)
+    t.confere(pg.evaluate("document.querySelector('.app').classList.contains('modo-corrida')"), "no modo, a classe própria liga o layout")
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(400)
+    depois = pg.evaluate("[document.querySelector('#board').getBoundingClientRect().height, document.querySelector('.bar').getBoundingClientRect().height]")
+    t.igual(depois, antes, "de volta ao Clássico, o tabuleiro e a barra têm a mesma altura")
+    t.confere(not pg.evaluate("document.querySelector('.app').classList.contains('modo-corrida')"), "e a classe sai")
+    t.confere(pg.evaluate("!document.documentElement.dataset.corrida"), "e a marca na raiz também")
+
+
+def teste_sair_no_meio_perde_a_corrida(t):
+    pg = t.pagina()
+    _corrida(t, pg)
+    _acertar(pg)
+    pg.keyboard.type("AB")
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.confere("corrida" not in pg.evaluate("store.get('paused', {})"), "a corrida não fica pausada")
+    pg.evaluate("setMode('corrida')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("game.corrida.fase"), "pronto", "voltar começa uma corrida nova")
+    t.igual(pg.evaluate("game.corrida.divs.length"), 0, "sem as divisões da anterior")
+
+
+def teste_no_menu_de_modos_e_nos_temas(t):
+    pg = t.pagina()
+    pg.click("[data-more]")
+    pg.click("#md [data-pick=corrida]")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("game.mode"), "corrida", "o Speedrun está em Outros modos")
+    for tema, escuro in (("realeza", False), ("prancheta", False), ("neon", True)):
+        pg.evaluate(f"applySkin('{tema}'); applyTheme('{'dark' if escuro else 'light'}')")
+        pg.wait_for_timeout(300)
+        fundo = pg.evaluate("getComputedStyle(document.querySelector('#corrida')).backgroundColor")
+        t.confere(fundo.startswith("rgba(12, 14, 19"), f"{tema}: painel escuro semitransparente: {fundo}")
+    pg.evaluate("applySkin('realeza'); applyTheme('light')")
+    pg.wait_for_timeout(300)
+    pg.screenshot(path="/tmp/speedrun-pronto.png")
