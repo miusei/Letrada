@@ -20,5 +20,22 @@ Abrir rápido e sem pular. Índice geral em `../GUIA.md`.
   `sw.js`, para funcionar sem internet.
 - Cópia guardada (`sw.js`): cada arquivo é conferido com o site (`cache: 'no-cache'`); o que não
   mudou volta como 304 e não baixa de novo.
-- Arquivo novo de CSS ou JS: no `index.html` (scripts clássicos com `defer` e o `nonce`) e na lista
-  `ARQUIVOS` do `sw.js`.
+- Pacote da abertura: o `index.html` carrega só duas tags, `pacote/letrada.css` e
+  `pacote/letrada.js` (com `defer` e o `nonce`). Os dois são gerados por `ferramentas/juntar.py`
+  a partir da lista e da ORDEM de `ferramentas/pacote.json` (cada arquivo encolhido sozinho pelo
+  esbuild, sem mudar os nomes do topo, que os outros arquivos usam). A 2ª linha do pacote JS
+  (`BUNDLE_PARTS`) diz de que arquivo vem cada linha, e os erros automáticos mostram o arquivo de
+  origem (`errorWhere`). Nunca edite `pacote/` à mão: conflito no git se resolve gerando de novo
+  (`python3 ferramentas/juntar.py --forcar`). `--conferir` só confere (sem esbuild); o
+  `checar.sh`, os testes, o gancho de commit (`ferramentas/ganchos/pre-commit`) e a Action reclamam
+  de pacote desatualizado.
+- Arquivo novo de CSS ou JS da abertura: no lugar certo da lista de `ferramentas/pacote.json` (no
+  CSS, `celular.css`, `computador.css` e `acesso.css` por último) e rode o `juntar.py`. Não entra no
+  `index.html` nem no `sw.js` (o pacote já está lá). Partes sob demanda (`LAZY_MODULES`), efeitos
+  de tema e o painel ficam fora do pacote (lista `fora`).
+- Lista de palavras completa montada em pedaços (`loadExternalData`, com `nextTask` entre um
+  pedaço e outro): a tela não trava na abertura do celular.
+- Verbetes (`significados.json`, ~150 KB) só a partir do 1º palpite aceito (`loadMeanings` em
+  `submitGuess`) ou quando uma tela precisa deles (fim, coleção); partida retomada com palpites
+  pede logo ao abrir. Quem só abre o jogo não baixa o arquivo. Se o fim chegar antes, a janela
+  mostra "Carregando o significado…" e completa sozinha.

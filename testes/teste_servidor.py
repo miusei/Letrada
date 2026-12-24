@@ -27,7 +27,8 @@ def teste_entrar_escolher_apelido_e_ranking(t):
     jogos = pg.evaluate("Object.values(__mockSrv.state.games)")
     t.igual(len(jogos), 1, "a partida com conta fica gravada no servidor")
     t.igual(len(jogos[0]["palpites"]), 2, "com os dois palpites")
-    pg.click("[data-ranking]")
+    pg.click("#md .end-est summary")                  # a linha "Estatísticas e ranking de hoje" abre o ranking
+    pg.click("#md [data-ranking]")
     pg.wait_for_timeout(600)
     texto = t.texto_modal(pg)
     t.confere("Raphael" in texto and "(você)" in texto and "2/6" in texto, f"deveria aparecer no ranking de hoje: {texto[:200]!r}")
@@ -133,6 +134,7 @@ def teste_palavra_do_dia_sem_verbete_mostra_link(t):
     pg.wait_for_timeout(300)
     pg.evaluate("loadMeanings().then(() => { delete meanings[__mockSrv.answerFor(game.day).n]; })")
     t.palpitar(pg, t.resposta(pg), esperar=3800)
+    pg.click("#md .end-sig summary")                  # a linha "O que significa X" abre o verbete
     t.confere("Ver no Wikcionário" in t.texto_modal(pg), "sem verbete, a Palavra do dia mostra o link do dicionário")
 
 

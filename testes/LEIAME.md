@@ -21,7 +21,7 @@ sh testes/tudo.sh basico online   # só esses grupos, em paralelo
 sh testes/escolher.sh             # só os grupos afetados pelo que mudou (veja abaixo)
 ```
 
-`tudo.sh` grava o resumo em `testes/resultado.txt` (uma linha por grupo, falhas com detalhes, `FIM`
+Antes de rodar, `tudo.sh` gera de novo o pacote (`ferramentas/juntar.py`) se `js/` ou `css/` mudaram: os testes rodam no que o jogador recebe. `tudo.sh` grava o resumo em `testes/resultado.txt` (uma linha por grupo, falhas com detalhes, `FIM`
 no final) e a saída completa, com o tempo de cada teste, em `testes/resultado-completo.txt`. Cada
 trabalhador tem seu navegador, seu servidor do jogo (porta própria), seu servidor de salas e seu
 Supabase de mentira (que vive em cada aparelho do teste), e vai pegando o próximo grupo livre, dos
@@ -107,26 +107,27 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_salas.py` | Online pelo servidor de salas (local, mesmas regras da Cloudflare): partidas, quedas e reconexões |
 | `teste_mudanca.py` | Mudança de endereço: do antigo para o oficial com o progresso junto, escolha quando há progresso nos dois |
 | `teste_corrida.py` | Modo Speedrun: cronômetro na primeira letra, divisões, recordes, sem servidor, layout no celular |
-| `teste_celular.py` | Celular em pé (360×640, 390×844, 430×932): nada estoura, avisos e promoção em camada sem mexer no tabuleiro, selo de pontos do versus, espaço de anúncio, linha extra do Speedrun, sala online |
+| `teste_celular.py` | Celular em pé (360×640, 390×844, 430×932): cabeçalho com Estatísticas, Apoiar e ☰, botão de modo e chip de tamanho numa linha, dicas em pílulas, tabuleiro maior, nada estoura, avisos e promoção em camada sem mexer no tabuleiro, selo de pontos do versus, espaço de anúncio, linha extra do Speedrun, sala online |
 | `teste_servidor.py`, `teste_servidor_b.py` | Conta Google, ranking, Palavra do dia com conta (inclusive com o servidor ainda sem o SQL novo), progresso na nuvem, painel (com o servidor de mentira de `mock_supabase.js`) |
 | `teste_progresso.py` | Guardar progresso: exportar num aparelho e importar em outro |
-| `teste_verbetes.py` | O fim da partida mostra o verbete das palavras pouco comuns |
-| `teste_carregamento.py` | O jogo abre antes de a lista de palavras chegar (internet lenta) |
+| `teste_verbetes.py` | O fim da partida mostra o verbete das palavras pouco comuns; o `significados.json` só é baixado no 1º palpite, e o fim antes dele mostra "Carregando o significado…" e completa sozinho |
+| `teste_carregamento.py` | O jogo abre antes de a lista de palavras chegar (internet lenta); o `index.html` carrega só o pacote (`pacote/`), e ele está em dia com `js/` e `css/` |
 | `teste_revisao.py` | Pontos de revisões passadas: cada teste garante que um problema relatado não volta |
 | `teste_zz_auditoria.py` | Só tira fotos das telas para revisão (fica fora do `tudo.sh`) |
 | `teste_extras.py` | Modo Frase, compartilhar como imagem, lembrete diário (com o servidor de salas local), erros automáticos e limites grátis no painel |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
 | `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |
-| `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC |
+| `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC; gaveta Modos de jogo em grupos (submenus, voltar, celular e computador), menu ☰ (setas, Esc, bolinha), Novidades curtas |
+| `teste_computador.py` | Computador (1024 a 1920 px): três colunas sem esticar o celular, botão de modo inteiro, chip e dicas na coluna da esquerda, peças de 104 px em tela grande, fim ao lado do tabuleiro, anúncio da coluna com altura reservada, parado e pedido só à vista, um bloco por espaço, conta sem anúncios, ranking de hoje resumido e o celular sem anúncio durante a partida |
 | `teste_atualizacao.py` | Aviso de versão nova e número da versão |
 | `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal; contraste de todos os temas (com as peças novas), alto contraste, texto grande, tela estreita e alvos de toque de 32 px |
-| `teste_janelas.py` | Janelas com foco preso e nome, fim de partida em ordem fixa (com a sugestão de modo do dia), resposta sob o tabuleiro na derrota, campos com rótulo e Enter, avisos sem repetir, fim ao lado do tabuleiro no computador |
+| `teste_janelas.py` | Janelas com foco preso e nome, fim de partida curto em ordem fixa (linhas que abrem o verbete, as estatísticas e a sugestão de modo do dia), resposta sob o tabuleiro na derrota, campos com rótulo e Enter, avisos sem repetir, fim ao lado do tabuleiro no computador |
 | `teste_controles.py` | Trocar o número de letras sem perder a partida, confirmação da primeira dica, avisos, faixa da promoção no celular e o selo do coração, online (nome pelo link, a outra pessoa saiu, sem internet), painel do Speedrun, tour, "Novo" e sugestão de modo |
 | `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados; nenhuma palavra de `ferramentas/bloqueio.txt` em lista nenhuma e as de `so-palpite.txt` só como palpite, nunca como resposta |
 | `teste_qualidade.py` | ESLint, HTML/CSS organizados, escala de design (`EXCECOES_ESCALA`), pesos de letra carregados, painel sem diálogos do navegador e as regras puras de `logica.test.mjs` |
 | `logica.test.mjs` | Regras puras sem navegador, no node: cores do palpite e pontos do versus (`node testes/logica.test.mjs`) |
 
-`apoio.py` tem os atalhos usados pelos testes e sobe, quando um teste pede `online=True`, o servidor de salas local (mesmas regras do da Cloudflare); `rodar.py` é o executor; `rapido.js` é o modo rápido; `tudo.sh` roda em paralelo e `escolher.sh` escolhe pelo que mudou.
+`apoio.py` tem os atalhos usados pelos testes (entre eles `t.menu(pg, "Novidades")`, que toca no ☰ e no item do menu; `t.modo(pg, "daily")`, que abre a gaveta Modos de jogo e toca no cartão, entrando no submenu de Dupla e Quadra quando precisa; e `t.tamanho(pg, 6)`, que escolhe no chip de tamanho) e sobe, quando um teste pede `online=True`, o servidor de salas local (mesmas regras do da Cloudflare); `rodar.py` é o executor; `rapido.js` é o modo rápido; `tudo.sh` roda em paralelo e `escolher.sh` escolhe pelo que mudou.
 
 Regra pura (conta, cor, formato, data) que não precisa de tela: prefira um teste em `logica.test.mjs`, que roda em milissegundos, a abrir uma página.
 

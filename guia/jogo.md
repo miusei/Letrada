@@ -7,15 +7,24 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Palavra do dia sem conta: aviso discreto "Entre para o ranking" ao lado do número (`RANK_HINT`),
   que abre as Configurações; o "Quer mais? Clássico" continua embaixo.
-- Trocar o número de letras ("‹ 5 letras ›", `changeWordLength` em `js/main.js`) guarda a partida
-  em andamento naquele tamanho (`sizePauseKey`, por até `PAUSE_DAYS` dias) e volta a ela quando o
+- Trocar o número de letras pelo chip ao lado do botão de modo ("5 letras ⌄", um menu com 4 a 8 e
+  "Personalizar partida"; `chooseWordLength` em `js/main.js`, `toggleSizeMenu` em `js/tela.js`;
+  na Palavra do dia o chip só mostra o número, "Nº 16") guarda a partida em andamento naquele tamanho (`sizePauseKey`, por até `PAUSE_DAYS` dias) e volta a ela quando o
   tamanho é escolhido de novo. Partida que não pode ser guardada (`canPauseGame`: coop, versus,
   online, Palavra do dia…) pergunta antes, como o botão de Nova partida.
-- Dicas: os botões ficam a 16 px do teclado no celular. A primeira dica pede confirmação com o
+- Dicas em pílulas ("Revelar −1", "Eliminar −1"; 36 px de desenho em 44 px de toque) com "Nova partida"
+  como link ao lado (`showsNewGameLink`); no fim, o botão grande (`#hAgain`) ocupa a linha com a mesma
+  altura, e o tabuleiro não pula. A primeira dica pede confirmação com o
   custo ("Usar a dica?", em tentativa ou, no versus por pontos, em pontos); "Não perguntar de novo"
   vem marcado (`dicaSemPerguntar`). Os testes já começam com ele marcado (`JA_JOGOU`, em `testes/apoio.py`).
 - Trocar de modo não mostra o aviso "Modo X": o próprio botão de modos já diz qual é.
-- Menu de modos: Speedrun com a linha de apoio (`SPEEDRUN_HELP`) e o selo "Novo" até 07/01/2027
+- Modos de jogo (gaveta em cartões, `showModesSheet` em `js/janelas.js`, aberta pelo botão de modo
+  "Clássico · Modos ⌄"): grupos "Todo dia" (Palavra do dia, com "Jogar" ou "Jogada"), "À vontade"
+  (Clássico, Frase, Speedrun, Dupla e Quadra e os temas liberados) e "Com amigos" (Jogar junto,
+  Versus e Torneios). O modo atual leva "Jogando" e só fecha a gaveta. Os submenus (Dupla e
+  Quadra, coop, versus, online) abrem dentro dela, com "‹ Modos de jogo" no alto
+  (`showModesMenu(view)`; `'root'` é a própria gaveta). Speedrun com a linha de apoio
+  (`SPEEDRUN_HELP`), o Deathmatch com a dele (`DEATHMATCH_HELP`) e o selo "Novo" até 07/01/2027
   (`MODE_NEW_UNTIL`, em `js/tela.js`); o mesmo selo serve para modos novos depois.
 - Fim da Palavra do dia: "Hoje experimente: …" sugere um modo por dia, em rodízio
   (`DAILY_MODE_SUGGESTIONS`, nunca os secretos), logo abaixo do compartilhar; um toque abre o modo.
@@ -62,7 +71,7 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
 
 ### Speedrun
 
-- Speedrun (`js/corrida.js`, `css/corrida.css`), em Outros modos: corrida contra o relógio, toda
+- Speedrun (`js/corrida.js`, `css/corrida.css`), em Modos de jogo: corrida contra o relógio, toda
   no aparelho (nada vai ao servidor; recordes em `corrida`, a escolha em `corridaCfg`).
   Categorias: 1, 5 ou 10 palavras, ou quantas acertar em 3 minutos; de 4 a 8 letras; "Pular com
   +30 s" opcional (recordes à parte). O cronômetro começa na primeira letra; cada acerto é uma

@@ -15,6 +15,18 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-24 21',
+    titulo: 'Visual novo',
+    itens: [
+      'Os modos de jogo agora ficam em cartões, separados em Todo dia, À vontade e Com amigos: é só tocar no botão do modo, no alto.',
+      'O topo ficou mais limpo: Nova partida, Novidades, Como jogar, Aparência e Configurações estão no menu ☰, com uma bolinha quando há novidade.',
+      'No celular, o tabuleiro ficou maior, e as dicas viraram botões pequenos ao lado de Nova partida.',
+      'O fim da partida ficou mais curto: o resultado e os botões à vista, e o significado e as estatísticas a um toque.',
+      'No computador, uma coluna ao lado do tabuleiro mostra o resumo do dia e o ranking de hoje.',
+      'O jogo abre mais rápido.',
+    ],
+  },
+  {
     data: '2026-12-24 15',
     titulo: 'Mais fácil de ler e de jogar',
     itens: [

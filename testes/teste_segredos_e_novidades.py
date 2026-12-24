@@ -133,8 +133,9 @@ def teste_temas_secretos(t):
 def teste_animacoes_de_entrada_e_erro(t):
     """Nova partida, troca de letras e palavra inválida animam; com Reduzir animações, nada anima."""
     pg = t.pagina()
-    pg.evaluate("setMode('classic'); newGame('classic')")
-    t.confere(pg.evaluate("document.querySelector('#board').classList.contains('intro-new')"), "nova partida entra numa onda")
+    # na mesma chamada: no modo rápido a onda acaba logo, e um timer entre duas chamadas já tirava a classe
+    t.confere(pg.evaluate("setMode('classic'); newGame('classic'); document.querySelector('#board').classList.contains('intro-new')"),
+              "nova partida entra numa onda")
     pg.wait_for_timeout(1000)
     t.confere(not pg.evaluate("document.querySelector('#board').className.includes('intro')"), "a animação termina sozinha")
     pg.evaluate("""window.__intros = []; new MutationObserver(() => __intros.push(document.querySelector('#board').className))
@@ -143,11 +144,15 @@ def teste_animacoes_de_entrada_e_erro(t):
     pg.click("#tamMenu [data-tam-op='6']")   # duas etapas (chip e opção): confere pela classe que passou, não pela que sobrou
     t.confere(pg.evaluate("__intros.some(c => c.includes('intro-grow'))"), "mais letras: entram da esquerda")
     pg.wait_for_timeout(1000)
-    pg.keyboard.type("XQZWK")
+    # o balanço é curto (no modo rápido, quase nada): anota toda classe "bad" que aparecer, em vez de olhar depois
+    pg.evaluate("""window.__ruins = []; new MutationObserver(ms => ms.forEach(m => m.target.classList.contains('bad')
+        && __ruins.push(m.target.matches('#kb [data-k=Enter]') ? 'enter' : m.target.matches('#board .row.edit') ? 'linha' : 'outro')))
+      .observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true })""")
+    pg.keyboard.type("XQZWKA")
     pg.keyboard.press("Enter")
-    pg.wait_for_timeout(100)
-    t.confere(pg.evaluate("document.querySelector('#board .row.edit').classList.contains('bad')"), "palavra inválida: a linha fica vermelha e balança")
-    t.confere(pg.evaluate("document.querySelector('#kb [data-k=Enter]').classList.contains('bad')"), "a tecla de enviar também balança")
+    pg.wait_for_function("__ruins.includes('linha') && __ruins.includes('enter')", timeout=5000)
+    t.confere(pg.evaluate("__ruins.includes('linha')"), "palavra inválida: a linha fica vermelha e balança")
+    t.confere(pg.evaluate("__ruins.includes('enter')"), "a tecla de enviar também balança")
     pg.evaluate("a11y.motion = true; applyAccessibility(); newGame('classic')")
     t.confere(not pg.evaluate("document.querySelector('#board').className.includes('intro')"), "Reduzir animações: sem animação de entrada")
 

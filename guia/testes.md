@@ -6,7 +6,8 @@ publicar fica no próprio `GUIA.md`. Detalhes em `testes/LEIAME.md`.
 ## Comandos
 
 ```
-sh ferramentas/checar.sh               # eslint + prettier (segundos)
+sh ferramentas/checar.sh               # eslint + prettier + pacote em dia (segundos)
+python3 ferramentas/juntar.py          # gera o pacote (pacote/) depois de mexer em js/ ou css/
 sh ferramentas/checar.sh online        # + testes de uma área
 sh ferramentas/checar.sh tudo          # + todos os testes, em paralelo (uns 6 min)
 sh testes/tudo.sh                      # só os testes, em paralelo (resumo em testes/resultado.txt)
@@ -22,7 +23,10 @@ sh supabase/teste/rodar.sh             # testes do SQL num PostgreSQL local (pre
 ```
 
 Testes: ajudantes em `testes/apoio.py` (`t.pagina`, `t.contexto(data=..., online=True)`,
-`t.palpitar`, `t.resposta`, `t.esperar_relogio`), servidor de mentira em `testes/mock_supabase.js`.
+`t.palpitar`, `t.resposta`, `t.esperar_relogio`; no cabeçalho, `t.menu(pg, "Configurações")` pelo
+menu ☰, `t.modo(pg, "daily")` pela gaveta Modos de jogo e `t.tamanho(pg, 6)` pelo chip de tamanho),
+servidor de mentira em `testes/mock_supabase.js`. Troque de modo e abra janelas pelos ajudantes, como
+a pessoa faz, e não chamando `setMode` ou `showSettings` direto.
 
 - Data fixa: sem `data`, todo teste roda em 15/12/2026 12:00 de Brasília (`DATA_PADRAO`), um dia
   sem tema de data, para a suíte dar o mesmo resultado no Natal, no Ano-Novo ou em qualquer dia.

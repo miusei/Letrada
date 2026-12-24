@@ -252,7 +252,8 @@ class Teste:
         alvo = pg.locator("#md .mais [role=menuitem]").filter(has_text=nome)
         Teste.confere(alvo.count() == 1, f"o menu ☰ não tem o item {item!r}")
         alvo.click()
-        pg.wait_for_function("!document.querySelector('#md .mais')")
+        # o menu fecha (o item pode abrir outra janela no lugar dele)
+        pg.wait_for_function("!(isModalOpen() && document.getElementById('ov').classList.contains('ov-menu'))")
         pg.wait_for_timeout(200)
 
     #: modos que ficam dentro de um submenu da gaveta (data-view)
@@ -271,7 +272,8 @@ class Teste:
         alvo = pg.locator(f"#md [data-pick='{id_modo}'], #md [data-modo='{id_modo}']")
         Teste.confere(alvo.count() > 0, f"a gaveta de modos não tem o modo {id_modo!r}")
         alvo.first.click()
-        pg.wait_for_function("!isModalOpen()")
+        # a gaveta fecha (um modo já acabado, como a Palavra do dia jogada, pode abrir o fim no lugar dela)
+        pg.wait_for_function("!(isModalOpen() && document.getElementById('ov').classList.contains('ov-gaveta'))")
         pg.wait_for_timeout(300)
 
     @staticmethod

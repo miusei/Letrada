@@ -2,6 +2,9 @@
 celular, coluna lateral com resumo, anúncio fixo de altura reservada e ranking resumido; anúncio nunca
 durante a partida no celular, nada para contas sem anúncios e um bloco do AdSense por espaço."""
 import os
+import re
+
+from apoio import PACOTE_JS
 
 TAMANHOS = ((1366, 768), (1440, 900), (1920, 1080))
 
@@ -47,10 +50,13 @@ def teste_computador_em_tres_colunas_sem_esticar(t):
 
 def teste_anuncio_lateral_reservado_e_sem_pulo(t):
     """O espaço lateral nasce reservado e o anúncio chegar não mexe em nada; o ranking chega abaixo dele."""
-    config = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "js", "config.js")
+    pacote = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *PACOTE_JS.split("/"))
+    with open(pacote, encoding="utf-8") as arquivo:
+        # com o número da unidade, como no site (o config.js vem dentro do pacote); sem servidor de salas
+        codigo = re.sub(r"""url:\s*(['"])wss://[^'"]*\1""", "url:''", arquivo.read())
     for largura, altura in ((1366, 768), (1920, 1080)):
         ctx = t.contexto(largura=largura, altura=altura, armazenamento="", rapido=False)
-        ctx.route("**/js/config.js", lambda rota: rota.fulfill(path=config))     # com o número da unidade, como no site
+        ctx.route(f"**/{PACOTE_JS}", lambda rota: rota.fulfill(body=codigo, content_type="text/javascript"))
         ctx.add_init_script(MUDANCAS)
         pg = t.pagina(ctx, inicio=True)
         pg.wait_for_timeout(1200)
@@ -176,3 +182,31 @@ def teste_janela_do_fim_deixa_tabuleiro_e_anuncio_a_vista(t):
         md, tabuleiro, lado = (pg.evaluate(CAIXA + f"('{s}')") for s in ("#md", "#board", ".tips"))
         t.confere(not _cruza(md, tabuleiro), f"{largura}: a janela do fim não cobre o tabuleiro")
         t.confere(not _cruza(md, lado), f"{largura}: nem a coluna lateral")
+
+
+def teste_coluna_da_esquerda_com_o_cabecalho_novo(t):
+    """1280 px ou mais: o botão de modo ocupa a linha (o nome não corta), o chip de tamanho vem embaixo
+    e abre o menu para dentro da tela, as pílulas e "Nova partida" ficam na coluna, e as peças crescem
+    até 104 px em tela grande."""
+    for largura, altura, peca in ((1366, 768, None), (1920, 1080, 104)):
+        onde = f"{largura}x{altura}"
+        pg = t.pagina(t.contexto(largura=largura, altura=altura))
+        t.palpitar(pg, t.outra_palavra(pg))
+        modos, botao, chip, nome = (pg.evaluate(CAIXA + f"('{s}')") for s in ("#modes", "#modes .modo-btn", "#modes [data-tam]", "#modes .modo-nome"))
+        t.confere(abs(botao["w"] - modos["w"]) <= 1, f"{onde}: o botão de modo ocupa a linha toda")
+        t.confere(chip["t"] >= botao["b"], f"{onde}: o chip de tamanho fica embaixo do botão")
+        t.confere(pg.evaluate("(e => e.scrollWidth <= e.clientWidth)(document.querySelector('#modes .modo-nome'))"), f"{onde}: o nome do modo não corta ({nome['w']:.0f} px)")
+        dicas, nova, tabuleiro = (pg.evaluate(CAIXA + f"('{s}')") for s in ("#hints .dicas", "#bNew", "#board"))
+        t.confere(nova and nova["t"] >= dicas["b"] - 1 and abs(nova["l"] - dicas["l"]) <= 8, f"{onde}: Nova partida embaixo das pílulas, alinhada à esquerda")
+        t.confere(nova["r"] <= tabuleiro["l"] and dicas["r"] <= tabuleiro["l"], f"{onde}: dicas e Nova partida na coluna da esquerda")
+        pg.click("#modes [data-tam]")
+        menu = pg.evaluate(CAIXA + "('#tamMenu')")
+        t.confere(menu and menu["l"] >= 0 and menu["r"] <= largura, f"{onde}: o menu do chip abre para dentro da tela: {menu}")
+        pg.keyboard.press("Escape")
+        if peca:
+            t.igual(pg.evaluate("getComputedStyle(document.getElementById('board')).getPropertyValue('--t')"), f"{peca}px", f"{onde}: peças grandes")
+        t.palpitar(pg, t.resposta(pg))
+        pg.wait_for_selector("#md .end-top", timeout=8000)
+        pg.evaluate("closeModal()")
+        de_novo = pg.evaluate(CAIXA + "('#hAgain')")
+        t.confere(de_novo and abs(de_novo["w"] - modos["w"]) <= 1 and de_novo["r"] <= tabuleiro["l"], f"{onde}: no fim, o botão de Nova partida ocupa a coluna")

@@ -53,3 +53,18 @@ registro de apoios no painel: `painel.md`.
     jogo (contra toque sem querer); começou outra partida, sai na hora;
   - nada troca sozinho (respeita `ADS.gapMs`) e contas sem anúncios não têm o espaço.
   Para desligar: `ADS.celular: false` (o espaço some inteiro e o tabuleiro e o teclado ficam com a altura toda).
+- Um bloco do AdSense por espaço (`ADS.slots` em `js/config.js`: `lateral`, `artigo1`, `artigo2`,
+  `celular` e `janelas`; `adSlotFor`): cada espaço tem o próprio relatório de rendimento no AdSense.
+  Espaço sem bloco usa o de reserva (`ADS.slot`). Para separar, crie os blocos no AdSense e escreva
+  os números em `ADS.slots`.
+- Coluna lateral do computador (`#sideAd`, de 1000 px em diante; o arranjo em `css/computador.css`):
+  altura reservada desde a abertura (rótulo + 250 px; rótulo + 600 px, faixa 300×600, a partir de
+  1280×1040), parada (`position: sticky`) e longe do teclado e dos botões; fica à vista também
+  durante a partida porque está fora da área de jogo. O anúncio só é pedido quando o espaço está à
+  vista (`IntersectionObserver`) e uma vez só (respeita `ADS.gapMs`). Conta sem anúncios: o espaço
+  nem existe, e a coluna fecha o buraco (o ranking de hoje sobe).
+- Sem anúncio na gaveta Modos de jogo nem no menu ☰ (menus cheios de botões), em nenhuma tela.
+- Onde cada anúncio aparece e por quê: coluna lateral no computador (espaço que sobra ao lado do
+  jogo, sem pulo nem cobertura); artigo "Sobre o Letrada" (dois, para quem rola até lá: conteúdo do
+  editor); celular abaixo do teclado só depois do fim (a partida nunca tem anúncio perto do dedo);
+  janelas de leitura desligadas (`ADS.modais: false`).
