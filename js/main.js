@@ -88,7 +88,7 @@ function askHint(kind) {
   if (!game || animating || store.get(HINT_NO_ASK_KEY, false) || hintBlockReason()) return useHint(kind);
   const points = game.vs && game.vs.cfg.fmt === 'points';
   const cost = points ? `${Math.abs(VERSUS_POINTS.hint)} pontos` : '1 tentativa';
-  openModal(`<h2>${HINT_ASK_NAMES[kind]} custa ${cost}. Usar?</h2>
+  openModal(`<h2>Usar a dica?</h2><p>${HINT_ASK_NAMES[kind]} custa ${cost}.</p>
     <label class="ask-again"><input type="checkbox" id="hintNoAsk" checked> Não perguntar de novo</label>
     <div class="btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-hint-yes>Usar a dica</button></div>`);
   $('#md').onclick = event => {

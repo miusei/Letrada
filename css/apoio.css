@@ -209,7 +209,12 @@
   }
 }
 @media (max-width: 345px) {
+  /* texto grande: as margens em rem crescem e, em 320 px, os seis ícones de 32 px e o nome só cabem sem vão */
+  :root[data-text="lg"] .topbar {
+    gap: 0;
+  }
   .topbar .ib {
+    flex: none;
     width: var(--alvo-min);
   }
   .topbar .ib svg {

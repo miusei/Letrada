@@ -34,6 +34,13 @@ registro de apoios no painel: `painel.md`.
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
   vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce
   fixo com 'strict-dynamic' e toda tag de script precisa dele (o teste de segurança confere).
+- Espaços reservados (`.ad-reservado`, 272 px: rótulo + unidade de 250 px, em `css/base.css`): o do
+  painel lateral no computador já nasce reservado no `index.html` e os do texto "Sobre" são
+  reservados ao abrir (`reserveAdSpaces`), para o anúncio chegar sem empurrar nada. Sem anúncios
+  (conta que apoiou ou sem unidade), o espaço do painel lateral sai (`dropSideAdSpace`); com
+  bloqueador, o do "Sobre" vira uma linha só quando está fora da tela. No celular nada é
+  reservado acima do teclado: a faixa da promoção (no fluxo, uma linha) só aparece antes da
+  primeira partida e o espaço abaixo do teclado segue o item seguinte.
 - Anúncio no celular abaixo do teclado (`#phoneAd`, `ADS.celular` em `js/config.js`): **aceito pelo
   Raphael em 24/12/2026**. Substitui a regra antiga "nunca perto do teclado no celular", mas vale
   **só** nestas condições (`syncPhoneAd`, em `js/publicidade.js`, e `css/celular.css`):

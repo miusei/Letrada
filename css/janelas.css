@@ -984,7 +984,7 @@ textarea {
 .field-label {
   display: block;
   margin: 14px 0 6px;
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
 }
 .md h3 label {
@@ -996,7 +996,7 @@ textarea {
 .field-err {
   min-height: 1em;
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--t-sm);
   font-weight: 600;
   color: light-dark(#b3261e, #ff8a80);
 }
@@ -1031,7 +1031,7 @@ textarea {
 .end-next {
   margin: 10px 0 0;
   text-align: center;
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--mute);
 }
 .end-next b {
@@ -1067,7 +1067,7 @@ textarea {
   gap: 2px 16px;
   margin: 16px 0 0;
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .end-links .end-link {
   display: inline-flex;
@@ -1076,7 +1076,7 @@ textarea {
   min-height: 32px;
   padding: 0 4px;
   color: var(--mute);
-  font-size: 13px;
+  font-size: var(--t-sm);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1095,10 +1095,10 @@ textarea {
 .end-verbete summary {
   cursor: pointer;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
-  color: var(--ok);
-  text-decoration: underline;
+  color: var(--ink); /* o verde dos temas claros não chega a 4,5:1 como letra; ele fica no sublinhado */
+  text-decoration: underline 2px var(--ok);
   text-underline-offset: 3px;
 }
 /* sob o tabuleiro, depois de perder: a resposta continua à vista */
@@ -1121,7 +1121,7 @@ textarea {
   }
   .md .stats b {
     display: inline;
-    font-size: 20px;
+    font-size: var(--t-lg);
   }
 }
 

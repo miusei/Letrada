@@ -42,6 +42,18 @@ aba faz para a equipe está em `supabase/LEIAME.md` (seção Painel).
     efeito (apoios/dia ÷ 30 dias antes). Aviso antecipado: 1–2 dias em datas especiais; nas comuns, só no dia.
   - Meses são os do calendário (Brasília); não há fechamento de mês manual.
 
+### Jeito do painel
+
+- Sem `alert`, `confirm` nem `prompt` (o teste de qualidade confere): erro junto do campo
+  (`erroNoCampo`, com `aria-invalid`), aviso no canto que some sozinho (`avisar`, em `#avisosPainel`)
+  e confirmação numa janela própria (`confirmar`, um `<dialog>`), que diz o que vai sumir; "perigo"
+  pinta o botão de vermelho. Nos testes, `_aceitar_confirmacoes` (`testes/teste_servidor.py`)
+  responde sozinho.
+- Lançamentos: campos com rótulo, o tipo (Custo, AdSense, Outra receita) num segmento e a data
+  também por extenso ("ter., 15/12"). No celular, atalhos para as seções num menu de baixo.
+- Avisos: alerta de pontuação logo abaixo do campo (`alertasPontuacao`, em `js/painel/avisos.js`):
+  espaço antes de "!", "?", ":" ou ";" e pontuação repetida. Não impede publicar.
+
 ### Erros e limites
 
 - Erros automáticos (`js/servidor.js`, "ERROS AUTOMÁTICOS"): erro de programação em arquivo do

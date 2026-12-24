@@ -257,11 +257,10 @@ function endRankingHtml() {
 }
 
 /**
- * Sugestão de outro modo no fim da Palavra do dia ("Hoje experimente: …"). O texto vem de
- * suggestModeHtml(), feita junto com a descoberta dos modos; enquanto ela não existir, fica vazio.
- * (Lida por window porque pode ainda não existir; quando existir, dá para chamá-la direto.)
+ * Sugestão de outro modo no fim da Palavra do dia ("Hoje experimente: …"), logo abaixo do
+ * compartilhar. O modo do dia sai de suggestModeHtml() (js/tela.js), em rodízio.
  */
-const endSuggestionHtml = () => (typeof window.suggestModeHtml === 'function' ? window.suggestModeHtml() || '' : '');
+const endSuggestionHtml = () => suggestModeHtml() || '';
 
 /** Links pequenos do pé da janela do fim: avisar um erro e apoiar. */
 function endLinksHtml() {
@@ -886,7 +885,7 @@ function showRoomCode(code, existingHtml) {
   const box = $('#croom');
   if (!box) return;
   box.innerHTML = existingHtml || `<div class="code">${code}</div>
-    <p class="sub u-center u-mb10">Aguardando o outro jogador entrar…</p>
+    <p class="sub u-center u-mb10">Aguardando a outra pessoa entrar…</p>
     <div class="two"><button class="btn" data-copy="${code}">Copiar código</button><button class="btn pri" data-share-room="${code}">Enviar link</button></div>`;
   const createButton = $('[data-host]');
   if (createButton) createButton.parentNode.style.display = 'none';

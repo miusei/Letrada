@@ -283,7 +283,8 @@ button:focus-visible {
 .cr-ic,
 .cr-cat,
 .acct-id,
-.rk-flag {
+.rk-flag,
+.lost-ans .linkish {
   position: relative;
 }
 .ib::before,
@@ -292,7 +293,8 @@ button:focus-visible {
 .cr-ic::before,
 .cr-cat::before,
 .acct-id::before,
-.rk-flag::before {
+.rk-flag::before,
+.lost-ans .linkish::before {
   content: "";
   position: absolute;
   inset: min(0px, calc((100% - var(--alvo-min)) / 2));

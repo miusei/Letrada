@@ -62,7 +62,7 @@ def teste_primeira_dica_pede_confirmacao(t):
     pg = t.pagina(armazenamento=SEM_CONFIRMAR)
     pg.click("#hLetter")
     pg.wait_for_selector("#md [data-hint-yes]")
-    t.confere("Revelar uma letra custa 1 tentativa. Usar?" in t.texto_modal(pg), t.texto_modal(pg))
+    t.confere("Usar a dica?" in t.texto_modal(pg) and "Revelar uma letra custa 1 tentativa" in t.texto_modal(pg), t.texto_modal(pg))
     t.confere(pg.is_checked("#hintNoAsk"), "\"Não perguntar de novo\" vem marcado")
     t.igual(pg.evaluate("document.querySelector('label.ask-again input') === document.getElementById('hintNoAsk')"), True,
             "a caixa tem rótulo ligado")

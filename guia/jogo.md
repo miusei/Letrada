@@ -7,6 +7,18 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
 - O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
 - Palavra do dia sem conta: aviso discreto "Entre para o ranking" ao lado do número (`RANK_HINT`),
   que abre as Configurações; o "Quer mais? Clássico" continua embaixo.
+- Trocar o número de letras ("‹ 5 letras ›", `changeWordLength` em `js/main.js`) guarda a partida
+  em andamento naquele tamanho (`sizePauseKey`, por até `PAUSE_DAYS` dias) e volta a ela quando o
+  tamanho é escolhido de novo. Partida que não pode ser guardada (`canPauseGame`: coop, versus,
+  online, Palavra do dia…) pergunta antes, como o botão de Nova partida.
+- Dicas: os botões ficam a 16 px do teclado no celular. A primeira dica pede confirmação com o
+  custo ("Usar a dica?", em tentativa ou, no versus por pontos, em pontos); "Não perguntar de novo"
+  vem marcado (`dicaSemPerguntar`). Os testes já começam com ele marcado (`JA_JOGOU`, em `testes/apoio.py`).
+- Trocar de modo não mostra o aviso "Modo X": o próprio botão de modos já diz qual é.
+- Menu de modos: Speedrun com a linha de apoio (`SPEEDRUN_HELP`) e o selo "Novo" até 07/01/2027
+  (`MODE_NEW_UNTIL`, em `js/tela.js`); o mesmo selo serve para modos novos depois.
+- Fim da Palavra do dia: "Hoje experimente: …" sugere um modo por dia, em rodízio
+  (`DAILY_MODE_SUGGESTIONS`, nunca os secretos), logo abaixo do compartilhar; um toque abre o modo.
 - Modo difícil (`a11y.hard`, em Configurações → Geral): decidido no 1º palpite da partida, só com um
   tabuleiro e sem coop/versus; o resultado compartilhado leva `*`.
 
@@ -62,6 +74,9 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
   `.modo-corrida` no `.app`); no computador, na coluna da direita. Fora do modo, nada reserva
   altura. O botão de modos mostra "Speedrun", como os outros modos mostram o próprio nome.
   Avisos (conquista, "Era …") vão para a camada de avisos, nunca sobre o tabuleiro.
+- Painel com cabeçalho ("nº, palavra, tempo, total, dif.") e rótulos nas divisões; a categoria é um
+  botão de verdade, com "Trocar" (no celular estreito, só o ícone; o nome do botão continua dizendo
+  "Trocar"). Os avisos ficam abaixo do painel, nunca sobre ele nem sobre o tabuleiro.
 - As peças viram mais rápido no modo (`raceRevealMs`, que respeita `animationMs` dos testes).
   Conquistas Corredor e Relâmpago (grupo "Speedrun").
 
@@ -94,7 +109,8 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
 
 ### Compartilhar e lembrete
 
-- Compartilhar como imagem (`js/imagem.js`): cartão 1080×1350 com as cores do tema de quem
+- Compartilhar (texto): `navigator.share` no celular; sem ele, copia. Compartilhar como imagem
+  (`js/imagem.js`, baixado só quando usado; veja `desempenho.md`): cartão 1080×1350 com as cores do tema de quem
   joga, placar e quadradinhos, sem letras (não entrega a palavra). Web Share com arquivo no
   celular; sem ele, baixa o PNG.
 - Lembrete diário: opcional, desligado de início (Configurações → Geral → Lembrete diário).

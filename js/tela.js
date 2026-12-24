@@ -727,7 +727,7 @@ function showIconTourStep(index) {
   const bubble = document.getElementById('tour');
   bubble.innerHTML = `<i class="tour-seta" aria-hidden="true"></i><small class="tour-passo">${index + 1} de ${ICON_TOUR_STEPS.length}</small>
     <b id="tourTitle">${step.title}</b><p>${step.text}</p>
-    <div class="tour-btns">${last ? '' : '<button class="btn btn-sm" data-tour-skip>Pular</button>'}<button class="btn pri btn-sm" data-tour-next>${last ? 'Entendi' : 'Próximo'}</button></div>`;
+    <div class="tour-btns">${last ? '' : '<button class="btn discreto btn-p" data-tour-skip>Pular</button>'}<button class="btn pri btn-p" data-tour-next>${last ? 'Entendi' : 'Próximo'}</button></div>`;
   document.querySelectorAll('.tour-alvo').forEach(el => el.classList.remove('tour-alvo'));
   target.classList.add('tour-alvo');
   bubble.hidden = false;

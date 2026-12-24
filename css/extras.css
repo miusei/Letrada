@@ -636,26 +636,26 @@
   bottom: -6px;
   z-index: var(--z-avisos);
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--ink);
   color: var(--bg);
-  font-size: 10.5px;
+  font-size: var(--t-2xs);
   font-weight: 600;
-  line-height: 13px;
+  line-height: 1.2;
   pointer-events: none;
 }
 .sem-net[hidden] {
   display: none;
 }
 
-/* janelas curtas: confirmação da dica e nome do link de sala */
+/* janelas curtas: confirmação da dica e nome do link de sala (o rótulo .field-label fica em css/janelas.css) */
 .ask-again {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 32px;
   margin-top: 4px;
-  font-size: 14px;
+  font-size: var(--t-ui);
   cursor: pointer;
 }
 .ask-again input {
@@ -663,12 +663,6 @@
   height: 18px;
   margin: 0;
   accent-color: var(--ok);
-}
-.field-label {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 600;
-  font-size: 14px;
 }
 
 /* selo "Novo" no menu de modos */
@@ -679,7 +673,10 @@
 
 /* sugestão de modo no fim da Palavra do dia */
 .sugere-modo .linkish {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--alvo-min);
+  padding: 0 4px;
   color: var(--ink);
   font-weight: 600;
 }
@@ -687,10 +684,10 @@
 /* tour dos ícones (primeira visita): balão logo abaixo do ícone, com seta */
 .tour {
   position: fixed;
-  z-index: var(--z-toasts);
+  z-index: var(--z-janelas); /* sai da frente quando uma janela abre (endIconTour); avisos rápidos ficam por cima */
   width: min(280px, calc(100vw - 20px));
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--ink);
   color: var(--bg);
   box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
@@ -710,17 +707,17 @@
 }
 .tour-passo {
   display: block;
-  font-size: 11.5px;
-  opacity: 0.8;
+  font-size: var(--t-2xs);
+  opacity: 0.85;
 }
 .tour b {
   display: block;
   margin-top: 2px;
-  font-size: 15px;
+  font-size: var(--t-md);
 }
 .tour p {
   margin: 4px 0 10px;
-  font-size: 13.5px;
+  font-size: var(--t-sm);
   line-height: 1.4;
 }
 .tour-btns {
@@ -728,15 +725,17 @@
   justify-content: flex-end;
   gap: 8px;
 }
-.tour .btn:not(.pri) {
-  background: transparent;
-  border-color: color-mix(in srgb, var(--bg) 40%, transparent);
+/* o balão tem fundo escuro (var(--ink)): o "Pular" discreto usa a cor do fundo da página como letra */
+.tour .btn.discreto {
   color: var(--bg);
+}
+.tour .btn.discreto:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
 }
 .tour-alvo {
   outline: 2px solid var(--ok);
   outline-offset: 2px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 :root[data-motion] .tour {
   animation: none;

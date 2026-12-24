@@ -118,16 +118,30 @@ def teste_janela_do_fim_em_ordem_fixa(t):
     t.confere("Aparência" in t.texto_modal(pg), "na primeira vitória, onde trocar o visual")
 
 
-def teste_fim_da_palavra_do_dia_tem_lugar_para_sugerir_um_modo(t):
-    """Com suggestModeHtml() definida, a sugestão de modo entra logo abaixo do compartilhar."""
+def teste_fim_da_palavra_do_dia_sugere_um_modo(t):
+    """A sugestão do dia (suggestModeHtml, em js/tela.js) entra logo abaixo do compartilhar, só na
+    Palavra do dia, e abre o modo com um toque. No Clássico ela não aparece."""
     pg = t.pagina(inicio=True)
-    pg.evaluate("window.suggestModeHtml = () => '<p class=\"sug-teste\">Hoje experimente: Frase</p>'")
     t.palpitar(pg, t.resposta(pg), esperar=3800)
     ordem = pg.evaluate("""(() => {
       const md = document.getElementById('md'), todos = [...md.querySelectorAll('*')];
-      return ['[data-share-image]', '.sug-teste', '.stats'].map(s => todos.indexOf(md.querySelector(s)));
+      return ['.end-top', '[data-share-image]', '.sugere-modo', '.stats'].map(s => todos.indexOf(md.querySelector(s)));
     })()""")
-    t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"sugestão depois do compartilhar: {ordem}")
+    t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"sugestão logo depois do compartilhar: {ordem}")
+    t.igual(pg.locator("#md .sugere-modo").count(), 1, "uma sugestão só")
+    t.confere(pg.inner_text("#md .sugere-modo").startswith("Hoje experimente:"), "o texto da sugestão")
+    alvo = pg.evaluate("document.querySelector('#md .sugere-modo [data-pick]').getBoundingClientRect().height")
+    t.confere(alvo >= 32, f"o botão da sugestão tem alvo de toque de 32 px: {alvo}")
+    modo = pg.get_attribute("#md .sugere-modo [data-pick]", "data-pick")
+    pg.click("#md .sugere-modo [data-pick]")
+    pg.wait_for_function("!isModalOpen()")
+    t.igual(pg.evaluate("game.mode"), modo, "o toque abre o modo sugerido")
+    # no Clássico, o fim não sugere modo
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    t.confere(pg.evaluate("isModalOpen()"), "a janela do fim do Clássico abriu")
+    t.igual(pg.locator("#md .sugere-modo").count(), 0, "o Clássico não sugere modo")
 
 
 def teste_proxima_conquista_nunca_revela_segredo(t):

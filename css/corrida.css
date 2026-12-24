@@ -144,10 +144,10 @@
 .cr-trocar {
   flex: none;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: rgb(255 255 255 / 0.14);
   color: var(--cr-tinta);
-  font-size: 11px;
+  font-size: var(--t-2xs);
   font-weight: 600;
 }
 .cr-ic {
@@ -190,8 +190,8 @@
 /* cabeçalho mínimo: o que é cada número da linha, nas mesmas colunas */
 .cr-cab,
 .cr-cab > span {
-  font-size: 10px;
-  line-height: 13px;
+  font-size: var(--t-2xs);
+  line-height: 1.2;
   font-weight: 500;
   color: var(--cr-mudo);
 }

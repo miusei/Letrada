@@ -119,9 +119,11 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |
 | `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC |
 | `teste_atualizacao.py` | Aviso de versão nova e número da versão |
-| `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal |
+| `teste_aparencia.py` | Temas, animações e sons; "Reduzir animações" desliga a chuva do Terminal; contraste de todos os temas (com as peças novas), alto contraste, texto grande, tela estreita e alvos de toque de 32 px |
+| `teste_janelas.py` | Janelas com foco preso e nome, fim de partida em ordem fixa (com a sugestão de modo do dia), resposta sob o tabuleiro na derrota, campos com rótulo e Enter, avisos sem repetir, fim ao lado do tabuleiro no computador |
+| `teste_controles.py` | Trocar o número de letras sem perder a partida, confirmação da primeira dica, avisos, faixa da promoção no celular e o selo do coração, online (nome pelo link, a outra pessoa saiu, sem internet), painel do Speedrun, tour, "Novo" e sugestão de modo |
 | `teste_dados.py` | palavras.json, Palavra do dia, sw.js e novidades.js bem formados; nenhuma palavra de `ferramentas/bloqueio.txt` em lista nenhuma e as de `so-palpite.txt` só como palpite, nunca como resposta |
-| `teste_qualidade.py` | ESLint, HTML/CSS organizados e as regras puras de `logica.test.mjs` |
+| `teste_qualidade.py` | ESLint, HTML/CSS organizados, escala de design (`EXCECOES_ESCALA`), pesos de letra carregados, painel sem diálogos do navegador e as regras puras de `logica.test.mjs` |
 | `logica.test.mjs` | Regras puras sem navegador, no node: cores do palpite e pontos do versus (`node testes/logica.test.mjs`) |
 
 `apoio.py` tem os atalhos usados pelos testes e sobe, quando um teste pede `online=True`, o servidor de salas local (mesmas regras do da Cloudflare); `rodar.py` é o executor; `rapido.js` é o modo rápido; `tudo.sh` roda em paralelo e `escolher.sh` escolhe pelo que mudou.

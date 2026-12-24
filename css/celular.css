@@ -115,11 +115,11 @@
     top: 0;
     right: -6px;
     padding: 1px 4px;
-    border-radius: 6px;
+    border-radius: var(--r-xs);
     background: var(--mid);
-    color: #1d1708;
+    color: var(--on-mid);
     font:
-      700 9.5px/1.2 Lexend,
+      700 var(--t-2xs)/1.2 Lexend,
       system-ui,
       sans-serif;
     pointer-events: none;

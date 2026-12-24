@@ -121,23 +121,22 @@ function openRoomFromLink() {
 function showLinkJoinName(code, kind) {
   const saved = (coopRules.me || versusRules.me || '').trim();
   openModal(`<h2>Entrar na sala ${escapeHtml(code)}</h2>
-    <p class="sub">${INVITE_KINDS[kind]} · o outro jogador vê o seu nome</p>
+    <p class="sub">${INVITE_KINDS[kind]} · a outra pessoa vê o seu nome</p>
     <label class="field-label u-mt16" for="linkName">Seu nome</label>
     <input class="in" id="linkName" maxlength="14" autocomplete="nickname" enterkeyhint="go" value="${escapeHtml(saved)}" placeholder="Seu nome" aria-describedby="linkNameErr">
-    <p class="sub u-ink" id="linkNameErr" aria-live="polite"></p>
+    <p class="field-err" id="linkNameErr" role="alert"></p>
     <div class="btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-link-join>Entrar</button></div>`);
   const input = $('#linkName');
   const go = () => {
     const name = input.value.trim();
     if (!name) {
-      input.setAttribute('aria-invalid', 'true');
-      $('#linkNameErr').textContent = 'Escreva um nome para entrar';
-      return input.focus();
+      return setFieldError(input, $('#linkNameErr'), 'Escreva um nome para entrar');
     }
     saveMyName(name);
     joinFromInvite(code, kind);
   };
   input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); go(); } });
+  input.addEventListener('input', () => setFieldError(input, $('#linkNameErr'), ''));
   $('#md').onclick = event => { if (event.target.closest('[data-link-join]')) go(); };
   input.focus();
   input.select();

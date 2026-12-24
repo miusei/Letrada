@@ -11,11 +11,12 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 
 | Assunto | Parte | O que tem |
 |---|---|---|
-| Jogo e modos | `guia/jogo.md` | Modo difícil, Modo Frase, Palavra do dia (com conta) e lançamento, Speedrun, palavras ofensivas (bloqueio, só palpite, duvidosas), conquistas, compartilhar, lembrete |
-| Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, temas (de apoiador, de data, Prancheta), janelas, conta, lista de amigos, celular em pé (camadas, avisos, linha extra) |
+| Jogo e modos | `guia/jogo.md` | Trocar o número de letras, dicas com confirmação, menu de modos e sugestão do dia, Modo difícil, Modo Frase, Palavra do dia (com conta) e lançamento, Speedrun, palavras ofensivas (bloqueio, só palpite, duvidosas), conquistas, compartilhar, lembrete |
+| Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, cores, contraste e tokens, botões, temas (de apoiador, de data, Prancheta), janelas (foco, fim de partida, tour), conta, lista de amigos, celular em pé (camadas, avisos, linha extra), glossário de textos |
 | Servidor, SQL e salas | `guia/servidor.md` | SQL automático (Action: estrutura e palavras), site novo com servidor velho, Supabase × Cloudflare, endereço oficial, salas online, conta no online, palavra protegida, amizade |
-| Painel e finanças | `guia/painel.md` | Finanças (Resumo, Lançamentos, Contas, Balanço, Apoios, Promoções), erros automáticos, limites grátis |
+| Painel e finanças | `guia/painel.md` | Finanças (Resumo, Lançamentos, Contas, Balanço, Apoios, Promoções), jeito do painel (sem alert/confirm), erros automáticos, limites grátis |
 | Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços (inclusive o do celular abaixo do teclado), sem anúncios, bloqueador, CSP, janela de apoio, insígnia de Apoiador |
+| Desempenho e abertura | `guia/desempenho.md` | Fontes no próprio site, pré-carga, espaços de anúncio reservados, módulos sob demanda, cópia guardada |
 | Testes e publicação | `guia/testes.md` | Comandos, ajudantes dos testes, data fixa, modo rápido |
 | Regras e segurança | `guia/regras.md` | Decisões gerais, segurança em detalhe |
 
@@ -48,8 +49,8 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Assunto | Arquivo |
 |---|---|
 | Regras do jogo, partidas, estatísticas, coleção, segredos | `js/jogo.js` |
-| Tela principal: tabuleiro, teclado, placar, tema da vez no online, selo de pontos do versus (`scoreNotice`) | `js/tela.js` |
-| Janelas, Como jogar, estatísticas, formulários, menu de modos | `js/janelas.js` |
+| Tela principal: tabuleiro, teclado, placar, tema da vez no online, selo de pontos do versus (`scoreNotice`), selo "Novo" e sugestão de modo do dia (`suggestModeHtml`), tour da primeira visita | `js/tela.js` |
+| Janelas (`openModal`: foco preso, `inert`), Como jogar, fim de partida, estatísticas, formulários, menu de modos | `js/janelas.js` |
 | Configurações, acessibilidade, temas (`SKINS`), `THEME_FX`, prévia, sons | `js/aparencia.js` |
 | Conta, ranking, torneios | `js/torneios.js` |
 | Avisos e enquetes | `js/avisos.js` |
@@ -58,7 +59,9 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Modo Frase (lista de frases e a troca palavra a palavra) | `js/frase.js` |
 | Modo Speedrun (cronômetro, divisões, recordes, painel na linha extra) | `js/corrida.js` + `css/corrida.css` |
 | Anúncios (AdSense, espaços, inclusive o do celular `#phoneAd`) | `js/publicidade.js` (`ADS` em `js/config.js`) |
-| Compartilhar como imagem | `js/imagem.js` |
+| Compartilhar como imagem (baixado sob demanda) | `js/imagem.js` (`LAZY_MODULES` em `js/modulos.js`) |
+| Fontes do jogo | `fontes/*.woff2` + `css/fontes.css` |
+| Alto contraste por cima de qualquer tema | `css/acesso.css` (carregado por último) |
 | Lembrete diário (notificação) | `js/lembrete.js` + `salas/src/lembretes.js` + `push` no `sw.js` |
 | Conexão com o servidor de salas (WebSocket, com a cara de Peer/DataConnection) | `js/salas.js` |
 | Servidor de salas na Cloudflare (regras, Worker, publicação) | `salas/` (veja `salas/LEIAME.md`) |
@@ -68,9 +71,9 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Endereço do servidor, do servidor de salas (`ROOMS`), chave pública, Pix | `js/config.js` |
 | Liga os eventos e abre o jogo | `js/main.js` |
 | Efeito de cada tema (baixado só por quem usa) | `js/temas/<id>.js` + `css/temas/<id>.css` |
-| Visual (a ordem importa) | `css/base.css` (com a escala de camadas `--z-*`) … `css/animacoes.css`, `css/datas.css` (cores dos temas de data), `css/corrida.css` e, por último, `css/celular.css` (celular em pé); ordem em `index.html` |
+| Visual (a ordem importa) | `css/fontes.css`, `css/base.css` (tokens: letra `--t-*`, raio `--r-*`, camadas `--z-*`, `--alvo-min`) … `css/animacoes.css`, `css/datas.css` (cores dos temas de data), `css/corrida.css`, `css/celular.css` (celular em pé) e, por último, `css/acesso.css`; ordem em `index.html` |
 | Listas de palavras e palavras ofensivas | `palavras*.json`, `ferramentas/bloqueio.txt`, `so-palpite.txt`, `duvidosas.txt`, `filtra_palavras.py`, `gera_supabase.py`, `respostas_servidor.mjs` (veja `guia/jogo.md`) |
-| Painel de administração | `painel.html`, `js/painel/*.js`, `css/painel.css` |
+| Painel de administração (confirmação e avisos em `js/painel/base.js`) | `painel.html`, `js/painel/*.js`, `css/painel.css` |
 | Servidor (tabelas, segurança, funções) | `supabase/estrutura.sql` |
 | Aplicar a estrutura e as palavras no servidor sozinho | `.github/workflows/estrutura.yml` (veja `guia/servidor.md`) |
 | Testes (navegador, em paralelo; regras puras no node) | `testes/` (`tudo.sh`, `escolher.sh`, `apoio.py`, `rapido.js`, `logica.test.mjs`; veja `testes/LEIAME.md`) |

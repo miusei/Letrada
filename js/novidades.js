@@ -15,6 +15,18 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-24 15',
+    titulo: 'Mais fácil de ler e de jogar',
+    itens: [
+      'Alto contraste agora vale em todos os temas, e as letras das casas, das teclas e dos textos ficaram mais legíveis.',
+      'Texto grande ficou maior e respeita o tamanho de letra escolhido no celular.',
+      'No celular, o botão Compartilhar abre as opções do aparelho, e a janela do fim da partida ficou mais clara, com a resposta à vista quando não dá certo.',
+      'Trocar o número de letras não perde mais a partida: ela fica guardada e volta quando você escolhe o mesmo tamanho. A primeira dica pergunta antes de gastar uma tentativa.',
+      'No online, quem entra pelo link da sala escolhe o nome antes de entrar.',
+      'O jogo abre mais rápido e sem a tela pular enquanto carrega.',
+    ],
+  },
+  {
     data: '2026-12-24 10',
     titulo: 'Speedrun e celular com mais espaço',
     itens: [

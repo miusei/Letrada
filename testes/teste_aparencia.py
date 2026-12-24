@@ -472,6 +472,14 @@ MEDIR_CONTRASTE = r"""
     muteSurf: razao(cor('var(--mute)'), over(cor('var(--surf)'), cor('var(--bg)'))),
     faixa: ann ? letra('#ann .ann-tx span') : null,
     cartao: letra('.help-fb span'),
+    // peças novas (selo "Sem internet", tour, "Novo", verbete, próxima conquista, erro de campo,
+    // confirmação da dica, sugestão de modo e o selo da promoção no coração)
+    semNet: letra('#sondaNovas .sem-net'), tour: letra('#sondaNovas .tour b'), tourPasso: letra('#sondaNovas .tour-passo'),
+    tourPri: letra('#sondaNovas .tour .btn.pri'), tourPular: letra('#sondaNovas .tour .btn.discreto'),
+    novo: letra('#sondaNovas .tag-novo'), verbete: letra('#sondaNovas .end-verbete summary'),
+    proxima: letra('#sondaNovas .end-next'), erroCampo: letra('#sondaNovas .field-err'),
+    naoPerguntar: letra('#sondaNovas .ask-again'), sugestao: letra('#sondaNovas .sugere-modo .linkish'),
+    seloPromo: razao(cor('var(--on-mid)'), cor('var(--mid)')),
   };
   sonda.remove();
   return r;
@@ -486,6 +494,8 @@ MINIMOS = {
     "muteBg": 4.5, "muteSurf": 4.5, "faixa": 4.5, "cartao": 4.5,
     "bordaVazia": 3, "amarela": 3,
     "teclaAxTecla": 1.1,          # a tecla ausente continua diferente da não usada
+    "semNet": 4.5, "tour": 4.5, "tourPasso": 4.5, "tourPri": 4.5, "tourPular": 4.5, "novo": 4.5,
+    "verbete": 4.5, "proxima": 4.5, "erroCampo": 4.5, "naoPerguntar": 4.5, "sugestao": 4.5, "seloPromo": 4.5,
 }
 
 
@@ -503,7 +513,16 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
     pg.evaluate("""showAnnouncementBar({ id: 'contraste', titulo: 'Aviso', texto: 'Texto secundário da faixa' });
       const c = document.createElement('div'); c.className = 'help-fb';
       c.innerHTML = '<div><b>Achou um erro?</b><span>Texto secundário do cartão</span></div>';
-      document.querySelector('.app').append(c);""")
+      document.querySelector('.app').append(c);
+      const n = document.createElement('div'); n.id = 'sondaNovas';
+      n.innerHTML = `<span class="sem-net">Sem internet</span>
+        <div class="tour"><small class="tour-passo">1 de 3</small><b>Estatísticas</b>
+          <button class="btn discreto btn-p">Pular</button><button class="btn pri btn-p">Próximo</button></div>
+        <small class="tag tag-novo">Novo</small><details class="end-verbete"><summary>Ver o verbete</summary></details>
+        <p class="end-next">Próxima conquista: <b>Constância</b></p><p class="field-err">Escreva um nome para entrar</p>
+        <label class="ask-again"><input type="checkbox"> Não perguntar de novo</label>
+        <p class="note sugere-modo">Hoje experimente: <button class="linkish">Modo Frase →</button></p>`;
+      document.querySelector('.app').append(n);""")
     temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark, s.fx || ''])")
     pg.evaluate("Promise.all(SKINS.filter(s => s.fx).map(s => loadThemeFx(s.fx)))")
     pg.wait_for_function("SKINS.filter(s => s.fx).every(s => themeFxFiles[s.fx])")
@@ -523,7 +542,9 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
 def teste_contraste_de_todos_os_temas(t):
     """Todo tema de SKINS (os de data e os exclusivos também), no claro e no escuro, com e sem alto
     contraste: letra × casa ≥ 3:1, letra × tecla ≥ 4,5:1, texto secundário ≥ 4,5:1 (também na faixa de
-    aviso e no cartão do Como jogar) e borda da casa vazia ≥ 3:1. Um tema novo sem contraste falha aqui."""
+    aviso e no cartão do Como jogar), peças novas (selo "Sem internet", tour, "Novo", verbete, próxima
+    conquista, erro de campo, confirmação da dica, sugestão de modo, selo da promoção) ≥ 4,5:1 e borda da
+    casa vazia ≥ 3:1. Um tema novo sem contraste falha aqui."""
     medidas = medir_contraste_de_todos_os_temas(t)
     falhas = [f"{chave}: {nome} {m[nome]} < {minimo}"
               for chave, m in medidas.items() for nome, minimo in MINIMOS.items()

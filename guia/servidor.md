@@ -81,6 +81,12 @@ Hoje são 3 partes; rode todas, em ordem.
   (`onlineDisplayName`). Na troca de vez, os cenários se cruzam (`.decor-out`, 0,6 s) e as
   cores do fundo e do teclado mudam em 0,5 s; com "Reduzir animações", troca direto.
 - Quem muda a vez sem redesenhar a tela inteira chama `syncTurnLook()` (o tema da vez).
+- Entrar pelo link da sala sem conta: uma janela curta pede o nome antes (o último usado já vem
+  escrito; `showLinkJoinName`, em `js/convites.js`), para a outra pessoa nunca ver um "Jogador"
+  genérico. Com conta, entra com o apelido.
+- Quando a outra pessoa sai, aparece "Fulano saiu da sala" e uma janela com o placar final.
+- Sem internet: selo discreto "Sem internet" sob o nome do jogo (`#semNet`) e, na janela do online,
+  a explicação no lugar das salas (`onlineOfflineNote`).
 
 ### Online com conta
 
