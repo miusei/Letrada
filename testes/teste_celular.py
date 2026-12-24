@@ -110,18 +110,29 @@ def teste_aviso_e_promocao_flutuam_sem_mudar_o_tabuleiro(t):
             t.confere(not _cruza(aviso, linha), f"{largura}x{altura}: o aviso tampa a linha em uso")
         t.confere(pg.is_visible("#ann [data-ann-close]"), "dá para fechar o aviso")
         pg.click("#ann [data-ann-close]")
+        # a promoção que chega depois de o jogo abrir não mexe no tabuleiro: vira só o selo do coração
         pg.evaluate("""store.set('precoApoio', { preco: 19.99, promo: { id: 7, preco: 9.99 },
           aviso: { id: 7, texto: 'Sem anúncios pela metade do preço!', nome: 'Lançamento', estilo: 'festa', contagem: true,
                    fim: new Date(Date.now() + 2 * 864e5).toISOString() } }); syncPromo()""")
         pg.wait_for_timeout(600)
+        t.confere(pg.is_hidden("#promo") and pg.evaluate("document.getElementById('bSupport').dataset.selo"),
+                  f"{largura}x{altura}: a promoção que chega depois vira o selo do coração")
+        t.igual(pg.evaluate(CAIXA + "('#board')"), antes, f"{largura}x{altura}: a promoção não mexe no tabuleiro")
+        # já pronta ao abrir: uma linha no lugar logo abaixo do cabeçalho, sem cobrir nada (teste_controles)
+        pg.reload()
+        pg.wait_for_function(t.PRONTO, timeout=15000)
+        pg.evaluate("closeModal(); if (game.mode === 'daily') setMode('classic')")
+        pg.wait_for_timeout(400)
         promo = pg.evaluate(CAIXA + "('#promo')")
         t.confere(promo, f"{largura}x{altura}: a faixa da promoção aparece")
-        t.igual(pg.evaluate(CAIXA + "('#board')"), antes, f"{largura}x{altura}: a promoção não mexe no tabuleiro")
+        antes = pg.evaluate(CAIXA + "('#board')")
+        t.palpitar(pg, t.outra_palavra(pg), esperar=1900)
+        t.igual(pg.evaluate(CAIXA + "('#board')"), antes, f"{largura}x{altura}: a promoção não mexe no tabuleiro durante a partida")
         for linha in pg.evaluate(LINHAS_EM_USO):
             t.confere(not _cruza(promo, linha), f"{largura}x{altura}: a promoção {promo} tampa a linha em uso {linha}")
+        for controle in ("#modes", "#lens"):
+            t.confere(not _cruza(promo, pg.evaluate(CAIXA + f"('{controle}')")), f"{largura}x{altura}: a promoção tampa {controle}")
         t.confere(pg.evaluate(CAIXA + "('#promo .pr-ver')") and pg.is_visible("#promo [data-promo-fechar]"), "seta e X à vista")
-        t.confere(pg.evaluate("getComputedStyle(document.getElementById('promo')).zIndex") == pg.evaluate(
-            "getComputedStyle(document.documentElement).getPropertyValue('--z-avisos').trim()"), "camada de avisos da escala")
 
 
 def teste_espaco_de_anuncio_do_celular(t):

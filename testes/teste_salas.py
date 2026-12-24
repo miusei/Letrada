@@ -249,7 +249,9 @@ def teste_sala_parada_fecha_por_inatividade(t):
         a.wait_for_function("!isOnline()", timeout=8000)
         b.wait_for_function("!isOnline()", timeout=8000)
         for nome, pg in (("anfitrião", a), ("convidado", b)):
-            t.confere(any("ninguém jogou" in m for m in pg.evaluate("__avisos")), f"o {nome} fica sabendo que a sala fechou por inatividade")
+            # o motivo vem num aviso rápido ou, com a partida no meio, na janela com o placar final
+            soube = any("ninguém jogou" in m for m in pg.evaluate("__avisos")) or "ninguém jogou" in t.texto_modal(pg)
+            t.confere(soube, f"o {nome} fica sabendo que a sala fechou por inatividade")
         t.confere(not a.evaluate("isReconnecting()") and not b.evaluate("isReconnecting()"), "e não fica tentando reconectar")
     finally:
         srv.kill()
