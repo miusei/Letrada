@@ -19,6 +19,20 @@ def teste_codigo_passa_no_eslint(t):
     t.confere(r.returncode == 0, "ESLint reclamou:\n" + (r.stdout or r.stderr)[-1500:])
 
 
+def teste_pacote_em_dia_com_os_arquivos_fonte(t):
+    """pacote/letrada.js e pacote/letrada.css (o que o jogador recebe) correspondem aos arquivos de js/ e css/,
+    na ordem de ferramentas/pacote.json, e nada ficou fora do lugar (tag velha no index.html, arquivo novo
+    esquecido fora da lista, sw.js guardando o arquivo solto)."""
+    import json
+    r = subprocess.run(["python3", os.path.join(RAIZ, "ferramentas", "juntar.py"), "--conferir"], capture_output=True, text=True)
+    t.confere(r.returncode == 0, "rode python3 ferramentas/juntar.py:\n" + r.stdout[-1500:])
+    lista = json.load(open(os.path.join(RAIZ, "ferramentas", "pacote.json"), encoding="utf-8"))
+    with open(os.path.join(RAIZ, lista["js"]["saida"]), encoding="utf-8") as f:
+        f.readline()
+        partes = json.loads(f.readline().strip()[len("globalThis.BUNDLE_PARTS="):-1])
+    t.igual([a for _, a in partes], lista["js"]["arquivos"], "cada arquivo da lista está no pacote, na ordem")
+
+
 def teste_regras_puras_sem_navegador(t):
     """Cores do palpite e pontos do versus, conferidos no node (testes/logica.test.mjs), sem abrir página."""
     r = subprocess.run(["node", os.path.join(RAIZ, "testes", "logica.test.mjs")], capture_output=True, text=True)

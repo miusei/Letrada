@@ -37,6 +37,9 @@ for f in $ARQUIVOS; do
     testes/teste_*.py) junta "$(basename "$f" .py | sed 's/^teste_//')" ;;
     # a base dos testes: todos
     testes/*) TUDO=1 ;;
+    # o pacote (gerado de js/ e css/, que já escolhem os grupos) e o jeito de gerá-lo
+    pacote/*) junta carregamento atualizacao ;;
+    ferramentas/juntar.py|ferramentas/pacote.json) TUDO=1 ;;
     # painel
     painel.html|js/painel/*|css/painel.css) junta servidor servidor_b extras ;;
     # temas

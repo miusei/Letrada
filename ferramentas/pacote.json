@@ -1,0 +1,59 @@
+{
+  "_leia": "Lista e ORDEM dos arquivos da abertura do jogo. O index.html carrega só os pacotes (pacote/letrada.js e pacote/letrada.css), que o ferramentas/juntar.py gera a partir daqui. Arquivo novo de JS ou CSS da abertura: acrescente-o no lugar certo da lista e rode python3 ferramentas/juntar.py. Ordem importa: cada script usa o que os anteriores declaram; no CSS, celular.css e acesso.css ficam por último. Partes sob demanda (LAZY_MODULES em js/modulos.js), efeitos dos temas (js/temas, css/temas) e o painel ficam fora.",
+  "js": {
+    "saida": "pacote/letrada.js",
+    "arquivos": [
+      "js/util.js",
+      "js/modulos.js",
+      "js/config.js",
+      "js/novidades.js",
+      "js/dados.js",
+      "js/jogo.js",
+      "js/frase.js",
+      "js/corrida.js",
+      "js/salas.js",
+      "js/online.js",
+      "js/servidor.js",
+      "js/tela.js",
+      "js/janelas.js",
+      "js/publicidade.js",
+      "js/aparencia.js",
+      "js/torneios.js",
+      "js/avisos.js",
+      "js/servicos.js",
+      "js/lembrete.js",
+      "js/faixa-promocao.js",
+      "js/promocao.js",
+      "js/animacoes.js",
+      "js/efeitos.js",
+      "js/conquistas.js",
+      "js/convites.js",
+      "js/main.js"
+    ]
+  },
+  "css": {
+    "saida": "pacote/letrada.css",
+    "arquivos": [
+      "css/fontes.css",
+      "css/base.css",
+      "css/tabuleiro.css",
+      "css/janelas.css",
+      "css/apoio.css",
+      "css/momentos.css",
+      "css/conta.css",
+      "css/torneios.css",
+      "css/extras.css",
+      "css/animacoes.css",
+      "css/datas.css",
+      "css/promocao.css",
+      "css/corrida.css",
+      "css/celular.css",
+      "css/acesso.css"
+    ]
+  },
+  "fora": {
+    "_leia": "Arquivos de js/ e css/ que não entram no pacote de propósito (o juntar.py reclama de qualquer outro que não esteja numa lista).",
+    "js": ["js/imagem.js"],
+    "css": ["css/painel.css", "css/privacidade.css"]
+  }
+}

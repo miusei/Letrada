@@ -32,6 +32,12 @@ for g in $GRUPOS; do
   echo " $DEMORADOS " | grep -q " $g " || FILA="$FILA $g"
 done
 
+# os testes rodam no que o jogador recebe: o pacote (pacote/) é gerado de novo se js/ ou css/ mudaram
+if ! python3 ferramentas/juntar.py; then
+  printf '%s\n' "juntar: ✗ ferramentas/juntar.py falhou (veja acima); nenhum teste rodou" FIM > "$SAIDA"
+  exit 1
+fi
+
 N=${TRABALHADORES:-$(nproc 2>/dev/null || echo 2)}
 PASTA=$(mktemp -d)
 trap 'rm -rf "$PASTA"' EXIT

@@ -21,21 +21,9 @@
      pelo JS) é pedida já, para estar pronta quando eles aparecem. A Inter não: pedida junto, ela atrasava o
      primeiro desenho, e a substituta acertada (css/fontes.css) ocupa o mesmo espaço até ela chegar. -->
 <link rel="preload" href="fontes/lexend.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/fontes.css">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/tabuleiro.css">
-<link rel="stylesheet" href="css/janelas.css">
-<link rel="stylesheet" href="css/apoio.css">
-<link rel="stylesheet" href="css/momentos.css">
-<link rel="stylesheet" href="css/conta.css">
-<link rel="stylesheet" href="css/torneios.css">
-<link rel="stylesheet" href="css/extras.css">
-<link rel="stylesheet" href="css/animacoes.css">
-<link rel="stylesheet" href="css/datas.css">
-<link rel="stylesheet" href="css/promocao.css">
-<link rel="stylesheet" href="css/corrida.css">
-<link rel="stylesheet" href="css/celular.css">
-<link rel="stylesheet" href="css/acesso.css">
+<!-- Estilos da abertura num arquivo só, encolhido. É gerado: a lista e a ordem (celular.css e acesso.css por
+     último) ficam em ferramentas/pacote.json. Mudou algum css/? Rode python3 ferramentas/juntar.py -->
+<link rel="stylesheet" href="pacote/letrada.css">
 </head>
 <body>
 
@@ -129,34 +117,10 @@
 <div class="upd" id="upd" role="status" hidden></div><div class="toasts" id="toasts"></div><div class="conn" id="conn" role="status" hidden></div><div class="sr" id="sr" aria-live="polite"></div><div class="tip" id="tip" role="status" hidden></div>
 <div class="ov" id="ov"><div class="md" role="dialog" aria-modal="true" id="md"></div><div class="md-ad" id="mdAd" hidden></div></div>
 
-<!-- Ordem importa: cada arquivo usa o que os anteriores definem. -->
-<!-- "defer": os scripts baixam todos juntos enquanto a página é lida e rodam na ordem abaixo (no celular, abre bem mais rápido) -->
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/util.js" defer></script>
-<!-- partes que não são da abertura (js/imagem.js…) chegam só quando usadas: js/modulos.js -->
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/modulos.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/config.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/novidades.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/dados.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/jogo.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/frase.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/corrida.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/salas.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/online.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/servidor.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/tela.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/janelas.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/publicidade.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/aparencia.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/torneios.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/avisos.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/servicos.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/lembrete.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/faixa-promocao.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/promocao.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/animacoes.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/efeitos.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/conquistas.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/convites.js" defer></script>
-<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="js/main.js" defer></script>
+<!-- Scripts do jogo num arquivo só, encolhido ("defer": baixa enquanto a página é lida e roda no fim). É gerado
+     a partir dos arquivos de js/, na ordem de ferramentas/pacote.json (cada um usa o que os anteriores declaram).
+     Mudou algum js/? Rode python3 ferramentas/juntar.py. As partes que não são da abertura (js/imagem.js…)
+     chegam só quando usadas: js/modulos.js -->
+<script nonce="rw-SHeHGdO9mSzXlI9fPhyTD" src="pacote/letrada.js" defer></script>
 </body>
 </html>

@@ -23,6 +23,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # O site é publicado como está: pacote/letrada.js e pacote/letrada.css (gerados por
+      # ferramentas/juntar.py) precisam corresponder aos arquivos de js/ e css/ do commit.
+      - name: Conferir o pacote
+        run: python3 ferramentas/juntar.py --conferir
       - name: Instalar Playwright
         run: |
           pip install -r testes/requisitos.txt

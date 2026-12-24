@@ -96,7 +96,7 @@ def teste_compartilhar_como_imagem(t):
         pg.click("#md [data-share-image]")
     t.confere(baixado.value.suggested_filename.endswith(".png"), "o primeiro toque carrega a parte e já baixa o PNG")
     t.igual(pg.evaluate("document.querySelectorAll('script[src=\"js/imagem.js\"]').length"), 1, "carregada uma vez")
-    t.confere(pg.evaluate("document.querySelector('script[src=\"js/imagem.js\"]').nonce === document.querySelector('script[src=\"js/main.js\"]').nonce"),
+    t.confere(pg.evaluate("document.querySelector('script[src=\"js/imagem.js\"]').nonce === document.querySelector('script[src=\"pacote/letrada.js\"]').nonce"),
               "com o mesmo nonce dos outros scripts")
     tamanho = pg.evaluate("drawShareImage().then(c => [c.width, c.height])")
     t.igual(tamanho, [1080, 1350], "imagem no tamanho de post")

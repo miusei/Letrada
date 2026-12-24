@@ -133,10 +133,15 @@ def teste_arquivos_de_publicacao(t):
     t.confere(not faltando, f"o sw.js guarda arquivos que não existem: {faltando}")
     # tudo o que a abertura pede (e as partes que chegam sob demanda) precisa estar guardado, para abrir sem internet
     index = ler("index.html")
-    abertura = re.findall(r'(?:src|href)="((?:js|css|fontes)/[^"]+)"', index)
+    abertura = re.findall(r'(?:src|href)="((?:js|css|fontes|pacote)/[^"]+)"', index)
     sob_demanda = [f"js/{m}.js" for m in re.findall(r"^\s+(\w+): \[", ler("js/modulos.js").split("LAZY_MODULES = {")[1].split("};")[0], re.M)]
     t.confere(sob_demanda, "js/modulos.js sem partes sob demanda")
     t.igual([a for a in abertura + sob_demanda if a not in arquivos], [], "arquivos do index.html que o sw.js não guarda")
+    # o que já vem no pacote (ferramentas/pacote.json) não é baixado de novo à toa na instalação
+    lista = json.loads(ler("ferramentas/pacote.json"))
+    no_pacote = lista["js"]["arquivos"] + lista["css"]["arquivos"]
+    t.igual([a for a in arquivos if a in no_pacote], [], "o sw.js guarda arquivos que já vêm no pacote")
+    t.confere({"pacote/letrada.js", "pacote/letrada.css"} <= set(abertura), "o index.html carrega os pacotes")
     t.confere(re.search(r"VERSAO = 'letrada-\d+\.\d+\.\d+'", sw), "o sw.js precisa de uma VERSAO no formato letrada-1.2.3")
     versao = json.loads(ler("versao.json"))["versao"]
     t.confere(re.fullmatch(r"\d+\.\d+\.\d+", versao), f"versão fora do formato 1.2.3: {versao!r}")

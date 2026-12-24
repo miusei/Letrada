@@ -62,13 +62,22 @@ def servidor_de_salas_local():
     return _sala_local["url"]
 
 
+# Os scripts da abertura chegam num pacote só (ferramentas/juntar.py), com o js/config.js dentro, já encolhido.
+PACOTE_JS = "pacote/letrada.js"
+
+
+def trocar_config(texto, salas=""):
+    """O código do pacote (ou do js/config.js) com ROOMS.url trocado por `salas` e sem a unidade de anúncio."""
+    texto = re.sub(r"""url:\s*(['"])wss://[^'"]*\1""", lambda m: f"url:'{salas}'", texto)
+    return re.sub(r"""slot:\s*(['"])[0-9]*\1""", "slot:''", texto)
+
+
 def _servidor_de_salas(url):
-    """Entrega o config.js com ROOMS.url trocado (vazio: sem modo online; ou um servidor de salas
+    """Entrega o pacote com ROOMS.url trocado (vazio: sem modo online; ou um servidor de salas
     local) e sem a unidade de anúncio (os testes de anúncio põem uma de mentira). Nada sai da máquina."""
     def trocar(rota):
         resposta = rota.fetch()
-        texto = re.sub(r"url: 'wss://[^']*'", f"url: '{url}'", resposta.text())
-        rota.fulfill(response=resposta, body=re.sub(r"slot: '[0-9]*'", "slot: ''", texto))
+        rota.fulfill(response=resposta, body=trocar_config(resposta.text(), url))
     return trocar
 
 class Falhou(AssertionError):
@@ -167,7 +176,7 @@ class Teste:
             ctx.add_init_script(armazenamento)
         ctx.add_init_script(MOCK_SUPABASE)        # nenhum teste fala com o servidor de verdade
         # nem com o servidor de salas de verdade: online=True aponta ROOMS.url para um servidor local
-        ctx.route("**/js/config.js", _servidor_de_salas(salas))
+        ctx.route(f"**/{PACOTE_JS}", _servidor_de_salas(salas))
         self.contextos.append(ctx)
         if rapido:
             _teste_do_contexto[ctx] = self
