@@ -6,5 +6,11 @@ cd "$(dirname "$0")/.."
 [ -f diarias.sql ] || python3 ../ferramentas/gera_supabase.py
 python3 ../ferramentas/divide_estrutura.py >/dev/null      # roda as partes, como no Supabase
 for f in teste/simula_supabase.sql estrutura-parte*.sql palavras.sql bloqueadas.sql diarias.sql teste/teste.sql; do
-  psql -q -v ON_ERROR_STOP=1 -f "$f"
+  psql -q -X -v ON_ERROR_STOP=1 -f "$f"
 done
+# A estrutura precisa poder ser aplicada de novo num banco já com dados (é o que a Action
+# "Estrutura do servidor" faz a cada mudança): reaplica duas vezes, em transação única.
+for vez in 1 2; do
+  PGOPTIONS='-c client_min_messages=warning' psql -q -X -v ON_ERROR_STOP=1 --single-transaction -f estrutura.sql >/dev/null
+done
+echo "Estrutura reaplicada duas vezes sem erro."

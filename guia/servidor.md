@@ -1,0 +1,100 @@
+# Servidor, SQL e salas
+
+Supabase (contas, Palavra do dia, ranking), SQL e o servidor de salas na Cloudflare. Índice geral
+em `../GUIA.md`. Detalhes de montagem em `supabase/LEIAME.md` e `salas/LEIAME.md`.
+
+## SQL no servidor (automático)
+
+- `supabase/estrutura.sql` é **idempotente**: pode rodar de novo quando quiser, nada é apagado
+  (`create ... if not exists`, `create or replace`, `on conflict do nothing`). Toda mudança na
+  estrutura continua assim; não há pasta de migrações.
+- A Action `Estrutura do servidor` (`.github/workflows/estrutura.yml`) roda quando um envio para a
+  `main` muda `supabase/estrutura*.sql` (ou por Actions → Estrutura do servidor → Run workflow):
+  1. testa o SQL num PostgreSQL vazio com `supabase/teste/rodar.sh`, que no fim reaplica a
+     estrutura duas vezes num banco com dados; se algo falhar, nada é aplicado;
+  2. aplica `estrutura.sql` inteiro no Supabase numa transação só (`psql --single-transaction`,
+     `ON_ERROR_STOP`): se uma linha falhar, nada muda no banco.
+- A conexão vem do segredo `SUPABASE_DB_URL`, o mesmo da Cópia de segurança (endereço do Session
+  pooler com a senha). Nunca é impresso.
+- Nunca escreva no `estrutura.sql` algo que só pode rodar uma vez (apagar dados, embaralhar de
+  novo): se precisar, proteja com uma marca em `privado.config`, como `embaralhar_lancamento`.
+- `palavras.sql`, `bloqueadas.sql` e `diarias.sql` não são aplicados pela Action.
+
+### Aplicar à mão (emergência)
+
+Se a Action não puder rodar, as partes `estrutura-parte*.sql` continuam servindo para o SQL Editor,
+como no passo antigo de publicar:
+
+4. Mudou o servidor? `python ferramentas/divide_estrutura.py` e rodar as partes, em ordem, no
+   editor de SQL do Supabase (parte 1, depois parte 2).
+Hoje são 3 partes; rode todas, em ordem.
+
+## Decisões já tomadas
+
+- Dois servidores, cada um com seu trabalho: **Supabase** guarda tudo que é da conta (Palavra do
+  dia, ranking, amigos, insígnias, torneios de "cada um joga quando puder"); **Cloudflare**
+  (`salas/`) cuida só do que acontece ao mesmo tempo (salas online). Torneio ao vivo é ideia em
+  aberto: não fazer sem conversar antes.
+  Partida ao vivo que vale algo para a conta manda só o resultado para o Supabase.
+- Endereço oficial: `https://jogueletrada.com.br/` (`SITE` em `js/config.js`; DNS no Registro.br
+  apontando para o GitHub Pages). O antigo, `miusei.github.io/Letrada`, leva ao novo com o
+  progresso junto (servicos.js, "Mudança de endereço"): só na primeira ida, compactado depois do
+  `#`; no novo, entra sozinho se ali não há partidas, senão o jogador escolhe. A sessão da conta
+  não vai junto. Como o jogo abre pela cópia guardada, quem tinha a versão com a mudança continua
+  sendo levado mesmo depois que o GitHub passa a redirecionar o endereço antigo.
+  O servidor de salas aceita os dois endereços (`ORIGENS` em `salas/wrangler.toml`); o login
+  precisa dos dois nas Redirect URLs do Supabase.
+
+### Salas online
+
+- O servidor de salas só repassa mensagens; a sala existe enquanto o anfitrião está conectado
+  (não guarda estado próprio, por causa da hibernação). Regras em `salas/src/regras.js`, que
+  não depende da Cloudflare e é a mesma do servidor local dos testes.
+- Salas online (regras em `salas/src/regras.js`, mensagens em `PEER_ERRORS` de `js/online.js`):
+  fecham com 10 min sem jogada (o ping de cada segundo não conta), com 30 min de duração, e
+  quando o convidado sai ou cai e não volta em 1 min (o jogo já desiste em 30 s). Sala sem
+  ninguém sai da lista na hora e some (com a partida guardada no árbitro) depois de 1 min. O jogo não tenta reconectar numa sala fechada assim.
+- Janela de sala curta: "Jogar agora" (partida rápida e salas abertas), "Entrar com código" e
+  "Criar uma sala", que abre uma tela à parte com as regras (`showCreateRoom`).
+- O online passa só pelo servidor de salas (o PeerJS foi retirado em 20/12/2026). Com `ROOMS.url`
+  vazio o modo online fica indisponível. `makePeer` (online.js) devolve um `RoomServerPeer`
+  (salas.js), com a cara de Peer/DataConnection; os testes usam o servidor de salas local.
+- Salas abertas e partida rápida: só quem tem conta abre sala aberta (o nome na lista é o
+  apelido conferido). O saguão (`salas/src/saguao.js`, Durable Object `Saguao`) recebe aviso da
+  sala só quando ela entra, enche ou fecha; o jogo lê a lista de 6 em 6 s só com a janela à vista.
+- Online: "Sair da sala" fica na linha de informações (`#info`), com confirmação se a partida
+  já começou. O nome na sala, se ficou o padrão "Jogador", vira o apelido da conta
+  (`onlineDisplayName`). Na troca de vez, os cenários se cruzam (`.decor-out`, 0,6 s) e as
+  cores do fundo e do teclado mudam em 0,5 s; com "Reduzir animações", troca direto.
+- Quem muda a vez sem redesenhar a tela inteira chama `syncTurnLook()` (o tema da vez).
+
+### Online com conta
+
+- Online com conta: o nome na sala é sempre o apelido. O jogo manda a sessão ao servidor de
+  salas (`{_: 'conta', token}`), que confere chamando `meu_perfil` no Supabase com o token do
+  próprio jogador (sem chave secreta) e apresenta `{nome, codigo}` ao outro lado. O nome do
+  outro vira botão (`playerNameHtml`) que abre o cartão pelo ID (`cartao_codigo`) com o botão
+  de amizade.
+- Recarregar no meio da sala volta para ela: sala, papel, id no servidor e partida ficam na
+  `sessionStorage` (`palpite:sala`, só da aba) por até 28 s. Sair de propósito apaga.
+- "Sua vez" com a aba escondida: o título pisca e toca `playSound('turn')` (com som ligado).
+- Reações: só emojis fixos (`REACTIONS`), uma a cada 1,5 s; sem texto livre (nada a moderar).
+- Revanche: no online, "Nova partida"/"Revanche" é pedido; começa quando os dois pedem
+  (`rematchVotes`). O placar da sala fica em `game.coop.tally` (o anfitrião conta).
+
+### Palavra protegida
+
+- Palavra protegida (`salas/src/arbitro.js`): com o servidor de salas, nem o anfitrião tem a
+  palavra. O servidor sorteia (`game.arb` = id da partida lá), confere cada palpite
+  (`arbitratedGuess` → `applyGuessResults`), dá as dicas de letra e de eliminar
+  (`arbitratedHint` → `completeHint`) e só revela no fim (`revealArbitrated`); pedir a palavra
+  encerra a partida lá. As respostas do servidor saem de `palavras.json` e `js/dados.js` por
+  `node ferramentas/respostas_servidor.mjs` (rode de novo quando as listas mudarem). Sem
+  resposta ao sortear, a partida segue com a palavra do aparelho, como antes.
+
+### Amizade
+
+- Avisos de amizade (`privado.avisar_amizade`, tipo 'amizade' em `privado.avisos`): quem recebe
+  um pedido é avisado ("X (#ID) quer ser seu amigo.") e quem pediu é avisado quando aceitam (pelo
+  botão Aceitar ou quando os dois pedem). Aviso igual ainda não visto não se repete; responder ao
+  pedido marca o aviso dele como visto. No jogo, a janela "Amigos 👋" tem "Ver pedidos"/"Ver amigos".
