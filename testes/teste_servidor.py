@@ -658,3 +658,96 @@ def teste_oferta_sem_anuncios_preenche_o_valor_do_pix(t):
     pg.click("#md [data-copy-pix]")
     pg.wait_for_timeout(200)
     t.confere("5405" not in (pg.evaluate("window.__copiado") or "X5405"), "valor livre: sem valor no Pix")
+
+
+# ----- Palavra do dia com conta: a partida tem que entrar no ranking -----
+SESSAO_SALVA = "localStorage.setItem('letrada-auth', JSON.stringify({user: {id: 'user-u1', email: 'u1@gmail.com'}}));"
+COM_CONTA = "localStorage.setItem('palpite:comConta', 'true');"
+# a conta só fica pronta 5 s depois de a biblioteca carregar (como num celular com internet lenta)
+CONTA_LENTA = """(() => { const criar = window.supabase.createClient;
+  window.supabase.createClient = (...a) => { const c = criar(...a), ouvir = c.auth.onAuthStateChange;
+    c.auth.onAuthStateChange = cb => ouvir((e, s) => setTimeout(() => cb(e, s), 5000)); return c; }; })();"""
+
+
+def _palavra_errada(t, pg):
+    resp = t.resposta(pg)
+    return pg.evaluate(f"WORD_SOURCES.classic.items.find(x => x.n.length === 5 && x.n !== '{resp}').n")
+
+
+def teste_diaria_espera_a_conta_carregar(t):
+    ctx = t.contexto(data=DIA, armazenamento=JA_JOGOU + SESSAO_SALVA + COM_CONTA)
+    ctx.add_init_script(CONTA_LENTA)
+    pg = t.pagina(ctx, inicio=True)
+    t.confere(pg.evaluate("game.mode === 'daily' && !signedIn()"), "abriu na Palavra do dia com a conta ainda carregando")
+    t.palpitar(pg, _palavra_errada(t, pg), esperar=600)
+    t.confere(not pg.evaluate("isModalOpen()"), "com sessão salva, não pergunta nada: só espera a conta")
+    t.igual(pg.evaluate("game.g.length"), 0, "o palpite espera a conta antes de ir ao servidor")
+    pg.wait_for_function("game.g.length === 1", timeout=15000)
+    t.confere(pg.evaluate("signedIn()"), "a conta carregou")
+    jogos = pg.evaluate("Object.values(__mockSrv.state.games)")
+    t.igual(len(jogos), 1, "o palpite foi por jogar_dia (gravado na conta), não por conferir_dia")
+    t.igual(len(jogos[0]["palpites"]), 1, "com o palpite feito")
+
+
+def teste_diaria_sessao_caiu_jogar_sem_contar(t):
+    pg = t.pagina(data=DIA, armazenamento=JA_JOGOU + COM_CONTA, inicio=True)
+    t.palpitar(pg, _palavra_errada(t, pg), esperar=800)
+    t.confere("Você não está na sua conta" in t.texto_modal(pg), "sessão caiu sem sair: pergunta antes do 1º palpite")
+    t.igual(pg.evaluate("game.g.length"), 0, "nada vai antes de responder")
+    pg.click("[data-guest-daily]")
+    pg.wait_for_timeout(2600)
+    t.confere(pg.evaluate("game.g.length === 1 && game.semConta === true"), "Jogar sem contar: o palpite segue")
+    t.igual(pg.evaluate("Object.keys(__mockSrv.state.games).length"), 0, "sem conta, nada gravado")
+    t.palpitar(pg, t.outra_palavra(pg), esperar=2600)
+    t.confere(not pg.evaluate("isModalOpen()") and pg.evaluate("game.g.length") == 2, "não pergunta de novo na mesma partida")
+
+
+def teste_diaria_sessao_caiu_entrar(t):
+    pg = t.pagina(data=DIA, armazenamento=JA_JOGOU + COM_CONTA, inicio=True)
+    t.palpitar(pg, _palavra_errada(t, pg), esperar=800)
+    pg.click("#md [data-login]")
+    pg.wait_for_timeout(800)
+    t.igual(pg.evaluate("__mockSrv.logins || 0"), 1, "Entrar chama o login do Google")
+    t.confere(pg.evaluate("signedIn()"), "entrou")
+
+
+def teste_diaria_quem_saiu_de_proposito_nao_ve_a_janela(t):
+    pg = t.pagina(data=DIA)
+    entrar(t, pg)
+    t.confere(pg.evaluate("store.get('comConta') === true"), "entrar marca que há conta neste aparelho")
+    pg.evaluate("signOut()")
+    pg.wait_for_timeout(500)
+    t.confere(pg.evaluate("!signedIn() && store.get('comConta') == null"), "sair de propósito apaga a marca")
+    pg.evaluate("closeModal()")
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(400)
+    t.palpitar(pg, _palavra_errada(t, pg))
+    t.confere(not pg.evaluate("isModalOpen()"), "quem saiu de propósito joga sem a janela")
+    t.igual(pg.evaluate("game.g.length"), 1, "o palpite foi conferido sem conta")
+
+
+def teste_diaria_jogada_sem_conta_sobe_ao_entrar(t):
+    pg = t.pagina(data=DIA)
+    pg.click("[data-m=daily]")
+    pg.wait_for_timeout(400)
+    t.palpitar(pg, _palavra_errada(t, pg))
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    t.confere(pg.evaluate("game.won && !!game.ini"), "ganhou sem conta")
+    pg.evaluate("closeModal()")
+    entrar(t, pg)
+    pg.wait_for_timeout(800)
+    jogos = pg.evaluate("Object.values(__mockSrv.state.games)")
+    t.igual(len(jogos), 1, "a partida terminada sem conta sobe ao entrar (a conta não tinha a de hoje)")
+    t.confere(jogos[0]["ganhou"] is True and len(jogos[0]["palpites"]) == 2, f"com os dois palpites e a vitória: {jogos}")
+
+
+def teste_diaria_sem_contar_terminada_nao_sobe(t):
+    pg = t.pagina(data=DIA, armazenamento=JA_JOGOU + COM_CONTA, inicio=True)
+    t.palpitar(pg, t.resposta(pg), esperar=800)
+    pg.click("[data-guest-daily]")
+    pg.wait_for_timeout(3800)
+    t.confere(pg.evaluate("game.won"), "ganhou sem contar")
+    pg.evaluate("closeModal()")
+    entrar(t, pg)
+    pg.wait_for_timeout(800)
+    t.igual(pg.evaluate("Object.keys(__mockSrv.state.games).length"), 0, "escolheu Jogar sem contar: a partida terminada não sobe")

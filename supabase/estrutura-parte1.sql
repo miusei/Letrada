@@ -661,7 +661,11 @@ begin
 end $$;
 
 -- Com conta Google: um palpite por vez, gravado com a hora.
-create or replace function public.jogar_dia(palpite text) returns jsonb
+-- "comeco" só vale no 1º palpite: quem jogou sem conta e entrou depois manda os palpites de uma
+-- vez, e o tempo conta desde que começou no aparelho (nunca antes da meia-noite nem depois de
+-- agora), para não ganhar o desempate com um tempo de quase zero.
+drop function if exists public.jogar_dia(text);
+create or replace function public.jogar_dia(palpite text, comeco timestamptz default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_jogador int := privado.jogador_atual();
@@ -682,7 +686,10 @@ begin
     return jsonb_build_object('erro', 'palavra_invalida');
   end if;
 
-  insert into privado.partidas_dia (jogador, dia) values (v_jogador, v_dia) on conflict do nothing;
+  insert into privado.partidas_dia (jogador, dia, inicio)
+  values (v_jogador, v_dia, least(now(), greatest(coalesce(comeco, now()),
+          ((now() at time zone 'America/Sao_Paulo')::date)::timestamp at time zone 'America/Sao_Paulo')))
+  on conflict do nothing;
   select * into v_partida from privado.partidas_dia
    where jogador = v_jogador and dia = v_dia
    for update;                                        -- dois aparelhos ao mesmo tempo: um espera o outro
@@ -1251,12 +1258,13 @@ language sql stable security definer set search_path = '' as $$
   select * from privado.ranking_pontos(privado.hoje() - 6, privado.hoje(), amigos)
 $$;
 
--- Mês: do dia 1 do mês (horário de Brasília) até hoje.
+-- Mês: do dia 1 do mês (horário de Brasília) até hoje. O mês sai de privado.hoje(), o mesmo
+-- "hoje" da semana e de jogar_dia (assim os dois nunca discordam, e o teste consegue fingir o dia).
 create or replace function public.ranking_do_mes(amigos boolean default false)
 returns table (posicao int, nome text, pontos int, dias int, segundos int, eu boolean, id int, selo jsonb)
 language sql stable security definer set search_path = '' as $$
   select * from privado.ranking_pontos(
-    (date_trunc('month', (now() at time zone 'America/Sao_Paulo'))::date - date '2026-12-08')::int,
+    (date_trunc('month', (date '2026-12-08' + privado.hoje())::timestamp)::date - date '2026-12-08')::int,
     privado.hoje(), amigos)
 $$;
 
