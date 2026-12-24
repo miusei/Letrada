@@ -102,36 +102,88 @@ def teste_derrota_deixa_a_resposta_sob_o_tabuleiro(t):
 
 
 def teste_janela_do_fim_em_ordem_fixa(t):
-    """Resultado e compartilhar no topo, depois o verbete e os números; links pequenos no pé."""
+    """Fim curto: etiqueta e título, cartão do resultado, Compartilhar (principal, largura toda), o
+    Clássico e a imagem lado a lado, os 4 números, as linhas que abrem detalhes e os links no pé."""
     pg = t.pagina(inicio=True)
     t.palpitar(pg, t.resposta(pg), esperar=3800)
     ordem = pg.evaluate("""(() => {
       const md = document.getElementById('md');
       const pos = sel => { const el = md.querySelector(sel); return el ? [...md.querySelectorAll('*')].indexOf(el) : -1; };
-      return ['.end-res', '.end-top', '[data-share-image]', '.verbete', '.stats', '.end-rank', '.end-links'].map(pos);
+      return ['.end-eti', 'h2', '.end-res', '.end-top', '[data-share-image]', '.end-nums', '.end-sig', '.end-est',
+        '.sugere-modo', '.end-links'].map(pos);
     })()""")
     t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"ordem do fim da Palavra do dia: {ordem}")
+    t.confere(pg.inner_text("#md .end-eti").upper().startswith("PALAVRA DO DIA N"), "etiqueta com o número do dia")
     t.igual(pg.evaluate("document.querySelector('#md .end-top .btn.pri').dataset.share !== undefined"), True,
             "Compartilhar é o principal na Palavra do dia")
-    t.confere(pg.locator("#md .end-rank [data-ranking]").count() == 1, "ranking num cartão só")
+    caixas = pg.evaluate("""(() => { const r = s => document.querySelector('#md ' + s).getBoundingClientRect();
+      const pri = r('.end-top .btn.pri'), cla = r('[data-exit]'), img = r('[data-share-image]'), top = r('.end-top');
+      return { largura: Math.abs(pri.width - top.width) < 2, lado: Math.abs(cla.top - img.top) < 2 && cla.right <= img.left,
+               abaixo: cla.top >= pri.bottom, imgNome: document.querySelector('#md [data-share-image]').getAttribute('aria-label') }; })()""")
+    t.igual(caixas, {"largura": True, "lado": True, "abaixo": True, "imgNome": "Compartilhar como imagem"},
+            "Compartilhar na largura toda; Clássico e imagem lado a lado embaixo")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md .end-nums span')].map(s => s.textContent)"),
+            ["Sequência", "Vitórias", "Melhor", "Próxima"], "a linha de 4 números")
+    t.confere(pg.inner_text("#md .end-prox b").count(":") == 2, "Próxima com a contagem")
+    t.confere(pg.locator("#md .end-pal span").count() == 5 and pg.locator("#md .end-sq i").count() == 5,
+              "a palavra em casas pequenas e os quadradinhos")
+    t.confere("em 1 de 6 tentativas" in pg.inner_text("#md .end-sum"), pg.inner_text("#md .end-sum"))
+    # as linhas abrem no lugar, uma de cada vez
+    t.confere(not pg.evaluate("[...document.querySelectorAll('#md details.end-row')].some(d => d.open)"), "linhas fechadas")
+    t.confere("Próxima conquista" not in t.texto_modal(pg), "a próxima conquista fica dentro de Estatísticas")
+    pg.click("#md .end-est summary")
+    t.confere(pg.locator("#md .end-est .end-rank [data-ranking]").count() == 1, "ranking num cartão só, nas Estatísticas")
+    t.confere(pg.is_visible("#md .end-est .dist"), "o gráfico de acertos")
     t.confere("Próxima conquista" in t.texto_modal(pg) and "Constância" in t.texto_modal(pg), "mostra a próxima conquista")
     t.confere("Aparência" in t.texto_modal(pg), "na primeira vitória, onde trocar o visual")
+    pg.click("#md .end-sig summary")
+    t.confere(pg.evaluate("document.querySelector('#md .end-sig').open && !document.querySelector('#md .end-est').open"),
+              "abrir o significado fecha as estatísticas")
+    t.confere(pg.is_visible("#md .end-sig .verbete"), "o verbete aparece")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md .end-links .end-link')].map(b => b.textContent.trim())"),
+            ["Algo errado?", "Apoie o Letrada"], "links pequenos no pé")
+
+
+def teste_fim_curto_cabe_sem_rolar(t):
+    """No 390×844, vitória e derrota cabem na primeira tela, sem rolar (linhas fechadas)."""
+    pg = t.pagina(inicio=True)
+    t.palpitar(pg, t.outra_palavra(pg))
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    medida = "(() => { const md = document.getElementById('md'); return [md.scrollHeight, md.clientHeight, md.getBoundingClientRect().bottom <= innerHeight]; })()"
+    altura, visivel, dentro = pg.evaluate(medida)
+    t.confere(altura <= visivel + 1 and dentro, f"Palavra do dia sem rolar: {altura} > {visivel}")
+    pg.evaluate("closeModal(); setMode('classic')")
+    pg.wait_for_timeout(300)
+    for _ in range(pg.evaluate("availableRows()")):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=3800)
+    t.confere("Não foi dessa vez" in t.texto_modal(pg), "perdeu")
+    altura, visivel, dentro = pg.evaluate(medida)
+    t.confere(altura <= visivel + 1 and dentro, f"derrota do Clássico sem rolar: {altura} > {visivel}")
+    t.confere(pg.inner_text("#md .end-res").startswith("A palavra era"), "na derrota, a palavra aparece")
+    t.igual(pg.get_attribute("#md .end-top .btn.pri", "data-new"), "", "no Clássico, Nova partida é o principal")
+    t.confere(pg.locator("#md .end-top [data-share]").count() == 1 and pg.locator("#md .end-sug").count() == 0,
+              "Compartilhar ao lado; sem sugestão do dia fora da Palavra do dia")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md .end-nums span')].pop().textContent"), "Partidas",
+            "fora da Palavra do dia, o 4º número é o de partidas")
+    pg.click("#md .end-sig summary")
+    t.confere(pg.is_visible("#md .end-sig .verbete"), "\"O que significa\" faz o papel do Ver significado")
 
 
 def teste_fim_da_palavra_do_dia_sugere_um_modo(t):
-    """A sugestão do dia (suggestModeHtml, em js/tela.js) entra logo abaixo do compartilhar, só na
-    Palavra do dia, e abre o modo com um toque. No Clássico ela não aparece."""
+    """A sugestão do dia (suggestedModeOfDay, em js/tela.js) é a última linha do fim, só na Palavra do
+    dia, e abre o modo com um toque. No Clássico ela não aparece."""
     pg = t.pagina(inicio=True)
     t.palpitar(pg, t.resposta(pg), esperar=3800)
     ordem = pg.evaluate("""(() => {
       const md = document.getElementById('md'), todos = [...md.querySelectorAll('*')];
-      return ['.end-top', '[data-share-image]', '.sugere-modo', '.stats'].map(s => todos.indexOf(md.querySelector(s)));
+      return ['.end-top', '.end-nums', '.end-est', '.sugere-modo', '.end-links'].map(s => todos.indexOf(md.querySelector(s)));
     })()""")
-    t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"sugestão logo depois do compartilhar: {ordem}")
+    t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"sugestão como última linha: {ordem}")
     t.igual(pg.locator("#md .sugere-modo").count(), 1, "uma sugestão só")
     t.confere(pg.inner_text("#md .sugere-modo").startswith("Hoje experimente:"), "o texto da sugestão")
     alvo = pg.evaluate("document.querySelector('#md .sugere-modo [data-pick]').getBoundingClientRect().height")
-    t.confere(alvo >= 32, f"o botão da sugestão tem alvo de toque de 32 px: {alvo}")
+    t.confere(alvo >= 44, f"a linha da sugestão tem alvo de toque de 44 px: {alvo}")
+    t.igual(pg.get_attribute("#md .sugere-modo [data-pick]", "data-pick"), pg.evaluate("suggestedModeOfDay().id"), "o modo do dia")
     modo = pg.get_attribute("#md .sugere-modo [data-pick]", "data-pick")
     pg.click("#md .sugere-modo [data-pick]")
     pg.wait_for_function("!isModalOpen()")

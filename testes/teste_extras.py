@@ -69,7 +69,8 @@ def teste_frase_errada_acaba_e_continua_depois_de_recarregar(t):
         t.palpitar(pg, t.outra_palavra(pg))
     pg.wait_for_timeout(1500)
     texto = t.texto_modal(pg)
-    t.confere("Não foi dessa vez" in texto and "1 de" in texto and "a palavra era" in texto, f"fim com a palavra: {texto[:160]!r}")
+    t.confere("Não foi dessa vez" in texto and "1 de" in texto and "a palavra era" in texto.lower()
+              and pg.evaluate("game.ans.w").upper() in texto.upper(), f"fim com a palavra: {texto[:160]!r}")
     t.confere("Água mole em pedra dura" in texto, "mostra a frase inteira")
 
 

@@ -150,6 +150,7 @@ def teste_colecao_de_palavras(t):
     colecao = pg.evaluate("parseCollection()")
     t.igual([(e["day"], e["won"]) for e in colecao], [(2, True), (1, False)], "dia novo entra no topo, e o texto estragado é ignorado")
     t.igual(colecao[0]["w"], pg.evaluate("game.ans.w"), "guarda a palavra com acento")
+    pg.click("#md .end-est summary")                 # a coleção fica nas Estatísticas do fim
     t.confere("Nova na sua coleção" in t.texto_modal(pg), "o fim da partida avisa que entrou na coleção")
     pg.click("#md [data-collection]")
     pg.wait_for_timeout(300)

@@ -18,9 +18,12 @@ const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg v
  * inerte; num redesenho, volta para o mesmo controle; ao fechar, volta ao botão que abriu.
  * @param {string} html
  * @param {boolean} [keepHandler] redesenho de um formulário: mantém o clique e a rolagem
+ * @param {''|'gaveta'|'menu'} [variant] jeito da janela: 'gaveta' sobe de baixo no celular (modos);
+ *   'menu' é o painel do ☰, preso sob o botão. Sem nada, a janela comum.
  */
-function openModal(html, keepHandler) {
+function openModal(html, keepHandler, variant = '') {
   const panel = $('#md'), wasOpen = isModalOpen();
+  setModalVariant(variant);
   if (!keepHandler) { panel.onclick = null; clearLookPreview(); }
   const scroll = panel.scrollTop;
   const active = document.activeElement;
@@ -42,12 +45,22 @@ function closeModal() {
   $('#md').onclick = null;
   clearLookPreview();
   $('#ov').classList.remove('on');
+  setModalVariant('');
   if (wasOpen) {
     setModalBackgroundInert(false);
     returnModalFocus();
   }
   onModalChange();
   placeToasts();                       // um aviso que ainda está na tela desce para cima do tabuleiro
+}
+
+/** Jeitos de janela além da comum (classe no #ov; o CSS fica em css/janelas.css). */
+const MODAL_VARIANTS = ['gaveta', 'menu'];
+
+/** Troca o jeito da janela: só a classe do jeito pedido fica no #ov. */
+function setModalVariant(variant) {
+  const overlay = $('#ov');
+  MODAL_VARIANTS.forEach(name => overlay.classList.toggle(`ov-${name}`, name === variant));
 }
 
 /* ---------- foco nas janelas (teclado e leitor de tela) ---------- */
@@ -159,6 +172,7 @@ function onModalKeydown(event) {
     else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
     return;
   }
+  if (moveInMenu(event)) return;
   const tab = event.target.closest && event.target.closest('#md [role="tab"]');
   const moves = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity };
   if (!tab || !(event.key in moves)) return;
@@ -173,6 +187,23 @@ function onModalKeydown(event) {
   if (target) target.focus();
 }
 document.addEventListener('keydown', onModalKeydown);
+
+/**
+ * Menu dentro da janela (role="menu", como o ☰): ↑/↓ andam pelos itens (e dão a volta), Home e End
+ * vão ao primeiro e ao último. Devolve true se a tecla era do menu.
+ */
+function moveInMenu(event) {
+  const menu = event.target.closest && event.target.closest('#md [role="menu"]');
+  const moves = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity };
+  if (!menu || !(event.key in moves)) return false;
+  event.preventDefault();
+  const items = [...menu.querySelectorAll('[role="menuitem"]')].filter(el => el.getClientRects().length);
+  if (!items.length) return true;
+  const at = items.indexOf(event.target.closest('[role="menuitem"]')), step = moves[event.key];
+  const next = step === -Infinity ? 0 : step === Infinity ? items.length - 1 : (at + step + items.length) % items.length;
+  items[next].focus();
+  return true;
+}
 
 /** Há alguma janela aberta? */
 const isModalOpen = () => $('#ov').classList.contains('on');
@@ -221,16 +252,6 @@ function verbeteHtml(answer) {
   </div>`;
 }
 
-/** Celular deitado: a janela do fim fica baixa, então o verbete vem recolhido. */
-const COMPACT_END = '(orientation: landscape) and (max-height: 500px)';
-
-/** Verbete do fim: aberto, ou recolhido em "Ver significado" no celular deitado. */
-function endVerbeteHtml(answer) {
-  const html = verbeteHtml(answer);
-  if (!html || !matchMedia(COMPACT_END).matches) return html;
-  return `<details class="end-verbete"><summary>Ver significado</summary>${html}</details>`;
-}
-
 /** Vitórias somadas de todos os modos das estatísticas. */
 const totalWins = () => Object.values(store.get('stats', {})).reduce((sum, s) => sum + ((s && s.wins) || 0), 0);
 
@@ -256,24 +277,83 @@ function endRankingHtml() {
   return `<div class="box end-rank"><button class="btn btn-block" data-ranking>${svgIcon(ICONS.trophy)}Ver o ranking de hoje</button>${join}</div>`;
 }
 
-/**
- * Sugestão de outro modo no fim da Palavra do dia ("Hoje experimente: …"), logo abaixo do
- * compartilhar. O modo do dia sai de suggestModeHtml() (js/tela.js), em rodízio.
- */
-const endSuggestionHtml = () => suggestModeHtml() || '';
-
 /** Links pequenos do pé da janela do fim: avisar um erro e apoiar. */
 function endLinksHtml() {
+  const what = isMulti() ? 'estas palavras' : 'esta palavra';
   const links = [
-    serverEnabled() ? `<button class="end-link" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}?</button>` : '',
+    serverEnabled() ? `<button class="end-link" data-report-word aria-label="Algo errado com ${what}?">${svgIcon(ICONS.flag)}Algo errado?</button>` : '',
     hasDonationMethods() ? `<button class="end-link" data-donate>${svgIcon(ICONS.heart)}Apoie o Letrada</button>` : '',
   ].filter(Boolean);
   return links.length ? `<p class="end-links">${links.join('')}</p>` : '';
 }
 
+/** Ícone de compartilhar (seta saindo da caixa). */
+const SHARE_ICON = '<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>';
+
+/** Ícones das linhas que abrem detalhes no fim (traços de 24×24). */
+const END_ROW_ICONS = {
+  meaning: '<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6"/>',
+  stats: '<path d="M6 20V11M12 20V4M18 20v-6"/>',
+};
+
 /**
- * Janela de fim de partida, sempre na mesma ordem: o resultado e o compartilhar no topo; depois
- * o verbete, os números, o ranking (um cartão só) e a coleção; no pé, links pequenos.
+ * Linha do fim que abre um detalhe no lugar (details/summary: teclado e leitor de tela de graça).
+ * Todas têm o mesmo `name`, então abrir uma fecha a outra e a janela continua curta.
+ */
+const endRowHtml = (cls, icon, label, body) => `<details class="end-row ${cls}" name="fim">
+  <summary><i aria-hidden="true">${svgIcon(icon)}</i><span>${label}</span>${CHEVRON}</summary>
+  <div class="end-row-body">${body}</div></details>`;
+
+/** A sugestão do dia como linha do fim: um toque abre o modo (só na Palavra do dia). */
+function endSuggestionRowHtml() {
+  const m = suggestedModeOfDay();
+  if (!m) return '';
+  return `<div class="sugere-modo end-sug"><button class="end-row-btn" data-pick="${m.id}"><i aria-hidden="true">${svgIcon(m.icon || ICONS.themes)}</i>`
+    + `<span>Hoje experimente: <b>${escapeHtml(suggestedModeName(m))}</b></span>${CHEVRON}</button></div>`;
+}
+
+/** A palavra em casas pequenas (verde na vitória; na derrota, neutra, com "A palavra era"). */
+function endWordHtml() {
+  if (isMulti()) return answersHtml();
+  const letters = displayLetters(game.ans.w);
+  const label = game.won ? `A palavra: ${wordDisplay(game.ans)}` : `A palavra era ${wordDisplay(game.ans)}`;
+  const tiles = `<span class="end-pal${game.won ? ' ok' : ''}" role="img" aria-label="${escapeHtml(label)}">${letters.map(ch => `<span aria-hidden="true">${escapeHtml(ch)}</span>`).join('')}</span>`;
+  return `${game.won ? '' : '<span class="end-era" aria-hidden="true">A palavra era</span>'}${tiles}`;
+}
+
+/** Os quadradinhos do resultado (uma palavra só), como no compartilhar. */
+function endSquaresHtml() {
+  if (isMulti() || game.frase || !game.e.length) return '';
+  const names = { c: 'certa', p: 'em outro lugar', a: 'não está' };
+  const label = `Seu resultado: ${game.e.map((row, i) => `palpite ${i + 1}, ${row.filter(x => x === 'c').length} certas`).join('; ')}`;
+  return `<div class="end-sq" role="img" aria-label="${escapeHtml(label)}" style="--n:${game.L}">${game.e.map(row =>
+    row.map(x => `<i class="${x}" title="${names[x]}"></i>`).join('')).join('')}</div>`;
+}
+
+/** Linha de 4 números do fim: Sequência, Vitórias, Melhor e, na Palavra do dia, a contagem (senão, Partidas). */
+function endNumbersHtml(modeId) {
+  const s = store.get('stats', {})[modeId] || emptyStats();
+  const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
+  const last = modeId === 'daily'
+    ? '<div class="end-prox"><b data-countdown></b><span>Próxima</span></div>'
+    : `<div><b>${s.played}</b><span>Partidas</span></div>`;
+  return `<div class="stats end-nums"><div><b>${s.streak}</b><span>Sequência</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
+    + `<div><b>${s.best}</b><span>Melhor</span></div>${last}</div>`;
+}
+
+/** Etiqueta acima do título: "Palavra do dia nº N" ou o modo. */
+function endLabel() {
+  if (game.mode === 'daily') return `Palavra do dia ${dailyLabel(game.day)}`;
+  if (game.coop) return `${modeName(game.mode)} · ${isOnline() ? 'Online' : 'Neste aparelho'}`;
+  return modeName(game.mode);
+}
+
+/**
+ * Janela de fim de partida, curta (cabe sem rolar no 390×844), sempre nesta ordem: etiqueta e
+ * título; o cartão do resultado (palavra, tentativas e quadradinhos); o botão principal
+ * (Compartilhar na Palavra do dia, Nova partida nos outros) e, lado a lado, o outro botão e o de
+ * imagem; os 4 números; linhas que abrem o verbete, as estatísticas (com ranking e próxima
+ * conquista) e a sugestão do dia; no pé, links pequenos.
  */
 function showGameEnd() {
   const coop = game.coop;
@@ -285,46 +365,55 @@ function showGameEnd() {
   const multi = isMulti();
   const phrase = game.frase;
   const daily = game.mode === 'daily';
-  const summary = (phrase ? `${phrase.feitas.length} de ${phrase.alvos.length} palavras · ${plural(phrase.palpites, 'palpite', 'palpites')}${game.won ? '' : ' · a palavra era'}`
-    : game.won ? `Em ${game.g.length} de ${availableRows()} tentativas`
-    : multi ? `Acertou ${solvedCount()} de ${boardCount()} palavras` : 'A resposta era')
+  const counted = !coop && !game.custom && !game.fx;
+  const summary = (phrase ? `${phrase.feitas.length} de ${phrase.alvos.length} palavras · ${plural(phrase.palpites, 'palpite', 'palpites')}`
+    : game.won ? `em <b>${game.g.length} de ${availableRows()}</b> tentativas`
+    : multi ? `Acertou <b>${solvedCount()} de ${boardCount()}</b> palavras` : `${attemptsText(game.g.length)}, sem acertar`)
     + (game.hints ? ` · ${game.hints} dica${game.hints > 1 ? 's' : ''}` : '')
     + (finalPlayer ? ` · palpite final de ${escapeHtml(finalPlayer)}` : '');
-  let details;
-  let counted = false;
-  if (coop) {
-    details = `<div class="team">${[0, 1].map(i =>
-      `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>${roomTallyHtml()}`;
-  } else if (game.custom || game.fx) {
-    details = `<p class="note">${game.fx ? 'Partida com efeito secreto' : 'Partida personalizada'}: não entra nas estatísticas.</p>`;
-  } else {
-    counted = true;
-    details = `<h3>${escapeHtml(modeName(game.mode))}</h3>${statsHtml(game.mode, game.won ? game.g.length : 0)}`;
-  }
-  if (daily) details += `<p class="countdown">Nova Palavra do dia em <b data-countdown></b></p>${endRankingHtml()}${collectionNudge()}`;
+  const result = phrase
+    ? `<div class="frase-fim">${phraseStripHtml(true)}<p class="sub">${escapeHtml(phraseOrigin())}</p>${phraseMeaning() ? `<p class="frase-sig"><b>O que quer dizer:</b> ${escapeHtml(phraseMeaning())}</p>` : ''}</div>`
+      + (game.won ? '' : `<span class="end-era">A palavra era</span>${answersHtml()}`)
+    : endWordHtml();
+  const extraLines = [
+    !multi && !phrase && game.ans.ctx ? `<p class="sub end-ctx">${escapeHtml(game.ans.ctx)}</p>` : '',
+    game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : '',
+    coop ? `<div class="team">${[0, 1].map(i =>
+      `<span class="p${i}"><i></i>${escapeHtml(playerName(i))}: ${guessesBy(i)} palpite${guessesBy(i) === 1 ? '' : 's'}</span>`).join('')}</div>${roomTallyHtml()}` : '',
+    !coop && !counted ? `<p class="note">${game.fx ? 'Partida com efeito secreto' : 'Partida personalizada'}: não entra nas estatísticas.</p>` : '',
+  ].join('');
   // Palavra do dia: compartilhar é o principal; nos outros modos, a próxima partida
+  const imageButton = `<button class="btn end-img" data-share-image aria-label="Compartilhar como imagem" title="Compartilhar como imagem">${svgIcon(ICONS.image)}</button>`;
   const actions = daily
-    ? '<button class="btn" data-exit>Jogar mais no Clássico</button><button class="btn pri" data-share>Compartilhar</button>'
-    : '<button class="btn" data-share>Compartilhar</button><button class="btn pri" data-new>Nova partida</button>';
-  openModal(`<h2>${title}</h2>
+    ? `<button class="btn pri end-main" data-share>${svgIcon(SHARE_ICON)}Compartilhar</button><button class="btn" data-exit>Jogar mais no Clássico</button>${imageButton}`
+    : `<button class="btn pri end-main" data-new>Nova partida</button><button class="btn" data-share>${svgIcon(SHARE_ICON)}Compartilhar</button>${imageButton}`;
+  const statsBody = counted
+    ? `${distHtml(game.mode, game.won ? game.g.length : 0)}${endExtrasHtml()}${daily ? endRankingHtml() + collectionNudge() : ''}`
+    : '';
+  const rows = [
+    multi || phrase || !game.ans.w ? '' : endRowHtml('end-sig', END_ROW_ICONS.meaning, `O que significa <b>${escapeHtml(wordDisplay(game.ans))}</b>`, verbeteHtml(game.ans)),
+    counted ? endRowHtml('end-est', END_ROW_ICONS.stats, daily && serverEnabled() ? 'Estatísticas e ranking de hoje' : 'Estatísticas', statsBody) : '',
+    daily ? endSuggestionRowHtml() : '',
+  ].join('');
+  openModal(`<p class="end-eti">${escapeHtml(endLabel())}</p><h2>${title}</h2>
     <div class="end-res">
-    <div class="sub">${summary}</div>
-    ${phrase && game.won ? '' : answersHtml(!game.won)}
-    ${phrase ? `<div class="frase-fim">${phraseStripHtml(true)}<p class="sub">${escapeHtml(phraseOrigin())}</p>${phraseMeaning() ? `<p class="frase-sig"><b>O que quer dizer:</b> ${escapeHtml(phraseMeaning())}</p>` : ''}</div>` : ''}
-    ${daily && game.won && currentStreak() > 1 ? `<div class="u-center"><div class="streak">${FLAME}<b>${currentStreak()}</b> dias seguidos</div></div>` : ''}
-    ${!multi && game.ans.ctx ? `<div class="sub">${escapeHtml(game.ans.ctx)}</div>` : ''}
-    ${game.hints && !game.vs ? `<p class="hintsum">${game.hints === 1 ? 'Dica usada' : 'Dicas usadas'}: ${game.log.map(escapeHtml).join(' · ')}</p>` : ''}
+      <div class="end-res-main">${result}<p class="end-sum">${summary}</p></div>
+      ${endSquaresHtml()}
     </div>
+    ${extraLines}
     <div class="btns end-btns end-top">${actions}</div>
-    <button class="nudge share-image" data-share-image>${svgIcon(ICONS.image)}Compartilhar como imagem</button>
-    ${daily ? endSuggestionHtml() : ''}
-    ${counted ? endExtrasHtml() : ''}
-    ${multi ? '' : endVerbeteHtml(game.ans)}
-    ${details}
+    ${counted ? endNumbersHtml(game.mode) : ''}
+    ${rows ? `<div class="end-rows">${rows}</div>` : ''}
     ${endLinksHtml()}`);
   $('#md').onclick = event => {
     if (event.target.closest('[data-end-ach]')) showStats('conquistas');
   };
+  if (meanings === null && !multi && !phrase) {   // verbetes ainda chegando: o "O que significa" se completa sozinho
+    loadMeanings().then(() => {
+      const body = $('#md .end-sig .end-row-body');
+      if (body && isModalOpen()) body.innerHTML = verbeteHtml(game.ans);
+    });
+  }
   modalAd('fim');
   updateCountdowns();
   renderGameLog();                       // derrota: a resposta fica sob o tabuleiro
@@ -473,9 +562,9 @@ function showHelp(full = false) {
     return;
   }
   openModal(`${basics}
-  <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Outros modos), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
-  <h3>Temas</h3><p>Em Outros modos → Temas, a resposta é sempre de um assunto, como Comidas ou Lugares, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>
-  <h3>Torneios</h3><p>Em Outros modos → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>
+  <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Modos de jogo), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
+  <h3>Temas</h3><p>Em Modos de jogo, Comidas e Lugares têm a resposta sempre de um assunto, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>
+  <h3>Torneios</h3><p>Em Modos de jogo → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>
   <h3>Insígnias</h3><p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
   <h3>Modo difícil</h3><p>Em Configurações → Geral. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>
@@ -487,10 +576,9 @@ function showHelp(full = false) {
 
 /* ---------- estatísticas ---------- */
 
-/** Números e gráfico de tentativas de um modo. */
-function statsHtml(modeId, highlightRow) {
+/** Gráfico de acertos por tentativa de um modo (a tentativa da partida que acabou em destaque). */
+function distHtml(modeId, highlightRow) {
   const s = store.get('stats', {})[modeId] || emptyStats();
-  const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
   const maxRow = Math.max(...Object.keys(s.dist).map(Number), modeRows(modeId)), top = Math.max(1, ...Object.values(s.dist));
   let bars = '';
   for (let i = 1; i <= maxRow; i++) {
@@ -499,9 +587,16 @@ function statsHtml(modeId, highlightRow) {
   }
   const chart = s.wins ? `<div class="dist">${bars}</div>`
     : '<p class="note dist-empty">Seus acertos aparecem aqui, por tentativa, depois da primeira vitória.</p>';
+  return `<h3>Acertos por tentativa</h3>${chart}`;
+}
+
+/** Números e gráfico de tentativas de um modo. */
+function statsHtml(modeId, highlightRow) {
+  const s = store.get('stats', {})[modeId] || emptyStats();
+  const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
   return `<div class="stats"><div><b>${s.played}</b><span>Partidas</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
     + `<div><b>${s.streak}</b><span>Sequência</span></div><div><b>${s.best}</b><span>Melhor</span></div></div>`
-    + `<h3>Acertos por tentativa</h3>${chart}`;
+    + distHtml(modeId, highlightRow);
 }
 
 /** "1 tentativa" ou "N tentativas". */
@@ -903,8 +998,8 @@ const CHECKMARK = svgIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'ok');
 const menuItem = (attrs, icon, title, desc, trailing) =>
   `<button class="mi" ${attrs}><i>${svgIcon(icon)}</i><span><b>${title}</b><small>${desc}</small></span>${trailing}</button>`;
 
-/** Linha de apoio do Speedrun no menu (o nome fica em inglês, como nas corridas ao vivo). */
-const SPEEDRUN_HELP = 'Corrida contra o relógio. Cada palavra é uma divisão; a de ouro é a sua mais rápida';
+/** Linha de apoio do Speedrun na gaveta de modos (o nome fica em inglês, como nas corridas ao vivo). */
+const SPEEDRUN_HELP = 'Contra o relógio. Cada palavra é uma divisão';
 /** Linha de apoio do Deathmatch, na escolha do tipo de versus. */
 const DEATHMATCH_HELP = 'Deathmatch: cada um tem um banco de tempo que só corre na sua vez. Acabou o banco, perdeu a rodada.';
 
@@ -915,39 +1010,170 @@ const backButton = (view, label) =>
 const settingsBackLink = (attr = 'data-settings-back', label = 'Configurações') =>
   `<button class="backb" ${attr}>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}${label}</button>`;
 
+/* ---------- gaveta de modos ---------- */
+
+/** Título da gaveta (e do "voltar" das telas que saem dela). */
+const MODES_TITLE = 'Modos de jogo';
+/** Ícone da Palavra do dia na gaveta (calendário). */
+const DAILY_ICON = '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>';
+/** Ícone do Clássico na gaveta (grade). */
+const CLASSIC_ICON = '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16M15 4v16M4 9h16M4 15h16"/>';
+
 /**
- * Menu "Outros modos" e seus submenus.
- * @param {string} view 'root', 'themes', 'coop', 'versus', 'local-coop', 'online-versus', …
+ * Cartão de modo da gaveta: ícone, nome, uma linha de explicação e, à direita ou no canto, o selo.
+ * O modo atual leva aria-current e a marca "Jogando".
+ * @param {{attrs: string, icon: string, tone: string, name: string, desc: string, current?: boolean, tag?: string, wide?: boolean}} card
+ */
+function modeCardHtml({ attrs, icon, tone, name, desc, current = false, tag = '', wide = false }) {
+  const mark = current ? `<small class="gv-atual">${CHECKMARK}Jogando</small>` : tag;
+  // o modo atual só fecha a gaveta (escolher de novo não recomeça nem "retoma" a mesma partida)
+  const action = current && attrs.startsWith('data-pick') ? attrs.replace('data-pick', 'data-close data-modo') : attrs;
+  return `<button class="gv-card${wide ? ' gv-larga' : ''}${current ? ' on' : ''}" ${action}${current ? ' aria-current="true"' : ''} data-tone="${tone}">
+    <i aria-hidden="true">${svgIcon(icon)}</i><span class="gv-tx"><b>${name}</b><small>${desc}</small></span>${mark}</button>`;
+}
+
+/** Os modos "À vontade": Clássico, Frase, Speedrun, Dupla e Quadra e os temas liberados. */
+function freeModeCards() {
+  const byId = id => MODES.find(m => m.id === id) || {};
+  const multiNow = mode === 'dupla' || mode === 'quadra';
+  const themes = MODES.filter(m => m.theme && !m.lock && !m.off).map(m => modeCardHtml({
+    attrs: `data-pick="${m.id}"`, icon: m.icon, tone: m.id === 'places' ? 'verde' : 'terra', name: escapeHtml(m.name), desc: escapeHtml(m.desc), current: mode === m.id,
+  }));
+  return [
+    modeCardHtml({ attrs: 'data-pick="classic"', icon: CLASSIC_ICON, tone: 'neutro', name: 'Clássico', desc: 'Quantas partidas quiser, de 4 a 8 letras', current: mode === 'classic' }),
+    modeCardHtml({ attrs: 'data-pick="frase"', icon: byId('frase').icon, tone: 'ouro', name: 'Frase', desc: 'Complete ditados, uma palavra por vez', current: mode === 'frase' }),
+    modeCardHtml({ attrs: 'data-pick="corrida"', icon: byId('corrida').icon, tone: 'tijolo', name: 'Speedrun', desc: SPEEDRUN_HELP, current: mode === 'corrida', tag: newModeTagHtml('corrida') }),
+    modeCardHtml({ attrs: 'data-view="multi"', icon: byId('dupla').icon, tone: 'azul', name: 'Dupla e Quadra',
+      desc: multiNow ? `Jogando: ${modeName(mode)}` : '2 ou 4 palavras com os mesmos palpites', current: multiNow }),
+    ...themes,
+  ];
+}
+
+/** Os modos "Com amigos": jogar junto, versus (com o Deathmatch) e torneios. */
+function friendModeCards() {
+  const where = view => (mode === view ? (isOnline() ? 'Jogando online' : 'Jogando neste aparelho') : '');
+  return [
+    modeCardHtml({ attrs: 'data-view="coop"', icon: ICONS.coop, tone: 'verde', name: 'Jogar junto', desc: where('coop') || 'Uma palavra, em dupla', current: mode === 'coop' }),
+    modeCardHtml({ attrs: 'data-view="versus"', icon: ICONS.versus, tone: 'tijolo', name: 'Versus', desc: where('versus') || 'Por pontos ou Deathmatch', current: mode === 'versus' }),
+    modeCardHtml({ attrs: 'data-tour-list', icon: ICONS.trophy, tone: 'ouro', name: 'Torneios', desc: 'Oficiais, entre amigos ou neste aparelho', current: mode === 'torneio', wide: true }),
+  ];
+}
+
+/**
+ * Gaveta de modos (substitui o menu "Outros modos"): no celular sobe de baixo, no computador fica
+ * centrada. Grupos "Todo dia", "À vontade" e "Com amigos"; o modo atual fica marcado.
+ * Abre por openModal: foco preso, Esc fecha e o foco volta ao botão que abriu.
+ */
+function showModesSheet() {
+  const done = dailyDoneToday();
+  const daily = modeCardHtml({
+    attrs: 'data-pick="daily"', icon: DAILY_ICON, tone: 'dia', name: 'Palavra do dia',
+    desc: `A mesma palavra para todo mundo.${serverEnabled() ? ' Vale ranking.' : ''}`, current: mode === 'daily',
+    tag: mode === 'daily' ? '' : `<small class="gv-pilula">${done ? 'Jogada' : 'Jogar'}</small>`, wide: true,
+  });
+  openModal(`<h2>${MODES_TITLE}</h2>
+    <h3 class="gv-sec">Todo dia</h3>${daily}
+    <h3 class="gv-sec">À vontade</h3><div class="gv-grade">${freeModeCards().join('')}</div>
+    <h3 class="gv-sec">Com amigos</h3><div class="gv-grade">${friendModeCards().join('')}</div>`, false, 'gaveta');
+}
+
+/**
+ * Telas da gaveta de modos. 'root' é a gaveta; as outras são os submenus, que abrem na mesma gaveta.
+ * @param {string} view 'root', 'themes', 'multi', 'coop', 'versus', 'local-coop', 'online-versus', …
  */
 function showModesMenu(view = 'root') {
-  const current = MODES.find(m => m.id === mode);
+  const back = backButton('root', MODES_TITLE);
   if (view === 'root') {
-    openModal(`<h2>Outros modos</h2><div class="ml">
-      ${menuItem('data-view="themes"', ICONS.themes, 'Temas', current.theme ? `Jogando: ${current.name}` : `${MODES.filter(m => m.theme && !m.lock && !m.off).slice(0, 2).map(m => m.name).join(', ')} e mais`, CHEVRON)}
-      ${menuItem('data-pick="frase"', MODES.find(m => m.id === 'frase').icon, 'Frase', MODES.find(m => m.id === 'frase').desc, mode === 'frase' ? CHECKMARK : '')}
-      ${menuItem('data-pick="corrida"', MODES.find(m => m.id === 'corrida').icon, 'Speedrun', SPEEDRUN_HELP, mode === 'corrida' ? CHECKMARK : newModeTagHtml('corrida'))}
-      ${menuItem('data-view="multi"', MODES.find(m => m.id === 'quadra').icon, 'Várias palavras', mode === 'dupla' || mode === 'quadra' ? `Jogando: ${modeName(mode)}` : 'Dupla e Quadra', CHEVRON)}
-      ${menuItem('data-view="coop"', ICONS.coop, 'Jogar junto', 'Coop no mesmo aparelho ou online', mode === 'coop' ? CHECKMARK : CHEVRON)}
-      ${menuItem('data-view="versus"', ICONS.versus, 'Versus', 'Por pontos, melhor de 3 ou Deathmatch, em que cada um tem um banco de tempo', mode === 'versus' ? CHECKMARK : CHEVRON)}
-      ${menuItem('data-tour-list', ICONS.trophy, 'Torneios', 'Oficiais, chave entre amigos ou neste aparelho', mode === 'torneio' ? CHECKMARK : CHEVRON)}</div>`);
+    showModesSheet();
   } else if (view === 'themes') {
     const items = MODES.filter(m => m.theme && !m.off).map(m => menuItem(
       `data-pick="${m.id}"${m.lock ? ' aria-disabled="true"' : ''}`, m.icon, m.name, m.desc,
       m.lock ? '<small class="tag">em breve</small>' : m.id === mode ? CHECKMARK : ''));
-    openModal(`${backButton('root', 'Outros modos')}<h2>Temas</h2><div class="ml">${items.join('')}</div>`);
+    openModal(`${back}<h2>Temas</h2><div class="ml">${items.join('')}</div>`, false, 'gaveta');
   } else if (view === 'multi') {
     const items = MODES.filter(m => m.words).map(m => menuItem(`data-pick="${m.id}"`, m.icon, m.name, m.desc, m.id === mode ? CHECKMARK : ''));
-    openModal(`${backButton('root', 'Outros modos')}<h2>Várias palavras</h2><p class="sub u-mb14">Cada palpite vale para todas as palavras ao mesmo tempo. Há algumas tentativas a mais e nenhuma dica.</p><div class="ml">${items.join('')}</div>`);
+    openModal(`${back}<h2>Dupla e Quadra</h2><p class="sub u-mb14">Cada palpite vale para todas as palavras ao mesmo tempo. Há algumas tentativas a mais e nenhuma dica.</p><div class="ml">${items.join('')}</div>`, false, 'gaveta');
   } else if (view === 'coop' || view === 'versus') {
     const intro = view === 'versus'
-      ? 'Mesmo tabuleiro, palpites revezados. Cada palpite seu também ajuda o adversário.'
-      : 'Vocês dividem o tabuleiro e revezam os palpites. As dicas também são do time.';
-    openModal(`${backButton('root', 'Outros modos')}<h2>${setupTitle(view)}</h2><p class="sub u-mb14">${intro}</p><div class="ml">
+      ? `<p class="sub">Mesmo tabuleiro, palpites revezados. Cada palpite seu também ajuda o adversário. Por pontos, melhor de 3 ou 5, ou Deathmatch.</p>
+        <p class="note u-mb14">${DEATHMATCH_HELP}</p>`
+      : '<p class="sub u-mb14">Vocês dividem o tabuleiro e revezam os palpites. As dicas também são do time.</p>';
+    openModal(`${back}<h2>${setupTitle(view)}</h2>${intro}<div class="ml">
       ${menuItem(`data-view="local-${view}"`, ICONS.device, 'Neste aparelho', 'Passem o celular a cada palpite', CHEVRON)}
-      ${menuItem(`data-view="online-${view}"`, ICONS.link, 'Em aparelhos diferentes', 'Cada um no seu, com código de sala', isOnline() && mode === view ? CHECKMARK : CHEVRON)}</div>`);
+      ${menuItem(`data-view="online-${view}"`, ICONS.link, 'Em aparelhos diferentes', 'Cada um no seu, com código de sala', isOnline() && mode === view ? CHECKMARK : CHEVRON)}</div>`, false, 'gaveta');
   } else if (view.startsWith('local-')) {
     showLocalSetup(view.slice(6));
   } else if (view.startsWith('online-')) {
     showOnlineSetup(view.slice(7));
   }
+}
+
+/* =====================================================================
+   MENU ☰ DO CABEÇALHO
+   ===================================================================== */
+
+/** Ícones do menu ☰ (traços de 24×24). */
+const MORE_ICONS = {
+  new: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
+  news: '<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
+  ach: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>',
+  look: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/>',
+  friends: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5.5 6-5.5s5.2 2 6 5.5M16 6.5a3 3 0 0 1 0 5.5M18 14.5c1.7.6 2.7 2.4 3 5.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+};
+
+/** O que cada item do menu ☰ faz (a janela fecha antes; o foco volta ao ☰ e a próxima janela parte dele). */
+const MORE_ACTIONS = {
+  new: () => startNewFromHeader(),
+  news: () => showNews(),
+  help: () => showHelp(),
+  ach: () => showStats('conquistas'),
+  look: () => showAppearance(),
+  friends: () => (signedIn() ? showAccount() : showSettings('geral')),
+  settings: () => showSettings(),
+  support: () => openSupportFromHeader(),
+};
+
+/** Item do menu ☰: ícone, nome, uma linha opcional embaixo e, à direita, a bolinha de novidade. */
+const moreItemHtml = (id, icon, label, sub = '', dot = false, autofocus = false) =>
+  `<button class="mais-it" role="menuitem" data-mais="${id}"${autofocus ? ' autofocus' : ''}><i aria-hidden="true">${svgIcon(icon)}</i>`
+  + `<span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span>${dot ? '<em class="mais-dot" aria-hidden="true"></em><span class="sr">, não vista</span>' : ''}</button>`;
+
+/** Põe o painel do ☰ logo abaixo do botão que abriu (sem botão à vista, no canto de cima). */
+function placeMoreMenu(anchor) {
+  const overlay = $('#ov');
+  const rect = anchor && anchor.isConnected && anchor.getClientRects().length ? anchor.getBoundingClientRect() : null;
+  overlay.style.setProperty('--mais-topo', `${rect ? Math.round(rect.bottom + 6) : 64}px`);
+  overlay.style.setProperty('--mais-dir', `${rect ? Math.max(8, Math.round(innerWidth - rect.right)) : 12}px`);
+}
+
+/**
+ * Menu ☰ do cabeçalho: um painel sob o botão, com papel de menu (role="menu"). ↑/↓ andam pelos
+ * itens, Esc fecha e o foco volta ao ☰ (openModal com o jeito 'menu').
+ */
+function showMoreMenu() {
+  const opener = document.activeElement;
+  const news = latestNews();
+  const unseen = hasUnseenNews() || (typeof activeAnnouncements !== 'undefined' && activeAnnouncements.some(a => !seenAnnouncements().includes(a.id)));
+  const next = nextAchievement();
+  const items = [
+    moreItemHtml('new', MORE_ICONS.new, 'Nova partida', '', false, true),
+    news || unseen ? moreItemHtml('news', MORE_ICONS.news, 'Novidades', news ? escapeHtml(news.titulo) : '', unseen) : '',
+    moreItemHtml('help', MORE_ICONS.help, 'Como jogar'),
+    '<div class="mais-sep" role="separator"></div>',
+    moreItemHtml('ach', MORE_ICONS.ach, 'Conquistas', next ? `Próxima: ${escapeHtml(next.name)}, ${next.value}/${next.goal}` : ''),
+    moreItemHtml('look', MORE_ICONS.look, 'Aparência', 'Temas, cores e letras'),
+    moreItemHtml('friends', MORE_ICONS.friends, 'Amigos e conta', signedIn() ? '' : 'Entre para jogar com amigos'),
+    moreItemHtml('settings', MORE_ICONS.settings, 'Configurações'),
+    hasDonationMethods() ? `<div class="mais-sep" role="separator"></div>${moreItemHtml('support', ICONS.heart, 'Apoiar o Letrada', 'Ajude a manter o jogo no ar').replace('class="mais-it"', 'class="mais-it mais-apoio"')}` : '',
+  ].join('');
+  placeMoreMenu(opener && opener !== document.body ? opener : null);
+  openModal(`<h2 class="u-sr-h">Mais opções</h2><div class="mais" role="menu" aria-label="Mais opções">${items}</div>`, false, 'menu');
+  $('#md').onclick = event => {
+    const item = event.target.closest('[data-mais]');
+    if (!item) return;
+    closeModal();
+    MORE_ACTIONS[item.dataset.mais]();
+  };
 }
