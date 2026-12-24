@@ -27,7 +27,7 @@
 .tile {
   width: var(--tw, var(--t));
   height: var(--t);
-  border: 2px solid var(--line);
+  border: 2px solid var(--casa-borda);
   border-radius: 8px;
   display: grid;
   place-items: center;
@@ -38,7 +38,7 @@
   user-select: none;
 }
 .tile.f {
-  border-color: var(--mute);
+  border-color: var(--casa-cheia);
 }
 .tile.f.nw {
   animation: pop 0.1s ease-out;
@@ -112,16 +112,20 @@
 .tile.p,
 .tile.a {
   border-color: transparent;
-  color: #fff;
 }
 .tile.c {
   background: var(--ok);
+  color: var(--on-ok);
 }
+/* a amarela, clara demais sobre a página clara, ganha uma borda do próprio tom, mais escura */
 .tile.p {
   background: var(--mid);
+  color: var(--on-mid);
+  border-color: light-dark(color-mix(in srgb, var(--mid) 74%, #000), transparent);
 }
 .tile.a {
   background: var(--no);
+  color: var(--on-no);
 }
 .row.flip .tile {
   animation: flip 0.5s ease both;
@@ -334,16 +338,15 @@
 }
 .k.c {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 .k.p {
   background: var(--mid);
-  color: #fff;
+  color: var(--on-mid);
 }
 .k.a {
-  background: var(--no);
-  color: light-dark(#fff, #8f959e);
-  opacity: 0.9;
+  background: var(--kno);
+  color: var(--on-kno);
 }
 .sp {
   flex: 0.5;

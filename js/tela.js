@@ -63,7 +63,7 @@ function render() {
  * contorno (.turn-ring). Com "Alto contraste" ligado, as cores não mudam (só o cenário e a
  * moldura). Pode desligar em Aparência ("turnLook").
  */
-const PINNED_COLORS = ['--ok', '--mid'];
+const PINNED_COLORS = ['--ok', '--mid', '--on-ok', '--on-mid'];   // a letra acompanha a cor da casa
 
 /** Contraste entre duas cores do CSS (1 a 21), pela luminância relativa. */
 function colorContrast(a, b) {
@@ -93,7 +93,7 @@ function paintTurnColors(skin) {
   setSkinColors(skin.id);
   own.forEach(([v, value]) => { if (value) root.style.setProperty(v, value); });
   // o fundo pela variável (o do <body> pode estar no meio da transição de cor)
-  root.classList.toggle('turn-ring', own.some(([, value]) => value && colorContrast(value, 'var(--bg)') < 1.8));
+  root.classList.toggle('turn-ring', own.some(([v, value]) => value && !v.startsWith('--on-') && colorContrast(value, 'var(--bg)') < 1.8));
 }
 let turnLookKey = '';
 function syncTurnLook() {

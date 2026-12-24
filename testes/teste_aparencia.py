@@ -1,4 +1,6 @@
-"""Menu de Aparência: temas, estilos de animação e sons não quebram o jogo."""
+"""Menu de Aparência: temas, estilos de animação e sons não quebram o jogo; contraste de todos os temas."""
+import json
+import os
 
 
 def teste_menu_troca_tema_animacao_e_som(t):
@@ -408,3 +410,154 @@ def teste_texto_sobre_o_jogo_abaixo_do_tabuleiro_com_anuncio(t):
     pg.evaluate("window.scrollTo(0, 0); showStats()")
     pg.wait_for_timeout(300)
     t.confere(pg.evaluate("getComputedStyle(document.documentElement).overflow") == "hidden", "com janela aberta a página não rola")
+
+
+# ---------- contraste de todos os temas (casas, teclas, texto secundário e alto contraste) ----------
+
+# Mede as cores calculadas de verdade (transparência e opacidade misturadas ao fundo), pelo canvas,
+# que entende qualquer formato de cor (light-dark, color-mix, oklab...).
+MEDIR_CONTRASTE = r"""
+() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
+    const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3])).concat(1);
+  const lum = c => { const a = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+  const razao = (a, b) => { const l1 = lum(a), l2 = lum(b); return Math.round(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)) * 100) / 100; };
+  const sonda = document.createElement('i');
+  document.body.append(sonda);
+  const cor = v => { sonda.style.color = v; return rgba(getComputedStyle(sonda).color); };
+  const pagina = () => cor('var(--bg)');
+  const fundo = el => {
+    const pilha = [];
+    for (let e = el; e; e = e.parentElement) {
+      const c = rgba(getComputedStyle(e).backgroundColor);
+      if (c[3] > 0) pilha.push(c);
+      if (c[3] >= 1) break;
+    }
+    let base = pagina();
+    for (let i = pilha.length - 1; i >= 0; i--) base = over(pilha[i], base);
+    return base;
+  };
+  const opacidade = el => { let o = 1; for (let e = el; e; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+  const letra = sel => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const bg = fundo(el), fg = rgba(getComputedStyle(el).color);
+    return razao(over([fg[0], fg[1], fg[2], fg[3] * opacidade(el)], bg), bg);
+  };
+  const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const tecla = '#kb .k:not(.c):not(.p):not(.a):not(.w)';
+  const vazia = document.querySelector('#board .row:last-child .tile');
+  const casaP = document.querySelector('#board .tile.p');
+  const ann = document.querySelector('#ann .ann-tx span');
+  const r = {
+    vars: { ok: hex(cor('var(--ok)')), mid: hex(cor('var(--mid)')), no: hex(cor('var(--no)')), bg: hex(pagina()),
+      cbOk: hex(cor('var(--cb-ok)')), cbMid: hex(cor('var(--cb-mid)')) },
+    casaC: letra('#board .tile.c'), casaP: letra('#board .tile.p'), casaA: letra('#board .tile.a'),
+    teclaC: letra('#kb .k.c'), teclaP: letra('#kb .k.p'), teclaA: letra('#kb .k.a'), tecla: letra(tecla),
+    teclaAxTecla: razao(fundo(document.querySelector('#kb .k.a')), fundo(document.querySelector(tecla))),
+    bordaVazia: vazia ? razao(over(rgba(getComputedStyle(vazia).borderTopColor), fundo(vazia.parentElement)), fundo(vazia.parentElement)) : null,
+    // contorno da casa amarela: o fundo dela ou a borda, o que destacar mais da página
+    amarela: casaP ? Math.max(razao(fundo(casaP), fundo(casaP.parentElement)),
+      razao(over(rgba(getComputedStyle(casaP).borderTopColor), fundo(casaP.parentElement)), fundo(casaP.parentElement))) : null,
+    muteBg: razao(cor('var(--mute)'), cor('var(--bg)')),
+    muteSurf: razao(cor('var(--mute)'), over(cor('var(--surf)'), cor('var(--bg)'))),
+    faixa: ann ? letra('#ann .ann-tx span') : null,
+    cartao: letra('.help-fb span'),
+  };
+  sonda.remove();
+  return r;
+}
+"""
+
+# mínimos: letra na casa (letra grande) 3:1; letra na tecla (pequena) e texto secundário 4,5:1;
+# borda da casa vazia, quando é o único contorno, 3:1
+MINIMOS = {
+    "casaC": 3, "casaP": 3, "casaA": 3,
+    "teclaC": 4.5, "teclaP": 4.5, "teclaA": 4.5, "tecla": 4.5,
+    "muteBg": 4.5, "muteSurf": 4.5, "faixa": 4.5, "cartao": 4.5,
+    "bordaVazia": 3, "amarela": 3,
+    "teclaAxTecla": 1.1,          # a tecla ausente continua diferente da não usada
+}
+
+
+def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
+    """Uma partida com casas certa, em outro lugar e ausente; mede cada tema de SKINS no claro e no
+    escuro (o que nasceu escuro, só no escuro), com e sem alto contraste. Devolve {"tema|modo|cb": medidas}."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); newGame('classic')")
+    resp = t.resposta(pg)
+    palavra = pg.evaluate("""(r) => { const L = WORD_SOURCES.classic.items.filter(x => x.n.length === 5 && x.n !== r).map(x => x.n);
+      return L.find(w => { const e = evaluate(w, r); return e.includes('c') && e.includes('p') && e.includes('a'); }) || L[0]; }""", resp)
+    t.palpitar(pg, palavra)
+    pg.keyboard.type(resp[:2])
+    # faixa de aviso e cartão "Achou um erro" do Como jogar, de verdade, para medir o texto secundário deles
+    pg.evaluate("""showAnnouncementBar({ id: 'contraste', titulo: 'Aviso', texto: 'Texto secundário da faixa' });
+      const c = document.createElement('div'); c.className = 'help-fb';
+      c.innerHTML = '<div><b>Achou um erro?</b><span>Texto secundário do cartão</span></div>';
+      document.querySelector('.app').append(c);""")
+    temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark, s.fx || ''])")
+    pg.evaluate("Promise.all(SKINS.filter(s => s.fx).map(s => loadThemeFx(s.fx)))")
+    pg.wait_for_function("SKINS.filter(s => s.fx).every(s => themeFxFiles[s.fx])")
+    pg.wait_for_function("[...document.querySelectorAll('link[href*=\"css/temas/\"]')].every(l => l.sheet)")
+    medidas = {}
+    for tema, escuro, _ in temas:
+        for modo in (["dark"] if escuro else ["light", "dark"]):
+            for cb in ((0, 1) if cb_tambem else (0,)):
+                pg.evaluate(f"applyTheme('{modo}'); a11y.cb = {str(bool(cb)).lower()}; applyAccessibility(); setSkinColors('{tema}')")
+                medidas[f"{tema}|{modo}|{'cb' if cb else 'normal'}"] = pg.evaluate(MEDIR_CONTRASTE)
+    if os.environ.get("CONTRASTE_JSON"):
+        with open(os.environ["CONTRASTE_JSON"], "w", encoding="utf-8") as f:
+            json.dump(medidas, f, indent=1)
+    return medidas
+
+
+def teste_contraste_de_todos_os_temas(t):
+    """Todo tema de SKINS (os de data e os exclusivos também), no claro e no escuro, com e sem alto
+    contraste: letra × casa ≥ 3:1, letra × tecla ≥ 4,5:1, texto secundário ≥ 4,5:1 (também na faixa de
+    aviso e no cartão do Como jogar) e borda da casa vazia ≥ 3:1. Um tema novo sem contraste falha aqui."""
+    medidas = medir_contraste_de_todos_os_temas(t)
+    falhas = [f"{chave}: {nome} {m[nome]} < {minimo}"
+              for chave, m in medidas.items() for nome, minimo in MINIMOS.items()
+              if m[nome] is not None and m[nome] < minimo]
+    t.confere(len(medidas) >= 80, f"mediu todos os temas ({len(medidas)} combinações)")
+    t.confere(not falhas, f"{len(falhas)} contraste(s) abaixo do mínimo:\n  " + "\n  ".join(falhas))
+
+
+def teste_alto_contraste_vale_em_todos_os_temas(t):
+    """Com "Alto contraste", --ok e --mid são o laranja e o azul do alto contraste em todo tema
+    (inclusive os de data, que ligam sozinhos, e os exclusivos), no claro e no escuro."""
+    pg = t.pagina()
+    temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark])")
+    pg.evaluate("Promise.all(SKINS.filter(s => s.fx).map(s => loadThemeFx(s.fx)))")
+    pg.wait_for_function("SKINS.filter(s => s.fx).every(s => themeFxFiles[s.fx])")
+    pg.wait_for_function("[...document.querySelectorAll('link[href*=\"css/temas/\"]')].every(l => l.sheet)")
+    cores = """(() => { const s = document.createElement('i'); document.body.append(s);
+      const c = v => { s.style.color = v; return getComputedStyle(s).color; };
+      const r = [c('var(--ok)'), c('var(--mid)'), c('var(--cb-ok)'), c('var(--cb-mid)')]; s.remove(); return r; })()"""
+    pg.evaluate("a11y.cb = true; applyAccessibility(); setSkinColors('papel')")
+    padrao = {}
+    for modo in ("light", "dark"):
+        pg.evaluate(f"applyTheme('{modo}')")
+        padrao[modo] = pg.evaluate(cores)[2:]
+    erradas = []
+    for tema, escuro in temas:
+        for modo in (["dark"] if escuro else ["light", "dark"]):
+            pg.evaluate(f"applyTheme('{modo}'); setSkinColors('{tema}')")
+            ok, mid, cb_ok, cb_mid = pg.evaluate(cores)
+            if [ok, mid] != [cb_ok, cb_mid] or [cb_ok, cb_mid] != padrao["dark" if escuro else modo]:
+                erradas.append(f"{tema} ({modo}): --ok {ok}, --mid {mid}; esperado {padrao['dark' if escuro else modo]}")
+    # aparência criada no painel (cores no estilo da própria página) também obedece
+    pg.evaluate("""setCustomLooks([{ id: 'teste-cor', nome: 'Teste', claro: { bg: '#ffffff', ink: '#111111', mute: '#555555', line: '#cccccc',
+      surf: '#eeeeee', key: '#dddddd', ok: '#00aa00', mid: '#dddd00', no: '#777777', face: '#ffffff' }, escuro: { bg: '#000000',
+      ink: '#eeeeee', mute: '#aaaaaa', line: '#333333', surf: '#111111', key: '#222222', ok: '#00aa00', mid: '#dddd00', no: '#444444',
+      face: '#111111' } }]); applyTheme('light'); setSkinColors('teste-cor')""")
+    ok, mid, cb_ok, cb_mid = pg.evaluate(cores)
+    if [ok, mid] != padrao["light"]:
+        erradas.append(f"aparência do painel: --ok {ok}, --mid {mid}")
+    t.confere(not erradas, "alto contraste ignorado em:\n  " + "\n  ".join(erradas))
+    pg.evaluate("a11y.cb = false; applyAccessibility(); setSkinColors('natal')")
+    t.confere(pg.evaluate(cores)[1] != padrao["light"][1], "sem alto contraste, o tema mantém as próprias cores")

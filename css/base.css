@@ -24,16 +24,40 @@
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #121316);
   --ink: light-dark(#17191e, #eceef1);
-  --mute: light-dark(#69707a, #9aa1aa);
+  --mute: light-dark(#626872, #9aa1aa);
   --line: light-dark(#dcdfe4, #30333a);
   --surf: light-dark(#f3f5f7, #1b1d21);
   --key: light-dark(#e4e7eb, #2b2e35);
-  --ok: light-dark(#2f9d6a, #36a874);
+  --ok: light-dark(#28855a, #36a874);
   --mid: light-dark(#d6a020, #c79a2c);
-  --no: light-dark(#7a808a, #3c4048);
+  --no: light-dark(#717680, #3c4048);
   --p0: light-dark(#2a6fd6, #5a9bf0);
   --p1: light-dark(#c93a76, #e76a9d);
   --shade: light-dark(rgba(20, 24, 30, 0.45), rgba(0, 0, 0, 0.6));
+  /* Letra sobre cada estado (casa e tecla). Regra para todo tema: letra × --ok/--mid/--no ≥ 4,5:1
+     (vale para a tecla, de letra pequena; a casa pede 3:1). No claro, branco sobre o verde e o
+     cinza; no escuro, a letra é a cor da página do tema (escura) sobre o verde claro. O teste
+     "contraste de todos os temas" (testes/teste_aparencia.py) confere cada tema. Um tema que
+     precise de outra letra troca estas variáveis no próprio bloco. */
+  --on-ok: light-dark(#fff, var(--bg));
+  --on-mid: #2a1f06;
+  --on-no: #fff;
+  /* tecla de letra que não está na palavra: no escuro, mais apagada que as não usadas, com a
+     letra ainda a 4,5:1 */
+  --kno: light-dark(var(--no), color-mix(in srgb, var(--key) 40%, var(--bg)));
+  --on-kno: light-dark(var(--on-no), color-mix(in srgb, var(--mute) 86%, var(--bg)));
+  /* borda da casa vazia (único contorno dela: 3:1 sobre a página) e da casa com letra */
+  --casa-borda: light-dark(
+    color-mix(in srgb, var(--mute) 70%, var(--line)),
+    color-mix(in srgb, var(--mute) 50%, var(--line))
+  );
+  --casa-cheia: color-mix(in srgb, var(--mute) 55%, var(--ink));
+  /* Alto contraste (daltonismo): laranja e azul, iguais em todos os temas. Aplicados por cima de
+     qualquer tema em css/acesso.css; nenhum tema troca estas variáveis. */
+  --cb-ok: light-dark(#e8701a, #f5813a);
+  --cb-mid: light-dark(#2a72c9, #5aa6f5);
+  --cb-on-ok: light-dark(#1f1406, var(--bg));
+  --cb-on-mid: light-dark(#fff, var(--bg));
   /* Camadas da página (z-index), de baixo para cima. Use sempre estas variáveis; números soltos
      (1, 2, 5…) só dentro de um componente que já tem a própria camada (tabuleiro, cartões).
      - base: o jogo (tabuleiro, teclado, cenário do tema fica atrás, com -1);
@@ -53,13 +77,13 @@
   /* Visual "papel e tinta" (padrão): papel creme no claro, nanquim no escuro, tinta verde e ocre */
   --bg: light-dark(#faf6ee, #17150f);
   --ink: light-dark(#29241c, #efe8da);
-  --mute: light-dark(#786e60, #a89f90);
+  --mute: light-dark(#6b6255, #a89f90);
   --line: light-dark(#e3d9c7, #38322a);
   --surf: light-dark(#f2ebdd, #221f19);
   --key: light-dark(#eae0cd, #312c24);
-  --ok: light-dark(#3d8b56, #4fa067);
+  --ok: light-dark(#3a8452, #4fa067);
   --mid: light-dark(#cf9a2e, #c99a35);
-  --no: light-dark(#8b8274, #4b453c);
+  --no: light-dark(#7e7569, #4b453c);
   --face: light-dark(#fffdf8, #28241d);
   --shade: light-dark(rgba(41, 36, 28, 0.45), rgba(0, 0, 0, 0.6));
 }
@@ -628,11 +652,7 @@ button:focus-visible {
   white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
-/* alto contraste para daltonismo: laranja e azul */
-:root[data-cb] {
-  --ok: light-dark(#e8701a, #f5813a);
-  --mid: light-dark(#2f86e0, #5aa6f5);
-}
+/* alto contraste para daltonismo: laranja e azul, em css/acesso.css (vale por cima de todo tema) */
 /* símbolos: ✓ = posição certa, ⇄ = está na palavra, em outra posição.
    Formas diferentes (não só tamanhos) e grandes o bastante para ler sem depender da cor. */
 .tile,
@@ -721,7 +741,7 @@ button:focus-visible {
 }
 .gear.on {
   background: var(--ok) !important;
-  color: #fff !important;
+  color: var(--on-ok) !important;
 }
 .clock {
   font:

@@ -441,21 +441,7 @@
   font-size: 15px;
 }
 
-/* letra escura nas peças amarelas: contraste bem maior que o branco (no alto contraste, azul, continua branco) */
-:root:not([data-cb]) .tile.p,
-:root:not([data-cb]) .k.p {
-  color: #2a1f06;
-}
-
-/* teclado no escuro: letra que não está na palavra fica mais apagada que as não usadas */
-:root {
-  --kno: light-dark(var(--no), color-mix(in srgb, var(--key) 40%, var(--bg)));
-}
-.k.a {
-  background: var(--kno);
-  color: light-dark(#fff, color-mix(in srgb, var(--mute) 55%, var(--bg)));
-  opacity: 1;
-}
+/* letra de cada estado (--on-ok, --on-mid, --on-no, --on-kno) e tecla ausente (--kno): em css/base.css */
 /* casa selecionada sempre visível, mesmo com a linha cheia */
 .row.edit .tile.sel {
   border-color: var(--pc, var(--ink)) !important;
@@ -568,13 +554,13 @@
 :root[data-skin="dourado"] {
   --bg: light-dark(#fbf4e2, #15120a);
   --ink: light-dark(#2e2310, #f3e7c9);
-  --mute: light-dark(#7d6a45, #b5a27a);
+  --mute: light-dark(#705f3e, #b5a27a);
   --line: light-dark(#e8d6a8, #3b3220);
   --surf: light-dark(#f5e9c8, #201b10);
   --key: light-dark(#f0deb0, #302814);
-  --ok: light-dark(#3f8a4f, #4fa067);
+  --ok: light-dark(#3c844c, #4fa067);
   --mid: light-dark(#d4a017, #d4a62a);
-  --no: light-dark(#8f8166, #4a4232);
+  --no: light-dark(#81755c, #4a4232);
   --face: light-dark(#fffaf0, #262012);
   --shade: light-dark(rgba(46, 35, 16, 0.45), rgba(0, 0, 0, 0.6));
 }
@@ -591,13 +577,13 @@
 :root[data-skin="aurora"] {
   --bg: light-dark(#f6f4fb, #12111a);
   --ink: light-dark(#241f35, #ece8f7);
-  --mute: light-dark(#6d6585, #a59fbd);
+  --mute: light-dark(#675f7d, #a59fbd);
   --line: light-dark(#ddd7ee, #2f2b42);
   --surf: light-dark(#eeeaf8, #1b1926);
   --key: light-dark(#e4def4, #2a2638);
-  --ok: light-dark(#2f8f7d, #3fae98);
+  --ok: light-dark(#2b8373, #3fae98);
   --mid: light-dark(#d39a2c, #cf9f3c);
-  --no: light-dark(#857d99, #48435a);
+  --no: light-dark(#7a728c, #48435a);
   --face: light-dark(#fdfcff, #221f2e);
   --shade: light-dark(rgba(36, 31, 53, 0.45), rgba(0, 0, 0, 0.6));
 }
@@ -673,13 +659,13 @@
 :root[data-skin="equipe"] {
   --bg: light-dark(#eef2f8, #0d1422);
   --ink: light-dark(#16223a, #e6ebf4);
-  --mute: light-dark(#5d6b85, #98a5bd);
+  --mute: light-dark(#556179, #98a5bd);
   --line: light-dark(#d3dbe8, #243049);
   --surf: light-dark(#e3e9f3, #141d2f);
   --key: light-dark(#dbe2ee, #1f2a40);
-  --ok: light-dark(#2f8a6a, #3aa37f);
+  --ok: light-dark(#2d8466, #3aa37f);
   --mid: light-dark(#d1a02a, #cfa23a);
-  --no: light-dark(#7f8ba3, #3d4a63);
+  --no: light-dark(#6c768b, #3d4a63);
   --face: light-dark(#f8fafd, #18223a);
   --shade: light-dark(rgba(22, 34, 58, 0.45), rgba(0, 0, 0, 0.6));
 }
@@ -698,11 +684,11 @@
 :root[data-skin="realeza"] {
   --bg: light-dark(#f7efe9, #160b0f);
   --ink: light-dark(#3a1420, #f4e6dc);
-  --mute: light-dark(#7e5a63, #b9a09f);
+  --mute: light-dark(#78565f, #b9a09f);
   --line: light-dark(#e7d3cb, #3a2027);
   --surf: light-dark(#f0e2da, #211116);
   --key: light-dark(#ecd9cf, #2e1820);
-  --ok: light-dark(#3d8b5a, #46a06a);
+  --ok: light-dark(#3a8456, #46a06a);
   --mid: light-dark(#d9a521, #d8ab33);
   --no: light-dark(#8a6f78, #4f3840);
   --face: light-dark(#fffaf6, #28141b);

@@ -783,13 +783,13 @@
 :root[data-skin="natal"] {
   --bg: light-dark(#fbf6ee, #0f1f19);
   --ink: light-dark(#2b1d16, #f3ede2);
-  --mute: light-dark(#7a6a5c, #a7b3a9);
+  --mute: light-dark(#6f6054, #a7b3a9);
   --line: light-dark(#eadfcf, #22382e);
   --surf: light-dark(#f4ecdf, #15291f);
   --key: light-dark(#ece2d2, #1d3429);
   --ok: light-dark(#2f7d4f, #3a9a62);
   --mid: light-dark(#d9a426, #e0b23a);
-  --no: light-dark(#8e8a7f, #3c4a43);
+  --no: light-dark(#7a766d, #3c4a43);
   --face: light-dark(#fffdf8, #183026);
   --shade: light-dark(rgba(43, 29, 22, 0.45), rgba(0, 0, 0, 0.62));
 }

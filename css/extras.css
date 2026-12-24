@@ -10,13 +10,13 @@
 :root[data-skin="prancheta"] {
   --bg: light-dark(#eef5fb, #0b1a2a);
   --ink: light-dark(#10273d, #e3eefa);
-  --mute: light-dark(#5a7189, #8fa7c0);
+  --mute: light-dark(#51657b, #8fa7c0);
   --line: light-dark(#cfe0ef, #1f3650);
   --surf: light-dark(#e3eef8, #10243a);
   --key: light-dark(#d9e7f4, #18314d);
-  --ok: light-dark(#2e9a6e, #3cae80);
+  --ok: light-dark(#28855f, #3cae80);
   --mid: light-dark(#d4a32a, #d2a83a);
-  --no: light-dark(#7d90a6, #34506e);
+  --no: light-dark(#68788a, #34506e);
   --face: light-dark(#f9fcff, #12283f);
   --shade: light-dark(rgba(16, 39, 61, 0.45), rgba(0, 0, 0, 0.6));
   --grid: light-dark(rgba(27, 111, 168, 0.08), rgba(120, 180, 240, 0.06));
@@ -606,13 +606,13 @@
 :root[data-skin="sepia"] {
   --bg: light-dark(#f1e6d2, #1d1710);
   --ink: light-dark(#3b2a1a, #efe2cb);
-  --mute: light-dark(#7d6750, #b4a088);
+  --mute: light-dark(#6a5744, #b4a088);
   --line: light-dark(#ddcbab, #3a2f22);
   --surf: light-dark(#e9dbc1, #261e15);
   --key: light-dark(#e2d1b2, #32281c);
-  --ok: light-dark(#6f8a3c, #8aa653);
+  --ok: light-dark(#667e37, #8aa653);
   --mid: light-dark(#c08a2e, #cf9c45);
-  --no: light-dark(#9e958a, #4a4239);
+  --no: light-dark(#7d756d, #4a4239);
   --face: light-dark(#f8f0e1, #2a2117);
   --shade: light-dark(rgba(59, 42, 26, 0.45), rgba(0, 0, 0, 0.6));
 }

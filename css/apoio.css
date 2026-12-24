@@ -264,7 +264,7 @@
 .hb.again {
   border-color: var(--ok);
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 .hb.again:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ok) 88%, #000);
@@ -536,7 +536,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 .news ul {
   margin: 6px 0 0;
@@ -617,7 +617,7 @@
 }
 :root:not([data-skin="classico"]) .tile.f {
   background: var(--face);
-  border-color: var(--mute);
+  border-color: var(--casa-cheia);
   box-shadow: inset 0 -3px 0 var(--line);
 }
 :root:not([data-skin="classico"]) .tile.c,

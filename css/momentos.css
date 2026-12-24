@@ -273,7 +273,7 @@
 .lcfg.on {
   background: var(--ok);
   border-color: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
 }
 @media (max-height: 700px) {
   .lsz,
@@ -349,6 +349,10 @@
   --no: #2b3b30;
   --face: #041109;
   --shade: rgba(0, 0, 0, 0.6);
+  --on-ok: #021006;
+  --on-mid: #140d00;
+  --on-no: #8aa892;
+  --on-kno: #8aa892;
 }
 :root[data-skin="terminal"] body {
   background: transparent;
@@ -405,14 +409,9 @@
 }
 :root[data-skin="terminal"] .tile.c {
   box-shadow: 0 0 14px rgba(31, 191, 85, 0.55);
-  color: #021006;
 }
 :root[data-skin="terminal"] .tile.p {
   box-shadow: 0 0 12px rgba(217, 165, 20, 0.45);
-  color: #140d00;
-}
-:root[data-skin="terminal"] .tile.a {
-  color: #8aa892;
 }
 :root[data-skin="terminal"] .k {
   border-radius: 4px;
@@ -421,15 +420,7 @@
   background: var(--key);
   color: var(--ink);
 }
-:root[data-skin="terminal"] .k.c {
-  color: #021006;
-}
-:root[data-skin="terminal"] .k.p {
-  color: #140d00;
-}
-:root[data-skin="terminal"] .k.a {
-  color: #8aa892;
-}
+/* letra de cada estado: --on-ok, --on-mid e --on-no no bloco do tema, acima */
 :root[data-skin="terminal"] .md {
   background: rgba(4, 14, 8, 0.96);
   border: 1px solid var(--line);
@@ -779,7 +770,7 @@
   padding: 0 14px;
   border-radius: 10px;
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
   font-weight: 700;
 }
 .upd .ux {

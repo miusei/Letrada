@@ -361,7 +361,7 @@ kbd {
 .dist i {
   display: block;
   background: var(--no);
-  color: #fff;
+  color: var(--on-no);
   font-style: normal;
   text-align: right;
   padding: 2px 7px;
@@ -370,6 +370,7 @@ kbd {
 }
 .dist i.me {
   background: var(--ok);
+  color: var(--on-ok);
 }
 .dist i.z {
   background: var(--key);
@@ -411,7 +412,7 @@ kbd {
 }
 .btn.pri {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
   border-color: var(--ok);
 }
 .btn:hover {
