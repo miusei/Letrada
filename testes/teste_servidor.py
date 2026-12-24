@@ -128,10 +128,10 @@ def teste_resultado_do_dia_sem_conta_entra_na_contagem(t):
 
 
 def teste_palavra_do_dia_sem_verbete_mostra_link(t):
-    pg = t.pagina(data=DIA, esperar=4500)
+    pg = t.pagina(data=DIA)
     t.modo(pg, "daily")
     pg.wait_for_timeout(300)
-    pg.evaluate("delete meanings[__mockSrv.answerFor(game.day).n]")
+    pg.evaluate("loadMeanings().then(() => { delete meanings[__mockSrv.answerFor(game.day).n]; })")
     t.palpitar(pg, t.resposta(pg), esperar=3800)
     t.confere("Ver no Wikcionário" in t.texto_modal(pg), "sem verbete, a Palavra do dia mostra o link do dicionário")
 

@@ -114,7 +114,11 @@ function specialDay(now = new Date()) {
 let meanings = null;
 let meaningsLoading = null;
 
-/** Carrega os verbetes em segundo plano (não atrasa o início do jogo). Pode ser chamada de novo: baixa uma vez só. */
+/**
+ * Carrega os verbetes em segundo plano. Chamada no 1º palpite (submitGuess) e por quem precisa
+ * deles (fim de partida, coleção): quem só abre o jogo não baixa o arquivo. Pode ser chamada de novo:
+ * baixa uma vez só.
+ */
 function loadMeanings() {
   if (!meaningsLoading) {
     meaningsLoading = fetch('significados.json')
@@ -779,6 +783,7 @@ function submitGuess(fromRemote) {
   }
   // a mesma palavra de novo não traz nada novo: avisa em vez de gastar a tentativa
   if (game.g.includes(game.cur)) return rejectGuess('Você já tentou essa palavra', fromRemote);
+  loadMeanings();   // verbetes (~150 KB): só a partir do 1º palpite aceito, uma vez só (o fim e "O que significa" esperam por eles)
   // modo difícil: decidido no primeiro palpite da partida (ligar no meio não muda a partida em andamento)
   if (!game.g.length) game.hard = Boolean(a11y.hard) && !game.coop && !game.vs && boardCount() === 1;
   if (game.hard) {

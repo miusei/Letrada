@@ -664,7 +664,9 @@ const TILE_MAX_STRETCH = 1.6;
 function fitBoard() {
   if (!game) return;
   const area = $('#wrap'), gap = 6, boards = boardCount();
-  const maxTile = innerWidth >= 700 && innerHeight >= 900 ? 92 : innerWidth >= 700 ? 78 : 72;
+  // peça máxima: 104 px no computador grande (três colunas e altura de sobra), 92 em tela alta, 78 em tela
+  // larga e 72 no celular
+  const maxTile = innerWidth >= 1280 && innerHeight >= 1000 ? 104 : innerWidth >= 700 && innerHeight >= 900 ? 92 : innerWidth >= 700 ? 78 : 72;
   const boardGap = boards === 1 ? 0 : 14;           // espaço entre os tabuleiros
   const tileGap = boards === 1 ? gap : 4;
   const frame = boards === 1 ? 0 : 12;              // borda e respiro de cada tabuleiro

@@ -233,7 +233,9 @@
   .ov:has(.end-top) {
     align-items: flex-start; /* a .ov é uma coluna (css/janelas.css): align-items é o eixo horizontal */
     justify-content: center;
-    padding: 68px var(--s4) var(--s4) max(var(--s4), calc((100vw - 1320px) / 2 + var(--s1)));
+    /* em tela muito larga, a janela avança sobre a margem vazia (até 7.5rem) para não encostar no
+       tabuleiro de peças grandes */
+    padding: 68px var(--s4) var(--s4) max(var(--s4), calc((100vw - 1320px) / 2 - 7.5rem));
     background: color-mix(in srgb, var(--shade) 35%, transparent);
   }
   .ov:has(.end-top) .md,
@@ -268,5 +270,39 @@
 @media (min-width: 1280px) and (min-height: 1040px) {
   .side-ad.ad-reservado {
     height: 622px;
+  }
+}
+
+/* ---------- 1280 px ou mais: botão de modo, chip de tamanho e dicas na coluna da esquerda ----------
+   A coluna é estreita (16.5rem): o botão de modo ocupa a linha toda (o nome não corta) e o chip de
+   tamanho vai para a linha de baixo, com o menu dele abrindo a partir da esquerda. As pílulas das
+   dicas quebram a linha quando não cabem (temas: três) e "Nova partida" fica embaixo delas,
+   alinhada à esquerda, como as outras ações da coluna. */
+@media (min-width: 1280px) and (min-height: 600px) {
+  .modes {
+    flex-wrap: wrap;
+    padding-top: var(--s5);
+  }
+  .modo-btn {
+    flex: 1 1 100%;
+  }
+  .tam-menu {
+    left: 0;
+    right: auto;
+  }
+  .dicas {
+    flex-wrap: wrap;
+  }
+  .nova-link {
+    margin-left: calc(-1 * var(--s1));
+    padding: 0 var(--s1);
+  }
+  .hints {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .hints #hAgain,
+  .hints .hint-note {
+    align-self: stretch;
   }
 }

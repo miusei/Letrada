@@ -16,7 +16,6 @@
 <title>Letrada · jogo de adivinhar palavras em português</title>
 <meta name="description" content="Letrada é um jogo de adivinhar palavras em português: a Palavra do dia, partidas sem limite, duas ou quatro palavras de uma vez, temas, frases e partidas online com amigos. Grátis, no navegador.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB4PSIyNCIgeT0iMjQiIHdpZHRoPSI0NjQiIGhlaWdodD0iNDY0IiByeD0iMTA0IiBmaWxsPSIjMmY3YTRhIi8+CiAgPHJlY3QgeD0iMjQiIHk9IjI0IiB3aWR0aD0iNDY0IiBoZWlnaHQ9IjQzMCIgcng9IjEwNCIgZmlsbD0iIzNkOGI1NiIvPgogIDxwYXRoIGZpbGw9IiNmYWY2ZWUiIGQ9Ik0xNTAgMTE4aDEzOHYzNGgtMzZ2MjAyaDExOGwxMi01OGg0MGwtOCA5OEgxNTB2LTM0aDM2VjE1MmgtMzZ6Ii8+CiAgPGNpcmNsZSBjeD0iMzcyIiBjeT0iMTUwIiByPSIzMCIgZmlsbD0iI2UzYWQzYyIvPgo8L3N2Zz4K">
-<meta name="claude:search" content="Letrada: jogo de adivinhar palavras em português no estilo Wordle e Termo. O jogador escolhe o modo (Clássico, Palavra do dia, Dupla, Quadra ou temas como Comidas e Lugares) e o tamanho da palavra, digita palpites num teclado na tela e as letras ficam verdes, amarelas ou cinzas. Tem modos coop e versus (no mesmo aparelho ou online), temporizador, dicas, estatísticas e modo escuro, num visual limpo e moderno.">
 <!-- letras do jogo, guardadas no próprio site (css/fontes.css). A Lexend (peças, teclado e modos, desenhados
      pelo JS) é pedida já, para estar pronta quando eles aparecem. A Inter não: pedida junto, ela atrasava o
      primeiro desenho, e a substituta acertada (css/fontes.css) ocupa o mesmo espaço até ela chegar. -->
@@ -32,7 +31,7 @@
   <h1 class="brand"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="104" fill="#2f7a4a"/><rect x="24" y="24" width="464" height="430" rx="104" fill="#3d8b56"/><path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/><circle cx="372" cy="150" r="30" fill="#e3ad3c"/></svg><i aria-hidden="true"><b class="g"></b><b class="n"></b><b class="n"></b><b class="g"></b><b class="n"></b><b class="y"></b><b class="g"></b><b class="g"></b><b class="g"></b></i>Letrada</h1>
   <button class="ib" id="bStats" aria-label="Estatísticas" title="Estatísticas"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></button>
   <button class="ib" id="bSupport" aria-label="Apoiar o Letrada" title="Apoiar" hidden><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.4 5 6.6 5c2 0 3.4 1.1 4.2 2.4h2.4C14 6.1 15.4 5 17.4 5c3.2 0 5 3.3 3.6 6.4C19 15.6 12 20 12 20z"/></svg></button>
-  <button class="ib" id="bMenu" aria-label="Mais opções" title="Mais opções" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i class="dot" hidden></i></button>
+  <button class="ib" id="bMenu" aria-label="Mais opções" title="Mais opções" aria-haspopup="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i class="dot" hidden></i></button>
 </header>
 <div class="ann" id="ann" role="region" aria-label="Aviso" hidden></div>
 <div class="promo" id="promo" role="region" aria-label="Promoção" hidden></div>

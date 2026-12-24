@@ -7,28 +7,10 @@
    EVENTOS DA TELA PRINCIPAL
    ===================================================================== */
 
-/**
- * Gaveta de modos (showModesSheet, em js/janelas.js). Enquanto ela não existir, abre o menu de
- * modos antigo.
- */
-function openModesSheet() {
-  if (typeof window.showModesSheet === 'function') return window.showModesSheet();
-  return showModesMenu();
-}
-
-/**
- * Menu ☰ do cabeçalho (showMoreMenu, em js/janelas.js): Nova partida, Novidades, Como jogar,
- * Configurações… Enquanto ele não existir, abre as Configurações.
- */
-function openMoreMenu() {
-  if (typeof window.showMoreMenu === 'function') return window.showMoreMenu();
-  return showSettings();
-}
-
 $('#modes').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if ('more' in button.dataset) { closeSizeMenu(); openModesSheet(); }
+  if ('more' in button.dataset) { closeSizeMenu(); showModesSheet(); }   // gaveta de modos (janelas.js)
   else if ('tam' in button.dataset) toggleSizeMenu();
   else if (button.dataset.tamOp) {
     const value = button.dataset.tamOp === 'auto' ? 'auto' : Number(button.dataset.tamOp);
@@ -145,7 +127,7 @@ function startNewFromHeader() {
 let pendingRestart = null;
 $('#bNew').addEventListener('click', startNewFromHeader);
 $('#bStats').addEventListener('click', () => showStats());
-$('#bMenu').addEventListener('click', openMoreMenu);
+$('#bMenu').addEventListener('click', () => showMoreMenu());   // menu ☰ (janelas.js)
 $('#bSupport').addEventListener('click', openSupportFromHeader);   // com promoção no ar, abre a oferta (promocao.js)
 
 /* =====================================================================
@@ -236,12 +218,12 @@ document.addEventListener('keydown', event => {
    ===================================================================== */
 
 /** Retoma a partida salva quando possível; senão começa uma nova. */
-function startApp(hotData) {
-  const saved = (hotData && hotData.G) || store.get('game', null);
+function startApp() {
+  const saved = store.get('game', null);
   // O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
   // Quem estava no meio de uma partida (ou recarregou para atualizar) continua de onde parou.
   const midGame = saved && !saved.over && saved.mode === mode && saved.g && (saved.g.length > 0 || !!(saved.frase && saved.frase.feitas.length));
-  if (!(hotData && hotData.G) && !midGame && dailyAvailable() && isSoloMode(mode)) {
+  if (!midGame && dailyAvailable() && isSoloMode(mode)) {
     mode = dailyDoneToday() ? (mode === 'daily' ? 'classic' : mode) : 'daily';
   }
   if (mode === 'daily' && !dailyAvailable()) mode = 'classic';   // sem internet ou sem a lista completa
@@ -274,11 +256,10 @@ function startApp(hotData) {
   if (!resumeOnlineSession()) openRoomFromLink();
 }
 
-/** Liga o modo offline (não no visualizador do Claude). */
+/** Liga o modo offline (só em https). */
 function registerServiceWorker() {
   try {
-    const isPreview = /claude\.ai|claudeusercontent/.test(location.hostname);
-    if ('serviceWorker' in navigator && location.protocol === 'https:' && !isPreview) {
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
       navigator.serviceWorker.register('sw.js').catch(() => { /* sem modo offline */ });
     }
   } catch (e) { /* navegador sem suporte */ }
@@ -286,14 +267,14 @@ function registerServiceWorker() {
 
 /** Abre o jogo na hora. A lista completa de palavras chega em seguida; até lá
     vale a lista embutida, e um Enter na Palavra do dia ou no Clássico espera por ela. */
-async function boot(hotData) {
+async function boot() {
   // chegou de um endereço antigo com o progresso: grava e abre de novo já com ele (servicos.js)
   if (arrivingWithProgress() && await receiveMovedProgress()) { location.reload(); return; }
   initServer();
   checkAchievements(true);                 // quem já tinha feito algo antes das conquistas: entra sem aviso
-  setTimeout(loadMeanings, 4000);          // verbetes (~150 KB) depois que o jogo já abriu
   wordsLoading = loadExternalData().catch(() => {}).then(onWordsLoaded);
-  startApp(hotData);
+  startApp();
+  if (game && game.g.length) loadMeanings();   // partida retomada com palpites: os verbetes já podem vir (jogo.js)
   initPromo();                             // faixa da promoção de "sem anúncios" (promocao.js)
   startAds();                              // anúncios: bloqueador e espaço do painel lateral (publicidade.js)
   afterMove();
@@ -377,7 +358,4 @@ setInterval(tickClock, 200);
 setInterval(heartbeat, 1000);
 registerServiceWorker();
 
-// Visualizador do Claude: preserva a partida ao atualizar a página.
-window.claude?.hot?.snapshot?.(() => ({ G: game }));
-if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
-else boot(window.claude?.hot?.data ?? {});
+boot();

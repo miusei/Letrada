@@ -220,8 +220,23 @@ const answersHtml = (typed = false) => {
   return `<div class="word typed" aria-label="${escapeHtml(answerDisplay())}">${[...answerDisplay()].map((ch, i) => `<span style="--i:${i}" aria-hidden="true">${ch === ' ' ? '&nbsp;' : escapeHtml(ch)}</span>`).join('')}</div>`;
 };
 
+/** Troca cada cartão "Carregando o significado…" à vista pelo verbete, quando os verbetes chegam. */
+function fillPendingVerbetes() {
+  document.querySelectorAll('.verbete.carregando').forEach(card => {
+    const html = verbeteHtml({ w: card.dataset.vw, n: card.dataset.vn });
+    if (html) card.outerHTML = html;
+    else card.remove();
+  });
+}
+
 /** Cartão com o verbete da palavra (classe, sílabas, significado, origem). Vazio se não houver. */
 function verbeteHtml(answer) {
+  // verbetes ainda chegando (baixados a partir do 1º palpite): "carregando" agora, o cartão quando chegarem
+  if (meanings === null && answer && answer.w) {
+    loadMeanings().then(fillPendingVerbetes);
+    return `<div class="verbete carregando" aria-busy="true" data-vw="${escapeHtml(answer.w)}" data-vn="${escapeHtml(answer.n || '')}">`
+      + `<div class="vh"><span class="vs">${escapeHtml(wordDisplay(answer))}</span></div><p class="note">Carregando o significado…</p></div>`;
+  }
   const v = meaningOf(answer);
   if (!v || !v.defs || !v.defs.length) {
     // sem verbete no arquivo: pelo menos o link para o dicionário (que também explica as flexões)
@@ -408,12 +423,6 @@ function showGameEnd() {
   $('#md').onclick = event => {
     if (event.target.closest('[data-end-ach]')) showStats('conquistas');
   };
-  if (meanings === null && !multi && !phrase) {   // verbetes ainda chegando: o "O que significa" se completa sozinho
-    loadMeanings().then(() => {
-      const body = $('#md .end-sig .end-row-body');
-      if (body && isModalOpen()) body.innerHTML = verbeteHtml(game.ans);
-    });
-  }
   modalAd('fim');
   updateCountdowns();
   renderGameLog();                       // derrota: a resposta fica sob o tabuleiro
@@ -441,7 +450,6 @@ function lostAnswerHtml() {
 /** O verbete da resposta (aberto pela linha sob o tabuleiro); "Ver o resultado" volta à janela do fim. */
 function showAnswerMeaning() {
   if (!game || !game.ans || !game.ans.w) return;
-  if (meanings === null) loadMeanings().then(() => { if (isModalOpen() && $('#md [data-end-back]')) showAnswerMeaning(); });
   openModal(`<div class="sub">A palavra era</div>
     <h2 class="col-title">${escapeHtml(wordDisplay(game.ans))}</h2>
     ${verbeteHtml(game.ans) || '<p class="note">Sem verbete para esta palavra.</p>'}
@@ -502,7 +510,7 @@ function shareText() {
   const score = `${game.won ? game.g.length : 'X'}/${availableRows()}${game.hard ? '*' : ''}`;   // * = modo difícil
   const hints = game.hints ? ` · 💡${game.hints}` : '';
   if (game.mode === 'daily') {
-    const link = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
+    const link = /^https?:$/.test(location.protocol) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
     return `Letrada · Palavra do dia ${dailyLabel(game.day)}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
   }
   if (isMulti()) {
@@ -653,9 +661,6 @@ function collectionHtml() {
 function showCollectionWord(day) {
   const e = parseCollection().find(x => x.day === day);
   if (!e) return showStats('colecao');
-  if (meanings === null) {                       // abriu antes de os verbetes chegarem: espera e mostra
-    loadMeanings().then(() => { if (isModalOpen()) showCollectionWord(day); });
-  }
   const answer = { w: e.w, n: normalizeWord(e.w) };
   openModal(`<div class="sub">Palavra do dia ${dailyLabel(e.day)} · ${dayDate(e.day)}</div>
     <h2 class="col-title">${escapeHtml(wordDisplay(answer))}</h2>
@@ -1155,7 +1160,7 @@ function placeMoreMenu(anchor) {
 function showMoreMenu() {
   const opener = document.activeElement;
   const news = latestNews();
-  const unseen = hasUnseenNews() || (typeof activeAnnouncements !== 'undefined' && activeAnnouncements.some(a => !seenAnnouncements().includes(a.id)));
+  const unseen = newsPending();   // a mesma regra da bolinha do ☰ (servicos.js)
   const next = nextAchievement();
   const items = [
     moreItemHtml('new', MORE_ICONS.new, 'Nova partida', '', false, true),
