@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="css/animacoes.css">
 <link rel="stylesheet" href="css/datas.css">
 <link rel="stylesheet" href="css/promocao.css">
+<link rel="stylesheet" href="css/celular.css">
 <!-- só as letras do dia a dia; as de alguns temas e estilos chegam quando usadas (ensureFonts, em js/util.js) -->
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
@@ -50,6 +51,7 @@
 <nav class="modes" id="modes" aria-label="Modos de jogo"></nav>
 <div class="bar"><div class="sb" id="sb" hidden></div><div class="lens" id="lens" role="group" aria-label="Tamanho da palavra"></div><div class="info" id="info"></div><div class="fx-chip" id="fx" role="status" hidden></div><div class="clock" id="clock" hidden></div><div class="tbar" id="tbar" hidden><i></i></div></div>
 
+<div class="linha-extra" id="linhaExtra" aria-live="off"></div>
 <main class="wrap" id="wrap"><div id="board" role="grid" aria-label="Tabuleiro"></div></main>
 
 <div class="log" id="log" aria-live="polite"></div>
@@ -61,6 +63,7 @@
   <p class="hint-note" id="hintNote" aria-live="polite" hidden></p>
 </div>
 <div class="kb" id="kb"></div>
+<aside class="phone-ad" id="phoneAd" aria-label="Publicidade" hidden></aside>
 <div class="tips"><div class="side" id="side"></div><div class="side-ad" id="sideAd" hidden></div><div class="kbhelp"><b>Jogando no computador</b><p>Digite com o teclado. <kbd>Enter</kbd> envia o palpite e <kbd>Backspace</kbd> apaga. Acentos e ç não precisam ser digitados.</p></div><button class="tip-report" id="bReport" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Achou um erro ou tem uma ideia? <b>Avisar</b></button></div>
 </div>
 </div>

@@ -250,23 +250,26 @@
   font-style: normal;
 }
 
-/* casas certas com cantoneiras de projeto */
+/* casas certas com cantoneiras de projeto: tamanho e recuo acompanham a casa (--t), para não
+   encostar na letra quando o tabuleiro fica pequeno (no celular a letra parecia dobrada) */
 :root[data-skin="prancheta"] .tile.c {
+  --bp-c: clamp(3px, calc(var(--t, 40px) * 0.13), 8px);
+  --bp-o: clamp(2px, calc(var(--t, 40px) * 0.07), 4px);
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7)),
     linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7)),
     linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7)),
     linear-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.7));
   background-size:
-    8px 1.5px,
-    1.5px 8px,
-    8px 1.5px,
-    1.5px 8px;
+    var(--bp-c) 1.5px,
+    1.5px var(--bp-c),
+    var(--bp-c) 1.5px,
+    1.5px var(--bp-c);
   background-position:
-    4px 4px,
-    4px 4px,
-    calc(100% - 4px) calc(100% - 4px),
-    calc(100% - 4px) calc(100% - 4px);
+    var(--bp-o) var(--bp-o),
+    var(--bp-o) var(--bp-o),
+    calc(100% - var(--bp-o)) calc(100% - var(--bp-o)),
+    calc(100% - var(--bp-o)) calc(100% - var(--bp-o));
   background-repeat: no-repeat;
 }
 

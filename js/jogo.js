@@ -807,7 +807,8 @@ function applyGuessResults(player, boards, results) {
     // o aviso só sai depois que as letras viram: antes disso ele entregaria o resultado
     const message = points && game.vs.cfg.fmt === 'points' ? `+${points} para ${playerName(player)}`
       : newlySolved && boards > 1 ? `${playerName(player)} resolveu ${newlySolved > 1 ? newlySolved + ' palavras' : 'uma palavra'}` : '';
-    if (message) setTimeout(() => announce(message), flipDuration());
+    const scorer = points && game.vs.cfg.fmt === 'points' ? player : undefined;   // pontos: o selo vai no cartão de quem pontuou
+    if (message) setTimeout(() => announce(message, scorer), flipDuration());
   } else if (newlySolved && boards > 1 && solvedCount() < boards) {
     const message = `${solvedCount()} de ${boards} palavras`;
     setTimeout(() => toast(message), flipDuration());
@@ -827,6 +828,7 @@ function afterGuessRevealed(player, solved) {
   animating = false;
   game.anim = -1;
   syncPromo();                     // faixa da promoção: guardada durante a partida (promocao.js)
+  syncPhoneAd();                   // anúncio do celular: só depois do fim (publicidade.js)
   if (game.vs && game.over) {
     if (isMulti()) return endRound(multiRoundWinner(), solved ? 'solve' : 'rows', true);
     return endRound(solved ? player : -1, solved ? 'solve' : 'rows', solved);
@@ -1088,7 +1090,7 @@ function completeHint(effect, player, prefix, before) {
     game.vs.hb[player]++;
     if (game.vs.cfg.fmt === 'points') {
       game.vs.rp[player] += VERSUS_POINTS.hint;
-      announce(`${VERSUS_POINTS.hint} para ${playerName(player)}`);
+      announce(`${VERSUS_POINTS.hint} para ${playerName(player)}`, player);
       render(); syncState(); saveGame();
       return;
     }

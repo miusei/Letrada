@@ -34,6 +34,20 @@
   --p0: light-dark(#2a6fd6, #5a9bf0);
   --p1: light-dark(#c93a76, #e76a9d);
   --shade: light-dark(rgba(20, 24, 30, 0.45), rgba(0, 0, 0, 0.6));
+  /* Camadas da página (z-index), de baixo para cima. Use sempre estas variáveis; números soltos
+     (1, 2, 5…) só dentro de um componente que já tem a própria camada (tabuleiro, cartões).
+     - base: o jogo (tabuleiro, teclado, cenário do tema fica atrás, com -1);
+     - avisos: faixas que flutuam sobre o jogo no celular (#ann, #promo), menus pequenos (reações);
+     - janelas: o fundo escuro e a janela (.ov);
+     - toasts: avisos rápidos e pontos do placar (por cima de janela, para aparecer com ela aberta);
+     - alertas: conexão perdida, versão nova, balão de quem digitou;
+     - efeitos: chuva de letras e outros efeitos de tela cheia, que não recebem toque. */
+  --z-base: 1;
+  --z-avisos: 10;
+  --z-janelas: 20;
+  --z-toasts: 30;
+  --z-alertas: 40;
+  --z-efeitos: 60;
 }
 :root:not([data-skin="classico"]) {
   /* Visual "papel e tinta" (padrão): papel creme no claro, nanquim no escuro, tinta verde e ocre */
@@ -211,8 +225,22 @@ button:focus-visible {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "modes" "bar" "board" "log" "hints" "kb";
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-areas: "modes" "bar" "extra" "board" "log" "hints" "kb" "ad";
+}
+/* Linha extra acima do tabuleiro (cronômetro e divisões do Speedrun). Só existe com a classe
+   .modo-corrida no .app: nos outros modos não ocupa altura, margem nem espaço reservado. */
+.linha-extra {
+  grid-area: extra;
+  display: none;
+}
+.app.modo-corrida .linha-extra {
+  display: block;
+}
+/* espaço de anúncio do celular (css/celular.css e js/publicidade.js); fora do celular, nada */
+.phone-ad {
+  grid-area: ad;
+  display: none;
 }
 .modes {
   grid-area: modes;
@@ -370,7 +398,7 @@ button:focus-visible {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
-  z-index: 30;
+  z-index: var(--z-avisos);
   display: flex;
   gap: 2px;
   padding: 4px;
@@ -435,6 +463,38 @@ button:focus-visible {
 }
 :root[data-motion] .react-pop {
   animation: fade 0.2s ease;
+}
+/* versus: "+4" sobre o cartão de quem pontuou (scoreNotice, em js/tela.js); nunca sobre o tabuleiro */
+.score-pop {
+  position: fixed;
+  z-index: var(--z-toasts);
+  transform: translate(-50%, -50%);
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--pc, var(--ink));
+  color: #fff;
+  font:
+    700 17px/1.3 Lexend,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  animation: score-pop 1.5s ease both;
+}
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -10%) scale(0.7);
+  }
+  15%,
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -110%) scale(1);
+  }
 }
 /* online: salas abertas (lista do saguão na janela de sala) */
 .box-head {
@@ -519,7 +579,7 @@ button:focus-visible {
 }
 .tip {
   position: fixed;
-  z-index: 45;
+  z-index: var(--z-alertas);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -558,7 +618,7 @@ button:focus-visible {
   top: 62px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 40;
+  z-index: var(--z-alertas);
   background: #d64545;
   color: #fff;
   font-weight: 600;

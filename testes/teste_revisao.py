@@ -43,7 +43,7 @@ def teste_pontos_do_versus_so_depois_das_letras_virarem(t):
         pg.keyboard.press(letra)
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(150)
-    t.confere("para Ana" not in pg.inner_text("#toasts"), "o aviso de pontos não sai antes da animação")
+    t.confere("para Ana" not in pg.inner_text("#toasts") and not pg.locator(".score-pop").count(), "o aviso de pontos não sai antes da animação")
 
 
 def teste_quadra_no_celular_usa_a_largura(t):
