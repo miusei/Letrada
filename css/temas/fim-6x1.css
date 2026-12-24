@@ -42,7 +42,7 @@
   translate: -50% -50%;
   color: var(--gold);
   font:
-    800 min(46vw, 340px) / 1 Fraunces,
+    700 min(46vw, 340px) / 1 Fraunces,
     serif;
   opacity: calc(0.07 - 0.015 * var(--is-dark));
   white-space: nowrap;

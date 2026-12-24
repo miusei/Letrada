@@ -1,0 +1,17 @@
+/* Letrada — estilos: opções de acessibilidade que valem por cima de qualquer tema.
+   Carregado por último (veja index.html), depois de css/celular.css.
+
+   Alto contraste (daltonismo): laranja para a posição certa e azul para outra posição, com a
+   letra de cada um, em TODOS os temas, inclusive os de data (que ligam sozinhos para todo mundo)
+   e as aparências criadas no painel, que põem as cores no estilo da própria página. Por isso
+   o !important: é a única regra do jogo que precisa vencer o estilo da página e qualquer
+   :root[data-skin=…], venha de que arquivo vier (os cenários em css/temas chegam depois).
+   As cores ficam em --cb-* (css/base.css). O teste "alto contraste vale em todos os temas"
+   (testes/teste_aparencia.py) confere cada tema. */
+:root[data-cb],
+:root[data-cb][data-skin] {
+  --ok: var(--cb-ok) !important;
+  --mid: var(--cb-mid) !important;
+  --on-ok: var(--cb-on-ok) !important;
+  --on-mid: var(--cb-on-mid) !important;
+}

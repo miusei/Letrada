@@ -206,7 +206,7 @@
   position: absolute;
   width: 9px;
   height: 9px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   opacity: 0;
   animation: confetti 1.25s cubic-bezier(0.15, 0.7, 0.4, 1) var(--d) both;
 }
@@ -360,7 +360,7 @@
 
 /* ----- ESPELHO: moldura prateada, casas de vidro, brilho passando e giro na entrada ----- */
 :root[data-fx="espelho"] #board {
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   box-shadow:
     0 0 0 8px light-dark(#eef1f4, #23272c),
     0 0 0 10px light-dark(#b9c1c8, #5e6870),
@@ -509,13 +509,13 @@
   gap: 10px;
   padding: 8px 10px;
   border: 1.5px solid color-mix(in srgb, var(--tier) 50%, var(--line));
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--tier) 8%, var(--surf));
 }
 .pc-ach .ach-ic {
   width: 34px;
   height: 34px;
-  font-size: 18px;
+  font-size: var(--t-lg);
   background: color-mix(in srgb, var(--tier) 22%, var(--surf));
   box-shadow: 0 0 0 2px var(--tier);
 }
@@ -591,7 +591,7 @@
   gap: 4px;
   padding: 16px 10px;
   border: 1.5px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--surf);
   color: var(--ink);
   font: inherit;
@@ -606,18 +606,18 @@
   transform: translateY(-2px);
 }
 .inv-kind span {
-  font-size: 30px;
+  font-size: 1.875rem;
 }
 .inv-kind small {
   color: var(--mute);
-  font-size: 12.5px;
+  font-size: var(--t-sm);
 }
 .inv-note {
   margin: 10px 0 0;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ok) 12%, var(--surf));
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .inv-card {
   display: grid;
@@ -631,7 +631,7 @@
   margin: 4px 0;
 }
 .inv-ic {
-  font-size: 44px;
+  font-size: 2.75rem;
   animation: inv-wave 1.6s ease-in-out infinite;
 }
 @keyframes inv-wave {
@@ -718,7 +718,7 @@
 /* online: moldura do tabuleiro no tema de quem está na vez (as letras ficam nas cores de cada um) */
 #board[data-turn-look] {
   position: relative;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   outline: 2px solid color-mix(in srgb, var(--tlc) 70%, transparent);
   outline-offset: 7px;
   box-shadow: 0 0 30px -6px color-mix(in srgb, var(--tlc) 55%, transparent);
@@ -748,10 +748,10 @@
   left: 50%;
   z-index: 3;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--tlc);
   color: #fff;
-  font-size: 13px;
+  font-size: var(--t-sm);
   white-space: nowrap;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
   translate: -50% 0;
@@ -783,13 +783,13 @@
 :root[data-skin="natal"] {
   --bg: light-dark(#fbf6ee, #0f1f19);
   --ink: light-dark(#2b1d16, #f3ede2);
-  --mute: light-dark(#7a6a5c, #a7b3a9);
+  --mute: light-dark(#6f6054, #a7b3a9);
   --line: light-dark(#eadfcf, #22382e);
   --surf: light-dark(#f4ecdf, #15291f);
   --key: light-dark(#ece2d2, #1d3429);
   --ok: light-dark(#2f7d4f, #3a9a62);
   --mid: light-dark(#d9a426, #e0b23a);
-  --no: light-dark(#8e8a7f, #3c4a43);
+  --no: light-dark(#7a766d, #3c4a43);
   --face: light-dark(#fffdf8, #183026);
   --shade: light-dark(rgba(43, 29, 22, 0.45), rgba(0, 0, 0, 0.62));
 }
@@ -836,6 +836,6 @@
 .season-note {
   margin: 0 0 10px;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--mid) 14%, var(--surf));
 }

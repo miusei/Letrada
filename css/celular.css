@@ -35,7 +35,7 @@
   }
   /* a faixa de aviso já é opaca; a da promoção ganha fundo para o X não ficar sobre o jogo */
   .promo {
-    border-radius: 14px;
+    border-radius: var(--r-lg);
     background: var(--bg);
   }
   .ann {
@@ -61,7 +61,7 @@
   }
   .promo .pr-tx b {
     flex: none;
-    font-size: 13.5px;
+    font-size: var(--t-ui);
   }
   .promo .pr-tx > span:not(.pr-linha) {
     flex: 1 1 0;
@@ -79,12 +79,12 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 11.5px;
+    font-size: var(--t-xs);
   }
   .promo .pr-selo {
     min-width: 46px;
     height: 32px;
-    font-size: 13.5px;
+    font-size: var(--t-ui);
   }
   .promo .pr-x {
     width: 30px;
@@ -111,7 +111,7 @@
     align-items: center;
     gap: 6px;
     margin-left: 0;
-    font-size: 12.5px;
+    font-size: var(--t-sm);
   }
   .info-tx {
     flex: 1 1 auto;
@@ -141,7 +141,7 @@
   .clock {
     order: 5;
     padding: 2px 8px;
-    font-size: 13.5px;
+    font-size: var(--t-ui);
     line-height: 1.5;
   }
   .tbar {
@@ -161,18 +161,18 @@
     align-items: baseline;
     column-gap: 8px;
     padding: 5px 10px 6px;
-    border-radius: 12px;
+    border-radius: var(--r-md);
   }
   .pc.p1 {
     grid-template-areas: "nm nm nm" "lk sm b";
   }
   .pc .nm {
     grid-area: nm;
-    font-size: 12.5px;
+    font-size: var(--t-sm);
   }
   .pc b {
     grid-area: b;
-    font-size: 21px;
+    font-size: 1.3125rem;
     line-height: 1.1;
   }
   .pc small {
@@ -191,7 +191,7 @@
     display: none; /* só a bolinha com a cor do tema; o nome fica no title */
   }
   .mid {
-    font-size: 11px;
+    font-size: var(--t-2xs);
     line-height: 1.25;
   }
 
@@ -217,7 +217,7 @@
   }
   .phone-ad .ad-label {
     margin: 0 0 2px;
-    font-size: 10px;
+    font-size: 0.625rem;
     line-height: 12px;
   }
   .phone-ad .ad-note {
@@ -265,7 +265,7 @@
     padding: 3px 9px 4px;
   }
   .pc b {
-    font-size: 19px;
+    font-size: 1.1875rem;
   }
   .hints {
     padding: 2px 0 4px;

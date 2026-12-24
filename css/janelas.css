@@ -8,7 +8,7 @@
    ===================================================================== */
 
 .tips {
-  font-size: 14px;
+  font-size: var(--t-ui);
   color: var(--mute);
   align-self: end;
   border-top: 1px solid var(--line);
@@ -23,12 +23,12 @@
 }
 kbd {
   font:
-    600 12px Lexend,
+    600 var(--t-xs) Lexend,
     sans-serif;
   background: var(--key);
   color: var(--ink);
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
 }
 /* celulares bem estreitos */
 @media (max-width: 360px) {
@@ -61,7 +61,7 @@ kbd {
     min-height: 54px;
   }
   .hb b {
-    font-size: 14px;
+    font-size: var(--t-ui);
   }
 }
 /* computador e tablet deitado: tabuleiro à esquerda, painel à direita */
@@ -103,7 +103,7 @@ kbd {
     flex: 1;
   }
   .info {
-    font-size: 14px;
+    font-size: var(--t-ui);
   }
   .hints,
   .hints.two {
@@ -118,10 +118,10 @@ kbd {
     min-height: 50px;
   }
   .hb b {
-    font-size: 14px;
+    font-size: var(--t-ui);
   }
   .hb small {
-    font-size: 13px;
+    font-size: var(--t-sm);
   }
   .log {
     justify-content: flex-start;
@@ -248,9 +248,9 @@ kbd {
   background: var(--ink);
   color: var(--bg);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--t-ui);
   padding: 9px 16px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   animation: fade 0.2s ease;
   max-width: calc(100vw - 32px);
   text-align: center;
@@ -293,7 +293,7 @@ kbd {
   overflow: auto;
   padding: 22px 20px 20px;
   position: relative;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--sh-3);
 }
 @media (min-width: 600px) {
   .ov {
@@ -307,20 +307,20 @@ kbd {
 }
 .md h2 {
   font:
-    700 24px/1.1 Lexend,
+    700 1.5rem/1.1 Lexend,
     sans-serif;
   letter-spacing: -0.02em;
   margin: 0 0 14px;
   padding-right: 40px;
 }
 .md h3 {
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
   margin: 18px 0 8px;
 }
 .md p {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: var(--t-md);
 }
 .x {
   position: absolute;
@@ -342,11 +342,11 @@ kbd {
 .stats b {
   display: block;
   font:
-    700 28px/1.1 Lexend,
+    700 var(--t-2xl)/1.1 Lexend,
     sans-serif;
 }
 .stats span {
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--mute);
 }
 .dist {
@@ -355,21 +355,22 @@ kbd {
   gap: 5px 8px;
   align-items: center;
   font:
-    600 13px Lexend,
+    600 var(--t-sm) Lexend,
     sans-serif;
 }
 .dist i {
   display: block;
   background: var(--no);
-  color: #fff;
+  color: var(--on-no);
   font-style: normal;
   text-align: right;
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   min-width: 24px;
 }
 .dist i.me {
   background: var(--ok);
+  color: var(--on-ok);
 }
 .dist i.z {
   background: var(--key);
@@ -379,7 +380,7 @@ kbd {
   text-align: center;
   padding: 14px 8px;
   border: 1px dashed var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-md);
 }
 .word {
   font:
@@ -390,46 +391,102 @@ kbd {
 }
 .sub {
   color: var(--mute);
-  font-size: 14px;
+  font-size: var(--t-ui);
 }
 .btns {
   display: flex;
   gap: 8px;
   margin-top: 20px;
 }
+/* ---------- Botões (um sistema só) ----------
+   Variantes: .btn (secundário), .btn.pri (principal), .btn.discreto (sem fundo nem borda) e
+   .btn.perigo (apagar, sair da conta). Tamanhos: grande (48 px, o padrão), .btn-m (40 px) e
+   .btn-p (32 px, --alvo-min). Estados (passar o mouse, foco, pressionado, desligado) ficam aqui,
+   uma vez só. Apelidos antigos, mantidos porque estão espalhados pelo JS: .danger = .perigo,
+   .sm e .btn-sm = .btn-p. Modificadores de layout: .btn-block (largura toda) e .btn-tight
+   (não estica). Letra da principal: --on-ok, a mesma das casas verdes (contraste conferido). */
 .btn {
+  --btn-h: 48px;
   flex: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 48px;
-  border-radius: 12px;
+  gap: var(--s2);
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  border-radius: var(--r-md);
   font-weight: 600;
+  line-height: 1.2;
   background: var(--surf);
+  color: var(--ink);
   border: 1px solid var(--line);
+  transition:
+    filter var(--d-rapido),
+    transform var(--d-rapido),
+    background var(--d-rapido);
 }
 .btn.pri {
   background: var(--ok);
-  color: #fff;
+  color: var(--on-ok);
   border-color: var(--ok);
 }
-.btn:hover {
+.btn.discreto {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+}
+.btn.perigo,
+.btn.danger {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+}
+.btn-m {
+  --btn-h: 40px;
+  padding: 0 14px;
+  font-size: var(--t-ui);
+}
+.btn-p,
+.btn.sm,
+.btn.btn-sm {
+  --btn-h: var(--alvo-min);
+  flex: none;
+  padding: 0 var(--s3);
+  font-size: var(--t-sm);
+}
+.btn:hover:not(:disabled) {
   filter: brightness(1.05);
+}
+.btn.discreto:hover:not(:disabled) {
+  filter: none;
+  background: var(--surf);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
 }
 .seg {
   display: flex;
   gap: 4px;
   background: var(--surf);
-  border-radius: 12px;
+  border-radius: var(--r-md);
   padding: 3px;
   flex-wrap: wrap;
 }
 .seg button {
   flex: 1;
   min-height: 38px;
-  border-radius: 9px;
-  font-size: 14px;
+  border-radius: var(--r-sm);
+  font-size: var(--t-ui);
   font-weight: 600;
   color: var(--mute);
   padding: 0 8px;
@@ -437,7 +494,7 @@ kbd {
 .seg button[aria-pressed="true"] {
   background: var(--bg);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--sh-2);
 }
 .step {
   display: flex;
@@ -447,14 +504,14 @@ kbd {
 .step button {
   width: 44px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--surf);
   border: 1px solid var(--line);
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 .step output {
   font:
-    700 20px Lexend,
+    700 1.25rem Lexend,
     sans-serif;
   min-width: 28px;
   text-align: center;
@@ -466,39 +523,49 @@ kbd {
   gap: 12px;
   margin-top: 18px;
 }
-.sw {
-  width: 50px;
-  height: 30px;
-  border-radius: 15px;
+/* Interruptor (um só): .sw. A bolinha é o ::after e o estado vem de aria-checked (role="switch").
+   .sw-btn é apelido antigo (Aparência e a sala aberta), com a mesma cara; a <i> de dentro dele
+   não aparece mais. 52 × 32 px: altura no --alvo-min. */
+.sw,
+.sw-btn {
+  width: 52px;
+  height: var(--alvo-min);
+  border-radius: var(--r-full);
   background: var(--key);
   position: relative;
-  transition: background 0.2s;
+  transition: background var(--d-medio);
   flex: none;
 }
-.sw::after {
+.sw::after,
+.sw-btn::after {
   content: "";
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: #fff;
-  transition: transform 0.2s;
+  transition: transform var(--d-medio);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
-.sw[aria-checked="true"] {
+.sw-btn i {
+  display: none;
+}
+.sw[aria-checked="true"],
+.sw-btn[aria-checked="true"] {
   background: var(--ok);
 }
-.sw[aria-checked="true"]::after {
+.sw[aria-checked="true"]::after,
+.sw-btn[aria-checked="true"]::after {
   transform: translateX(20px);
 }
 textarea {
   width: 100%;
   font:
-    14px/1.4 Inter,
+    var(--t-ui)/1.4 Inter,
     sans-serif;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surf);
   color: var(--ink);
@@ -516,16 +583,16 @@ textarea {
 }
 .rm-hour select {
   font:
-    600 15px/1 Inter,
+    600 var(--t-md)/1 Inter,
     sans-serif;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surf);
   color: var(--ink);
   padding: 8px 12px;
 }
 .foot {
-  font-size: 12px;
+  font-size: var(--t-xs);
   color: var(--mute);
   margin-top: 18px;
 }
@@ -539,7 +606,7 @@ textarea {
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   border: 1px solid var(--line);
   background: var(--bg);
   text-align: left;
@@ -555,7 +622,7 @@ textarea {
 .mi i {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--ok) 14%, var(--bg));
   color: var(--ok);
   display: grid;
@@ -579,10 +646,10 @@ textarea {
 }
 .mi b {
   font-weight: 600;
-  font-size: 16px;
+  font-size: var(--t-base);
 }
 .mi small {
-  font-size: 13px;
+  font-size: var(--t-sm);
   color: var(--mute);
 }
 .mi .ch,
@@ -611,11 +678,11 @@ textarea {
   color: var(--mute);
 }
 .tag {
-  font-size: 11.5px !important;
+  font-size: var(--t-xs) !important;
   font-weight: 600;
   background: var(--key);
   padding: 3px 9px;
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   flex: none;
 }
 .turn {
@@ -624,8 +691,8 @@ textarea {
   align-items: center;
   gap: 8px;
   padding: 0 14px 0 10px;
-  border-radius: 16px;
-  font-size: 14px;
+  border-radius: var(--r-lg);
+  font-size: var(--t-ui);
   background: color-mix(in srgb, var(--pc) 14%, var(--bg));
   border: 1px solid color-mix(in srgb, var(--pc) 45%, transparent);
   white-space: nowrap;
@@ -667,7 +734,7 @@ textarea {
   flex-direction: column;
   gap: 6px;
   margin-top: 16px;
-  font-size: 15px;
+  font-size: var(--t-md);
 }
 .team span {
   display: flex;
@@ -684,9 +751,9 @@ textarea {
   width: 100%;
   height: 46px;
   font:
-    16px Inter,
+    var(--t-base) Inter,
     sans-serif;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
   background: var(--surf);
   color: var(--ink);
@@ -699,7 +766,7 @@ textarea {
 .code-in {
   text-transform: uppercase;
   font:
-    600 18px Lexend,
+    600 var(--t-lg) Lexend,
     sans-serif;
   letter-spacing: 0.2em;
 }
@@ -713,7 +780,7 @@ textarea {
 }
 .box {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   padding: 14px;
   margin-top: 14px;
   display: flex;
@@ -731,7 +798,7 @@ textarea {
 }
 .code {
   font:
-    700 34px/1.2 Lexend,
+    700 2.125rem/1.2 Lexend,
     sans-serif;
   letter-spacing: 0.25em;
   text-align: center;
@@ -751,7 +818,7 @@ textarea {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--r-md);
   background: var(--surf);
 }
 .rs i {
@@ -770,13 +837,13 @@ textarea {
 }
 .rs em {
   font-style: normal;
-  font-size: 13px;
+  font-size: var(--t-sm);
   color: var(--mute);
   white-space: nowrap;
 }
 .rs b {
   font:
-    700 22px Lexend,
+    700 var(--t-xl) Lexend,
     sans-serif;
   min-width: 34px;
   text-align: right;
@@ -786,12 +853,12 @@ textarea {
   outline: 1.5px solid var(--pc);
 }
 .note {
-  font-size: 13px;
+  font-size: var(--t-sm);
   color: var(--mute);
   margin: 10px 0 0;
 }
 .md h2.sec {
-  font-size: 19px;
+  font-size: 1.1875rem;
   margin: 26px 0 4px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
@@ -805,7 +872,7 @@ textarea {
 }
 .prev .sub {
   margin-left: 6px;
-  font-size: 13px;
+  font-size: var(--t-sm);
 }
 .about {
   display: flex;
@@ -820,14 +887,14 @@ textarea {
 }
 .about b {
   font-weight: 600;
-  font-size: 16px;
+  font-size: var(--t-base);
 }
 .backb {
   display: flex;
   align-items: center;
   gap: 4px;
   color: var(--mute);
-  font-size: 14px;
+  font-size: var(--t-ui);
   font-weight: 600;
   height: 32px;
   margin: -6px 0 6px -4px;
@@ -861,7 +928,7 @@ textarea {
   width: 100%;
   max-width: 440px;
   padding: 8px 10px 10px;
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   background: var(--bg);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
 }
@@ -871,14 +938,14 @@ textarea {
 .ad-label {
   display: block;
   margin-bottom: 4px;
-  font-size: 11px;
+  font-size: var(--t-2xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--mute);
 }
 .ad-note p {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--t-sm);
   color: var(--mute);
   text-align: center;
 }
@@ -903,7 +970,7 @@ textarea {
   border-radius: 50%;
   background: color-mix(in srgb, var(--ok) 14%, var(--surf));
   color: var(--ok);
-  font-size: 26px;
+  font-size: 1.625rem;
 }
 .adblock-notice .btns {
   justify-content: center;

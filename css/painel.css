@@ -161,7 +161,7 @@ body.logado .shell {
   box-shadow:
     var(--shadow),
     inset 3px 0 0 var(--ok);
-  font-weight: 650;
+  font-weight: 600;
 }
 .side svg,
 .kpi svg,

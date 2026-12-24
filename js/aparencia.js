@@ -22,34 +22,34 @@
  * (o teste de qualidade falha se faltar). `sample` são as cores da prévia: certo, outra posição, fora, fundo.
  */
 const SKINS = [
-  { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3d8b56', '#cf9a2e', '#8b8274', '#faf6ee'], fx: 'papel' },
-  { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#2f9d6a', '#d6a020', '#787c7e', '#ffffff'] },
+  { id: 'papel', name: 'Papel e tinta', mark: '#2a2620', desc: 'Creme e nanquim, letras como peças', sample: ['#3a8452', '#cf9a2e', '#7e7569', '#faf6ee'], fx: 'papel' },
+  { id: 'classico', name: 'Clássico', mark: '#787c7e', desc: 'O visual original, limpo e neutro', sample: ['#28855a', '#d6a020', '#787c7e', '#ffffff'] },
   { id: 'terminal', name: 'Terminal', mark: '#1fbf55', desc: 'Fósforo verde e letras caindo', sample: ['#1fbf55', '#d9a514', '#1b2a1f', '#020604'], fx: 'terminal', dark: true, fonts: ['JetBrains Mono'] },
   // exclusivas: liberadas por insígnias (o dono escolhe no painel qual insígnia libera qual)
-  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Salão de gala: folhas de ouro, luz e medalhão', sample: ['#3f8a4f', '#d4a017', '#8f8166', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
-  { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Aurora boreal ondulando no céu, lilás e verde-água', sample: ['#2f8f7d', '#d39a2c', '#857d99', '#f6f4fb'], exclusive: true, badge: 'Testador', fx: 'aurora' },
-  { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Mesa de projeto: réguas, linhas-guia e notas a lápis', sample: ['#2e9a6e', '#d4a32a', '#7d90a6', '#eef5fb'], exclusive: true, badge: 'Beta tester', fx: 'prancheta' },
+  { id: 'dourado', name: 'Dourado', mark: '#c9930f', desc: 'Salão de gala: folhas de ouro, luz e medalhão', sample: ['#3c844c', '#d4a017', '#81755c', '#fbf4e2'], exclusive: true, badge: 'Apoiador', fx: 'dourado' },
+  { id: 'aurora', name: 'Aurora', mark: '#7f6fd0', desc: 'Aurora boreal ondulando no céu, lilás e verde-água', sample: ['#2b8373', '#d39a2c', '#7a728c', '#f6f4fb'], exclusive: true, badge: 'Testador', fx: 'aurora' },
+  { id: 'prancheta', name: 'Prancheta', mark: '#1b6fa8', desc: 'Mesa de projeto: réguas, linhas-guia e notas a lápis', sample: ['#28855f', '#d4a32a', '#68788a', '#eef5fb'], exclusive: true, badge: 'Beta tester', fx: 'prancheta' },
   // hidden: só aparece na lista para quem tem (a equipe e o dono); para os outros, nem bloqueado
-  { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, com escudo e radar', sample: ['#2f8a6a', '#d1a02a', '#7f8ba3', '#eef2f8'], exclusive: true, hidden: true, fx: 'equipe' },
-  { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, coroa e arabescos, só do dono', sample: ['#3d8b5a', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true, fx: 'realeza' },
+  { id: 'equipe', name: 'Equipe', mark: '#1f3a6e', desc: 'Azul-marinho e prata, com escudo e radar', sample: ['#2d8466', '#d1a02a', '#6c768b', '#eef2f8'], exclusive: true, hidden: true, fx: 'equipe' },
+  { id: 'realeza', name: 'Realeza', mark: '#7a1f3d', desc: 'Vinho e ouro, coroa e arabescos, só do dono', sample: ['#3a8456', '#d9a521', '#8a6f78', '#f7efe9'], exclusive: true, hidden: true, fx: 'realeza' },
   // secretas: liberadas por palavra secreta (efeitos.js); só aparecem na lista depois
   // datas comemorativas: animados (com versão parada para "Reduzir animações"), liberados por insígnia
-  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#8e8a7f', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal', event: '2026-12-24' },
+  { id: 'natal', name: 'Natal', mark: '#c0392b', desc: 'Neve caindo, pisca-pisca e verde de pinheiro', sample: ['#2f7d4f', '#d9a426', '#7a766d', '#fbf6ee'], exclusive: true, badge: 'Natal', fx: 'natal', event: '2026-12-24' },
   // comemorativo liberado para todos (sem insígnia), no grupo das datas comemorativas
-  { id: 'fim-6x1', name: 'Fim da 6x1', mark: '#e8804f', desc: 'A escala 5x2, desde 16/12/2026: um amanhecer de sábado de folga', sample: ['#2f9a6a', '#e0a32a', '#958a96', '#fff7ef'], fx: 'fim-6x1', event: '2026-12-16' },
-  { id: 'carnaval-2027', name: 'Carnaval 2027', mark: '#c2177d', desc: 'Serpentinas, confete e brilho de lantejoula', sample: ['#14967f', '#e0a314', '#8f8399', '#fbf5ff'], exclusive: true, badge: 'Carnaval 2027', fx: 'carnaval-2027', event: '2027-02-06' },
-  { id: 'pascoa-2027', name: 'Páscoa 2027', mark: '#a8577a', desc: 'Tons pastel, ovos pintados e florzinhas', sample: ['#4b9a72', '#d9a23a', '#9a8f84', '#fdf8f1'], exclusive: true, badge: 'Páscoa 2027', fx: 'pascoa-2027', event: '2027-03-26' },
-  { id: 'maes-2027', name: 'Dia das Mães 2027', mark: '#c2577a', desc: 'Pétalas caindo e um obrigado escrito à mão', sample: ['#3d8b6a', '#d79a2e', '#9b8a8e', '#fff6f7'], exclusive: true, badge: 'Dia das Mães 2027', fx: 'maes-2027', event: '2027-05-08' },
-  { id: 'namorados-2027', name: 'Dia dos Namorados 2027', mark: '#c42b52', desc: 'Corações de luz subindo', sample: ['#2f8f6b', '#d69a26', '#9e8790', '#fff5f6'], exclusive: true, badge: 'Dia dos Namorados 2027', fx: 'namorados-2027', event: '2027-06-12' },
+  { id: 'fim-6x1', name: 'Fim da 6x1', mark: '#e8804f', desc: 'A escala 5x2, desde 16/12/2026: um amanhecer de sábado de folga', sample: ['#29855c', '#e0a32a', '#7d737d', '#fff7ef'], fx: 'fim-6x1', event: '2026-12-16' },
+  { id: 'carnaval-2027', name: 'Carnaval 2027', mark: '#c2177d', desc: 'Serpentinas, confete e brilho de lantejoula', sample: ['#128571', '#e0a314', '#7d7286', '#fbf5ff'], exclusive: true, badge: 'Carnaval 2027', fx: 'carnaval-2027', event: '2027-02-06' },
+  { id: 'pascoa-2027', name: 'Páscoa 2027', mark: '#a8577a', desc: 'Tons pastel, ovos pintados e florzinhas', sample: ['#408361', '#d9a23a', '#7d746b', '#fdf8f1'], exclusive: true, badge: 'Páscoa 2027', fx: 'pascoa-2027', event: '2027-03-26' },
+  { id: 'maes-2027', name: 'Dia das Mães 2027', mark: '#c2577a', desc: 'Pétalas caindo e um obrigado escrito à mão', sample: ['#3a8364', '#d79a2e', '#807276', '#fff6f7'], exclusive: true, badge: 'Dia das Mães 2027', fx: 'maes-2027', event: '2027-05-08' },
+  { id: 'namorados-2027', name: 'Dia dos Namorados 2027', mark: '#c42b52', desc: 'Corações de luz subindo', sample: ['#2c8563', '#d69a26', '#857179', '#fff5f6'], exclusive: true, badge: 'Dia dos Namorados 2027', fx: 'namorados-2027', event: '2027-06-12' },
   { id: 'junina-2027', name: 'Festa Junina 2027', mark: '#e76f2e', desc: 'Bandeirinhas e fogueira numa noite de arraial', sample: ['#3fa56a', '#e8a63a', '#4a3f4c', '#141019'], exclusive: true, badge: 'Festa Junina 2027', fx: 'junina-2027', event: '2027-06-23', dark: true },
-  { id: 'pais-2027', name: 'Dia dos Pais 2027', mark: '#2a6f97', desc: 'Pipas no céu com a rabiola balançando', sample: ['#2e8a63', '#d39b28', '#8693a1', '#f5f8fb'], exclusive: true, badge: 'Dia dos Pais 2027', fx: 'pais-2027', event: '2027-08-07' },
-  { id: 'independencia-2027', name: 'Independência 2027', mark: '#1f8a52', desc: 'Fitas verde e amarela e estrelas', sample: ['#1f8a52', '#d7a61f', '#85958a', '#f6faf5'], exclusive: true, badge: 'Independência 2027', fx: 'independencia-2027', event: '2027-09-07' },
-  { id: 'criancas-2027', name: 'Dia das Crianças 2027', mark: '#ff6b6b', desc: 'Bolhas de sabão e aviõezinhos de papel', sample: ['#21a07a', '#e09f1a', '#8a97a8', '#f4fbff'], exclusive: true, badge: 'Dia das Crianças 2027', fx: 'criancas-2027', event: '2027-10-12' },
-  { id: 'natal-2027', name: 'Natal 2027', mark: '#b3261e', desc: 'Bolas penduradas, luzinhas e a estrela guia', sample: ['#1f6f4a', '#d4a12a', '#998678', '#fdf7ef'], exclusive: true, badge: 'Natal 2027', fx: 'natal-2027', event: '2027-12-24' },
+  { id: 'pais-2027', name: 'Dia dos Pais 2027', mark: '#2a6f97', desc: 'Pipas no céu com a rabiola balançando', sample: ['#2c8560', '#d39b28', '#6d7783', '#f5f8fb'], exclusive: true, badge: 'Dia dos Pais 2027', fx: 'pais-2027', event: '2027-08-07' },
+  { id: 'independencia-2027', name: 'Independência 2027', mark: '#1f8a52', desc: 'Fitas verde e amarela e estrelas', sample: ['#1e8750', '#d7a61f', '#6c7970', '#f6faf5'], exclusive: true, badge: 'Independência 2027', fx: 'independencia-2027', event: '2027-09-07' },
+  { id: 'criancas-2027', name: 'Dia das Crianças 2027', mark: '#ff6b6b', desc: 'Bolhas de sabão e aviõezinhos de papel', sample: ['#1c8566', '#e09f1a', '#6d7785', '#f4fbff'], exclusive: true, badge: 'Dia das Crianças 2027', fx: 'criancas-2027', event: '2027-10-12' },
+  { id: 'natal-2027', name: 'Natal 2027', mark: '#b3261e', desc: 'Bolas penduradas, luzinhas e a estrela guia', sample: ['#1f6f4a', '#d4a12a', '#847367', '#fdf7ef'], exclusive: true, badge: 'Natal 2027', fx: 'natal-2027', event: '2027-12-24' },
   { id: 'anonovo-2028', name: 'Ano Novo 2028', mark: '#c9a227', desc: 'Espumante, confete prata e o 2028 em dourado', sample: ['#2fa684', '#e2b93f', '#3d3a44', '#0e0d12'], exclusive: true, badge: 'Ano Novo 2028', fx: 'anonovo-2028', event: '2027-12-31', dark: true },
   { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo', dark: true, event: '2026-12-31' },
   { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon', dark: true },
-  { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#6f8a3c', '#c08a2e', '#9e958a', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
+  { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#667e37', '#c08a2e', '#7d756d', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
@@ -75,11 +75,35 @@ function setCustomLooks(list) {
   store.set('customLooks', valid);
 }
 
+/** Luminância relativa (WCAG) de uma cor #rrggbb ou #rgb. */
+function hexLuminance(hex) {
+  const h = hex.slice(1).length === 3 ? [...hex.slice(1)].map(c => c + c).join('') : hex.slice(1);
+  const [r, g, b] = [0, 2, 4].map(i => {
+    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Letra legível sobre uma cor de fundo: branco ou a letra escura, a que tiver mais contraste. */
+function readableOn(hex) {
+  const lum = hexLuminance(safeColor(hex));
+  const dark = '#1d1a14';
+  return 1.05 / (lum + 0.05) >= (lum + 0.05) / (hexLuminance(dark) + 0.05) ? '#ffffff' : dark;
+}
+
+/** Letra sobre cada estado nas aparências do painel (o painel só escolhe as cores de fundo). */
+const CUSTOM_ON_KEYS = { 'on-ok': 'ok', 'on-mid': 'mid', 'on-no': 'no' };
+
 /** Liga (ou desliga, com null) as cores de uma aparência do painel, como variáveis do CSS. */
 function applyCustomColors(skin) {
   const style = document.documentElement.style;
   CUSTOM_COLOR_KEYS.forEach(k => {
     if (skin) style.setProperty('--' + k, `light-dark(${safeColor(skin.colors.claro[k])}, ${safeColor(skin.colors.escuro[k])})`);
+    else style.removeProperty('--' + k);
+  });
+  Object.entries(CUSTOM_ON_KEYS).forEach(([k, base]) => {
+    if (skin) style.setProperty('--' + k, `light-dark(${readableOn(skin.colors.claro[base])}, ${readableOn(skin.colors.escuro[base])})`);
     else style.removeProperty('--' + k);
   });
 }
