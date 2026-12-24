@@ -231,6 +231,7 @@ async function signInWithGoogle() {
 
 /** Sai da conta. */
 async function signOut() {
+  store.del('comConta');                     // saiu de propósito: não avisa de sessão perdida
   try { if (sb) await sb.auth.signOut(); } catch (e) { /* sai mesmo assim */ }
   account = null; profile = null;
   store.set('cloudAt', null);
@@ -246,6 +247,7 @@ async function deleteAccount() {
   } catch (e) {
     return toast('Não deu para apagar agora. Tente de novo.', 2600);
   }
+  store.del('comConta');
   try { if (sb) await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* a conta já não existe */ }
   account = null; profile = null;
   store.set('cloudAt', null);
@@ -273,11 +275,15 @@ function refreshRankHint() {
 /** Entrou, saiu ou renovou a sessão: atualiza perfil, insígnias, avisos e progresso. */
 async function onAuthChange(event, session) {
   if (event === 'SIGNED_OUT' || !session) {
-    if (account) { account = null; profile = null; store.del('semAnuncios'); applyBadgePerks(); renderAccountViews(); refreshRankHint(); }
+    if (account) {
+      account = null; profile = null; store.del('semAnuncios'); applyBadgePerks(); renderAccountViews(); refreshRankHint();
+      if (store.get('comConta')) toast('Sua sessão terminou. Entre de novo em Configurações para a Palavra do dia contar no ranking.', 4200);
+    }
     return;
   }
   const first = !account;
   account = { id: session.user.id, email: session.user.email || '' };
+  store.set('comConta', true);               // a sessão caiu sem a pessoa sair? a Palavra do dia avisa (submitDailyGuess)
   if (first) refreshRankHint();
   if (returningFromLogin()) history.replaceState(null, '', location.origin + location.pathname);
   if (!first) return;
@@ -488,8 +494,21 @@ function queueProgressSync() {
    PALAVRA DO DIA PELO SERVIDOR
    ===================================================================== */
 
+/**
+ * Com sessão salva, a conta leva uns segundos para carregar ao abrir o jogo (a biblioteca vem
+ * da internet). Um palpite nesse meio-tempo ia como "sem conta" e a partida não entrava no
+ * ranking: espera a conta carregar (no máximo `ms`).
+ */
+async function waitForSavedSession(ms = 8000) {
+  if (signedIn() || !serverEnabled() || !hasSavedSession()) return;
+  loadServer().catch(() => {});
+  const limite = Date.now() + ms;
+  while (!signedIn() && hasSavedSession() && Date.now() < limite) await new Promise(r => setTimeout(r, 120));
+}
+
 /** Confere um palpite no servidor. Devolve { cores, fim, ganhou, palavra?, emoji?, dia } ou { erro }. */
 async function checkDailyGuess(guess, allGuesses) {
+  await waitForSavedSession();
   if (signedIn()) {
     const r = await rpc('jogar_dia', { palpite: guess });
     if (Array.isArray(r.insignias_novas) && r.insignias_novas.length) celebrateNewBadges(r.insignias_novas);
@@ -519,10 +538,32 @@ function applyDailyEnd(r) {
 }
 
 let dailyPending = false;
+let dailyGuestOk = -1;   // dia em que a pessoa escolheu jogar sem a conta (sessão caiu)
+
+/**
+ * A sessão caiu sem a pessoa sair (ou ainda não voltou): antes do 1º palpite, pergunta se entra de
+ * novo, para a partida contar no ranking e na sequência da conta. Devolve true para seguir sem conta.
+ */
+async function confirmDailyWithoutAccount() {
+  if (signedIn() || !serverEnabled() || !store.get('comConta') || dailyGuestOk === game.day || game.g.length) return true;
+  await waitForSavedSession();
+  if (signedIn()) return true;
+  openModal(`<h2>Você não está na sua conta</h2>
+    <p class="sub">A sessão terminou neste aparelho. Entre de novo para esta Palavra do dia contar no ranking e na sequência da sua conta.</p>
+    <div class="row"><button class="btn pri" data-login>Entrar</button><button class="btn" data-guest-daily>Jogar sem contar</button></div>`);
+  $('#md').onclick = event => {
+    if (event.target.closest('[data-guest-daily]')) { dailyGuestOk = game.day; closeModal(); submitDailyGuess(); }
+  };
+  return false;
+}
 
 /** Enter na Palavra do dia: manda ao servidor e só então revela as cores. */
 async function submitDailyGuess() {
   if (dailyPending) return;
+  dailyPending = true;
+  const seguir = await confirmDailyWithoutAccount();
+  dailyPending = false;
+  if (!seguir) return;
   const guess = game.cur, day = game.day;
   dailyPending = true; animating = true;
   $('#board').classList.add('wait');
