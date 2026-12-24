@@ -8,6 +8,7 @@ Como usar (precisa de Python 3 e internet, não precisa instalar nada):
     python baixar_verbetes.py --quantas 4000  # mais palavras
     python baixar_verbetes.py --diarias       # as candidatas a Palavra do dia,
                                               # juntando ao significados.json que já existe
+    python baixar_verbetes.py --limpar        # só limpa sinônimos e antônimos do arquivo
 
 O script procura o palavras.json ao lado dele ou na pasta acima (a raiz do
 repositório). Se não achar, baixa a lista do site do jogo. As respostas
@@ -71,6 +72,74 @@ def aceitavel(definicao):
 def normalizar(palavra):
     sem_acento = unicodedata.normalize("NFD", palavra)
     return "".join(c for c in sem_acento if unicodedata.category(c) != "Mn").upper()
+
+
+# Marcador de acepção que o Wikcionário põe antes dos sinônimos: "De 1:", "De 2 e 3:",
+# "De 2 (de tom rude, duro):". Sai inteiro, com a explicação entre parênteses (às vezes sem fechar).
+MARCADOR_ACEPCAO = re.compile(r"\bDe \d+(?:\s*(?:,|e)\s*\d+)*\s*(?:\([^)]*(?:\)|$))?\s*:?")
+# Sinônimos e antônimos que não ajudam (palavra da lista: termos a tirar). REDONDO → "quadrado"
+# está certo: é antônimo, e aparece como antônimo.
+# Gíria que ofende a aparência de alguém também sai.
+SINONIMOS_FORA = {
+    "NABO": {"pênis"},
+    "GRACIOSO": {"triste"},
+    "BRIGA": {"cu-de-boi"},
+    "LINDO": {"baranga", "bugiranga", "canhão"},
+    "HORRENDO": {"baranga", "tribufu", "bugiranga", "brasa", "bomba"},
+    "BRASA": {"canhão", "estrupício"},
+    "FEBRE": {"crescimentos"},
+    "BOMBAR": {"ficar"},
+    "FICAR": {"bombar"},
+    "SALAME": {"tonho"},
+}
+# Rótulo que tira o sinônimo: "(pejorativo) bicho", "(Depreciativo) padreca".
+ROTULO_RUIM = re.compile(r"pejorativ|depreciativ|chulo|vulgar|obscen|ofensiv|tabu", re.I)
+
+
+def separar_fora_dos_parenteses(texto):
+    """Divide por vírgulas que não estão dentro de parênteses."""
+    partes, atual, nivel = [], [], 0
+    for c in texto:
+        if c == "(":
+            nivel += 1
+        elif c == ")":
+            nivel = max(0, nivel - 1)
+        if c == "," and nivel == 0:
+            partes.append("".join(atual))
+            atual = []
+        else:
+            atual.append(c)
+    partes.append("".join(atual))
+    return partes
+
+
+def limpar_sinonimos(itens, palavra=""):
+    """Sinônimos (ou antônimos) prontos para mostrar: sem "De N:", sem rótulos como "(Brasil)",
+    sem repetir a própria palavra, sem itens vazios ou sem letras, até MAX_SIN."""
+    chave = normalizar(palavra) if palavra else ""
+    fora = SINONIMOS_FORA.get(chave, set())
+    # o marcador sai; se ele dizia "(pejorativo)", o termo que vem depois também sai
+    texto = MARCADOR_ACEPCAO.sub(lambda m: "(tabu) " if ROTULO_RUIM.search(m.group(0)) else "", ", ".join(itens))
+    limpos = []
+    for item in separar_fora_dos_parenteses(texto):
+        item = item.strip()
+        if ROTULO_RUIM.search(item):
+            continue
+        # rótulos e sentidos antes do termo: "(ave): (Galícia) bubela" → "bubela"; o resto de um
+        # rótulo cortado ("popular) tribufu") também sai
+        while True:
+            antes = item
+            item = re.sub(r"^\([^)]*\)\s*:?\s*", "", item)
+            item = re.sub(r"^[^:()]*:\s*", "", item)
+            item = re.sub(r"^[^()]*\)\s*:?\s*", "", item)
+            if item == antes:
+                break
+        item = item.strip(" .;:")
+        if (not item or len(item) > 24 or not re.search(r"[a-zà-ÿ]{2}", item, re.I) or "(" in item and ")" not in item
+                or item in fora or normalizar(item) == chave or item in limpos):
+            continue
+        limpos.append(item)
+    return limpos[:MAX_SIN]
 
 
 def limpar(texto):
@@ -202,9 +271,9 @@ class LeitorVerbete(HTMLParser):
         secao, sub = self.secao.lower(), self.subsecao.lower()
         classe = self.classe_atual()
         if sub.startswith("sinônimo") and classe:
-            self.resultado["sin"].extend(p.strip() for p in texto.split(","))
+            self.resultado["sin"].append(texto)     # o item inteiro: limpar_sinonimos divide depois
         elif sub.startswith("antônimo") and classe:
-            self.resultado["ant"].extend(p.strip() for p in texto.split(","))
+            self.resultado["ant"].append(texto)
         elif secao == "etimologia":
             if not self.resultado["etim"]:
                 self.resultado["etim"] = texto
@@ -238,8 +307,8 @@ def montar_verbete(palavra, html_pagina):
                 verbete["tonica"] = r["tonica"]
         if r["etim"] and len(r["etim"]) <= 220 and not RECUSAR.search(r["etim"]):
             verbete["etim"] = r["etim"]
-        sin = [s for s in dict.fromkeys(r["sin"]) if s and len(s) <= 24][:MAX_SIN]
-        ant = [s for s in dict.fromkeys(r["ant"]) if s and len(s) <= 24][:MAX_SIN]
+        sin = limpar_sinonimos(r["sin"], palavra)
+        ant = limpar_sinonimos(r["ant"], palavra)
         if sin:
             verbete["sin"] = sin
         if ant:
@@ -313,6 +382,27 @@ def achar_diarias():
         return resposta.read().decode("utf-8").split()
 
 
+def limpar_arquivo(caminho):
+    """Passa limpar_sinonimos nos verbetes que já estão no arquivo (o resto fica igual)."""
+    with open(caminho, encoding="utf-8") as f:
+        dados = json.load(f)
+    mudou = 0
+    for chave, verbete in dados["verbetes"].items():
+        for campo in ("sin", "ant"):
+            if campo not in verbete:
+                continue
+            novo = limpar_sinonimos(verbete[campo], verbete.get("w", chave))
+            if novo != verbete[campo]:
+                mudou += 1
+            if novo:
+                verbete[campo] = novo
+            else:
+                del verbete[campo]
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"Pronto: {mudou} listas de sinônimos ou antônimos limpas em {caminho}.")
+
+
 def main():
     args = argparse.ArgumentParser(description="Gera significados.json a partir do Wikcionário.")
     args.add_argument("--quantas", type=int, default=2500, help="quantas respostas mais raras (padrão: 2500)")
@@ -320,11 +410,15 @@ def main():
     args.add_argument("--saida", default=None, help="arquivo a gerar (opcional)")
     args.add_argument("--diarias", action="store_true",
                       help="busca as candidatas a Palavra do dia e junta ao significados.json existente")
+    args.add_argument("--limpar", action="store_true",
+                      help="só limpa os sinônimos e antônimos do significados.json existente (sem internet)")
     opcoes = args.parse_args()
 
     if not opcoes.saida:                # dentro do projeto: na raiz; sozinho: ao lado do script
         no_projeto = os.path.exists(os.path.join(RAIZ, "index.html"))
         opcoes.saida = os.path.join(RAIZ if no_projeto else AQUI, "significados.json")
+    if opcoes.limpar:
+        return limpar_arquivo(opcoes.saida)
 
     verbetes, sem = {}, []
     if opcoes.diarias:

@@ -82,7 +82,6 @@ const store = {
 const isHexColor = c => /^#[0-9a-fA-F]{6}$/.test(c || '');
 const safeColor = c => (isHexColor(c) ? c : '#888888');
 
-/** Mensagem curta que some sozinha no topo da tela. */
 /** Celular em pé: o layout de css/celular.css (camadas por cima do jogo, topo enxuto). */
 const PHONE_LAYOUT = '(max-width: 600px) and (orientation: portrait)';
 const isPhoneLayout = () => matchMedia(PHONE_LAYOUT).matches;
@@ -102,17 +101,32 @@ function placeToasts() {
   else if (board && board.offsetParent) box.style.top = Math.max(8, Math.round(board.getBoundingClientRect().top) + 10) + 'px';
 }
 
+/** Aviso na tela → quando ele sai (para um aviso repetido ficar mais um pouco). */
+const toastTimers = new WeakMap();
+
+/**
+ * Aviso rápido. Um aviso igual a outro que ainda está na tela não se repete (o que está lá fica
+ * mais um pouco). Regra de escrita dos avisos: frase curta sem ponto final; ponto só entre duas frases.
+ * @param {string} message
+ * @param {number} [duration] milissegundos na tela
+ */
 function toast(message, duration = 1800) {
+  const box = $('#toasts');
+  const same = [...box.querySelectorAll('.toast')].find(old => old.textContent === message);
+  if (same) {
+    clearTimeout(toastTimers.get(same));
+    toastTimers.set(same, setTimeout(() => same.remove(), duration));
+    return;
+  }
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = message;
-  const box = $('#toasts');
   // sobre o tabuleiro (e não em cima das abas de modo)
   placeToasts();
   // no celular, no máximo dois de cada vez: uma pilha comprida descia sobre o tabuleiro
   if (isPhoneLayout()) [...box.querySelectorAll('.toast')].slice(0, -(TOAST_PHONE_MAX - 1)).forEach(old => old.remove());
   box.append(el);
-  setTimeout(() => el.remove(), duration);
+  toastTimers.set(el, setTimeout(() => el.remove(), duration));
 }
 
 /** Copia texto para a área de transferência. Só funciona a partir de um clique. */

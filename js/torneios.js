@@ -285,7 +285,7 @@ async function createBracket() {
 /** Entra numa chave pelo código. */
 async function joinBracket() {
   const code = $('#bkCode').value.trim().toUpperCase();
-  if (!/^[A-Z2-9]{6}$/.test(code)) return toast('O código tem 6 letras e números', 2400);
+  if (!/^[A-Z2-9]{6}$/.test(code)) return toast('O código tem 6 letras ou números', 2400);
   let r;
   try { r = await rpc('entrar_chave', { codigo: code }); } catch (e) { r = { erro: 'rede' }; }
   if (!r || r.erro) return toast(bracketError(r), 2800);

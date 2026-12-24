@@ -212,7 +212,7 @@ function initServer() {
   // quem já mandou sugestão sem conta: procura resposta (com conta, procura ao entrar)
   if (Date.now() - store.get('fbSent', 0) < 400 * 864e5) setTimeout(() => { if (!account) checkReplies(); }, 4000);
   if (hasSavedSession() || returningFromLogin()) {
-    loadServer().catch(() => { if (returningFromLogin()) toast('Não deu para terminar o login. Confira a internet.', 3000); });
+    loadServer().catch(() => { if (returningFromLogin()) toast('Não deu para terminar de entrar. Confira a internet', 3000); });
   }
 }
 
@@ -225,7 +225,7 @@ async function signInWithGoogle() {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     if (error) throw error;
   } catch (e) {
-    toast('Não deu para abrir o login do Google. Confira a internet.', 3000);
+    toast('Não deu para abrir o Google para entrar. Confira a internet', 3000);
   }
 }
 
@@ -237,7 +237,7 @@ async function signOut() {
   store.set('cloudAt', null);
   try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) { /* ignora */ }
   renderAccountViews();
-  toast('Você saiu da conta. O progresso continua neste aparelho.', 2800);
+  toast('Você saiu da conta. O progresso continua neste aparelho', 2800);
 }
 
 /** Apaga a conta e todos os dados no servidor. */
@@ -245,7 +245,7 @@ async function deleteAccount() {
   try {
     await rpc('apagar_minha_conta');
   } catch (e) {
-    return toast('Não deu para apagar agora. Tente de novo.', 2600);
+    return toast('Não deu para apagar agora. Tente de novo', 2600);
   }
   store.del('comConta');
   try { if (sb) await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* a conta já não existe */ }
@@ -254,7 +254,7 @@ async function deleteAccount() {
   try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) { /* ignora */ }
   closeModal();
   renderAccountViews();
-  toast('Conta apagada. Nada seu ficou no servidor.', 3000);
+  toast('Conta apagada. Nada seu ficou no servidor', 3000);
 }
 
 /** "Sem anúncios" vem da conta: guarda no aparelho (não pisca anúncio ao abrir) e tira os que estão na tela. */
@@ -277,7 +277,7 @@ async function onAuthChange(event, session) {
   if (event === 'SIGNED_OUT' || !session) {
     if (account) {
       account = null; profile = null; store.del('semAnuncios'); applyBadgePerks(); renderAccountViews(); refreshRankHint();
-      if (store.get('comConta')) toast('Sua sessão terminou. Entre de novo em Configurações para a Palavra do dia contar no ranking.', 4200);
+      if (store.get('comConta')) toast('Sua sessão terminou. Entre de novo em Configurações para a Palavra do dia contar no ranking', 4200);
     }
     return;
   }
@@ -290,7 +290,7 @@ async function onAuthChange(event, session) {
   try {
     profile = await rpc('meu_perfil');
   } catch (e) {
-    if (/precisa_google/.test(e.message)) { toast('Use uma conta Google para entrar.', 3000); return signOut(); }
+    if (/precisa_google/.test(e.message)) { toast('Use uma conta Google para entrar', 3000); return signOut(); }
     profile = null;
   }
   try {
@@ -337,11 +337,11 @@ function nicknameWaitText(when) {
 async function reportNickname(id) {
   try {
     const r = await rpc('denunciar', { alvo: id });
-    if (r.erro === 'limite') return toast('Você já fez muitas denúncias hoje.', 2600);
-    if (r.erro) return toast('Não deu para denunciar esse apelido.', 2600);
-    toast('Obrigado. O apelido vai ser revisado.', 2600);
+    if (r.erro === 'limite') return toast('Você já fez muitas denúncias hoje', 2600);
+    if (r.erro) return toast('Não deu para denunciar esse apelido', 2600);
+    toast('Obrigado. O apelido vai ser revisado', 2600);
   } catch (e) {
-    toast('Sem conexão. Tente de novo.', 2400);
+    toast('Sem conexão. Tente de novo', 2400);
   }
 }
 
@@ -356,7 +356,7 @@ async function chooseBadges(ids) {
   try {
     const r = await rpc('escolher_selos', { selos: ids });
     if (r && r.ok && profile) { profile.selos_escolhidos = r.selos; profile.selo = r.selo; applyBadgePerks(); }
-  } catch (e) { toast('Sem conexão. Tente de novo.', 2200); }
+  } catch (e) { toast('Sem conexão. Tente de novo', 2200); }
   renderAccountViews();
 }
 
@@ -583,10 +583,10 @@ async function submitDailyGuess() {
   $('#board').classList.remove('wait');
   if (!game || game.mode !== 'daily' || game.day !== day) return;
   if (r.erro === 'rede') return toast('Sem conexão: a Palavra do dia precisa de internet', 2800);
-  if (r.erro === 'conta') return toast('Sua sessão expirou. Entre de novo em Configurações.', 3000);
+  if (r.erro === 'conta') return toast('Sua sessão terminou. Entre de novo em Configurações', 3000);
   if (r.erro === 'palavra_invalida') return rejectGuess('Palavra fora da lista');
   if (r.erro === 'partida_acabou') { toast('Essa partida já terminou'); return syncDailyWithServer(); }
-  if (r.erro) return toast('Não deu para conferir agora. Tente de novo.', 2600);
+  if (r.erro) return toast('Não deu para conferir agora. Tente de novo', 2600);
   if (r.dia !== game.day) { toast('Virou o dia: nova Palavra do dia', 2600); return newDailyGame(); }
 
   if (!game.g.length) game.ini = Date.now();     // começo da partida (se subir depois, o tempo conta daqui)
@@ -622,7 +622,7 @@ async function submitTournamentGuess() {
   $('#board').classList.remove('wait');
   if (!game || game.tor !== tor) return;                 // a pessoa saiu do torneio enquanto esperava
   if (r.erro === 'palavra_invalida') return rejectGuess('Palavra fora da lista');
-  if (r.erro) return toast(TOURNAMENT_ERRORS[r.erro] || 'Não deu para conferir agora. Tente de novo.', 2800);
+  if (r.erro) return toast(TOURNAMENT_ERRORS[r.erro] || 'Não deu para conferir agora. Tente de novo', 2800);
   game.g.push(guess); game.who.push(0);
   game.e.push([...r.cores]);
   game.anim = game.g.length - 1; game.cur = ''; game.pos = 0;
@@ -758,10 +758,10 @@ async function addFriend(code) {
 
 /** Aceita ou recusa um pedido de amizade. */
 async function answerFriend(code, accept) {
-  try { await rpc('responder_pedido', { codigo: code, aceitar: accept }); } catch (e) { toast('Sem conexão. Tente de novo.'); }
+  try { await rpc('responder_pedido', { codigo: code, aceitar: accept }); } catch (e) { toast('Sem conexão. Tente de novo'); }
 }
 
 /** Desfaz uma amizade. */
 async function removeFriend(code) {
-  try { await rpc('remover_amigo', { codigo: code }); } catch (e) { toast('Sem conexão. Tente de novo.'); }
+  try { await rpc('remover_amigo', { codigo: code }); } catch (e) { toast('Sem conexão. Tente de novo'); }
 }

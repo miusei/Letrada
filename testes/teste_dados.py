@@ -65,6 +65,16 @@ console.log(JSON.stringify(ctx.r));
 """
 
 
+def teste_sinonimos_dos_verbetes(t):
+    """Sinônimos e antônimos sem o marcador de acepção ("De 1:") nem pedaços de rótulo."""
+    verbetes = json.loads(ler("significados.json"))["verbetes"]
+    ruins = [(chave, termo) for chave, v in verbetes.items() for campo in ("sin", "ant") for termo in v.get(campo, [])
+             if re.search(r"\bDe \d", termo) or termo.count("(") != termo.count(")") or termo.endswith(":") or not termo.strip()]
+    t.igual(ruins, [], "sinônimo ou antônimo com lixo do Wikcionário (rode ferramentas/baixar_verbetes.py --limpar)")
+    repetidos = [chave for chave, v in verbetes.items() for campo in ("sin", "ant") if len(v.get(campo, [])) != len(set(v.get(campo, [])))]
+    t.igual(repetidos, [], "sinônimo repetido no mesmo verbete")
+
+
 def _empacotadas(sequencia, tamanho):
     return {sequencia[i:i + tamanho] for i in range(0, len(sequencia), tamanho)}
 

@@ -242,7 +242,7 @@ button:focus-visible {
     700 26px/1 Lexend,
     sans-serif;
   letter-spacing: -0.02em;
-  margin-right: auto;
+  margin: 0 auto 0 0; /* é o h1 da página: sem a margem padrão de título */
   display: flex;
   align-items: center;
   gap: 9px;

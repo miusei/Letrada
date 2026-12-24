@@ -120,7 +120,7 @@ function showBackup() {
   const useText = text => {
     const data = parseBackup(text);
     if (!data) return toast('Esse não é um progresso válido do Letrada', 2600);
-    if (data.tooNew) return toast('Esse progresso é de uma versão mais nova. Atualize o jogo primeiro.', 3000);
+    if (data.tooNew) return toast('Esse progresso é de uma versão mais nova. Atualize o jogo primeiro', 3000);
     pending = data;
     draw();
   };
@@ -132,7 +132,7 @@ function showBackup() {
     else if ('bkCopy' in data) {
       const code = backupCode();
       const showInBox = () => { const box = $('#bkCode'); box.value = code; box.select(); toast('Copie o código que apareceu na caixa', 2600); };
-      if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => toast('Código copiado. Guarde em um lugar seguro.', 2400), showInBox);
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => toast('Código copiado. Guarde em um lugar seguro', 2400), showInBox);
       else showInBox();
     }
     else if ('bkPick' in data) $('#bkFile').click();
@@ -283,7 +283,7 @@ async function receiveMovedProgress() {
 function afterMove() {
   if (store.get(MOVE_ARRIVED_KEY, false)) {
     store.del(MOVE_ARRIVED_KEY);
-    toast(`O Letrada mudou para ${new URL(SITE.url).hostname} e o seu progresso veio junto. Se ele estava na tela inicial, adicione de novo.`, 7000);
+    toast(`O Letrada mudou para ${new URL(SITE.url).hostname} e o seu progresso veio junto. Se ele estava na tela inicial, adicione de novo`, 7000);
     return;
   }
   if (!pendingMove) return;
@@ -518,7 +518,7 @@ function showFeedback(prefill, back) {
     if ('fbBack' in button.dataset) { f.texto = area.value; return feedbackBack(); }
     if (!('fbSend' in button.dataset)) return;
     const text = area.value.trim();
-    if (text.length < 3) { toast('Escreva um pouco mais.', 2200); return area.focus(); }
+    if (text.length < 3) { toast('Escreva um pouco mais', 2200); return area.focus(); }
     button.disabled = true;
     button.textContent = 'Enviando…';
     const r = await sendFeedback(f.tipo, text);
@@ -596,8 +596,10 @@ function supporterBadgeNote() {
   const code = profile && profile.codigo;
   const price = priceHtml(adFreePrice());
   return `<div class="pixbadge">
-    <p>${code ? 'Escreva seu ID no comentário do Pix' : '<b>Entre com sua conta</b> e escreva seu ID no comentário do Pix'}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, fica <b>sem anúncios para sempre</b> (em até 1 dia).</p>
-    ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="ib" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}</button></div>` : ''}
+    <p>${code ? 'Escreva seu ID no comentário do Pix'
+    : serverEnabled() ? `<button class="linkish pix-login" data-login>Entre com Google</button> e escreva seu ID no comentário do Pix`
+    : '<b>Entre com sua conta</b> e escreva seu ID no comentário do Pix'}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, fica <b>sem anúncios para sempre</b> (em até 1 dia).</p>
+    ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="btn btn-sm" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}Copiar</button></div>` : ''}
   </div>`;
 }
 

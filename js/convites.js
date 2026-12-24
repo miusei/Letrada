@@ -94,7 +94,7 @@ function openRoomFromLink() {
   const code = (params.get('sala') || '').toUpperCase();
   if (!code) return;
   history.replaceState(null, '', location.pathname);
-  if (!/^[A-Z0-9]{5}$/.test(code)) return toast('Esse link de sala não vale.', 2600);
+  if (!/^[A-Z0-9]{5}$/.test(code)) return toast('Esse link de sala não vale', 2600);
   const kind = params.get('modo') === 'versus' ? 'versus' : 'coop';
   setTimeout(() => joinFromInvite(code, kind), 600);     // depois do jogo abrir
 }
@@ -162,7 +162,7 @@ async function toggleOnlineStatus(button) {
     toast(on ? 'Seus amigos veem quando você está online' : 'Você ficou invisível para os amigos', 2400);
   } catch (e) {
     button.setAttribute('aria-checked', String(!on));
-    toast('Sem conexão. Tente de novo.', 2200);
+    toast('Sem conexão. Tente de novo', 2200);
   }
 }
 
@@ -184,7 +184,7 @@ function showInviteWhenFree(invite) {
     if (!('invYes' in button.dataset) && !('invNo' in button.dataset)) return;
     rpc('responder_convite', { id: invite.id }).catch(() => {});
     if ('invNo' in button.dataset) return closeModal();
-    if (expired()) { closeModal(); return toast('Esse convite já venceu.', 2400); }
+    if (expired()) { closeModal(); return toast('Esse convite já venceu', 2400); }
     joinFromInvite(invite.sala, invite.modo);
   };
 }

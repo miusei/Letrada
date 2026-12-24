@@ -289,7 +289,7 @@ function renderLengthOrTurn() {
   if (game.mode === 'daily') {
     el.innerHTML = `<div class="daily-row"><div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>${dailyLabel(game.day)}</b>`
       + (game.over ? ` · nova em <b data-countdown></b>` : '') + `</span></div>${rankHintWanted() ? RANK_HINT : ''}</div>`
-      + (game.over ? '' : '<button class="more-link" data-go-classic>Quer mais? <b>Clássico</b>, sem limite →</button>');
+      + (game.over ? '' : '<button class="more-link" data-go-classic>Jogar mais no <b>Clássico</b> →</button>');
     updateCountdowns();
     return;
   }
@@ -351,8 +351,11 @@ function renderBoard() {
   const board = $('#board'), boards = boardCount();
   board.classList.toggle('multi', boards > 1);
   board.classList.toggle('four', boards === 4);
-  if (boards === 1) board.innerHTML = boardRowsHtml(0);
-  else {
+  if (boards === 1) {
+    board.setAttribute('role', 'grid');
+    board.innerHTML = boardRowsHtml(0);
+  } else {
+    board.setAttribute('role', 'group');         // vários tabuleiros: cada um é a própria grade
     board.innerHTML = [...Array(boards).keys()].map(b => {
       const done = isSolved(b), lost = game.over && !done;
       return `<div class="bd${done ? ' ok' : ''}${lost ? ' miss' : ''}" role="grid" aria-label="Palavra ${b + 1}${done ? ', resolvida' : ''}">${boardRowsHtml(b)}</div>`;
@@ -364,13 +367,13 @@ function renderBoard() {
   playQueuedIntro();
   fitBoard();
   announceNewRows();
-  $('#log').innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
+  renderGameLog();                 // dicas usadas e, na derrota, a resposta (janelas.js)
 }
 
 /** Linhas de um tabuleiro. Num tabuleiro resolvido, as linhas seguintes ficam apagadas. */
 function boardRowsHtml(b) {
   const letters = displayLetters(boardAnswer(b).w), evals = boardEvals(b), solvedAt = solvedRow(b);
-  const empty = cls => `<div class="row${cls}" role="row">${'<div class="tile"></div>'.repeat(game.L)}</div>`;
+  const empty = cls => `<div class="row${cls}" role="row">${'<div class="tile" role="gridcell"></div>'.repeat(game.L)}</div>`;
   let html = '';
   for (let r = 0; r < game.rows; r++) {
     if (r >= availableRows()) html += lostRowHtml(r);
@@ -385,10 +388,13 @@ function boardRowsHtml(b) {
 /** Linha perdida por dica ou tempo (listrada). */
 function lostRowHtml(r) {
   const cls = 'row used' + (r === game.used ? ' new' : '');
-  return `<div class="${cls}" role="row">${'<div class="tile" title="Tentativa perdida"></div>'.repeat(game.L)}</div>`;
+  return `<div class="${cls}" role="row" aria-label="Tentativa perdida">${'<div class="tile" role="gridcell" title="Tentativa perdida"></div>'.repeat(game.L)}</div>`;
 }
 
-/** Palpite já feito; letras certas aparecem com acento. */
+/**
+ * Palpite já feito; letras certas aparecem com acento. Para o leitor de tela, cada casa diz a
+ * letra e o estado ("F, não está") e a linha diz qual palpite é, para dar para rever os anteriores.
+ */
 function playedRowHtml(r, letters, evals = game.e[r]) {
   let cls = 'row';
   if (r === game.anim) cls += ' flip';
@@ -396,9 +402,9 @@ function playedRowHtml(r, letters, evals = game.e[r]) {
   let cells = '';
   for (let i = 0; i < game.L; i++) {
     const state = evals[i], ch = state === 'c' && letters[i] ? letters[i] : game.g[r][i];   // na Palavra do dia, a resposta só chega no fim
-    cells += `<div class="tile ${state}" style="--i:${i}" data-r="${r}">${escapeHtml(ch)}</div>`;
+    cells += `<div class="tile ${state}" style="--i:${i}" data-r="${r}" role="gridcell" aria-label="${escapeHtml(ch)}, ${STATE_LABEL[state] || ''}">${escapeHtml(ch)}</div>`;
   }
-  return `<div class="${cls}" role="row">${cells}</div>`;
+  return `<div class="${cls}" role="row" aria-label="Palpite ${r + 1}: ${escapeHtml(game.g[r])}">${cells}</div>`;
 }
 
 /** Linha em edição: casas tocáveis, seleção e letras reveladas por dica (pontilhadas). */
@@ -412,7 +418,7 @@ function editingRowHtml(letters, b = 0) {
     const sel = i === selected && !animating ? ' sel' : '';
     const hinted = !ch && b === 0 && game.rev[i] ? letters[i] || game.rev[i] : '';
     const state = ch ? ', ' + ch : hinted ? `, dica: ${hinted}, ainda não digitada` : ', vazia';
-    const attrs = `data-i="${i}" role="button" aria-label="Casa ${i + 1}${state}"`;
+    const attrs = `data-i="${i}" role="gridcell" aria-label="Casa ${i + 1}${state}"`;
     const fresh = i === justTyped ? ' nw' : '';
     if (ch) cells += `<div class="tile f${sel}${fresh}" ${attrs}>${escapeHtml(ch)}</div>`;
     else if (b === 0 && game.rev[i]) cells += `<div class="tile ghost${sel}" ${attrs}>${escapeHtml(letters[i] || game.rev[i])}</div>`;
@@ -466,7 +472,7 @@ function nextStepAction() {
       ? { label: `Próxima palavra (${t.ordem + 1} de ${t.total})`, run: () => startTournament({ id: t.id, nome: t.nome, quantidade: t.total }) }
       : { label: 'Ver a classificação', run: () => showTournamentRanking({ id: t.id, nome: t.nome, quantidade: t.total }) };
   }
-  if (game.mode === 'daily') return { label: 'Jogar mais no Clássico', sub: 'Sem limite de partidas · nova palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
+  if (game.mode === 'daily') return { label: 'Jogar mais no Clássico', sub: 'Sem limite de partidas · nova Palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
   if (game.vs && !game.vs.matchOver) return { label: 'Próxima rodada', run: () => nextRound() };
   return { label: game.vs ? 'Revanche' : 'Nova partida', run: () => newGame(game.mode) };
 }

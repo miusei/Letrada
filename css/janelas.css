@@ -975,3 +975,192 @@ textarea {
 .adblock-notice .btns {
   justify-content: center;
 }
+
+/* ---------- foco e campos das janelas ---------- */
+/* o título recebe o foco ao abrir a janela (leitor de tela), sem anel: ele não é um controle */
+.md [tabindex="-1"]:focus {
+  outline: none;
+}
+.field-label {
+  display: block;
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.md h3 label {
+  font: inherit;
+}
+.md label[for="jcode"] {
+  display: block;
+}
+.field-err {
+  min-height: 1em;
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: light-dark(#b3261e, #ff8a80);
+}
+.field-err:empty {
+  display: none;
+}
+.in[aria-invalid="true"],
+.inp[aria-invalid="true"] {
+  border-color: light-dark(#b3261e, #ff8a80);
+}
+
+/* ---------- fim de partida: resultado e compartilhar no topo, links pequenos no pé ---------- */
+.md .end-btns.end-top {
+  flex-wrap: wrap-reverse; /* sem espaço para os dois lado a lado, o principal sobe */
+  position: static;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 0;
+  background: none;
+  border-radius: 0;
+}
+:root[data-skin="terminal"] .md .end-btns.end-top {
+  background: none;
+}
+.md .end-top .btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.md .end-top + .share-image {
+  margin-top: 6px;
+}
+.end-next {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--mute);
+}
+.end-next b {
+  color: var(--ink);
+}
+.linkish.end-link {
+  padding: 0 2px;
+  font-size: inherit;
+}
+.end-rank {
+  gap: 10px;
+}
+.end-rank .btn-block {
+  margin: 0;
+}
+.end-rank-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.end-rank-in .sub {
+  margin: 0;
+}
+.end-rank-in .btn {
+  flex: none;
+}
+.end-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 16px;
+  margin: 16px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+.end-links .end-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 4px;
+  color: var(--mute);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.end-links .end-link:hover {
+  color: var(--ink);
+}
+.end-links svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.end-verbete summary {
+  cursor: pointer;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ok);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* sob o tabuleiro, depois de perder: a resposta continua à vista */
+.log .lost-ans {
+  color: var(--ink);
+}
+.lost-ans .linkish {
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* celular deitado: a janela do fim é baixa; números numa linha só */
+@media (orientation: landscape) and (max-height: 500px) {
+  .md .stats div {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4px;
+  }
+  .md .stats b {
+    display: inline;
+    font-size: 20px;
+  }
+}
+
+/* computador largo: a janela do fim vira um painel na coluna da direita e o tabuleiro fica à vista */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .ov:has(.end-top) {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 68px max(16px, calc((100vw - 1060px) / 2 - 8px)) 16px 16px; /* abaixo do cabeçalho */
+    background: color-mix(in srgb, var(--shade) 35%, transparent);
+  }
+  .ov:has(.end-top) .md,
+  .ov:has(.end-top) .md-ad {
+    max-width: 380px;
+  }
+  .ov:has(.end-top) .md {
+    max-height: calc(100% - 8px);
+  }
+}
+
+/* ---------- ranking: nome comprido com reticências e abas que cabem ---------- */
+.rank .nm .rk-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.rank .nm:has(em) .rk-name {
+  max-width: calc(100% - 4.5em);
+}
+.md .seg:has([data-rank]) button {
+  flex: 1 1 auto;
+}
+.pixbadge .pix-login {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  vertical-align: baseline;
+}

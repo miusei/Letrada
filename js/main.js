@@ -97,7 +97,7 @@ const MODAL_ACTIONS = {
   exit: () => { closeModal(); setMode('classic'); },
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
-  feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? showHelp : showSettings),
+  feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? () => showHelp(true) : showSettings),
   reportWord: () => reportWordProblem(),
   collection: () => showStats('colecao'),
   selo: (button, data) => toggleBadge(Number(data.selo)),
@@ -132,9 +132,16 @@ $('#ov').addEventListener('click', event => {
    TECLADO FÍSICO
    ===================================================================== */
 
+/** O foco chegou a um botão pelo Tab (e não pelo toque, pelo mouse ou digitando o palpite)? */
+let tabbedFocus = false;
+document.addEventListener('pointerdown', () => { tabbedFocus = false; }, true);
+
 document.addEventListener('keydown', event => {
+  if (event.key === 'Tab') tabbedFocus = true;
   if (event.key === 'Escape' && isModalOpen()) return closeModal();
   if (isModalOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+  // quem chegou a um botão pelo Tab (fora do teclado do jogo): o Enter aciona o botão, não o palpite
+  if (event.key === 'Enter' && tabbedFocus && event.target.closest && event.target.closest('button, a[href]') && !event.target.closest('#kb')) return;
   switch (event.key) {
     case 'Enter': event.preventDefault(); submitGuess(); break;
     case 'Backspace': eraseLetter(); break;
@@ -143,7 +150,7 @@ document.addEventListener('keydown', event => {
     case 'ArrowRight': moveCursor(1); break;
     default: {
       const letter = normalizeWord(event.key);
-      if (letter.length === 1 && event.key.length === 1) typeLetter(chaosPhysicalLetter(letter));
+      if (letter.length === 1 && event.key.length === 1) { tabbedFocus = false; typeLetter(chaosPhysicalLetter(letter)); }
     }
   }
 });
