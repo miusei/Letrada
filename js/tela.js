@@ -625,3 +625,125 @@ function renderConnectionBanner() {
   el.hidden = false;
   el.textContent = `Conexão perdida. Reconectando… ${seconds}s`;
 }
+
+/* =====================================================================
+   DESCOBERTA
+   Modo novo com o selo "Novo" no menu, sugestão de um modo por dia no fim
+   da Palavra do dia e o tour de 3 passos pelos ícones, na primeira visita.
+   ===================================================================== */
+
+/** Até quando (data de Brasília, inclusive) cada modo novo leva o selo "Novo" no menu. */
+const MODE_NEW_UNTIL = { corrida: '2027-01-07' };
+
+/** Selo "Novo" de um modo, enquanto ele for novidade (ou vazio). */
+const newModeTagHtml = id => (MODE_NEW_UNTIL[id] && brasiliaDate() <= MODE_NEW_UNTIL[id] ? '<small class="tag tag-novo">Novo</small>' : '');
+
+/** Modos sugeridos no fim da Palavra do dia, em rodízio (um por dia). Nunca os secretos. */
+const DAILY_MODE_SUGGESTIONS = ['frase', 'corrida', 'dupla', 'quadra', 'food', 'places'];
+
+/** Nome do modo na sugestão ("Modo Frase", "Tema Comidas", "Speedrun"). */
+function suggestedModeName(m) {
+  if (m.theme) return `Tema ${m.name}`;
+  return m.id === 'frase' ? 'Modo Frase' : m.name;
+}
+
+/**
+ * Linha "Hoje experimente: Modo Frase" para a janela do fim da Palavra do dia: um modo
+ * diferente por dia (pelo número do dia), que abre com um toque.
+ * @param {number} [day] dia da Palavra do dia (padrão: hoje)
+ */
+function suggestModeHtml(day = todayNumber()) {
+  const options = DAILY_MODE_SUGGESTIONS.map(id => MODES.find(m => m.id === id)).filter(m => m && !m.lock && !m.off);
+  if (!options.length) return '';
+  const m = options[((day % options.length) + options.length) % options.length];
+  return `<p class="note u-center sugere-modo">Hoje experimente: <button class="linkish" data-pick="${m.id}">${escapeHtml(suggestedModeName(m))} →</button></p>`;
+}
+
+/** Passos do tour da primeira visita: o ícone (ou botão) e o que ele faz. */
+const ICON_TOUR_STEPS = [
+  { target: '#bStats', title: 'Estatísticas', text: 'Seus números, a coleção de palavras e as conquistas.' },
+  { target: '#bSet', title: 'Configurações', text: 'Conta, aparência, temas, acessibilidade e mais.' },
+  { target: '#modes [data-more]', title: 'Outros modos', text: 'Frase, Speedrun, Dupla, Quadra, jogar junto, versus e torneios.' },
+];
+const ICON_TOUR_KEY = 'tourIcones';
+let iconTourStep = -1;
+
+/**
+ * Primeira visita: quando o "Como jogar" fecha, começa o tour (uma vez só: pular ou
+ * terminar não traz de volta). Se outra janela abrir em seguida ou a pessoa entrar numa
+ * sala, o tour não aparece.
+ */
+function armIconTour() {
+  if (store.get(ICON_TOUR_KEY, false)) return;
+  const overlay = $('#ov');
+  const watcher = new MutationObserver(() => {
+    if (overlay.classList.contains('on')) return;
+    watcher.disconnect();
+    setTimeout(() => { if (!isModalOpen() && !isOnline() && !store.get(ICON_TOUR_KEY, false)) startIconTour(); }, 350);
+  });
+  watcher.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+}
+
+/** Mostra o primeiro passo do tour e marca como visto (não volta, mesmo recarregando). */
+function startIconTour() {
+  store.set(ICON_TOUR_KEY, true);
+  iconTourStep = 0;
+  let bubble = document.getElementById('tour');
+  if (!bubble) {
+    bubble = document.createElement('div');
+    bubble.id = 'tour';
+    bubble.className = 'tour';
+    bubble.setAttribute('role', 'dialog');
+    bubble.setAttribute('aria-labelledby', 'tourTitle');
+    bubble.addEventListener('click', event => {
+      if (event.target.closest('[data-tour-skip]')) endIconTour();
+      else if (event.target.closest('[data-tour-next]')) showIconTourStep(iconTourStep + 1);
+    });
+    document.body.append(bubble);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && iconTourStep >= 0) endIconTour(); });
+    addEventListener('resize', () => { if (iconTourStep >= 0) placeIconTour(); });
+    // abriu uma janela (tocou no próprio ícone, por exemplo): o tour sai da frente
+    new MutationObserver(() => { if (iconTourStep >= 0 && isModalOpen()) endIconTour(); })
+      .observe($('#ov'), { attributes: true, attributeFilter: ['class'] });
+  }
+  showIconTourStep(0);
+}
+
+/** Desenha um passo do tour (ou termina, depois do último). */
+function showIconTourStep(index) {
+  const step = ICON_TOUR_STEPS[index], target = step && document.querySelector(step.target);
+  if (!step) return endIconTour();
+  if (!target || !target.offsetParent) return showIconTourStep(index + 1);   // ícone escondido nesta tela: pula
+  iconTourStep = index;
+  const last = index === ICON_TOUR_STEPS.length - 1;
+  const bubble = document.getElementById('tour');
+  bubble.innerHTML = `<i class="tour-seta" aria-hidden="true"></i><small class="tour-passo">${index + 1} de ${ICON_TOUR_STEPS.length}</small>
+    <b id="tourTitle">${step.title}</b><p>${step.text}</p>
+    <div class="tour-btns">${last ? '' : '<button class="btn btn-sm" data-tour-skip>Pular</button>'}<button class="btn pri btn-sm" data-tour-next>${last ? 'Entendi' : 'Próximo'}</button></div>`;
+  document.querySelectorAll('.tour-alvo').forEach(el => el.classList.remove('tour-alvo'));
+  target.classList.add('tour-alvo');
+  bubble.hidden = false;
+  placeIconTour();
+  bubble.querySelector('[data-tour-next]').focus({ preventScroll: true });
+}
+
+/** Põe o balão logo abaixo do ícone da vez, com a seta apontando para ele, sem sair da tela. */
+function placeIconTour() {
+  const bubble = document.getElementById('tour'), step = ICON_TOUR_STEPS[iconTourStep];
+  const target = bubble && step && document.querySelector(step.target);
+  if (!target) return;
+  const rect = target.getBoundingClientRect(), margin = 10, width = bubble.offsetWidth;
+  const center = rect.left + rect.width / 2;
+  const left = Math.min(Math.max(margin, center - width / 2), innerWidth - width - margin);
+  bubble.style.left = Math.round(left) + 'px';
+  bubble.style.top = Math.round(rect.bottom + 10) + 'px';
+  bubble.style.setProperty('--seta', Math.round(center - left) + 'px');
+}
+
+/** Fecha o tour (pular, Esc ou o último passo). */
+function endIconTour() {
+  iconTourStep = -1;
+  const bubble = document.getElementById('tour');
+  if (bubble) bubble.hidden = true;
+  document.querySelectorAll('.tour-alvo').forEach(el => el.classList.remove('tour-alvo'));
+}

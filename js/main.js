@@ -239,7 +239,7 @@ function startApp(hotData) {
   }
 
   const firstVisit = !store.get('seen', false);
-  if (firstVisit) { store.set('seen', true); showHelp(); }
+  if (firstVisit) { store.set('seen', true); showHelp(); armIconTour(); }   // fechou o Como jogar: tour dos ícones (tela.js)
   maybeShowNews(firstVisit);
   // recarregou no meio de uma sala online: volta para ela; senão, um link de sala entra direto (convites.js)
   if (!resumeOnlineSession()) openRoomFromLink();
