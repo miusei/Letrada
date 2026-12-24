@@ -46,6 +46,14 @@
     animation: petal-write 1.8s steps(18) 0.8s forwards;
   }
 }
+/* computador em três colunas sem margem livre (1280 a 1719 px, css/computador.css): os controles
+   ficam no alto da coluna da esquerda, então o recado desce para o vão livre embaixo deles */
+@media (min-width: 1280px) and (max-width: 1719.98px) and (min-height: 600px) {
+  .decor-maes-2027 .note {
+    top: auto;
+    bottom: 22%;
+  }
+}
 @keyframes petal-fall {
   0% {
     transform: translate3d(0, 0, 0) rotate(var(--r)) rotateY(0);

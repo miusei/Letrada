@@ -119,10 +119,10 @@
 
 /* lua e trenó do Papai Noel: cruza o céu a cada 40 s, passando na frente da lua */
 .decor-natal {
-  /* celular: lua pequena na direita, no vão entre os botões e o tabuleiro */
-  --moon-top: 134px;
-  --moon-x: calc(100vw - 44px);
-  --moon-size: 50px;
+  /* celular: lua pequena no cabeçalho, entre o nome e os botões (o tabuleiro ocupa a largura toda) */
+  --moon-top: 8px;
+  --moon-x: calc(100vw - 176px);
+  --moon-size: 34px;
   --sleigh-w: 124px;
 }
 /* telas largas: lua grande na margem esquerda, que fica livre */
@@ -132,6 +132,15 @@
     --moon-x: max(90px, 9vw);
     --moon-size: clamp(80px, 7.5vw, 112px);
     --sleigh-w: clamp(170px, 15vw, 220px);
+  }
+}
+/* computador em três colunas sem margem livre (1280 a 1719 px, css/computador.css): a coluna da
+   esquerda tem os controles no alto, então a lua desce para o vão livre embaixo deles, acima da árvore */
+@media (min-width: 1280px) and (max-width: 1719.98px) and (min-height: 600px) {
+  .decor-natal {
+    --moon-top: max(420px, 58dvh);
+    --moon-x: calc((100vw - min(100vw, 1320px)) / 2 + 9rem);
+    --moon-size: clamp(72px, 6vw, 96px);
   }
 }
 .decor-natal .moon {

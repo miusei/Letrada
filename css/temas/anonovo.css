@@ -106,3 +106,13 @@
     transform: translateY(-50%) rotate(180deg);
   }
 }
+/* computador em três colunas sem margem livre (1280 a 1719 px, css/computador.css): o ano desce
+   para o vão livre embaixo dos controles da coluna da esquerda, sem passar por trás do texto */
+@media (min-width: 1280px) and (max-width: 1719.98px) and (min-height: 600px) {
+  .decor-anonovo .year {
+    top: auto;
+    bottom: var(--s5);
+    font-size: min(9vw, 120px, 17dvh);
+    transform: rotate(180deg);
+  }
+}

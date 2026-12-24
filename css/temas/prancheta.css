@@ -113,6 +113,13 @@
     color: var(--pen);
   }
 }
+/* computador em três colunas sem margem livre (1280 a 1719 px, css/computador.css): os controles
+   ficam no alto da coluna da esquerda, então ficam só as notas que caem no vão livre embaixo deles */
+@media (min-width: 1280px) and (max-width: 1719.98px) and (min-height: 600px) {
+  .decor-prancheta .note:not(.thanks) {
+    display: none;
+  }
+}
 
 /* réguas nas bordas, com marcas a cada 8 px e números a cada 80 px */
 .decor-prancheta .ruler {

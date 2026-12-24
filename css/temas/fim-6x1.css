@@ -112,6 +112,26 @@
     animation: rest-write 1.4s steps(16) 2.6s forwards;
   }
 }
+/* computador em três colunas sem margem livre (1280 a 1719 px, css/computador.css): os controles
+   ficam no alto da coluna da esquerda, então a semana desce para o vão livre embaixo deles (e
+   sai quando a tela é baixa demais para ela caber ali) */
+@media (min-width: 1280px) and (max-width: 1719.98px) and (min-height: 600px) {
+  .decor-fim-6x1 .week {
+    top: auto;
+    bottom: 96px;
+    translate: none;
+  }
+  .decor-fim-6x1 .since {
+    top: auto;
+    bottom: var(--s5);
+  }
+}
+@media (min-width: 1280px) and (max-width: 1719.98px) and (max-height: 999.98px) {
+  .decor-fim-6x1 .week,
+  .decor-fim-6x1 .since {
+    display: none;
+  }
+}
 .decor-fim-6x1 .day {
   position: relative;
   display: block;
