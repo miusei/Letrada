@@ -1,11 +1,13 @@
 /* =====================================================================
    CELULAR EM PÉ (até 600 px de largura)
    Carregado por último (veja index.html): vence as regras gerais dos outros arquivos.
-   - Camadas: a faixa de aviso (#ann) e a da promoção (#promo) flutuam logo abaixo do cabeçalho,
-     por cima das abas de modo (camada --z-avisos, em css/base.css), em vez de empurrar o
-     tabuleiro: abrir ou fechar não muda o tamanho dele. Os avisos rápidos vão para o mesmo
-     lugar (placeToasts, em js/util.js) e os pontos do versus, para o cartão de quem pontuou
-     (scoreNotice, em js/tela.js). Nada disso tampa palpites nem o teclado.
+   - Camadas: a faixa de aviso (#ann) flutua logo abaixo do cabeçalho, por cima das abas de modo
+     (camada --z-avisos, em css/base.css), em vez de empurrar o tabuleiro: abrir ou fechar não
+     muda o tamanho dele. Os avisos rápidos vão para o mesmo lugar (placeToasts, em js/util.js;
+     no Speedrun e na Frase, abaixo do cronômetro ou da frase) e os pontos do versus, para o
+     cartão de quem pontuou (scoreNotice, em js/tela.js). Nada disso tampa palpites nem o teclado.
+   - Promoção (#promo): uma linha no fluxo, só antes da primeira partida da abertura; depois,
+     um selo no coração do topo (js/promocao.js).
    - Espaço: cabeçalho, abas, placar e linhas de informação mais baixos, para o tabuleiro e o
      teclado ficarem com a altura.
    - Online: a linha de informações encolhe com reticências e os botões da sala ficam sempre à
@@ -22,9 +24,8 @@
     height: var(--topo);
   }
 
-  /* ---------- camadas: aviso e promoção por cima, sem empurrar o jogo ---------- */
-  .ann,
-  .promo {
+  /* ---------- camadas: o aviso por cima, sem empurrar o jogo ---------- */
+  .ann {
     position: absolute;
     top: calc(env(safe-area-inset-top, 0px) + var(--topo) + 6px);
     left: max(10px, env(safe-area-inset-left, 0px));
@@ -32,62 +33,96 @@
     z-index: var(--z-avisos);
     margin: 0;
     box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.35);
-  }
-  /* a faixa de aviso já é opaca; a da promoção ganha fundo para o X não ficar sobre o jogo */
-  .promo {
-    border-radius: 14px;
-    background: var(--bg);
-  }
-  .ann {
     background: color-mix(in srgb, var(--ok) 12%, var(--bg));
   }
-  /* faixa da promoção mais baixa: nome e texto numa linha só (com reticências), preço e prazo
-     embaixo; assim ela fica sobre as abas e o seletor, sem chegar ao tabuleiro */
+
+  /* ---------- faixa da promoção: uma linha só, no lugar logo abaixo do cabeçalho ----------
+     Fica no fluxo (não cobre as abas nem o "‹ 5 letras ›") e só antes da primeira partida da
+     abertura; depois vira o selo do coração do topo (js/promocao.js). Selo, nome, preço novo,
+     contagem e seta: se faltar espaço, sai o nome; a contagem e o preço nunca são cortados. */
+  .promo {
+    margin: 6px 0 0;
+  }
   .promo .pr-faixa {
     min-height: 0;
-    padding: 6px 8px 6px 8px;
-    gap: 10px;
+    padding: 5px 8px;
+    gap: 8px;
   }
   .promo .pr-tx {
+    container: pr-tx / inline-size;
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 6px;
-    line-height: 1.25;
-  }
-  .promo .pr-oque,
-  .promo .pr-linha {
-    flex: 1 1 100%;
-  }
-  .promo .pr-tx b {
-    flex: none;
-    font-size: 13.5px;
-  }
-  .promo .pr-tx > span:not(.pr-linha) {
-    flex: 1 1 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .promo .pr-linha {
     flex-wrap: nowrap;
+    align-items: center;
     gap: 8px;
-    margin-top: 1px;
+    line-height: 1.2;
   }
-  .promo .pr-tempo {
+  .promo .pr-tx > b,
+  .promo .pr-aviso,
+  .promo .pr-ver-tx,
+  .promo .pr-oque-fim,
+  .promo .pr-precos s,
+  .promo .pr-urg-tx {
+    display: none;
+  }
+  .promo .pr-oque {
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .promo .pr-linha {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0 0 0 auto;
+  }
+  .promo .pr-tempo {
+    white-space: nowrap;
     font-size: 11.5px;
   }
   .promo .pr-selo {
     min-width: 46px;
-    height: 32px;
+    height: 30px;
     font-size: 13.5px;
+  }
+  .promo .pr-ver {
+    padding: 7px 8px;
   }
   .promo .pr-x {
     width: 30px;
+  }
+
+  /* falta espaço: primeiro sai "Sem anúncios", depois o "termina em"; preço e prazo ficam */
+  @container pr-tx (max-width: 269px) {
+    .promo .pr-oque {
+      display: none;
+    }
+  }
+  @container pr-tx (max-width: 179px) {
+    .promo .pr-tempo-tx {
+      display: none;
+    }
+  }
+
+  /* selo do coração do topo: o desconto, quando a faixa já recolheu */
+  .ib.promo-selo {
+    position: relative;
+  }
+  .ib.promo-selo::after {
+    content: attr(data-selo);
+    position: absolute;
+    top: 0;
+    right: -6px;
+    padding: 1px 4px;
+    border-radius: 6px;
+    background: var(--mid);
+    color: #1d1708;
+    font:
+      700 9.5px/1.2 Lexend,
+      system-ui,
+      sans-serif;
+    pointer-events: none;
   }
 
   /* ---------- abas de modo ---------- */
@@ -230,13 +265,6 @@
 @media (max-width: 600px) and (orientation: portrait) and (min-height: 800px) {
   :root:not(.ad-celular) .k {
     height: 58px;
-  }
-}
-
-/* bem estreito: na faixa da promoção, o preço novo e o prazo ficam; o antigo sai (o selo já diz o desconto) */
-@media (max-width: 370px) and (orientation: portrait) {
-  .promo .pr-precos s {
-    display: none;
   }
 }
 

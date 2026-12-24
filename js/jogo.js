@@ -1240,8 +1240,7 @@ function setMode(modeId, confirmed = false) {
     return;
   }
   game = null;
-  newGame(modeId);
-  if (modeId !== 'classic') toast(`Modo ${modeName(modeId)}`);
+  newGame(modeId);                          // sem aviso "Modo X": o botão de modos já mostra o nome
 }
 
 /* =====================================================================

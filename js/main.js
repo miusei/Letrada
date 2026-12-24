@@ -124,7 +124,7 @@ $('#bHelp').addEventListener('click', showHelp);
 $('#bNews').addEventListener('click', () => showNews());
 $('#bStats').addEventListener('click', () => showStats());
 $('#bSet').addEventListener('click', showSettings);
-$('#bSupport').addEventListener('click', showDonation);
+$('#bSupport').addEventListener('click', openSupportFromHeader);   // com promoção no ar, abre a oferta (promocao.js)
 
 /* =====================================================================
    EVENTOS DAS JANELAS
