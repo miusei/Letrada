@@ -31,7 +31,7 @@ for f in $ARQUIVOS; do
   case "$f" in
     # só texto, sem efeito no jogo
     *.md|LICENSE|LICENCAS|CNAME|ads.txt|robots.txt|sitemap.xml|.gitignore|.prettierrc.json|.github/*) ;;
-    testes/escolher.sh|testes/requisitos.txt|ferramentas/foto.py|ferramentas/medir.py) ;;
+    testes/escolher.sh|testes/requisitos.txt|ferramentas/foto.py|ferramentas/medir.py|ferramentas/ganchos/*) ;;
     # um arquivo de teste: o próprio grupo
     testes/teste_zz_auditoria.py) ;;
     testes/teste_*.py) junta "$(basename "$f" .py | sed 's/^teste_//')" ;;
