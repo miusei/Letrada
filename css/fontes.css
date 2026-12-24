@@ -2,9 +2,12 @@
  * Fontes do jogo, guardadas no próprio site (pasta fontes/).
  * Só os caracteres latinos e só os pesos usados: Inter 400 a 600 (textos),
  * Lexend 500 a 700 (peças e títulos) e Fraunces 600 a 700 (títulos das janelas
- * e do texto "Sobre"), cada uma num arquivo só (fonte variável).
- * Inter e Lexend são pré-carregadas no index.html (link rel="preload"), então
- * quase sempre chegam antes do primeiro desenho da tela.
+ * e do texto "Sobre"), cada uma num arquivo só (fonte variável). Na Fraunces o
+ * tamanho óptico está fixo em 28 (títulos de 17 a 34 px): o arquivo cai de 58 KB
+ * para 31 KB, e ela chega antes, porque é a letra do nome "Letrada" no topo.
+ * A Lexend é pré-carregada no index.html (link rel="preload"): as peças, o teclado
+ * e os modos, desenhados pelo JS, já nascem com ela. A Inter não é pré-carregada,
+ * para não disputar a rede com o visual e atrasar o primeiro desenho.
  * "Inter reserva": a letra do sistema com o tamanho e a altura acertados para
  * ocupar o mesmo espaço que a Inter, caso ela ainda não tenha chegado. Assim a
  * troca de uma pela outra não faz o texto pular (números medidos nas próprias

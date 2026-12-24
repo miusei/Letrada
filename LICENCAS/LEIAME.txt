@@ -76,8 +76,9 @@ Inter, Lexend e Fraunces — SIL Open Font License 1.1. Texto completo e
 créditos: LICENCAS/OFL-fontes.txt.
 
 Alteração feita no Letrada: só os caracteres latinos e só os pesos usados
-pelo jogo (Inter 400 a 600, Lexend 500 a 700, Fraunces 600 a 700, com o
-tamanho óptico). Os nomes das fontes não foram alterados.
+pelo jogo (Inter 400 a 600, Lexend 500 a 700, Fraunces 600 a 700). Na
+Fraunces, o tamanho óptico foi fixado em 28 (o dos títulos do jogo), o que
+deixa o arquivo com metade do tamanho. Os nomes das fontes não foram alterados.
 
 
 4. VERBETES (significados.json)

@@ -103,7 +103,7 @@ def teste_letras_de_tema_so_chegam_quando_usadas(t):
                            ".then(l => l.map(f => f.length && f[0].status))")
     t.igual(proprias, ["loaded"] * 3, "Inter, Lexend e Fraunces carregam do próprio site")
     pre = pg.evaluate("[...document.querySelectorAll('link[rel=preload][as=font]')].map(l => l.getAttribute('href'))")
-    t.igual(pre, ["fontes/inter.woff2", "fontes/lexend.woff2"], "Inter e Lexend pré-carregadas")
+    t.igual(pre, ["fontes/lexend.woff2"], "só a Lexend pré-carregada (a Inter tem a substituta acertada e não disputa o primeiro desenho)")
     pg.evaluate("setSkinColors('terminal')")
     t.confere("JetBrains" in pg.evaluate(pedidas), "tema Terminal baixa a letra dele")
     pg.evaluate("applyAnim('maquina')")

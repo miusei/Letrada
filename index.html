@@ -17,8 +17,9 @@
 <meta name="description" content="Letrada é um jogo de adivinhar palavras em português: a Palavra do dia, partidas sem limite, duas ou quatro palavras de uma vez, temas, frases e partidas online com amigos. Grátis, no navegador.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8cmVjdCB4PSIyNCIgeT0iMjQiIHdpZHRoPSI0NjQiIGhlaWdodD0iNDY0IiByeD0iMTA0IiBmaWxsPSIjMmY3YTRhIi8+CiAgPHJlY3QgeD0iMjQiIHk9IjI0IiB3aWR0aD0iNDY0IiBoZWlnaHQ9IjQzMCIgcng9IjEwNCIgZmlsbD0iIzNkOGI1NiIvPgogIDxwYXRoIGZpbGw9IiNmYWY2ZWUiIGQ9Ik0xNTAgMTE4aDEzOHYzNGgtMzZ2MjAyaDExOGwxMi01OGg0MGwtOCA5OEgxNTB2LTM0aDM2VjE1MmgtMzZ6Ii8+CiAgPGNpcmNsZSBjeD0iMzcyIiBjeT0iMTUwIiByPSIzMCIgZmlsbD0iI2UzYWQzYyIvPgo8L3N2Zz4K">
 <meta name="claude:search" content="Letrada: jogo de adivinhar palavras em português no estilo Wordle e Termo. O jogador escolhe o modo (Clássico, Palavra do dia, Dupla, Quadra ou temas como Comidas e Lugares) e o tamanho da palavra, digita palpites num teclado na tela e as letras ficam verdes, amarelas ou cinzas. Tem modos coop e versus (no mesmo aparelho ou online), temporizador, dicas, estatísticas e modo escuro, num visual limpo e moderno.">
-<!-- letras do jogo, guardadas no próprio site (css/fontes.css): pedidas já, junto com o visual, para chegarem antes do primeiro desenho -->
-<link rel="preload" href="fontes/inter.woff2" as="font" type="font/woff2" crossorigin>
+<!-- letras do jogo, guardadas no próprio site (css/fontes.css). A Lexend (peças, teclado e modos, desenhados
+     pelo JS) é pedida já, para estar pronta quando eles aparecem. A Inter não: pedida junto, ela atrasava o
+     primeiro desenho, e a substituta acertada (css/fontes.css) ocupa o mesmo espaço até ela chegar. -->
 <link rel="preload" href="fontes/lexend.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fontes.css">
 <link rel="stylesheet" href="css/base.css">
