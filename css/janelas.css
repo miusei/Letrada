@@ -943,6 +943,7 @@ textarea {
 
 /* ---------- fim de partida: resultado e compartilhar no topo, links pequenos no pé ---------- */
 .md .end-btns.end-top {
+  flex-wrap: wrap-reverse; /* sem espaço para os dois lado a lado, o principal sobe */
   position: static;
   margin: 14px 0 0;
   padding: 0;
@@ -952,6 +953,10 @@ textarea {
 }
 :root[data-skin="terminal"] .md .end-btns.end-top {
   background: none;
+}
+.md .end-top .btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
 }
 .md .end-top + .share-image {
   margin-top: 6px;
@@ -992,7 +997,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px 8px;
+  gap: 2px 16px;
   margin: 16px 0 0;
   color: var(--mute);
   font-size: 13px;
@@ -1058,7 +1063,7 @@ textarea {
   .ov:has(.end-top) {
     align-items: flex-end;
     justify-content: center;
-    padding: 16px max(16px, calc((100vw - 1060px) / 2 - 8px)) 16px 16px;
+    padding: 68px max(16px, calc((100vw - 1060px) / 2 - 8px)) 16px 16px; /* abaixo do cabeçalho */
     background: color-mix(in srgb, var(--shade) 35%, transparent);
   }
   .ov:has(.end-top) .md,

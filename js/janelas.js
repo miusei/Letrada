@@ -262,7 +262,7 @@ function endLinksHtml() {
     serverEnabled() ? `<button class="end-link" data-report-word>${svgIcon(ICONS.flag)}Algo errado com ${isMulti() ? 'estas palavras' : 'esta palavra'}?</button>` : '',
     hasDonationMethods() ? `<button class="end-link" data-donate>${svgIcon(ICONS.heart)}Apoie o Letrada</button>` : '',
   ].filter(Boolean);
-  return links.length ? `<p class="end-links">${links.join('<span aria-hidden="true">·</span>')}</p>` : '';
+  return links.length ? `<p class="end-links">${links.join('')}</p>` : '';
 }
 
 /**

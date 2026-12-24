@@ -1,0 +1,195 @@
+"""Janelas para teclado e leitor de tela, fim de partida, campos e avisos rápidos."""
+
+
+def _dentro_da_janela(pg):
+    return pg.evaluate("document.getElementById('md').contains(document.activeElement)")
+
+
+def teste_foco_preso_na_janela_e_volta_ao_fechar(t):
+    """Ao abrir, o foco entra e o fundo fica inerte; o Tab não sai; o Esc fecha e o foco volta ao botão."""
+    pg = t.pagina()
+    pg.click("#bStats")
+    pg.wait_for_timeout(200)
+    t.confere(_dentro_da_janela(pg), "o foco entra na janela ao abrir")
+    t.igual(pg.evaluate("document.getElementById(document.getElementById('md').getAttribute('aria-labelledby')).textContent"),
+            "Estatísticas", "a janela tem o nome do título")
+    t.confere(pg.evaluate("document.querySelector('.app').inert && document.getElementById('sobre').inert"),
+              "o jogo e o texto Sobre ficam inertes por trás da janela")
+    for i in range(25):
+        pg.keyboard.press("Tab")
+        t.confere(_dentro_da_janela(pg), f"Tab nº {i + 1} saiu da janela")
+    for i in range(5):
+        pg.keyboard.press("Shift+Tab")
+        t.confere(_dentro_da_janela(pg), f"Shift+Tab nº {i + 1} saiu da janela")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere(not pg.evaluate("isModalOpen()"), "Esc fecha a janela")
+    t.igual(pg.evaluate("document.activeElement.id"), "bStats", "o foco volta ao botão que abriu")
+    t.confere(not pg.evaluate("document.querySelector('.app').inert"), "o jogo volta a responder")
+    # quem usa o Tab: o Enter no botão abre a janela (e não envia o palpite)
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("isModalOpen()") and "Estatísticas" in t.texto_modal(pg), "Enter no botão focado pelo Tab abre a janela")
+    pg.keyboard.press("Escape")
+    # digitou o palpite: o Enter volta a enviar
+    pg.keyboard.type(t.outra_palavra(pg))
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("game.g.length"), 1, "depois de digitar, o Enter envia o palpite")
+
+
+def teste_redesenho_mantem_o_foco_e_abas_com_setas(t):
+    """Trocar de aba pelas setas mantém o foco na aba; as abas apontam para o painel."""
+    pg = t.pagina()
+    pg.click("#bSet")
+    pg.wait_for_timeout(200)
+    pg.focus("#md [role=tab][aria-selected=true]")
+    primeira = pg.evaluate("document.activeElement.textContent")
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(200)
+    ativa = pg.evaluate("[document.activeElement.getAttribute('role'), document.activeElement.getAttribute('aria-selected'), document.activeElement.textContent]")
+    t.confere(ativa[0] == "tab" and ativa[1] == "true" and ativa[2] != primeira, f"a seta leva à próxima aba, com foco: {ativa}")
+    pg.keyboard.press("ArrowLeft")
+    pg.wait_for_timeout(200)
+    t.igual(pg.evaluate("document.activeElement.textContent"), primeira, "a seta para a esquerda volta")
+    painel = pg.evaluate("""(() => { const tab = document.querySelector('#md [role=tab][aria-selected=true]');
+      const p = document.getElementById(tab.getAttribute('aria-controls'));
+      return [!!p && p.getAttribute('role'), tab.tabIndex, [...document.querySelectorAll('#md [role=tab]')].filter(x => x.tabIndex === 0).length]; })()""")
+    t.igual(painel, ["tabpanel", 0, 1], "aba ligada ao painel e só a marcada no Tab")
+    # abrir as Estatísticas com o teclado: o h1 da página existe e é um só
+    t.igual(pg.evaluate("document.querySelectorAll('h1').length"), 1, "um h1 na página")
+    t.igual(pg.evaluate("document.querySelector('h1').textContent.trim()"), "Letrada", "o h1 é o nome do jogo")
+
+
+def teste_casas_jogadas_com_estado_e_grade_valida(t):
+    """Cada casa jogada diz a letra e o estado; toda linha da grade só tem casas (gridcell)."""
+    pg = t.pagina()
+    t.palpitar(pg, t.outra_palavra(pg))
+    info = pg.evaluate("""(() => {
+      const rows = [...document.querySelectorAll('#board [role=row]')];
+      const ruins = rows.flatMap(r => [...r.children]).filter(c => c.getAttribute('role') !== 'gridcell').length;
+      const jogada = rows[0];
+      return { board: document.getElementById('board').getAttribute('role'), ruins,
+        linha: jogada.getAttribute('aria-label'), casas: [...jogada.children].map(c => c.getAttribute('aria-label')) };
+    })()""")
+    t.igual(info["board"], "grid", "tabuleiro é uma grade")
+    t.igual(info["ruins"], 0, "toda linha só tem gridcell")
+    t.confere(info["linha"].startswith("Palpite 1: "), f"a linha diz qual palpite é: {info['linha']!r}")
+    t.confere(all(c and ", " in c and c.split(", ")[1] in ("certa", "em outra posição", "não está") for c in info["casas"]),
+              f"cada casa com letra e estado: {info['casas']}")
+    pg.evaluate("setMode('dupla')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("document.getElementById('board').getAttribute('role')"), "group", "vários tabuleiros: grupo de grades")
+
+
+def teste_derrota_deixa_a_resposta_sob_o_tabuleiro(t):
+    """Depois de perder e fechar a janela, "A palavra era X · Ver significado" continua à vista."""
+    pg = t.pagina()
+    while not pg.evaluate("game.over"):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=3000)
+    resposta = pg.evaluate("wordDisplay(game.ans)")
+    pg.evaluate("closeModal()")
+    t.confere(f"A palavra era {resposta}" in pg.inner_text("#log"), f"resposta sob o tabuleiro: {pg.inner_text('#log')!r}")
+    pg.click("#log [data-answer-meaning]")
+    pg.wait_for_timeout(300)
+    t.confere(resposta in t.texto_modal(pg), "Ver significado abre o verbete da resposta")
+    pg.click("#md [data-end-back]")
+    pg.wait_for_timeout(300)
+    t.confere("Não foi dessa vez" in t.texto_modal(pg), "Ver o resultado volta à janela do fim")
+    pg.evaluate("closeModal(); newGame()")
+    pg.wait_for_timeout(300)
+    t.confere("A palavra era" not in pg.inner_text("#log"), "a linha some na partida seguinte")
+
+
+def teste_janela_do_fim_em_ordem_fixa(t):
+    """Resultado e compartilhar no topo, depois o verbete e os números; links pequenos no pé."""
+    pg = t.pagina(inicio=True)
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    ordem = pg.evaluate("""(() => {
+      const md = document.getElementById('md');
+      const pos = sel => { const el = md.querySelector(sel); return el ? [...md.querySelectorAll('*')].indexOf(el) : -1; };
+      return ['.end-res', '.end-top', '[data-share-image]', '.verbete', '.stats', '.end-rank', '.end-links'].map(pos);
+    })()""")
+    t.confere(all(x >= 0 for x in ordem) and ordem == sorted(ordem), f"ordem do fim da Palavra do dia: {ordem}")
+    t.igual(pg.evaluate("document.querySelector('#md .end-top .btn.pri').dataset.share !== undefined"), True,
+            "Compartilhar é o principal na Palavra do dia")
+    t.confere(pg.locator("#md .end-rank [data-ranking]").count() == 1, "ranking num cartão só")
+    t.confere("Próxima conquista" in t.texto_modal(pg) and "Constância" in t.texto_modal(pg), "mostra a próxima conquista")
+    t.confere("Aparência" in t.texto_modal(pg), "na primeira vitória, onde trocar o visual")
+
+
+def teste_proxima_conquista_nunca_revela_segredo(t):
+    """A conquista oculta (Abre-alas) e as secretas nunca aparecem como próxima conquista."""
+    pg = t.pagina()
+    nome = pg.evaluate("""(() => {
+      store.set('stats', {}); store.set('abreAlas', { seq: 9, best: 9 }); store.set('conquistas', {});
+      const n = nextAchievement(); return n ? n.name : null; })()""")
+    t.igual(nome, None, "só a oculta perto do fim: nenhuma próxima conquista")
+    nomes = pg.evaluate("ACHIEVEMENTS.filter(a => a.secret || a.hidden).map(a => a.name)")
+    pg.evaluate("store.set('stats', { classic: { played: 3, wins: 2, streak: 1, best: 2, dist: { 3: 2 } } })")
+    nome = pg.evaluate("nextAchievement().name")
+    t.confere(nome not in nomes, f"a próxima conquista não é secreta: {nome}")
+
+
+def teste_computador_largo_mostra_o_tabuleiro_ao_lado_do_fim(t):
+    """No computador (≥ 1100 px), a janela do fim fica na coluna da direita e o tabuleiro à vista."""
+    pg = t.pagina(largura=1366, altura=768)
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    lado = pg.evaluate("document.getElementById('md').getBoundingClientRect().left >= document.getElementById('board').getBoundingClientRect().right")
+    t.confere(lado, "a janela do fim não cobre o tabuleiro")
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.wait_for_timeout(200)
+    caixa = pg.evaluate("(() => { const r = document.getElementById('md').getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; })()")
+    t.igual(caixa, [True, True], "no celular a janela continua inteira na tela")
+
+
+def teste_compartilhar_usa_o_sistema_no_celular(t):
+    """No celular, Compartilhar abre o compartilhamento do sistema; sem ele, copia."""
+    pg = t.pagina()
+    t.palpitar(pg, t.resposta(pg), esperar=3800)
+    pg.evaluate("""navigator.share = async d => { window.__compartilhado = d.text; };
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = q => (q === '(pointer: coarse)' ? { matches: true, addEventListener() {} } : original(q));""")
+    pg.click("#md [data-share]")
+    pg.wait_for_timeout(200)
+    t.confere((pg.evaluate("window.__compartilhado") or "").startswith("Letrada"), "o texto vai para o compartilhamento do sistema")
+
+
+def teste_campos_com_rotulo_e_enter(t):
+    """Código da sala: rótulo ligado, teclas do celular e erro logo abaixo do campo; Enter tenta entrar."""
+    pg = t.pagina()
+    pg.evaluate("showOnlineSetup('coop')")
+    pg.wait_for_timeout(300)
+    attrs = pg.evaluate("""(() => { const i = document.getElementById('jcode');
+      return [!!document.querySelector('label[for=jcode]'), i.getAttribute('enterkeyhint'), i.getAttribute('inputmode'),
+              !!document.querySelector('label[for=onName]')]; })()""")
+    t.igual(attrs, [True, "go", "text", True], "rótulos e teclas do celular")
+    pg.fill("#jcode", "AB")
+    pg.press("#jcode", "Enter")
+    pg.wait_for_timeout(200)
+    erro = pg.evaluate("""(() => { const i = document.getElementById('jcode'), e = document.getElementById(i.getAttribute('aria-describedby'));
+      return [i.getAttribute('aria-invalid'), e && e.textContent, e && e.getBoundingClientRect().top > i.getBoundingClientRect().bottom - 1]; })()""")
+    t.igual(erro, ["true", "O código tem 5 letras ou números", True], "erro do código logo abaixo do campo")
+    pg.type("#jcode", "C")
+    t.igual(pg.evaluate("document.getElementById('jcode').getAttribute('aria-invalid')"), "false", "o erro some ao digitar")
+
+
+def teste_avisos_iguais_nao_se_repetem(t):
+    """Um aviso igual a outro que ainda está na tela não aparece de novo."""
+    pg = t.pagina()
+    pg.evaluate("toast('Vez de Beto'); toast('Vez de Beto'); toast('Outro aviso')")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#toasts .toast')].map(x => x.textContent)"),
+            ["Vez de Beto", "Outro aviso"], "avisos na tela")
+
+
+def teste_como_jogar_curto_termina_no_botao_de_jogar(t):
+    """Como jogar da primeira visita: sem créditos nem "Avisar", com "Jogar a Palavra do dia"."""
+    pg = t.pagina(inicio=True)
+    pg.evaluate("showHelp()")
+    texto = t.texto_modal(pg)
+    t.confere("licenças" not in texto and pg.locator("#md [data-feedback]").count() == 0, "sem créditos nem Avisar")
+    t.igual(pg.inner_text("#md .btns .btn.pri"), "Jogar a Palavra do dia", "botão principal no fim")
+    pg.click("#md .btns .btn.pri")
+    t.confere(not pg.evaluate("isModalOpen()"), "o botão fecha e deixa jogar")
+    pg.evaluate("showHelp(true)")
+    t.confere("licenças" in t.texto_modal(pg), "a versão completa continua com os créditos")
