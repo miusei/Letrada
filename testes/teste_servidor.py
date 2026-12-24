@@ -7,7 +7,7 @@ DIA = "2026-12-12T10:00:00-03:00"
 
 
 def entrar(t, pg, apelido="Raphael"):
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-login]")
     pg.wait_for_timeout(800)
     t.confere("Boas-vindas ao ranking" in t.texto_modal(pg), "depois de entrar, deveria pedir um apelido")
@@ -20,7 +20,7 @@ def teste_entrar_escolher_apelido_e_ranking(t):
     pg = t.pagina(data=DIA)
     entrar(t, pg)
     t.confere(pg.evaluate("signedIn() && profile.nome === 'Raphael'"), "conta e apelido")
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(400)
     t.palpitar(pg, t.outra_palavra(pg))
     t.palpitar(pg, t.resposta(pg), esperar=3800)
@@ -35,7 +35,7 @@ def teste_entrar_escolher_apelido_e_ranking(t):
 
 def teste_sem_conta_nada_fica_gravado(t):
     pg = t.pagina(data=DIA)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(400)
     t.palpitar(pg, t.resposta(pg), esperar=3800)
     t.igual(pg.evaluate("Object.keys(__mockSrv.state.games).length"), 0, "sem conta, o servidor só confere")
@@ -58,7 +58,7 @@ def teste_progresso_vai_para_a_nuvem_e_volta(t):
                f" localStorage.setItem('__mockSrv', {json.dumps(estado)}); }}")
     ctx = t.contexto(data=DIA, armazenamento=JA_JOGOU + semente)
     outro = t.pagina(ctx)
-    outro.click("#bSet")
+    t.menu(outro, "Configurações")
     outro.click("[data-login]")
     outro.wait_for_timeout(3500)      # junta, guarda e recarrega
     t.igual(outro.evaluate("store.get('stats', {}).classic && store.get('stats', {}).classic.played"), 1,
@@ -69,14 +69,14 @@ def teste_progresso_vai_para_a_nuvem_e_volta(t):
 def teste_sair_e_apagar_conta(t):
     pg = t.pagina(data=DIA)
     entrar(t, pg)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
     pg.click("[data-delacct]")
     pg.click("[data-delacct-yes]")
     pg.wait_for_timeout(600)
     t.confere(not pg.evaluate("signedIn()"), "saiu depois de apagar")
     t.igual(pg.evaluate("Object.keys(__mockSrv.state.players).length"), 0, "conta apagada no servidor")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     t.confere("Entrar com Google" in t.texto_modal(pg), "Configurações volta a oferecer o login")
 
 
@@ -96,7 +96,7 @@ def teste_denunciar_apelido_no_ranking(t):
       s.players['outro'] = {id: 50, nome: 'Fulano', jogos: 1, vitorias: 1, sequencia: 1, melhor: 1, ultimo_dia: __mockSrv.today(), dist: [0,0,0,0,0,0]};
       s.games['50:' + __mockSrv.today()] = {jogador: 50, dia: __mockSrv.today(), palpites: ['TERMO'], ganhou: true, inicio: Date.now(), segundos: 30}; })()""")
     entrar(t, pg)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
     pg.click("[data-ranking]")
     pg.wait_for_timeout(500)
@@ -121,7 +121,7 @@ def teste_visita_contada_uma_vez_por_dia(t):
 
 def teste_resultado_do_dia_sem_conta_entra_na_contagem(t):
     pg = t.pagina(data=DIA)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.resposta(pg), esperar=3800)
     t.confere(pg.evaluate("Object.values(__mockSrv.state.visits).some(v => v.diaria === 1)"), "acerto em 1 contado")
@@ -129,7 +129,7 @@ def teste_resultado_do_dia_sem_conta_entra_na_contagem(t):
 
 def teste_palavra_do_dia_sem_verbete_mostra_link(t):
     pg = t.pagina(data=DIA, esperar=4500)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     pg.evaluate("delete meanings[__mockSrv.answerFor(game.day).n]")
     t.palpitar(pg, t.resposta(pg), esperar=3800)
@@ -203,7 +203,7 @@ def teste_id_publico_no_perfil_e_busca_no_painel(t):
     ctx = t.contexto(data=DIA)
     pg = t.pagina(ctx)
     entrar(t, pg)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.wait_for_timeout(300)
     codigo = pg.evaluate("profile.codigo")
     t.confere(("#" + codigo) in t.texto_modal(pg), "o ID aparece nas Configurações")
@@ -237,8 +237,8 @@ def teste_ranking_mostra_minha_posicao_fora_do_top(t):
         s.games[(100 + i) + ':' + d] = {jogador: 100 + i, dia: d, palpites: ['A'], ganhou: true, inicio: Date.now(), segundos: 5}; }
       localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
     entrar(t, pg)
-    pg.click("#bSet")
-    pg.click("#bSet") if not pg.evaluate("isModalOpen()") else None
+    t.menu(pg, "Configurações")
+    t.menu(pg, "Configurações") if not pg.evaluate("isModalOpen()") else None
     pg.evaluate("closeModal(); setMode('daily')")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.outra_palavra(pg))
@@ -269,7 +269,7 @@ def teste_regras_do_apelido(t):
     t.confere("não pode" in texto and "Sr(a)" in texto, f"deveria avisar e mostrar o apelido fofo: {texto[:200]!r}")
     t.confere(pg.evaluate("profile.nome.startsWith('Sr(a)')"), "o apelido virou fofo")
     pg.evaluate("closeModal()")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
     pg.click("[data-nick]")
     pg.fill("#nick", "Primeiro")                    # quem ficou com apelido fofo escolhe outro na hora
@@ -295,7 +295,7 @@ def teste_amigos(t):
     _outro_jogador(pg, 61, "EST345", "Estranho")
     pg.evaluate("""(() => { const s = __mockSrv.state; s.requests = [{de: 60, para: 1}]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
     entrar(t, pg)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     t.igual(pg.inner_text("#md [data-account-open] .badge"), "1", "contador de pedidos no cartão da conta")
     pg.click("#md [data-account-open]")
     t.confere("Amigos 1" in t.texto_modal(pg).replace("\n", " "), "contador de pedidos no botão Amigos")
@@ -370,7 +370,7 @@ def teste_sugestao_resposta_e_painel(t):
     """Envio com aviso de link, resposta no painel, resposta no jogo, resolver e apagar."""
     ctx = t.contexto(data=DIA)
     pg = t.pagina(ctx)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-stab=sobre]")
     pg.click("[data-feedback]")
     pg.click("[data-fb-type=erro]")
@@ -410,7 +410,7 @@ def teste_sugestao_resposta_e_painel(t):
     pg.reload()
     pg.wait_for_timeout(6000)
     t.confere("Você recebeu" not in pg.inner_text("body"), "não aparece de novo")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("[data-stab=sobre]")
     pg.click("[data-replies]")
     t.confere("Já corrigi" in t.texto_modal(pg), "dá para reler nas Configurações")
@@ -484,7 +484,7 @@ def teste_equipe_insignias_e_avisos(t):
     pg.wait_for_timeout(400)
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "dourado", "\"Usar agora\" troca para o tema")
     t.confere(not pg.evaluate("isModalOpen()"), "e fecha o aviso")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     t.confere("🏆" in t.texto_modal(pg), "insígnia ao lado do nome nas Configurações")
     t.confere(pg.query_selector("#md .staff-link") is None, "quem não é da equipe não vê o atalho do painel")
     t.confere(pg.query_selector("#md .badge-card") is None, "as insígnias ficam numa janela própria")
@@ -502,7 +502,7 @@ def teste_equipe_insignias_e_avisos(t):
     pg.evaluate("store.set('skin', 'dourado'); applySkin('dourado')")
     t.igual(pg.evaluate("document.documentElement.dataset.skin"), "dourado", "aparência exclusiva em uso")
     pg.evaluate("closeModal()")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
     pg.click("#md [data-ranking]")
     pg.wait_for_timeout(500)
@@ -525,7 +525,7 @@ def teste_atalho_do_painel_para_a_equipe(t):
     pg.evaluate("__mockSrv.admin = true")                # o dono
     entrar(t, pg)
     pg.evaluate("closeModal()")
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
     link = pg.query_selector("#md .staff-link")
     t.confere(link is not None and link.get_attribute("href") == "painel.html", "atalho para o painel nas Configurações")
@@ -565,7 +565,7 @@ def teste_conta_numa_janela_propria(t):
     """Com conta, a aba Geral mostra um cartão curto; perfil, amigos, insígnias e sair ficam em "Sua conta"."""
     pg = t.pagina(data=DIA)
     entrar(t, pg)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     t.confere(pg.query_selector("#md [data-account-open]") is not None and pg.query_selector("#md [data-logout]") is None,
               "Geral mostra só o cartão da conta")
     pg.click("#md [data-account-open]")
@@ -747,7 +747,7 @@ def teste_diaria_quem_saiu_de_proposito_nao_ve_a_janela(t):
     pg.wait_for_timeout(500)
     t.confere(pg.evaluate("!signedIn() && store.get('comConta') == null"), "sair de propósito apaga a marca")
     pg.evaluate("closeModal()")
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(400)
     t.palpitar(pg, _palavra_errada(t, pg))
     t.confere(not pg.evaluate("isModalOpen()"), "quem saiu de propósito joga sem a janela")
@@ -756,7 +756,7 @@ def teste_diaria_quem_saiu_de_proposito_nao_ve_a_janela(t):
 
 def teste_diaria_jogada_sem_conta_sobe_ao_entrar(t):
     pg = t.pagina(data=DIA)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(400)
     t.palpitar(pg, _palavra_errada(t, pg))
     t.palpitar(pg, t.resposta(pg), esperar=3800)
@@ -773,7 +773,7 @@ def teste_diaria_sobe_com_servidor_sem_comeco(t):
     """Site novo com o SQL antigo (a Action ainda não terminou): jogar_dia sem "comeco" e a partida sobe igual."""
     pg = t.pagina(data=DIA)
     pg.evaluate("__mockSrv.semComeco = true")
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(400)
     t.palpitar(pg, _palavra_errada(t, pg))
     t.palpitar(pg, t.resposta(pg), esperar=3800)

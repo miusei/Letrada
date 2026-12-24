@@ -41,7 +41,7 @@ def teste_foco_preso_na_janela_e_volta_ao_fechar(t):
 def teste_redesenho_mantem_o_foco_e_abas_com_setas(t):
     """Trocar de aba pelas setas mantém o foco na aba; as abas apontam para o painel."""
     pg = t.pagina()
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     pg.wait_for_timeout(200)
     pg.focus("#md [role=tab][aria-selected=true]")
     primeira = pg.evaluate("document.activeElement.textContent")

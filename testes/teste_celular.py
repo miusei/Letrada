@@ -222,3 +222,114 @@ def teste_sala_online_no_celular(t):
         fora = b.evaluate(FORA_DA_TELA)
         t.confere(not fora["rola"] and not fora["fora"], f"online em {largura}x{altura}: {fora}")
         t.confere(_casa(b) >= (30 if altura < 700 else 44), f"online em {largura}x{altura}: casa de {_casa(b)} px")
+
+
+# ---------- cabeçalho, botão de modo, chip de tamanho e dicas em pílulas ----------
+
+def teste_cabecalho_com_tres_botoes_e_bolinha_no_menu(t):
+    """Só Estatísticas, Apoiar e ☰ no topo, com nome acessível e 44 px de toque; o ☰ ganha uma
+    bolinha (e o nome diz) quando há novidade não vista."""
+    for largura, altura in ((320, 568), (360, 640), (390, 844), (1366, 768)):
+        pg = t.pagina(largura=largura, altura=altura)
+        botoes = pg.evaluate("""[...document.querySelectorAll('.topbar button')].filter(b => b.offsetParent).map(b => {
+          const r = b.getBoundingClientRect(); return [b.id, b.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; })""")
+        t.igual([b[0] for b in botoes], ["bStats", "bSupport", "bMenu"], f"{largura}: três botões, nesta ordem")
+        t.igual([b[1] for b in botoes], ["Estatísticas", "Apoiar o Letrada", "Mais opções"], f"{largura}: nomes acessíveis")
+        t.confere(all(b[2] >= 44 and b[3] >= 44 for b in botoes), f"{largura}: 44 px de toque: {botoes}")
+        t.confere(pg.evaluate(FORA_DA_TELA)["fora"] == [], f"{largura}: nada fora da tela: {pg.evaluate(FORA_DA_TELA)}")
+        t.confere(pg.is_hidden("#bMenu .dot"), f"{largura}: sem novidade, sem bolinha")
+    pg.evaluate("store.set('newsSeen', ''); renderNewsButton()")
+    t.confere(pg.is_visible("#bMenu .dot"), "novidade não vista: bolinha no ☰")
+    t.igual(pg.get_attribute("#bMenu", "aria-label"), "Mais opções: há novidades", "o nome também avisa")
+    t.menu(pg, "Novidades")
+    t.confere(pg.evaluate("isModalOpen()"), "Novidades abre pelo menu")
+    pg.evaluate("closeModal()")
+    pg.wait_for_timeout(200)
+    t.confere(pg.is_hidden("#bMenu .dot") and pg.get_attribute("#bMenu", "aria-label") == "Mais opções", "depois de ver, a bolinha some")
+    pg.click("#bMenu")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("isModalOpen()"), "o ☰ abre o menu (ou, sem ele, as Configurações)")
+
+
+def teste_botao_de_modo_e_numero_da_palavra_do_dia(t):
+    """Botão grande do modo atual ("Clássico · Modos ⌄") ao lado do chip; na Palavra do dia, o chip
+    mostra o número e não abre nada."""
+    pg = t.pagina()
+    modo = pg.evaluate(CAIXA + "('#modes [data-more]')")
+    t.confere(modo["h"] >= 44, f"botão de modo com 44 px ({modo['h']})")
+    t.igual(pg.inner_text("#modes .modo-nome").strip(), "Clássico", "mostra o modo atual")
+    t.confere("Modo: Clássico. Trocar de modo" in pg.get_attribute("#modes [data-more]", "aria-label"), "nome acessível")
+    t.confere(pg.is_visible("#modes .modo-ic .dot") and "ainda não foi jogada" in pg.get_attribute("#modes [data-more]", "aria-label"),
+              "a Palavra do dia de hoje espera: bolinha no ícone do modo")
+    t.igual(pg.evaluate(CAIXA + "('#modes [data-tam]')")["h"], modo["h"], "o chip tem a mesma altura")
+    pg.evaluate("setMode('daily')")
+    pg.wait_for_timeout(300)
+    t.igual(pg.inner_text("#modes .modo-nome").strip(), "Palavra do dia", "Palavra do dia no botão")
+    t.igual(pg.evaluate("document.querySelector('#modes .tam-chip').tagName"), "SPAN", "o número não é um botão")
+    t.confere(pg.inner_text("#modes .tam-chip").strip().startswith("Nº "), "o chip mostra o número: " + pg.inner_text("#modes .tam-chip"))
+    t.confere(pg.locator("#modes .modo-ic .dot").count() == 0, "já está nela: sem bolinha")
+    for modo_id in ("frase", "corrida"):
+        pg.evaluate(f"setMode('{modo_id}')")
+        pg.wait_for_timeout(300)
+        t.confere(pg.locator("#modes .tam-chip").count() == 0, f"{modo_id}: sem chip de tamanho")
+
+
+def teste_chip_de_tamanho_abre_fecha_e_devolve_o_foco(t):
+    """O menu do chip: aria-expanded, foco no tamanho atual, Esc e toque fora fecham, "Personalizar
+    partida" mora nele, e a partida em andamento fica guardada pelo tamanho (UX-005)."""
+    pg = t.pagina(largura=360, altura=640)
+    t.igual(pg.get_attribute("#modes [data-tam]", "aria-expanded"), "false", "fechado")
+    pg.click("#modes [data-tam]")
+    t.igual(pg.get_attribute("#modes [data-tam]", "aria-expanded"), "true", "aberto")
+    t.igual(pg.evaluate("document.activeElement.dataset.tamOp"), "5", "o foco vai para o tamanho atual")
+    alvos = pg.evaluate("[...document.querySelectorAll('#tamMenu button')].map(b => Math.min(b.offsetWidth, b.offsetHeight))")
+    t.confere(min(alvos) >= 44, f"opções com 44 px: {alvos}")
+    t.confere(pg.evaluate(FORA_DA_TELA)["fora"] == [], f"o menu cabe na tela: {pg.evaluate(FORA_DA_TELA)}")
+    pg.keyboard.press("Escape")
+    t.confere(not pg.locator("#tamMenu").count() and pg.evaluate("document.activeElement.dataset.tam !== undefined"),
+              "Esc fecha e o foco volta ao chip")
+    t.confere(not pg.evaluate("isModalOpen()"), "o Esc não faz mais nada")
+    pg.click("#modes [data-tam]")
+    pg.mouse.click(180, 400)
+    t.confere(not pg.locator("#tamMenu").count(), "tocar fora fecha")
+    pg.click("#modes [data-tam]")
+    pg.click("#tamMenu [data-adj]")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("isModalOpen()") and not pg.locator("#tamMenu").count(), "Personalizar partida abre pelo menu do chip")
+    pg.evaluate("closeModal()")
+    t.palpitar(pg, t.outra_palavra(pg))
+    t.tamanho(pg, 7)
+    t.igual(pg.inner_text("#modes [data-tam]").strip(), "7 letras", "o chip mostra o novo tamanho")
+    t.confere("classic@5" in pg.evaluate("Object.keys(store.get('paused', {}))"), "a de 5 letras ficou guardada")
+    t.tamanho(pg, 5)
+    t.igual(pg.evaluate("game.g.length"), 1, "voltou à partida de 5 letras")
+
+
+def teste_dicas_em_pilulas_com_alvo_e_longe_do_teclado(t):
+    """Pílulas "Revelar −1" e "Eliminar −1" com 44 px de toque, a 16 px do teclado, na mesma linha
+    de "Nova partida" (que só aparece no meio da partida do Clássico e afins)."""
+    for largura, altura in ((360, 640), (390, 844), (430, 932)):
+        pg = t.pagina(largura=largura, altura=altura)
+        for modo_id in ("classic", "food"):
+            if modo_id == "food":
+                pg.evaluate("setMode('food')")
+                pg.wait_for_timeout(300)
+            ids = ["hLetter", "hElim", "bNew"] + (["hCtx"] if modo_id == "food" else [])
+            caixas = {i: pg.evaluate(CAIXA + f"('#{i}')") for i in ids}
+            t.confere(all(caixas.values()), f"{largura} {modo_id}: tudo à vista: {caixas}")
+            t.confere(all(c["h"] >= 44 for c in caixas.values()), f"{largura} {modo_id}: alvos de 44 px")
+            t.confere(len({round(c["t"]) for c in caixas.values()}) == 1, f"{largura} {modo_id}: uma linha só")
+            teclado = pg.evaluate(CAIXA + "('#kb .kr')")["t"]
+            t.confere(teclado - max(c["b"] for c in caixas.values()) >= 16, f"{largura} {modo_id}: 16 px até o teclado")
+            cortados = pg.evaluate("[...document.querySelectorAll('.pilula, .nova-link')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.id)")
+            t.igual(cortados, [], f"{largura} {modo_id}: nada cortado")
+        t.igual(pg.get_attribute("#hCtx", "aria-label"), "Dica do tema, custa 1 tentativa", "custo no nome acessível")
+        t.igual(pg.get_attribute("#bNew", "aria-label"), "Nova partida", "o link tem nome mesmo só com o ícone")
+    pg.evaluate("setMode('classic')")
+    pg.wait_for_timeout(300)
+    t.palpitar(pg, t.resposta(pg), esperar=3500)
+    pg.evaluate("closeModal()")
+    t.confere(pg.is_hidden("#bNew") and pg.is_visible("#hAgain"), "no fim, só o botão grande")
+    pg.evaluate("setMode('daily')")
+    pg.wait_for_timeout(300)
+    t.confere(pg.is_hidden("#bNew") and pg.is_hidden("#hints"), "Palavra do dia: sem dicas e sem Nova partida")

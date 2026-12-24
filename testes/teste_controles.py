@@ -17,24 +17,21 @@ def _caixa(pg, seletor):
 # ---------- trocar o número de letras (UX-005) ----------
 
 def teste_trocar_letras_guarda_a_partida_e_volta(t):
-    """As setas de "‹ 5 letras ›" guardam a partida em andamento naquele tamanho e voltam a ela."""
+    """O chip "5 letras ⌄" guarda a partida em andamento naquele tamanho e volta a ela."""
     pg = t.pagina()
     t.palpitar(pg, t.outra_palavra(pg))
     antes = pg.evaluate("[game.L, game.g.slice(), game.ans.n]")
-    pg.click("#lens [data-l=next]")
-    pg.wait_for_timeout(300)
+    t.tamanho(pg, 6)
     t.confere(not pg.evaluate("isModalOpen()"), "guardar não precisa de pergunta")
     t.igual(pg.evaluate("[game.L, game.g.length]"), [6, 0], "6 letras, tabuleiro novo")
     t.confere("classic@5" in pg.evaluate("Object.keys(store.get('paused', {}))"), "a de 5 letras ficou guardada")
-    pg.click("#lens [data-l=prev]")
-    pg.wait_for_timeout(300)
+    t.tamanho(pg, 5)
     t.igual(pg.evaluate("[game.L, game.g.slice(), game.ans.n]"), antes, "volta à mesma partida de 5 letras")
     t.confere("partida retomada" in pg.inner_text("#toasts"), "avisa que retomou")
     t.confere("classic@5" not in pg.evaluate("Object.keys(store.get('paused', {}))"), "e ela sai da lista de guardadas")
     # sem palpite nem dica: troca direto, sem guardar nada
     pg.evaluate("newGame('classic')")
-    pg.click("#lens [data-l=next]")
-    pg.wait_for_timeout(300)
+    t.tamanho(pg, 6)
     t.confere(not pg.evaluate("isModalOpen()") and "classic@5" not in pg.evaluate("Object.keys(store.get('paused', {}))"),
               "partida sem palpite: só troca")
 
@@ -44,12 +41,11 @@ def teste_trocar_letras_sem_poder_guardar_pergunta_antes(t):
     pg = t.pagina()
     t.palpitar(pg, t.outra_palavra(pg))
     pg.evaluate("canPauseGame = () => false")
-    pg.click("#lens [data-l=next]")
-    pg.wait_for_timeout(300)
+    t.tamanho(pg, 6)
     t.confere("Abandonar esta partida?" in t.texto_modal(pg), "pergunta antes de descartar")
     pg.click("#md [data-keep]")
     t.igual(pg.evaluate("[game.L, game.g.length]"), [5, 1], "Continuar jogando: nada muda")
-    pg.click("#lens [data-l=next]")
+    t.tamanho(pg, 6)
     pg.click("#md [data-restart]")
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("[game.L, game.g.length, lengthPref.classic]"), [6, 0, 6], "Trocar: 6 letras")
@@ -155,8 +151,8 @@ def teste_faixa_da_promocao_numa_linha_sem_cobrir_os_controles(t):
         t.confere(pg.is_visible("#promo .pr-faixa"), f"{largura}: faixa à vista antes da primeira partida")
         faixa = _caixa(pg, "#promo")
         t.confere(faixa["height"] <= 48, f"{largura}: uma linha só ({faixa['height']} px)")
-        t.confere(faixa["bottom"] <= _caixa(pg, "#modes")["top"] + 1, f"{largura}: não cobre o seletor de modo")
-        t.confere(faixa["bottom"] <= _caixa(pg, "#lens")["top"], f"{largura}: nem o \"‹ 5 letras ›\"")
+        t.confere(faixa["bottom"] <= _caixa(pg, "#modes [data-more]")["top"] + 1, f"{largura}: não cobre o botão de modo")
+        t.confere(faixa["bottom"] <= _caixa(pg, "#modes [data-tam]")["top"], f"{largura}: nem o chip de tamanho")
         for estado in ("normal", "urgente"):
             if estado == "urgente":
                 pg.evaluate("promoAtual.fim = new Date(Date.now() + 5 * 36e5 + 3e5).toISOString(); promoContar()")
@@ -233,7 +229,7 @@ def teste_sem_internet_selo_e_linha_no_online(t):
     pg.wait_for_timeout(200)
     t.confere(pg.is_visible("#semNet") and pg.inner_text("#semNet") == "Sem internet", "selo \"Sem internet\"")
     t.igual(pg.get_attribute("#semNet", "role"), "status", "o leitor de tela fica sabendo")
-    t.confere(_caixa(pg, "#semNet")["bottom"] <= _caixa(pg, "#modes [data-m]")["top"] + 1, "não cobre as abas de modo")
+    t.confere(_caixa(pg, "#semNet")["bottom"] <= _caixa(pg, "#modes [data-more]")["top"] + 1, "não cobre o botão de modo")
     pg.click("[data-more]")
     pg.click("[data-view=versus]")
     pg.click("[data-view=online-versus]")
@@ -282,8 +278,11 @@ def teste_tour_dos_icones_na_primeira_visita(t):
     seta = pg.evaluate("(() => { const b = document.getElementById('tour').getBoundingClientRect(), i = document.getElementById('bStats').getBoundingClientRect(); return [b.top >= i.bottom, b.left >= 0, b.right <= innerWidth]; })()")
     t.igual(seta, [True, True, True], "balão abaixo do ícone e dentro da tela")
     pg.click("#tour [data-tour-next]")
-    t.confere("Configurações" in pg.inner_text("#tour"), "passo 2")
+    t.confere("Mais opções" in pg.inner_text("#tour"), "passo 2: o menu ☰")
+    t.confere(pg.evaluate("document.getElementById('bMenu').classList.contains('tour-alvo')"), "aponta para o ☰")
     pg.click("#tour [data-tour-next]")
+    t.confere("Modos de jogo" in pg.inner_text("#tour") and "3 de 3" in pg.inner_text("#tour"), "passo 3: o botão de modo")
+    t.confere(pg.evaluate("document.querySelector('#modes [data-more]').classList.contains('tour-alvo')"), "aponta para o botão de modo")
     pg.click("#modes [data-more]")                   # tocou no próprio botão: a janela abre e o tour sai da frente
     pg.wait_for_timeout(200)
     t.confere(pg.evaluate("isModalOpen()") and pg.is_hidden("#tour"), "uma janela aberta fecha o tour")

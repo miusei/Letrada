@@ -9,7 +9,7 @@ DIA1 = "2026-12-09T10:00:00-03:00"
 
 def abrir_diaria(t, data, **opcoes):
     pg = t.pagina(data=data, **opcoes)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     return pg
 
@@ -42,21 +42,21 @@ def teste_sem_internet_nao_gasta_tentativa(t):
 def teste_progresso_salvo_e_sem_reinicio(t):
     ctx = t.contexto(data=DIA1)
     pg = t.pagina(ctx)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.outra_palavra(pg))
-    pg.click("[data-m=classic]")
+    t.modo(pg, "classic")
     pg.wait_for_timeout(300)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("game.g.length"), 1, "palpite mantido ao trocar de modo")
-    pg.click("#bNew")
-    pg.wait_for_timeout(300)
-    t.igual(pg.evaluate("game.g.length"), 1, "o ↻ não pode reiniciar a Palavra do dia")
+    t.confere(pg.is_hidden("#bNew"), "na Palavra do dia, sem \"Nova partida\" ao lado das dicas")
+    t.menu(pg, "Nova partida")
+    t.igual(pg.evaluate("game.g.length"), 1, "a Nova partida do menu não pode reiniciar a Palavra do dia")
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     pg.reload()
     pg.wait_for_timeout(2800)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.confere(pg.evaluate("mode === 'daily' && game.over && game.won"), "depois de recarregar, a de hoje continua terminada")
 
@@ -85,7 +85,7 @@ def teste_sequencia_de_dias(t):
         "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
         "localStorage.setItem('palpite:stats',JSON.stringify({daily:{played:1,wins:1,streak:1,best:1,dist:{'2':1},last:1}}));"))
     pg = t.pagina(ctx)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     stats = pg.evaluate("store.get('stats').daily")
@@ -102,7 +102,7 @@ def teste_sem_lista_completa_nao_abre(t):
     ctx = t.contexto()
     ctx.route("**/palavras.json", lambda rota: rota.abort())
     pg = t.pagina(ctx, esperar=3200)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("mode"), "classic", "sem a lista, a Palavra do dia não deveria abrir")
 
@@ -144,7 +144,7 @@ def teste_colecao_de_palavras(t):
         "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
         "localStorage.setItem('palpite:colecao',JSON.stringify('1-sábio lixo 1+outra'));"))
     pg = t.pagina(ctx)
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     colecao = pg.evaluate("parseCollection()")
@@ -196,7 +196,7 @@ def teste_conquistas(t):
     t.igual(salvo.get("vitorias", [0])[0], 1, "10 vitórias de antes: Vencedor nível 1 ao abrir")
     t.igual(salvo.get("afiado", [0])[0], 1, "10 acertos em até 3 tentativas: Afiado nível 1")
     t.confere("Vencedor" not in pg.inner_text("#toasts"), "sem aviso para o que já tinha")
-    pg.click("[data-m=daily]")
+    t.modo(pg, "daily")
     pg.wait_for_timeout(300)
     t.palpitar(pg, t.resposta(pg), esperar=3500)
     salvo = pg.evaluate("store.get('conquistas', {})")

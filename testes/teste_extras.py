@@ -81,7 +81,7 @@ def teste_frase_no_menu_de_modos(t):
     pg.wait_for_timeout(500)
     t.igual(pg.evaluate("game.mode"), "frase", "o menu Outros modos abre o Modo Frase")
     t.confere(pg.is_visible(".frase-strip"), "a frase aparece acima do tabuleiro")
-    t.confere(not pg.is_visible("#lens .chip, #lens [data-len]"), "sem seletor de tamanho")
+    t.confere(not pg.locator("#modes [data-tam]").count(), "sem seletor de tamanho")
 
 
 def teste_compartilhar_como_imagem(t):
@@ -329,7 +329,8 @@ def teste_lancamento_volta_ao_numero_1_e_zera_a_sequencia(t):
     t.igual(pg.evaluate("currentStreak()"), 0, "a sequência do beta não passa do lançamento")
     pg.evaluate("closeModal(); setMode('daily')")
     pg.wait_for_timeout(600)
-    t.confere("Palavra do dia nº 1" in pg.inner_text("#lens"), pg.inner_text("#lens"))
+    t.confere(pg.inner_text("#modes .tam-chip").strip().endswith("Nº 1"), "o chip mostra o número da Palavra do dia: " + pg.inner_text("#modes .tam-chip"))
+    t.igual(pg.get_attribute("#modes .tam-chip", "aria-label"), "Palavra do dia nº 1", "e o leitor de tela também")
     t.palpitar(pg, t.resposta(pg), esperar=4000)
     pg.wait_for_timeout(1000)
     t.confere(pg.evaluate("shareText()").startswith("Letrada · Palavra do dia nº 1"), "o compartilhar usa o nº 1")

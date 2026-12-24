@@ -207,7 +207,7 @@ def teste_avisos_para_todos(t):
     pg.reload()
     pg.wait_for_timeout(3500)
     t.confere(not pg.is_visible("#ann") and "Torneio de Natal!" not in t.texto_modal(pg), "aviso visto não volta")
-    pg.click("#bNews")
+    t.menu(pg, "Novidades")
     texto = t.texto_modal(pg)
     t.confere("Avisos (2)" in texto and "Torneio de Natal!" in texto and "Ranking em manutenção" in texto, f"quadro de avisos: {texto[:160]!r}")
     pg.click("#md [data-news-tab=novidades]")
@@ -372,7 +372,7 @@ def teste_enquete_nos_avisos(t):
     pg.wait_for_timeout(500)
     t.igual(pg.get_attribute("#md [data-vote$=':2']", "aria-pressed"), "true", "trocar o voto")
     pg.evaluate("closeModal()")
-    pg.click("#bNews")
+    t.menu(pg, "Novidades")
     t.igual(pg.get_attribute("#md [data-vote$=':2']", "aria-pressed"), "true", "o quadro de avisos lembra o voto")
     pg.evaluate("closeModal()")
 
@@ -438,10 +438,10 @@ def teste_botoes_que_chamam_atencao(t):
     """O botão de novidades anima enquanto há algo não visto, e para depois de ver."""
     pg = t.pagina(armazenamento="localStorage.setItem('palpite:seen','true');")
     pg.evaluate("closeModal(); store.set('newsSeen', '2000-01-01'); renderNewsButton()")
-    t.confere(pg.evaluate("document.querySelector('#bNews').classList.contains('has-new')"), "novidade não vista: o botão anima")
-    pg.click("#bNews")
+    t.confere(pg.evaluate("document.querySelector('#bMenu').classList.contains('has-new')"), "novidade não vista: o botão anima")
+    t.menu(pg, "Novidades")
     pg.evaluate("closeModal()")
-    t.confere(not pg.evaluate("document.querySelector('#bNews').classList.contains('has-new')"), "depois de ver, para")
+    t.confere(not pg.evaluate("document.querySelector('#bMenu').classList.contains('has-new')"), "depois de ver, para")
 
 
 def teste_chamar_amigo_para_jogar(t):

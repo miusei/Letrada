@@ -26,7 +26,7 @@ def teste_layout_em_todas_as_telas(t):
 
 def teste_configuracoes_em_abas(t):
     pg = t.pagina()
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     t.confere("Tema" in t.texto_modal(pg) and "Cores das letras" not in t.texto_modal(pg), "abre na aba Geral")
     pg.click("[data-stab=acesso]")
     t.confere("Cores das letras" in t.texto_modal(pg) and "Tema" not in t.texto_modal(pg), "aba Acessibilidade")
@@ -35,19 +35,19 @@ def teste_configuracoes_em_abas(t):
     pg.click("[data-stab=sobre]")
     pg.click("#md .x")
     pg.wait_for_timeout(300)
-    pg.click("#bSet")
+    t.menu(pg, "Configurações")
     t.confere(pg.get_attribute("[data-stab=sobre]", "aria-selected") == "true", "reabre na última aba usada")
 
 
 def teste_coluna_lateral_no_computador(t):
-    """Abas inteiras, seletor de tamanho dentro da coluna e etiquetas das dicas longe do painel."""
+    """Nome do modo inteiro, chip de tamanho dentro da coluna e etiquetas das dicas longe do painel."""
     pg = t.pagina(t.contexto(largura=1280, altura=800))
     for modo in ("places", "food", "dupla"):
         pg.evaluate(f"setMode('{modo}')")
         pg.wait_for_timeout(300)
-        cabe = pg.evaluate("(() => { const e = document.querySelector('.chip.more span'); return e.scrollWidth <= e.clientWidth; })()")
-        t.confere(cabe, f"aba de {modo} inteira")
-        dentro = pg.evaluate("document.querySelector('.lens').getBoundingClientRect().right <= document.querySelector('.modes').getBoundingClientRect().right + 1")
+        cabe = pg.evaluate("(() => { const e = document.querySelector('#modes .modo-nome'); return e.scrollWidth <= e.clientWidth; })()")
+        t.confere(cabe, f"nome de {modo} inteiro")
+        dentro = pg.evaluate("document.querySelector('#modes [data-tam]').getBoundingClientRect().right <= document.querySelector('.modes').getBoundingClientRect().right + 1")
         t.confere(dentro, f"seletor de tamanho dentro da coluna em {modo}")
     for altura in (800, 700, 640):
         pg.set_viewport_size({"width": 1280, "height": altura})

@@ -176,23 +176,96 @@ function showStamp() {
   return true;
 }
 
-/** Botões "Clássico" e "Outros modos" (que mostra o modo atual quando não é o Clássico). */
-function renderModes() {
-  const current = MODES.find(m => m.id === mode), other = mode !== 'classic' && mode !== 'daily';
+/** Ícone de cada modo no botão de modo (os outros usam o ícone do próprio modo em MODES). */
+const MODE_ICONS = {
+  classic: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 4v16M15 4v16M4 9h16M4 15h16"/>',
+  daily: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  coop: ICONS.coop,
+  versus: ICONS.versus,
+  torneio: ICONS.trophy,
+};
+const CHEVRON_DOWN = '<path d="M6 9l6 6 6-6"/>';
+
+/** Nome do modo atual no botão de modo, com o detalhe em <em> ("Comidas", "Jogar junto · Online"). */
+function currentModeLabel() {
+  const current = MODES.find(m => m.id === mode) || MODES[0];
   const where = isOnline() ? 'Online' : 'Neste aparelho';
-  // abaixo de 360 px (ou com texto grande, abaixo de 400 px), "Mais" no lugar de "Outros modos" (css/base.css)
-  const generic = '<span class="more-full">Outros modos</span><span class="more-short" aria-hidden="true">Mais</span>';
-  let label = generic;
-  if (other && current.theme) label = `<em>Temas ·</em> ${current.name}`;
-  else if (other && current.words) label = `<em>Várias palavras ·</em> ${current.name}`;
-  else if (mode === 'coop') label = `<em>Jogar junto ·</em> ${where}`;
-  else if (mode === 'versus') label = `<em>${game?.vs?.cfg.dm ? 'Deathmatch' : 'Versus'} ·</em> ${where}`;
-  else if (mode === 'torneio' && game && game.tor) label = `<em>${game.tor.kind === 'local' ? 'Vez de' : 'Torneio ·'}</em> ${escapeHtml(game.tor.nome)}`;
-  else if (other && current && current.id !== 'torneio') label = current.name;   // Speedrun, Frase: o nome do modo
-  const dailyDot = dailyDoneToday() ? '' : '<i class="dot" aria-hidden="true"></i>';
-  $('#modes').innerHTML = `<button class="chip daily" data-m="daily" aria-pressed="${mode === 'daily'}" title="Palavra do dia"${dailyDot ? ' aria-label="Palavra do dia, ainda não jogada hoje"' : ''}>Do dia${dailyDot}</button>
-  <button class="chip" data-m="classic" aria-pressed="${mode === 'classic'}">Clássico</button>
-  <button class="chip more" data-more aria-pressed="${other}" aria-haspopup="dialog"${label === generic ? ' aria-label="Outros modos"' : ''}><span>${label}</span>${svgIcon('<path d="M6 9l6 6 6-6"/>')}</button>`;
+  if (mode === 'coop') return `Jogar junto <em>· ${where}</em>`;
+  if (mode === 'versus') return `${game?.vs?.cfg.dm ? 'Deathmatch' : 'Versus'} <em>· ${where}</em>`;
+  if (mode === 'torneio' && game && game.tor) return `${game.tor.kind === 'local' ? 'Vez de' : 'Torneio'} <em>· ${escapeHtml(game.tor.nome)}</em>`;
+  return escapeHtml(current.name);
+}
+
+/**
+ * Linha de cima do jogo: o botão grande do modo atual ("Clássico · Modos ⌄", que abre a gaveta
+ * de modos) e, ao lado, o chip de tamanho ("5 letras ⌄") ou, na Palavra do dia, o número dela.
+ * Abaixo de 360 px (ou com texto grande, abaixo de 400 px), o "Modos" sai e fica só o nome (css/base.css).
+ */
+function renderModes() {
+  const current = MODES.find(m => m.id === mode) || MODES[0];
+  const label = currentModeLabel();
+  const pending = mode !== 'daily' && dailyAvailable() && !dailyDoneToday();   // a Palavra do dia de hoje espera
+  const plain = label.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const name = `Modo: ${plain}. Trocar de modo${pending ? '. A Palavra do dia de hoje ainda não foi jogada' : ''}`;
+  $('#modes').innerHTML = `<button class="modo-btn" data-more aria-haspopup="dialog" aria-label="${escapeHtml(name)}">`
+    + `<span class="modo-ic">${svgIcon(MODE_ICONS[mode] || current.icon || MODE_ICONS.classic)}${pending ? '<i class="dot"></i>' : ''}</span>`
+    + `<span class="modo-nome">${label}</span><span class="modo-tx" aria-hidden="true">Modos</span>${svgIcon(CHEVRON_DOWN)}</button>`
+    + sizeChipHtml();
+}
+
+/** O chip de tamanho cabe neste modo? (Fora dele: frase, Speedrun, coop, versus e torneio.) */
+const showsSizeChip = () => !!game && !game.vs && !game.coop && !game.frase && !game.corrida && game.mode !== 'torneio';
+
+/** Chip ao lado do botão de modo: "5 letras ⌄" (abre a escolha) ou, na Palavra do dia, "Nº 16" (só mostra). */
+function sizeChipHtml() {
+  if (!showsSizeChip()) return '';
+  if (game.mode === 'daily') {
+    const label = dailyLabel(game.day);
+    return `<span class="tam-chip fixo" aria-label="Palavra do dia ${escapeHtml(label)}">${game.deco ? `<span aria-hidden="true">${game.deco}</span> ` : ''}${escapeHtml(label.charAt(0).toUpperCase() + label.slice(1))}</span>`;
+  }
+  const value = currentLengthOption();
+  const text = value === 'auto' ? 'Qualquer' : `${value} letras`;
+  const name = `Tamanho da palavra: ${value === 'auto' ? 'qualquer tamanho' : `${value} letras`}${soloRules.custom ? ', partida personalizada' : ''}`;
+  return `<button class="tam-chip${soloRules.custom ? ' on' : ''}" data-tam aria-controls="tamMenu" aria-expanded="false" aria-label="${name}">`
+    + `<span class="tam-tx">${text}</span>${soloRules.custom ? '<i class="tam-pers" aria-hidden="true"></i>' : ''}${svgIcon(CHEVRON_DOWN)}</button>`;
+}
+
+/** Tamanho escolhido no modo atual (um dos lengthOptions). */
+const currentLengthOption = () => { const options = lengthOptions(); return options[Math.max(0, options.indexOf(lengthPref[mode]))]; };
+
+/**
+ * Menu pequeno do chip de tamanho: os tamanhos (com o atual marcado) e "Personalizar partida".
+ * Fecha ao escolher, com Esc ou ao tocar fora, e devolve o foco ao chip.
+ */
+function toggleSizeMenu(force) {
+  const chip = document.querySelector('#modes [data-tam]');
+  const open = document.getElementById('tamMenu');
+  if (open || force === false) return closeSizeMenu();
+  if (!chip) return;
+  const value = currentLengthOption();
+  const option = size => `<button class="tam-op" data-tam-op="${size}" aria-pressed="${size === value}">${size === 'auto' ? 'Qualquer' : size}</button>`;
+  const menu = document.createElement('div');
+  menu.id = 'tamMenu';
+  menu.className = 'tam-menu';
+  menu.setAttribute('role', 'group');
+  menu.setAttribute('aria-label', 'Tamanho da palavra');
+  menu.innerHTML = `<p class="tam-tit" aria-hidden="true">Letras</p><div class="tam-ops">${lengthOptions().map(option).join('')}</div>`
+    + `<button class="tam-adj${soloRules.custom ? ' on' : ''}" data-adj>${svgIcon(ICONS.sliders)}<span>${soloRules.custom ? 'Personalizado' : 'Personalizar partida'}</span></button>`;
+  $('#modes').append(menu);
+  chip.setAttribute('aria-expanded', 'true');
+  (menu.querySelector('[aria-pressed="true"]') || menu.querySelector('button')).focus({ preventScroll: true });
+}
+
+/** Fecha o menu do chip de tamanho. @param {boolean} [refocus] devolve o foco ao chip */
+function closeSizeMenu(refocus = false) {
+  const menu = document.getElementById('tamMenu');
+  if (!menu) return;
+  menu.remove();
+  const chip = document.querySelector('#modes [data-tam]');
+  if (chip) {
+    chip.setAttribute('aria-expanded', 'false');
+    if (refocus) chip.focus({ preventScroll: true });
+  }
 }
 
 /** Linha abaixo dos modos: placar (versus), vez (coop) ou tamanhos (solo), mais as informações. */
@@ -286,9 +359,9 @@ function renderLengthOrTurn() {
     el.innerHTML = phraseStripHtml();
     return;
   }
-  if (game.mode === 'daily') {
-    el.innerHTML = `<div class="daily-row"><div class="turn daily-tag"><span>${game.deco ? game.deco + ' ' : ''}Palavra do dia <b>${dailyLabel(game.day)}</b>`
-      + (game.over ? ` · nova em <b data-countdown></b>` : '') + `</span></div>${rankHintWanted() ? RANK_HINT : ''}</div>`
+  if (game.mode === 'daily') {                  // o número fica no chip ao lado do botão de modo
+    const next = game.over ? '<div class="turn daily-tag"><span>Nova Palavra do dia em <b data-countdown></b></span></div>' : '';
+    el.innerHTML = `<div class="daily-row">${next}${rankHintWanted() ? RANK_HINT : ''}</div>`
       + (game.over ? '' : '<button class="more-link" data-go-classic>Jogar mais no <b>Clássico</b> →</button>');
     updateCountdowns();
     return;
@@ -308,15 +381,7 @@ function renderLengthOrTurn() {
     el.innerHTML = `<div class="turn p${turn}${queueLookIntro() ? ' intro' : ''}"><i></i><span>${text}</span>${lookChipHtml(turn)}</div>`;
     return;
   }
-  // seletor compacto: ‹ 5 letras › e, ao lado, o botão de personalizar
-  const options = lengthOptions(), at = Math.max(0, options.indexOf(lengthPref[mode]));
-  const value = options[at];
-  const label = value === 'auto' ? '<b>Qualquer</b> tamanho' : `<b>${value}</b> letras`;
-  const arrow = (dir, path, text, off) => `<button class="la" data-l="${dir}" aria-label="${text}"${off ? ' disabled' : ''}>${svgIcon(path)}</button>`;
-  el.innerHTML = `<div class="lsz">${arrow('prev', '<path d="M15 6l-6 6 6 6"/>', 'Menos letras', at === 0)}`
-    + `<span class="lv" aria-live="polite">${label}</span>`
-    + `${arrow('next', '<path d="M9 6l6 6-6 6"/>', 'Mais letras', at === options.length - 1)}</div>`
-    + `<button class="lcfg${soloRules.custom ? ' on' : ''}" data-adj aria-label="Personalizar partida">${svgIcon(ICONS.sliders)}<span>${soloRules.custom ? 'Personalizado' : 'Personalizar'}</span></button>`;
+  el.innerHTML = '';                        // o tamanho fica no chip ao lado do botão de modo
 }
 
 /** Tamanhos possíveis no modo atual ('auto' = qualquer tamanho, nos temas). */
@@ -477,30 +542,45 @@ function nextStepAction() {
   return { label: game.vs ? 'Revanche' : 'Nova partida', run: () => newGame(game.mode) };
 }
 
-/** Botões de dica: quantas restam e por que estão bloqueadas. */
+/** Nome de cada dica para o leitor de tela (o botão mostra só "Revelar −1"). */
+const HINT_NAMES = { hLetter: 'Revelar uma letra', hElim: 'Eliminar letras', hCtx: 'Dica do tema' };
+
+/**
+ * "Nova partida" ao lado das dicas: só onde começar outra faz sentido no meio da partida
+ * (Clássico, temas, Dupla, Quadra e Frase). No fim, o botão grande (#hAgain) faz esse papel; na
+ * Palavra do dia, no Speedrun, no torneio, no coop e no versus, o caminho é o menu ☰.
+ */
+const showsNewGameLink = () => !!game && !game.over && !game.coop && !game.vs && !game.corrida
+  && game.mode !== 'daily' && game.mode !== 'torneio';
+
+/** Dicas (pílulas com o custo), "Nova partida" e, no fim, o botão grande do próximo passo. */
 function renderHints() {
   const next = nextStepAction();
   $('#hAgain').hidden = !next;
   if (next) $('#hAgain').innerHTML = `<b>${next.label}</b>${next.sub ? `<small>${next.sub}</small>` : ''}`;
-  ['#hLetter', '#hElim', '#hCtx'].forEach(id => { $(id).hidden = !!next; });
+  $('#hints .dicas').hidden = !!next;
+  $('#bNew').hidden = !!next || !showsNewGameLink();
   $('#hintNote').hidden = true;
   $('#hints').classList.toggle('done', !!next);
   if (next) { $('#hints').style.display = ''; $('#hints').title = ''; updateCountdowns(); return; }
 
   const blocked = hintBlockReason();
   const points = game.vs && game.vs.cfg.fmt === 'points';
-  const cost = points ? '−2 pontos' : '−1 tentativa', shortCost = points ? '−2' : '−1';
+  const cost = points ? `custa ${Math.abs(VERSUS_POINTS.hint)} pontos` : 'custa 1 tentativa';
+  const shortCost = points ? `−${Math.abs(VERSUS_POINTS.hint)}` : '−1';
+  const hasHints = !!(game.vs || game.maxH);
   $('#hLetter').disabled = !!blocked;
   $('#hElim').disabled = !!blocked;
   $('#hCtx').disabled = !!blocked || game.ctx;
   $('#hCtx').hidden = !game.ans.ctx;                       // só nos temas, que têm dica de tema
+  $('#hints .dicas').hidden = !hasHints;
   $('#hints').classList.toggle('two', !game.ans.ctx);
-  // só as três dicas (o botão de próximo passo também tem um <small>)
-  document.querySelectorAll('#hLetter small, #hElim small, #hCtx small').forEach(s => {
-    s.querySelector('.cl').textContent = cost;
-    s.querySelector('.cs').textContent = shortCost;
+  Object.entries(HINT_NAMES).forEach(([id, name]) => {
+    $('#' + id + ' .custo').textContent = shortCost;
+    $('#' + id).setAttribute('aria-label', `${name}, ${cost}`);
   });
-  $('#hints').style.display = game.vs || game.maxH ? '' : 'none';
+  // sem dicas e sem "Nova partida" (Palavra do dia, Speedrun…), a linha some e o tabuleiro cresce
+  $('#hints').style.display = hasHints || !$('#bNew').hidden ? '' : 'none';
   $('#hints').title = blocked;
   // diz na tela por que as dicas apagaram (ou quantas já foram usadas)
   let note = '';
@@ -583,7 +663,7 @@ const TILE_MAX_STRETCH = 1.6;
 function fitBoard() {
   if (!game) return;
   const area = $('#wrap'), gap = 6, boards = boardCount();
-  const maxTile = innerWidth >= 700 && innerHeight >= 900 ? 92 : innerWidth >= 700 ? 78 : 64;
+  const maxTile = innerWidth >= 700 && innerHeight >= 900 ? 92 : innerWidth >= 700 ? 78 : 72;
   const boardGap = boards === 1 ? 0 : 14;           // espaço entre os tabuleiros
   const tileGap = boards === 1 ? gap : 4;
   const frame = boards === 1 ? 0 : 12;              // borda e respiro de cada tabuleiro
@@ -592,7 +672,7 @@ function fitBoard() {
   const innerH = area.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   // largura e altura que cada peça pode ter nesse arranjo (cols × linhas de tabuleiros)
   const tileBox = (cols, gridRows) => {
-    const width = (innerW - (boards === 1 ? 28 : 8) - boardGap * (cols - 1)) / cols - frame;  // 28 px: bolinhas de quem jogou
+    const width = (innerW - (boards > 1 ? 8 : game.coop ? 28 : 0) - boardGap * (cols - 1)) / cols - frame;  // 28 px: bolinhas de quem jogou (coop)
     const height = (innerH - 4 - boardGap * (gridRows - 1)) / gridRows - frame;
     return { w: (width - (game.L - 1) * tileGap) / game.L, h: (height - (game.rows - 1) * tileGap) / game.rows };
   };
@@ -675,8 +755,8 @@ function suggestModeHtml(day = todayNumber()) {
 /** Passos do tour da primeira visita: o ícone (ou botão) e o que ele faz. */
 const ICON_TOUR_STEPS = [
   { target: '#bStats', title: 'Estatísticas', text: 'Seus números, a coleção de palavras e as conquistas.' },
-  { target: '#bSet', title: 'Configurações', text: 'Conta, aparência, temas, acessibilidade e mais.' },
-  { target: '#modes [data-more]', title: 'Outros modos', text: 'Frase, Speedrun, Dupla, Quadra, jogar junto, versus e torneios.' },
+  { target: '#bMenu', title: 'Mais opções', text: 'Nova partida, novidades, como jogar, aparência, conta e configurações.' },
+  { target: '#modes [data-more]', title: 'Modos de jogo', text: 'Palavra do dia, Clássico, Frase, Speedrun, Dupla, Quadra, jogar junto, versus e torneios.' },
 ];
 const ICON_TOUR_KEY = 'tourIcones';
 let iconTourStep = -1;

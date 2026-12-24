@@ -241,6 +241,48 @@ class Teste:
         return pg.evaluate(
             f"WORD_SOURCES.classic.items.find(x => x.n.length === {tam} && !{exc!r}.includes(x.n)).n")
 
+    # ---------- cabeçalho: menu ☰, gaveta de modos e chip de tamanho ----------
+    # O que cada item do menu ☰ faz, para quando o menu (showMoreMenu, js/janelas.js) ainda não
+    # existe e o ☰ abre direto as Configurações.
+    ACOES_DO_MENU = {"Configurações": "showSettings()", "Novidades": "showNews()", "Como jogar": "showHelp()",
+                     "Nova partida": "startNewFromHeader()"}
+
+    @staticmethod
+    def menu(pg, item):
+        """Toca no ☰ do cabeçalho e escolhe `item` ("Configurações", "Novidades", "Como jogar",
+        "Nova partida")."""
+        pg.click("#bMenu")
+        pg.wait_for_timeout(200)
+        if pg.evaluate("typeof window.showMoreMenu === 'function'"):
+            nome = re.compile(r"^\s*" + re.escape(item))
+            dentro = pg.locator("#md").get_by_role("button", name=nome)
+            (dentro if dentro.count() else pg.get_by_role("button", name=nome)).first.click()
+        elif item != "Configurações":
+            pg.evaluate("closeModal()")
+            pg.evaluate(Teste.ACOES_DO_MENU[item])
+        pg.wait_for_timeout(200)
+
+    @staticmethod
+    def modo(pg, id_modo):
+        """Troca de modo pelo botão de modo ("Clássico · Modos ⌄"). Se a gaveta não tiver o modo
+        (o menu antigo não tem Palavra do dia nem Clássico), troca direto."""
+        pg.click("#modes [data-more]")
+        pg.wait_for_timeout(200)
+        alvo = pg.locator(f"#md [data-pick='{id_modo}'], #md [data-m='{id_modo}']")
+        if alvo.count():
+            alvo.first.click()
+        else:
+            pg.evaluate("closeModal()")
+            pg.evaluate(f"setMode('{id_modo}')")
+        pg.wait_for_timeout(300)
+
+    @staticmethod
+    def tamanho(pg, valor):
+        """Escolhe o tamanho da palavra pelo chip ("5 letras ⌄"): 4 a 8 ou 'auto'."""
+        pg.click("#modes [data-tam]")
+        pg.click(f"#tamMenu [data-tam-op='{valor}']")
+        pg.wait_for_timeout(300)
+
     @staticmethod
     def texto_modal(pg):
         return pg.inner_text("#md") if pg.evaluate("isModalOpen()") else ""

@@ -388,12 +388,15 @@ const latestNews = () => (typeof NOVIDADES !== 'undefined' && NOVIDADES[0]) || n
 /** Há novidade que a pessoa ainda não viu? */
 const hasUnseenNews = () => !!latestNews() && store.get('newsSeen', '') < latestNews().data;
 
-/** Mostra ou esconde o pontinho do botão de novidades. */
+/** Há novidade ou aviso no ar que a pessoa ainda não viu? (A bolinha do ☰ e do item Novidades.) */
+const newsPending = () => hasUnseenNews() || activeAnnouncements.some(a => !seenAnnouncements().includes(a.id));
+
+/** Mostra ou esconde a bolinha do menu ☰ do cabeçalho (Novidades fica dentro dele). */
 function renderNewsButton() {
-  $('#bNews').hidden = !latestNews() && !activeAnnouncements.length;
-  const unseenNotice = activeAnnouncements.some(a => !seenAnnouncements().includes(a.id));
-  $('#bNews .dot').hidden = !hasUnseenNews() && !unseenNotice;
-  $('#bNews').classList.toggle('has-new', hasUnseenNews() || unseenNotice);   // anima para chamar a atenção
+  const button = $('#bMenu'), pending = newsPending();
+  button.querySelector('.dot').hidden = !pending;
+  button.classList.toggle('has-new', pending);   // anima para chamar a atenção
+  button.setAttribute('aria-label', pending ? 'Mais opções: há novidades' : 'Mais opções');
 }
 
 /** Quadro de avisos: todos os avisos no ar, para reler depois de fechar. */

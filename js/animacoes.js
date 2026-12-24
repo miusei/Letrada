@@ -83,7 +83,7 @@ function stopIntro() {
 /** Destaca o número de letras quando ele muda. */
 function bumpLengthLabel() {
   if (motionReduced()) return;
-  const label = document.querySelector('#lens .lv');
+  const label = document.querySelector('#modes .tam-chip .tam-tx');
   if (!label) return;
   label.classList.remove('len-bump');
   void label.offsetWidth;

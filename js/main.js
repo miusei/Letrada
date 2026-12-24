@@ -7,44 +7,68 @@
    EVENTOS DA TELA PRINCIPAL
    ===================================================================== */
 
+/**
+ * Gaveta de modos (showModesSheet, em js/janelas.js). Enquanto ela não existir, abre o menu de
+ * modos antigo.
+ */
+function openModesSheet() {
+  if (typeof window.showModesSheet === 'function') return window.showModesSheet();
+  return showModesMenu();
+}
+
+/**
+ * Menu ☰ do cabeçalho (showMoreMenu, em js/janelas.js): Nova partida, Novidades, Como jogar,
+ * Configurações… Enquanto ele não existir, abre as Configurações.
+ */
+function openMoreMenu() {
+  if (typeof window.showMoreMenu === 'function') return window.showMoreMenu();
+  return showSettings();
+}
+
 $('#modes').addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if ('more' in button.dataset) showModesMenu();
+  if ('more' in button.dataset) { closeSizeMenu(); openModesSheet(); }
+  else if ('tam' in button.dataset) toggleSizeMenu();
+  else if (button.dataset.tamOp) {
+    const value = button.dataset.tamOp === 'auto' ? 'auto' : Number(button.dataset.tamOp);
+    closeSizeMenu(true);
+    chooseWordLength(value);
+  } else if ('adj' in button.dataset) { closeSizeMenu(); showSoloRules(); }
   else if (button.dataset.m) setMode(button.dataset.m);
 });
-
-$('#lens').addEventListener('click', event => {
-  const button = event.target.closest('button');
-  if (!button) return;
-  if ('adj' in button.dataset) return showSoloRules();
-  if (button.dataset.l) changeWordLength(button.dataset.l === 'next' ? 1 : -1);
+// o menu do chip de tamanho fecha ao tocar fora dele ou com Esc (o foco volta ao chip)
+document.addEventListener('click', event => {
+  if (!event.target.closest('#tamMenu, #modes [data-tam]')) closeSizeMenu();
 });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.getElementById('tamMenu')) { event.stopImmediatePropagation(); closeSizeMenu(true); }
+}, true);
 
 /** A partida atual já começou (palpite ou dica) e ainda não acabou? A mesma regra da Nova partida. */
 const gameInProgress = () => !!(game && !game.over && (game.g.length > 0 || game.hints > 0 || (game.vs && game.vs.round > 1)));
 
 /**
- * Seletor "‹ 5 letras ›": troca o número de letras. A partida em andamento fica guardada
+ * Chip de tamanho ("5 letras ⌄"): troca o número de letras. A partida em andamento fica guardada
  * naquele tamanho (pauseCurrentGame) e volta quando a pessoa escolhe o tamanho de novo;
  * a que não pode ser guardada pede confirmação, como o botão de Nova partida.
- * @param {number} step +1 (mais letras) ou −1 (menos letras)
+ * @param {number|'auto'} value tamanho escolhido (um dos lengthOptions)
  */
-function changeWordLength(step) {
-  const options = lengthOptions(), at = Math.max(0, options.indexOf(lengthPref[mode]));
-  const next = at + step;
-  if (next < 0 || next >= options.length) return;
+function chooseWordLength(value) {
+  const options = lengthOptions(), from = currentLengthOption();
+  const at = options.indexOf(from), next = options.indexOf(value);
+  if (next < 0 || next === at) return;
   const sizeName = size => (size === 'auto' ? 'Qualquer tamanho' : `${size} letras`);
   const switchSize = () => {
-    pauseCurrentGame(sizePauseKey(mode, options[at]));
-    lengthPref[mode] = options[next];
+    pauseCurrentGame(sizePauseKey(mode, from));
+    lengthPref[mode] = value;
     store.set('lens', lengthPref);
-    queueIntro(step > 0 ? 'grow' : 'shrink');
-    const back = takePausedGame(mode, sizePauseKey(mode, options[next]));
+    queueIntro(next > at ? 'grow' : 'shrink');
+    const back = takePausedGame(mode, sizePauseKey(mode, value));
     if (back) {
       game = { ...back, anim: -1, used: -1 };
       afterStateChange();
-      toast(`${sizeName(options[next])}: partida retomada`);
+      toast(`${sizeName(value)}: partida retomada`);
     } else {
       newGame();
     }
@@ -52,7 +76,7 @@ function changeWordLength(step) {
   };
   if (!gameInProgress() || canPauseGame()) return switchSize();
   openModal(`<h2>Abandonar esta partida?</h2>
-    <p>Trocar para ${sizeName(options[next]).toLowerCase()} descarta a palavra atual.</p>
+    <p>Trocar para ${sizeName(value).toLowerCase()} descarta a palavra atual.</p>
     <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn pri" data-restart>Trocar</button></div>`);
   pendingRestart = switchSize;
 }
@@ -120,10 +144,8 @@ function startNewFromHeader() {
 }
 let pendingRestart = null;
 $('#bNew').addEventListener('click', startNewFromHeader);
-$('#bHelp').addEventListener('click', showHelp);
-$('#bNews').addEventListener('click', () => showNews());
 $('#bStats').addEventListener('click', () => showStats());
-$('#bSet').addEventListener('click', showSettings);
+$('#bMenu').addEventListener('click', openMoreMenu);
 $('#bSupport').addEventListener('click', openSupportFromHeader);   // com promoção no ar, abre a oferta (promocao.js)
 
 /* =====================================================================
