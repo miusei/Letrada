@@ -107,9 +107,11 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   botão de modo), uma vez só (`tourIcones`, `ICON_TOUR_STEPS` em `js/tela.js`). É um balão, não janela: sai da frente
   quando uma janela abre e usa a camada `--z-janelas`.
 - Ranking com reticências nos nomes compridos; apoio com "Entre com Google" e o ID com "Copiar".
-- Conta: com conta, Configurações → Conta e dados mostra só uma linha (nome, ID, "Perfil, amigos,
-  insígnias e conta"); tudo da conta fica em "Amigos e conta" (`showAccount`), e as telas dela
-  voltam para lá (`showAccountHome`).
+- Conta: tudo da conta mora em "Amigos e conta" (`showAccount`, `js/torneios.js`): perfil, apelido,
+  insígnias, "Mostrar quando estou online", Notificações (leva a `showSettings('notificacoes')`),
+  ranking, Painel da equipe, sair e apagar. Nas Configurações, a seção Conta tem uma linha só:
+  "Amigos e conta ›" (com o nome, o ID e a bolinha dos pedidos) ou, sem conta, "Entrar com Google",
+  que abre Amigos e conta com o convite. As telas da conta voltam para lá (`showAccountHome`).
 - Lista de amigos: nome em cima (inteiro, quebra linha se precisar), situação embaixo e botões ao
   lado; sem espaço, os botões descem para baixo do nome (`.pn-pessoa`).
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
@@ -184,7 +186,9 @@ cartões com raio `--r-lg` e borda `--line`, botões do sistema único (`.btn`, 
     alinhados), `.pn-links` com `.pn-link` (links pequenos no pé da seção), `<details class="pn-det">`
     com `<summary class="pn-linha pn-toque">` (recolhido), `.pn-perfil` (cartão do perfil),
     `.pn-lista` com `.pn-linha.pn-pessoa` (pessoas: o nome nunca fica espremido; sem espaço, os
-    botões descem), `.pn-campo` (rótulo, entrada e botão, com `.pn-erro`), `.pn-ib` (botão só com
+    botões descem), `.pn-campo` (rótulo, entrada e botão, com `.pn-erro` e o contador `.pn-contador`),
+    `.pn-busca` (busca no `head`: rótulo, campo e o número de resultados), `.pn-vazio` (estado vazio
+    de uma tela: ícone, `h3`, frase e o botão principal), `.pn-ib` (botão só com
     ícone no fim da linha, 40 px e 44 de toque), `.pn-grade` (grade de cartões solta, sem o cartão
     em volta), `.pn-intro` (texto de abertura do corpo) e `.pn-acoes` (fila de botões no fim).
 - `confirmDialog({ title, text, confirm, cancel, danger, icon, extra, onConfirm, onCancel })`:
@@ -252,8 +256,9 @@ function showExemploAbas(tab = 'a') {
 ```
 
 As Configurações (`showSettings`, `js/aparencia.js`) são o exemplo completo: lista única com Jogo,
-Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dados')`, `('sobre')` e
-`('geral')` rolam até a seção (`SETTINGS_ALIASES`).
+Notificações, Visual, Acessibilidade, Conta (a linha "Amigos e conta"), Dados (Guardar progresso e
+Apagar estatísticas) e Sobre; `showSettings('acesso')`, `('notificacoes')`, `('conta')`, `('dados')`,
+`('sobre')` e os nomes antigos `('geral')` e `('amigos')` rolam até a seção (`SETTINGS_ALIASES`).
 
 #### Cada janela no padrão
 
@@ -267,12 +272,24 @@ Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dado
 - Ranking (`showRanking`, `js/avisos.js`): período (Hoje, Semana, Mês, Sequências) e, com conta,
   Todos ou Amigos no `head`; tocar num nome abre o cartão do jogador (`showPlayerCard`, "‹ Ranking"
   volta). Sem amigos, o vazio manda para "Amigos e conta".
-- Amigos e conta (`showAccount`, `js/torneios.js`; `showFriends()` = `showAccount('amigos')`):
-  perfil com o ID e "Copiar ID" no `head`; pedidos, amigos (Jogar, remover com confirmação),
-  adicionar pelo ID (Enter adiciona) e, no fim, a conta (apelido, insígnias, online, ranking, painel
-  da equipe, sair e apagar). Sem conta, vai para Configurações → Conta e dados. As telas da conta
-  (apelido `showNickname`, insígnias `showBadgePicker`) voltam com "‹ Amigos e conta"
-  (`showAccountHome`).
+- Amigos e conta (`showAccount(seção)`, `js/torneios.js`): perfil com o ID e "Copiar ID" no `head`;
+  "Pedidos para você (N)" sempre no topo; "Seus amigos (N)" com uma prévia de até 5 (online, depois
+  os vistos há pouco, depois por nome: `sortFriends`) e "Ver todos os amigos (N) ›" só com mais de 5
+  (com 5 ou menos e pedidos enviados, a linha "Pedidos enviados (N) ›"); "Adicionar amigo" (Enter
+  adiciona; com 40 ou mais, "N de 50 amigos" embaixo do campo; com 50, a mensagem do limite sem
+  perguntar ao servidor); no fim, a conta (apelido, insígnias, online, Notificações, ranking, painel
+  da equipe, sair e apagar). Sem conta: estado vazio (`.pn-vazio`) com "Entrar com Google", o motivo
+  (ranking, amigos, progresso em qualquer aparelho), "É opcional" e "Ver o ranking"; o ☰, as
+  Configurações, o aviso do ranking e os torneios abrem esse mesmo painel. O "Ver pedidos"/"Ver
+  amigos" do aviso de amizade abre Amigos e conta na seção (`data-friends="pedidos"`).
+- Seus amigos (`showFriendsList`, `js/avisos.js`; `showFriends()` abre esta tela): "‹ Amigos e
+  conta"; a lista toda na mesma ordem, cada um com Jogar e remover (com confirmação, que volta para
+  a tela de onde veio); com mais de 10, a busca no `head` (`.pn-busca`: rótulo, campo e o número de
+  resultados em `role="status"`; filtra na hora pelo apelido ou #ID, sem acento, sem servidor; Esc
+  limpa); embaixo, "Pedidos enviados (N)" num `<details>` recolhido, com Cancelar. Os dados vêm de
+  uma chamada só (`meus_amigos`), guardada em `accountFriends` enquanto a janela está aberta: ir e
+  voltar entre as duas telas (`backToAccount`, que devolve o foco a "Ver todos") não pergunta de
+  novo; aceitar, recusar, cancelar, remover e adicionar pedem a lista nova.
 - Aparência e Temas (`showAppearance`, `showThemes`, `js/aparencia.js`): a prévia fica no `head`;
   temas em grade (`.pn-grade`); tema de apoiador trancado em `showSupporterLook`.
 - Torneios (`showTournaments`, `js/torneios.js`): abas Oficiais, Entre amigos e Neste aparelho no
@@ -340,9 +357,9 @@ Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dado
 
 - "Modos de jogo" (não "Outros modos") para a gaveta e o botão de modo; "Mais opções" para o ☰;
   "Nova partida".
-- Nomes das janelas como aparecem no título: "Configurações" (seções Jogo, Visual, Acessibilidade,
-  Conta e dados, Sobre; não "aba Geral"), "Amigos e conta" (não "Sua conta" nem "Configurações →
-  Amigos"), "Aparência", "Estatísticas" (abas Números, Coleção, Conquistas), "Fale com a gente" (no
+- Nomes das janelas como aparecem no título: "Configurações" (seções Jogo, Notificações, Visual,
+  Acessibilidade, Conta, Dados, Sobre; não "aba Geral"), "Amigos e conta" (não "Sua conta" nem
+  "Configurações → Amigos"), "Seus amigos" (a lista completa), "Aparência", "Estatísticas" (abas Números, Coleção, Conquistas), "Fale com a gente" (no
   ☰; a janela é "Sugestão ou erro"). Caminho escrito para o jogador: "Mais opções ☰ → Aparência",
   "Configurações, seção Jogo".
 - "Sem anúncios para sempre": o apoio a partir do preço deixa a conta sem anúncios de vez

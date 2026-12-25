@@ -755,6 +755,8 @@ async function loadRanking(kind, friendsOnly) {
 
 let friendRequests = 0;   // pedidos recebidos esperando resposta
 let friendCount = 0;      // amigos na lista (sem amigos, nem procura convites para jogar)
+/** Limite de amigos por conta (o servidor confere: adicionar_amigo e responder_pedido). */
+const FRIEND_LIMIT = 50;
 
 /** Lista de amigos e pedidos. */
 async function loadFriends() {
@@ -768,7 +770,8 @@ const FRIEND_ERRORS = {
   nao_encontrado: 'Nenhum jogador com esse ID.',
   proprio: 'Esse é o seu ID 🙂',
   ja_amigos: 'Vocês já são amigos.',
-  limite_amigos: 'Você chegou ao limite de 200 amigos.',
+  limite_amigos: `Você chegou a ${FRIEND_LIMIT} amigos. Remova alguém para adicionar outro.`,
+  limite_amigos_outro: `Essa pessoa já tem ${FRIEND_LIMIT} amigos e não pode adicionar mais ninguém agora.`,
   limite_pedidos: 'Muitos pedidos hoje. Tente amanhã.',
 };
 
@@ -782,12 +785,17 @@ async function addFriend(code) {
   } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
 }
 
-/** Aceita ou recusa um pedido de amizade. */
+/**
+ * Aceita ou recusa um pedido de amizade.
+ * @returns {Promise<{ok?: boolean, erro?: string}>} erro já em texto (o limite de amigos, sem conexão)
+ */
 async function answerFriend(code, accept) {
   try {
     const r = await rpc('responder_pedido', { codigo: code, aceitar: accept });
+    if (r && FRIEND_ERRORS[r.erro]) return { erro: FRIEND_ERRORS[r.erro] };
     if (accept && r && r.ok) pushAlertNotify('aceito', code);   // quem pediu recebe, se ligou (notificacoes.js)
-  } catch (e) { toast('Sem conexão. Tente de novo'); }
+    return { ok: true };
+  } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
 }
 
 /** Desfaz uma amizade. */

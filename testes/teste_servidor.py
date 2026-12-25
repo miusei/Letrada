@@ -7,8 +7,8 @@ DIA = "2026-12-12T10:00:00-03:00"
 
 
 def entrar(t, pg, apelido="Raphael"):
-    t.menu(pg, "Configurações")
-    pg.click("[data-login]")
+    t.menu(pg, "Amigos e conta")                      # sem conta: o convite para entrar, com "Entrar com Google"
+    pg.click("#md [data-login]")
     pg.wait_for_timeout(800)
     t.confere("Boas-vindas ao ranking" in t.texto_modal(pg), "depois de entrar, deveria pedir um apelido")
     pg.fill("#nick", apelido)
@@ -59,8 +59,8 @@ def teste_progresso_vai_para_a_nuvem_e_volta(t):
                f" localStorage.setItem('__mockSrv', {json.dumps(estado)}); }}")
     ctx = t.contexto(data=DIA, armazenamento=JA_JOGOU + semente)
     outro = t.pagina(ctx)
-    t.menu(outro, "Configurações")
-    outro.click("[data-login]")
+    t.menu(outro, "Amigos e conta")
+    outro.click("#md [data-login]")
     outro.wait_for_timeout(3500)      # junta, guarda e recarrega
     t.igual(outro.evaluate("store.get('stats', {}).classic && store.get('stats', {}).classic.played"), 1,
             "o outro aparelho recebeu as estatísticas")
@@ -340,8 +340,9 @@ def teste_amigos(t):
     t.confere("Seus amigos (1)" in pg.text_content("#md"), "pedido aceito")
     pg.fill("#fid", "#est345")
     pg.click("[data-fadd]")
-    pg.wait_for_timeout(500)
-    t.confere("Pedidos enviados" in pg.text_content("#md"), "pedido aparece como enviado")
+    pg.wait_for_selector("#md [data-friends-all=enviados]")
+    t.confere("Pedidos enviados (1)" in pg.text_content("#md") and pg.locator("#md [data-fcancel]").count() == 0,
+              "o pedido enviado fica fora da tela principal, só com a linha que leva até ele")
     pg.click("#md [data-ranking]")
     pg.wait_for_timeout(500)
     pg.click("[data-scope=amigos]")
@@ -620,8 +621,8 @@ def teste_conta_numa_janela_propria(t):
 
 
 def teste_amigos_remover_pede_confirmacao_e_enter_adiciona(t):
-    """Remover um amigo pergunta antes (Cancelar mantém); o Enter no campo do ID adiciona; showFriends()
-    abre Amigos e conta já na lista de amigos."""
+    """Remover um amigo pergunta antes (Cancelar mantém e volta para onde estava); o Enter no campo do ID
+    adiciona; showFriends() abre a tela "Seus amigos"."""
     pg = t.pagina(t.contexto(largura=390, altura=640, data=DIA))
     _outro_jogador(pg)
     _outro_jogador(pg, 61, "EST345", "Estranho")
@@ -629,28 +630,211 @@ def teste_amigos_remover_pede_confirmacao_e_enter_adiciona(t):
     pg.evaluate("""(() => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
       s.friends = [[me.id, 60]]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
     pg.evaluate("closeModal(); showFriends()")
-    pg.wait_for_selector("#md [data-fremove='AMG234']")
-    pos = pg.evaluate("""(() => { const c = document.querySelector('#md .pn-corpo').getBoundingClientRect();
-      return Math.round(document.querySelector('#md #pn-amigos').getBoundingClientRect().top - c.top); })()""")
-    t.confere(0 <= pos <= 24, f"abre na lista de amigos ({pos} px do alto)")
+    pg.wait_for_selector("#md [data-painel=amigos] [data-fremove='AMG234']")
+    t.igual(pg.inner_text("#md [data-panel-back]").strip(), "Amigos e conta", "a lista tem o ‹ Amigos e conta")
     pg.click("#md [data-fremove='AMG234']")
     t.confere("Remover Amiga?" in t.texto_modal(pg), "pergunta antes de remover")
     t.igual(pg.evaluate("document.activeElement.hasAttribute('data-cf-cancel')"), True, "perigosa: o foco começa em Cancelar")
     pg.click("#md [data-cf-cancel]")
-    pg.wait_for_selector("#md [data-fremove='AMG234']")
-    t.igual(pg.evaluate("__mockSrv.state.friends.length"), 1, "Cancelar mantém o amigo")
+    pg.wait_for_selector("#md [data-painel=amigos] [data-fremove='AMG234']")
+    t.igual(pg.evaluate("__mockSrv.state.friends.length"), 1, "Cancelar mantém o amigo e volta para a lista")
+    pg.click("#md [data-panel-back]")
+    pg.wait_for_selector("#md [data-painel=conta] #fid")
     pg.fill("#fid", "#est345")
     pg.press("#fid", "Enter")
-    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').textContent.includes('Pedidos enviados')")
+    pg.wait_for_selector("#md [data-friends-all=enviados]")
     t.igual(pg.input_value("#fid"), "", "Enter adiciona e limpa o campo")
-    pg.click("#md [data-fremove='AMG234']")
+    pg.click("#md [data-painel=conta] [data-fremove='AMG234']")
     pg.click("#md [data-cf-ok]")
-    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').textContent.includes('Seus amigos (0)')")
-    t.igual(pg.evaluate("__mockSrv.state.friends.length"), 0, "confirmar remove")
+    pg.wait_for_function("document.querySelector('#md [data-painel=conta]') && document.querySelector('#md').textContent.includes('Seus amigos (0)')")
+    t.igual(pg.evaluate("__mockSrv.state.friends.length"), 0, "confirmar remove e volta para Amigos e conta")
     alvos = pg.evaluate("""[...document.querySelectorAll('#md .pn-fim .btn, #md .pn-ib, #md .pn-x')].map(e => {
       const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::before');
       return [e.textContent.trim() || e.getAttribute('aria-label'), Math.round(Math.max(r.width, parseFloat(a.width) || 0)), Math.round(Math.max(r.height, parseFloat(a.height) || 0))]; })""")
     t.confere(alvos and all(w >= 44 and h >= 44 for _, w, h in alvos), f"toque de 44 px nos botões das linhas: {alvos}")
+
+
+def _amigos_simulados(pg, n, enviados=0, recebidos=0):
+    """Cria `n` amigos (alguns online, outros vistos há pouco, o resto sem data), `enviados` pedidos
+    enviados e `recebidos` pedidos recebidos para a conta conectada, no Supabase de mentira."""
+    pg.evaluate(f"""(() => {{ const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
+      s.friends = []; s.requests = [];
+      const agora = Date.now(), nomes = ['Zeca', 'Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fábio', 'Gabi', 'Hugo', 'Íris'];
+      for (let i = 0; i < {n + enviados + recebidos}; i++) {{
+        const id = 500 + i, nome = nomes[i % nomes.length] + (i >= nomes.length ? ' ' + i : '');
+        // 2 online, 3 vistos há pouco (do mais novo ao mais velho), o resto sem data
+        const visto = i < 2 ? new Date(agora - 30e3).toISOString() : i < 5 ? new Date(agora - (i - 1) * 3600e3).toISOString() : null;
+        s.players['f' + i] = {{ id, codigo: 'F' + String(1000 + i), nome, jogos: 1, vitorias: 1, sequencia: 0, melhor: 0, ultimo_dia: 0, dist: [0,0,0,0,0,0], online_em: visto }};
+        if (i < {n}) s.friends.push([me.id, id]);
+        else if (i < {n + enviados}) s.requests.push({{ de: me.id, para: id }});
+        else s.requests.push({{ de: id, para: me.id }});
+      }}
+      localStorage.setItem('__mockSrv', JSON.stringify(s)); }})()""")
+
+
+def _contar_chamadas(pg):
+    """Liga a contagem das chamadas meus_amigos (o jogo chama rpc, que é global)."""
+    pg.evaluate("""(() => { if (window.__rpcConta) return; window.__rpcConta = {}; const original = window.rpc;
+      window.rpc = (nome, ...resto) => { window.__rpcConta[nome] = (window.__rpcConta[nome] || 0) + 1; return original(nome, ...resto); }; })()""")
+
+
+def teste_configuracoes_so_com_o_atalho_da_conta(t):
+    """Com conta, a seção Conta das Configurações tem só a linha "Amigos e conta" (com a bolinha dos
+    pedidos); Guardar progresso e Apagar estatísticas ficam em Dados. Sem conta, "Entrar com Google"
+    leva para Amigos e conta."""
+    pg = t.pagina(t.contexto(online=True, data=DIA))     # com o servidor de salas: o navegador recebe notificações
+    t.confere(pg.evaluate("reminderSupported()"), "notificações disponíveis no teste")
+    t.menu(pg, "Configurações")
+    t.igual(pg.locator("#md #pn-conta .pn-linha").count(), 1, "sem conta: uma linha só na seção Conta")
+    t.confere("Entrar com Google" in pg.inner_text("#md #pn-conta"), "sem conta: Entrar com Google")
+    t.igual(pg.locator("#md #pn-dados [data-backup]").count() + pg.locator("#md #pn-dados [data-reset]").count(), 2, "Guardar e Apagar em Dados")
+    t.igual(pg.locator("#md [data-ranking]").count(), 0, "o ranking saiu das Configurações (está em Amigos e conta)")
+    pg.click("#md #pn-conta [data-account-open]")
+    pg.wait_for_selector("#md [data-painel=conta] .pn-vazio")
+    pg.evaluate("closeModal()")
+    entrar(t, pg)
+    _amigos_simulados(pg, 3, recebidos=2)
+    pg.evaluate("closeModal(); loadFriends().then(() => showSettings('conta'))")
+    pg.wait_for_selector("#md #pn-conta [data-account-open] .badge")
+    linhas = pg.locator("#md #pn-conta .pn-linha")
+    t.igual(linhas.count(), 1, "com conta: uma linha só")
+    t.confere("Amigos e conta" in linhas.inner_text() and "Raphael" in linhas.inner_text(), f"a linha: {linhas.inner_text()!r}")
+    t.igual(pg.inner_text("#md #pn-conta .badge"), "2", "a bolinha conta os pedidos")
+    for fora in ("[data-logout]", "[data-delacct]", "[data-nick]", "[data-online-sw]", "[data-badge-picker]", "[data-copy-id]"):
+        t.igual(pg.locator(f"#md {fora}").count(), 0, f"{fora} só em Amigos e conta")
+    pg.click("#md #pn-conta [data-account-open]")
+    pg.wait_for_selector("#md [data-painel=conta] [data-logout]")
+    pg.click("#md [data-account-alerts]")
+    pg.wait_for_selector("#md [data-painel=config] #pn-notificacoes")
+    pg.wait_for_function("Math.abs(document.getElementById('pn-notificacoes').getBoundingClientRect().top - document.querySelector('#md .pn-corpo').getBoundingClientRect().top) < 40")
+    t.confere(True, "Notificações, em Amigos e conta, leva ao bloco das Configurações")
+
+
+def teste_amigos_e_conta_sem_conta(t):
+    """Sem conta, Amigos e conta (pelo ☰ e pelas Configurações) mostra o convite: Entrar com Google, o
+    motivo (ranking, amigos, progresso em qualquer aparelho), que é opcional, e o ranking."""
+    pg = t.pagina(t.contexto(largura=360, altura=640, data=DIA))
+    t.menu(pg, "Amigos e conta")
+    pg.wait_for_selector("#md [data-painel=conta] .pn-vazio")
+    texto = pg.text_content("#md")
+    for trecho in ("Entrar com Google", "ranking", "amigos", "qualquer aparelho", "opcional", "Ver o ranking"):
+        t.confere(trecho in texto, f"sem conta, o painel fala de {trecho!r}")
+    t.igual(pg.locator("#md [data-fid], #md #fid, #md [data-logout]").count(), 0, "sem campo de amigo nem Sair")
+    caixa = pg.evaluate("(() => { const b = document.querySelector('#md .pn-vazio [data-login]').getBoundingClientRect(); return [b.height, b.right <= innerWidth]; })()")
+    t.confere(caixa[0] >= 44 and caixa[1], f"Entrar com Google: 44 px e dentro da tela ({caixa})")
+    pg.click("#md [data-ranking]")
+    pg.wait_for_selector("#md [data-painel^=ranking-]")
+    pg.evaluate("closeModal(); showSettings()")
+    pg.click("#md [data-account-open]")
+    pg.wait_for_selector("#md [data-painel=conta] .pn-vazio")
+    pg.click("#md .pn-vazio [data-login]")
+    pg.wait_for_timeout(800)
+    t.confere(pg.evaluate("signedIn()"), "Entrar com Google entra na conta")
+
+
+def teste_previa_de_5_amigos_e_uma_chamada_so(t):
+    """Amigos e conta: pedidos no topo, até 5 amigos (online, vistos há pouco, depois por nome) e "Ver
+    todos os amigos (N)" só com mais de 5. Ir e voltar entre as telas chama meus_amigos uma vez só."""
+    pg = t.pagina(t.contexto(largura=390, altura=844, data=DIA))
+    entrar(t, pg)
+    _amigos_simulados(pg, 3)
+    pg.evaluate("closeModal(); showAccount()")
+    pg.wait_for_selector("#md [data-painel=conta] [data-fremove]")
+    t.igual(pg.locator("#md #pn-amigos [data-fremove]").count(), 3, "com 3, a prévia é a lista")
+    t.igual(pg.locator("#md [data-friends-all]").count(), 0, "com 5 ou menos, sem Ver todos")
+    _amigos_simulados(pg, 12, enviados=2, recebidos=1)
+    _contar_chamadas(pg)
+    pg.evaluate("closeModal(); showAccount()")
+    pg.wait_for_selector("#md [data-painel=conta] #pn-amigos [data-fremove]")
+    secoes = pg.evaluate("[...document.querySelectorAll('#md .pn-corpo .pn-sec')].map(s => s.id)")
+    t.igual(secoes[0], "pn-pedidos", "pedidos para você no topo")
+    t.igual(pg.locator("#md #pn-amigos [data-fremove]").count(), 5, "prévia com 5")
+    ordem = pg.evaluate("[...document.querySelectorAll('#md #pn-amigos [data-fremove]')].map(b => b.dataset.fname)")
+    t.igual(ordem, ["Ana", "Zeca", "Bia", "Caio", "Duda"], "online primeiro (por nome), depois os vistos há pouco (do mais recente)")
+    t.confere("Ver todos os amigos (12)" in pg.inner_text("#md [data-friends-all]"), "Ver todos os amigos (12)")
+    t.igual(pg.locator("#md [data-painel=conta] [data-fcancel]").count(), 0, "pedidos enviados fora da tela principal")
+    pg.click("#md [data-friends-all]")
+    pg.wait_for_selector("#md [data-painel=amigos]")
+    t.igual(pg.evaluate("document.activeElement && document.activeElement.id"), "mdTitulo", "o foco vai para o título da tela nova")
+    pg.click("#md [data-panel-back]")
+    pg.wait_for_selector("#md [data-painel=conta] [data-friends-all]")
+    t.igual(pg.evaluate("document.activeElement.hasAttribute('data-friends-all')"), True, "ao voltar, o foco volta ao Ver todos")
+    pg.click("#md [data-friends-all]")
+    pg.wait_for_selector("#md [data-painel=amigos]")
+    pg.click("#md [data-panel-back]")
+    pg.wait_for_selector("#md [data-painel=conta]")
+    t.igual(pg.evaluate("window.__rpcConta.meus_amigos"), 1, "uma chamada só a meus_amigos, indo e voltando duas vezes")
+
+
+def teste_lista_completa_busca_e_pedidos_enviados(t):
+    """Tela "Seus amigos": todos, na ordem (online, vistos há pouco, depois alfabética); com mais de 10, a
+    busca por apelido ou #ID filtra na hora (sem servidor), com o número para o leitor de tela; os
+    pedidos enviados ficam recolhidos embaixo, com Cancelar."""
+    pg = t.pagina(t.contexto(largura=360, altura=640, data=DIA))
+    entrar(t, pg)
+    _amigos_simulados(pg, 8, enviados=1)
+    pg.evaluate("closeModal(); showFriends()")
+    pg.wait_for_selector("#md [data-painel=amigos] [data-fremove]")
+    t.igual(pg.locator("#md #fBusca").count(), 0, "com 10 ou menos, sem busca")
+    _amigos_simulados(pg, 60, enviados=3)
+    _contar_chamadas(pg)
+    pg.evaluate("closeModal(); showFriends()")
+    pg.wait_for_selector("#md [data-painel=amigos] #fBusca")
+    t.igual(pg.locator("#md #fLista > li").count(), 60, "a lista completa")
+    nomes = pg.evaluate("[...document.querySelectorAll('#md #fLista [data-fremove]')].map(b => b.dataset.fname)")
+    t.igual(nomes[:5], ["Ana", "Zeca", "Bia", "Caio", "Duda"], "online e vistos há pouco primeiro")
+    resto = nomes[5:]
+    t.igual(resto, sorted(resto, key=lambda n: n.lower().replace("í", "i").replace("á", "a")), "o resto em ordem alfabética")
+    rotulo = pg.evaluate("document.querySelector('label[for=fBusca]').textContent")
+    t.confere(bool(rotulo.strip()), "a busca tem rótulo")
+    t.confere(pg.evaluate("!!document.querySelector('#md .pn-topo #fBusca')"), "a busca fica no cabeçalho fixo")
+    pg.fill("#fBusca", "fabio")
+    visiveis = pg.evaluate("[...document.querySelectorAll('#md #fLista > li:not([hidden]) [data-fremove]')].map(b => b.dataset.fname)")
+    t.confere(visiveis and all(n.startswith("Fábio") for n in visiveis), f"busca pelo apelido, sem acento: {visiveis}")
+    t.confere("encontrado" in pg.inner_text("#fBuscaN") and pg.get_attribute("#fBuscaN", "aria-live") == "polite", "o número de resultados é lido")
+    pg.fill("#fBusca", "#f1007")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md #fLista > li:not([hidden])')].length"), 1, "busca pelo #ID")
+    pg.fill("#fBusca", "ninguem assim")
+    t.confere(pg.is_visible("#fNada") and "Nenhum amigo encontrado" in pg.inner_text("#fBuscaN"), "estado vazio da busca")
+    pg.fill("#fBusca", "")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md #fLista > li:not([hidden])')].length"), 60, "limpar a busca mostra todos")
+    t.igual(pg.evaluate("window.__rpcConta.meus_amigos"), 1, "a busca não chama o servidor")
+    det = pg.locator("#md #fEnviados")
+    t.confere(det.count() == 1 and not pg.evaluate("document.getElementById('fEnviados').open"), "pedidos enviados recolhidos")
+    t.confere("Pedidos enviados (3)" in det.inner_text(), "com o número")
+    pg.click("#md #fEnviados summary")
+    pg.click("#md #fEnviados [data-fcancel]")
+    pg.wait_for_function("document.querySelector('#md #fEnviados') && document.querySelector('#md #fEnviados').textContent.includes('Pedidos enviados (2)')")
+    t.igual(len([r for r in pg.evaluate("__mockSrv.state.requests")]), 2, "Cancelar desfaz o pedido")
+
+
+def teste_limite_de_50_amigos(t):
+    """Com 40 ou mais, o campo mostra "N de 50"; com 50, adicionar mostra a mensagem do limite sem chamar o
+    servidor; o servidor também recusa aceitar pedido com 50."""
+    pg = t.pagina(t.contexto(largura=390, altura=844, data=DIA))
+    _outro_jogador(pg, 61, "EST345", "Estranho")
+    entrar(t, pg)
+    _amigos_simulados(pg, 39)
+    pg.evaluate("closeModal(); showAccount('adicionar')")
+    pg.wait_for_selector("#md [data-painel=conta] [data-friends-all]")
+    t.igual(pg.locator("#md #fCount").count(), 0, "com 39, sem contador")
+    _amigos_simulados(pg, 42)
+    pg.evaluate("closeModal(); showAccount('adicionar')")
+    pg.wait_for_selector("#md #fCount")
+    t.igual(pg.inner_text("#md #fCount").strip(), "42 de 50 amigos", "contador com 42")
+    t.confere("fCount" in pg.get_attribute("#fid", "aria-describedby"), "o contador descreve o campo")
+    _amigos_simulados(pg, 50, recebidos=1)
+    _contar_chamadas(pg)
+    pg.evaluate("closeModal(); showAccount('adicionar')")
+    pg.wait_for_selector("#md #fCount")
+    pg.fill("#fid", "#est345")
+    pg.click("#md [data-fadd]")
+    pg.wait_for_function("document.getElementById('fErr') && document.getElementById('fErr').textContent.includes('50 amigos')")
+    t.igual(pg.inner_text("#fErr").strip(), "Você chegou a 50 amigos. Remova alguém para adicionar outro.", "mensagem do limite")
+    t.igual(pg.evaluate("window.__rpcConta.adicionar_amigo || 0"), 0, "com 50, nem pergunta ao servidor")
+    pg.click("#md [data-faccept]")
+    pg.wait_for_function("document.getElementById('toasts').textContent.includes('50 amigos')")
+    t.igual(pg.evaluate("__mockSrv.state.requests.length"), 1, "aceitar com 50 não passa e o pedido continua")
 
 
 def teste_apoio_registrado_no_painel_tira_os_anuncios(t):

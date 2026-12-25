@@ -570,6 +570,9 @@ MEDIR_CONTRASTE = r"""
     pnErro: letra('#sondaNovas .pn-campo .pn-erro'), pnIb: letra('#sondaNovas .pn-ib'),
     pnPessoaId: letra('#sondaNovas .pn-pessoa .pn-tx b em'), pnQtd: letra('#sondaNovas .pn-qtd'),
     pixChave: letra('#sondaNovas .pix-chave .sub'),
+    // lista de amigos: contador do campo, número de resultados da busca e o estado vazio sem conta
+    pnContador: letra('#sondaNovas .pn-contador'), pnBuscaN: letra('#sondaNovas .pn-busca .note'),
+    pnVazioTx: letra('#sondaNovas .pn-vazio p'), pnVazioTit: letra('#sondaNovas .pn-vazio h3'), pnVazioIc: letra('#sondaNovas .pn-vazio-ic'),
   };
   sonda.remove();
   return r;
@@ -594,6 +597,7 @@ MINIMOS = {
     "rkYou": 4.5, "pnAba": 4.5, "achResumo": 4.5,
     "pnAv": 4.5, "pnAvOk": 3, "pnPerfilId": 4.5, "pnCampo": 4.5, "pnErro": 4.5, "pnIb": 4.5, "pnPessoaId": 4.5,
     "pnQtd": 4.5, "pixChave": 4.5,
+    "pnContador": 4.5, "pnBuscaN": 4.5, "pnVazioTx": 4.5, "pnVazioTit": 4.5, "pnVazioIc": 3,
 }
 
 
@@ -650,9 +654,11 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
         <div class="md"><div class="pn"><div class="pn-perfil"><span class="pn-av" data-tone="ok">R</span><span class="pn-tx"><b>Raphael</b><small>Seu ID: <b>#K7Q102</b></small></span></div>
           <div class="pn-cartao"><ul class="pn-lista"><li class="pn-linha pn-pessoa"><span class="pn-av">A</span><span class="pn-tx"><b>Ana <em>#AMG234</em></b></span>
             <span class="pn-fim"><button class="pn-ib">x</button></span></li></ul>
-            <div class="pn-bloco pn-campo"><label>ID do amigo</label><p class="note pn-erro">Nenhum jogador com esse ID.</p></div>
+            <div class="pn-bloco pn-campo"><label>ID do amigo</label><p class="note pn-contador">42 de 50 amigos</p><p class="note pn-erro">Nenhum jogador com esse ID.</p></div>
             <div class="pn-bloco pix"><div class="pixkey"><span class="pix-chave"><span class="sub">Chave</span><b>chave</b></span></div></div></div>
-          <h3 class="pn-rotulo">Básicos <span class="pn-qtd">3</span></h3></div></div>`;
+          <h3 class="pn-rotulo">Básicos <span class="pn-qtd">3</span></h3>
+          <header class="pn-topo"><div class="pn-cabeca"><div class="pn-campo pn-busca"><label>Procurar</label><p class="note">60 amigos</p></div></div></header>
+          <div class="pn-corpo"><div class="pn-vazio"><i class="pn-vazio-ic">i</i><h3>Jogue junto</h3><p>Entrando com sua conta Google</p></div></div></div></div>`;
       document.querySelector('.app').append(n);""")
     temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark, s.fx || ''])")
     pg.evaluate("Promise.all(SKINS.filter(s => s.fx).map(s => loadThemeFx(s.fx)))")

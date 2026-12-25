@@ -1299,7 +1299,7 @@ function beginTournamentGame(tor, old) {
 
 /** Torneio oficial: abre (ou continua) na primeira palavra que falta. */
 async function startTournament(t) {
-  if (!signedIn()) { toast('Entre com sua conta Google para jogar torneios', 2800); return showSettings('geral'); }
+  if (!signedIn()) { toast('Entre com sua conta Google para jogar torneios', 2800); return showAccount(); }
   let done;
   try { done = await rpc('meu_torneio', { torneio: t.id }); } catch (e) { return toast('Sem conexão. Tente de novo', 2400); }
   const finished = done.filter(p => p.fim);

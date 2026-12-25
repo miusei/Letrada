@@ -112,7 +112,7 @@ function confirmImportBackup(data) {
 function showBackup() {
   const row = (title, sub, icon, attrs) => panelRow({ title, sub, icon, attrs, end: '' });
   openPanel({
-    id: 'backup', title: 'Guardar progresso', back: 'Configurações', onBack: () => showSettings('conta'),
+    id: 'backup', title: 'Guardar progresso', back: 'Configurações', onBack: () => showSettings('dados'),
     body: `<p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
       ${panelSection('Exportar deste aparelho', [
         row('Baixar arquivo', 'Um arquivo pequeno para guardar ou mandar para o outro aparelho', BACKUP_ICONS.download, 'data-bk-file'),

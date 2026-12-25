@@ -136,3 +136,12 @@ Hoje são 3 partes; rode todas, em ordem.
   um pedido é avisado ("X (#ID) quer ser seu amigo.") e quem pediu é avisado quando aceitam (pelo
   botão Aceitar ou quando os dois pedem). Aviso igual ainda não visto não se repete; responder ao
   pedido marca o aviso dele como visto. No jogo, a janela "Amigos 👋" tem "Ver pedidos"/"Ver amigos".
+- Limite de 50 amigos por conta (`privado.amigos_cheio`): `adicionar_amigo` e `responder_pedido`
+  (ao aceitar) devolvem `limite_amigos` (eu já tenho 50) ou `limite_amigos_outro` (a outra pessoa
+  já tem 50), inclusive no pedido cruzado, que viraria amizade na hora. Aceitar com 50 deixa o
+  pedido esperando; recusar sempre dá. Quem já tinha mais (o limite era 200) não perde ninguém, só
+  não adiciona outro. No jogo, `FRIEND_LIMIT` (`js/servidor.js`) e a mensagem "Você chegou a 50
+  amigos. Remova alguém para adicionar outro."; com 50, o campo nem pergunta ao servidor. Para colar
+  no SQL Editor: `supabase/amigos-limite.sql` (só essas funções); testes em `supabase/teste/amigos.sql`.
+  Jogo antigo com o servidor novo: o erro novo cai em "Não deu para adicionar."; jogo novo com o
+  servidor velho: o limite continua 200 até a Action aplicar.
