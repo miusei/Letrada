@@ -168,11 +168,12 @@ async function showPlayerCard(id, back, { byCode = false, backLabel = 'Ranking' 
     if (!button) return;
     button.disabled = true;
     if (button.dataset.cardFriend === 'aceitar') {
-      await answerFriend(c.codigo, true);
+      const r = await answerFriend(c.codigo, true);
+      if (r.erro) { button.disabled = false; return toast(r.erro, 3200); }
       toast('Agora vocês são amigos');
     } else {
       const r = await addFriend(c.codigo);
-      if (r.erro) { button.disabled = false; return toast(r.erro, 2400); }
+      if (r.erro) { button.disabled = false; return toast(r.erro, 3200); }
       toast(r.amigos ? 'Agora vocês são amigos' : 'Pedido de amizade enviado');
     }
     showPlayerCard(id, back, { byCode, backLabel });
@@ -228,7 +229,7 @@ function showBadgePicker() {
     ['Datas comemorativas', options.filter(isDate)],
   ].filter(([, list]) => list.length);
   openPanel({
-    id: 'insignias', title: 'Insígnias', back: 'Amigos e conta', onBack: () => showAccountHome(),
+    id: 'insignias', title: 'Insígnias', back: 'Amigos e conta', onBack: () => showAccountHome('[data-badge-picker]'),
     body: panelSection('Ao lado do nome', [
       panelRow({ title: chosen.length ? chosen.map(o => `${escapeHtml(o.i)} ${escapeHtml(o.n)}`).join(' · ') : 'Nenhuma',
         sub: 'Toque nas insígnias abaixo para escolher até 3. A primeira dá a cor; tocar de novo tira.' }),
@@ -336,7 +337,7 @@ function showNoticesWhenFree(list, tries = 0) {
     ${prizes.length ? unlockedLooksHtml() : ''}
     ${penalties.length ? '<p class="note">Se achar que foi um engano, mande uma mensagem em Mais opções ☰ → Fale com a gente.</p>' : ''}
     ${friendsHtml}
-    <div class="btns">${friends.length ? `<button class="btn" data-friends>${pendingRequest ? 'Ver pedidos' : 'Ver amigos'}</button>` : ''}<button class="btn pri" data-close>${penalties.length ? 'Entendi' : prizes.length ? 'Oba!' : 'Fechar'}</button></div>`);
+    <div class="btns">${friends.length ? `<button class="btn" data-friends="${pendingRequest ? 'pedidos' : 'amigos'}">${pendingRequest ? 'Ver pedidos' : 'Ver amigos'}</button>` : ''}<button class="btn pri" data-close>${penalties.length ? 'Entendi' : prizes.length ? 'Oba!' : 'Fechar'}</button></div>`);
   noticesSeen(list.map(a => a.id));
 }
 
@@ -418,9 +419,9 @@ function confirmResetStats() {
       store.set('stats', {});
       if (signedIn()) syncProgress();              // sem isso a nuvem devolveria os números antigos
       toast('Estatísticas apagadas');
-      showSettings('conta');
+      showSettings('dados');
     },
-    onCancel: () => showSettings('conta'),
+    onCancel: () => showSettings('dados'),
   });
 }
 
@@ -432,7 +433,7 @@ function confirmDeleteAccount() {
     confirm: 'Apagar',
     danger: true,
     onConfirm: () => deleteAccount(),
-    onCancel: () => showAccountHome(),
+    onCancel: () => showAccountHome('[data-delacct]'),
   });
 }
 
@@ -487,57 +488,185 @@ function confirmReport(id, name, kind) {
 const FRIEND_ICONS = {
   decline: '<path d="M6 6l12 12M18 6L6 18"/>',
   remove: '<path d="M16 19c-.8-2.6-2.7-4-5-4s-4.2 1.4-5 4M11 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM16 9h5"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5.5 6-5.5s5.2 2 6 5.5M16 6.5a3 3 0 0 1 0 5.5M18 14.5c1.7.6 2.7 2.4 3 5.5"/>',
+  sent: '<path d="M4 12l16-8-6 16-3-7zM11 13l9-9"/>',
 };
+
+/** Amigos que aparecem em Amigos e conta; com mais, "Ver todos os amigos" abre a tela própria. */
+const FRIEND_PREVIEW = 5;
+/** Com mais amigos que isso, a tela "Seus amigos" ganha a busca. */
+const FRIEND_SEARCH_FROM = 10;
+/** A partir de quantos amigos o campo de adicionar mostra "N de 50". */
+const FRIEND_COUNT_FROM = 40;
+/** "Visto há pouco": até uma semana (depois disso a situação nem aparece). */
+const FRIEND_RECENT_MS = 7 * 86400000;
 
 /**
  * Linha de uma pessoa (pedido, amigo, pedido enviado): inicial, nome com o ID, situação embaixo e
  * os botões no fim (sem espaço, eles descem; o nome nunca fica espremido).
+ * @param {object} p pessoa ({ nome, codigo, selo })
+ * @param {string} buttons HTML dos botões do fim
+ * @param {string} [meta] situação (HTML já escapado)
+ * @param {string} [attrs] atributos a mais no <li>
  */
-const friendRowHtml = (p, buttons, meta = '') => `<li class="pn-linha pn-pessoa"${highlightAttrs(p.selo)}>${panelAvatar(p.nome)}`
+const friendRowHtml = (p, buttons, meta = '', attrs = '') => `<li class="pn-linha pn-pessoa"${highlightAttrs(p.selo)}${attrs ? ` ${attrs}` : ''}>${panelAvatar(p.nome)}`
   + `<span class="pn-tx"><b>${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></b>${meta ? `<small>${meta}</small>` : ''}</span>`
   + `<span class="pn-fim">${buttons}</span></li>`;
 
 /** O amigo está com o jogo aberto agora? (o "Jogar" dele fica em destaque) */
 const friendOnline = p => Boolean(p.visto && Date.now() - new Date(p.visto).getTime() < ONLINE_WINDOW_MS);
 
+/** Quando o amigo foi visto, se foi há pouco (0 se não foi ou se ele não mostra). */
+const friendSeenRecently = p => {
+  const at = p.visto ? new Date(p.visto).getTime() : 0;
+  return at && Date.now() - at < FRIEND_RECENT_MS ? at : 0;
+};
+
+/** Ordem dos amigos: online, depois os vistos há pouco (do mais recente) e o resto em ordem alfabética. */
+const sortFriends = list => [...list].sort((a, b) => (friendOnline(b) - friendOnline(a))
+  || (friendSeenRecently(b) - friendSeenRecently(a))
+  || String(a.nome).localeCompare(String(b.nome), 'pt-BR', { sensitivity: 'base' }));
+
+/** Texto de busca de um amigo: apelido e ID, sem acento nem maiúscula. */
+const friendSearchText = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[#\s]+/g, ' ').trim();
+
 /** Lista de linhas de pessoas dentro do cartão da seção. */
-const friendListHtml = rows => `<ul class="pn-lista pn-amigos">${rows.join('')}</ul>`;
+const friendListHtml = (rows, attrs = '') => `<ul class="pn-lista pn-amigos"${attrs ? ` ${attrs}` : ''}>${rows.join('')}</ul>`;
+
+/** Linha de um amigo: situação, "Jogar" (em destaque se está online) e remover. */
+function friendItemHtml(p) {
+  const code = escapeHtml(p.codigo), name = escapeHtml(p.nome);
+  const meta = [friendStatusHtml(p.visto).replace(/\s*·\s*$/, ''), p.jogou_hoje ? '✓ jogou hoje' : '', p.sequencia ? `🔥 ${p.sequencia}` : ''].filter(Boolean).join(' · ');
+  return friendRowHtml(p,
+    `<button class="btn${friendOnline(p) ? ' pri' : ''}" data-finvite="${code}" data-fname="${name}" aria-label="Chamar ${name} para jogar">Jogar</button>`
+    + `<button class="pn-ib" data-fremove="${code}" data-fname="${name}" aria-label="Remover ${name} dos amigos">${svgIcon(FRIEND_ICONS.remove)}</button>`,
+    meta, `data-busca="${escapeHtml(friendSearchText(`${p.nome} ${p.codigo}`))}"`);
+}
+
+/** Linha de um pedido enviado, com "Cancelar". */
+const sentRequestHtml = p => friendRowHtml(p,
+  `<button class="btn" data-fcancel="${escapeHtml(p.codigo)}" aria-label="Cancelar o pedido para ${escapeHtml(p.nome)}">Cancelar</button>`, 'Esperando a resposta');
 
 /**
- * Seções de amigos da janela Amigos e conta: pedidos para você, seus amigos, pedidos enviados e
- * adicionar pelo ID. `r` é a resposta de loadFriends (null enquanto carrega).
+ * Seções de amigos da janela Amigos e conta: pedidos para você (sempre no topo), uma prévia com até
+ * 5 amigos (com mais, "Ver todos os amigos") e adicionar pelo ID. Os pedidos enviados ficam na tela
+ * "Seus amigos". `r` é a resposta de loadFriends (null enquanto carrega).
  * @param {object|null} r lista do servidor ({ recebidos, amigos, enviados } ou { semRede })
  * @param {string} [error] erro do campo "ID do amigo"
  */
 function friendSectionsHtml(r, error = '') {
-  const code = c => escapeHtml(c.codigo), name = c => escapeHtml(c.nome);
   let sections = '';
-  if (!r || r.semRede) {
+  const ready = r && !r.semRede;
+  if (!ready) {
     sections = panelSection('Seus amigos', `<div class="pn-bloco note">${r ? 'Sem conexão agora.' : 'Carregando…'}</div>`, 'amigos');
   } else {
     if (r.recebidos.length) {
       sections += panelSection(`Pedidos para você (${r.recebidos.length})`, friendListHtml(r.recebidos.map(p => friendRowHtml(p,
-        `<button class="btn pri" data-faccept="${code(p)}" aria-label="Aceitar o pedido de ${name(p)}">Aceitar</button>`
-        + `<button class="pn-ib" data-fdecline="${code(p)}" aria-label="Recusar o pedido de ${name(p)}">${svgIcon(FRIEND_ICONS.decline)}</button>`,
+        `<button class="btn pri" data-faccept="${escapeHtml(p.codigo)}" aria-label="Aceitar o pedido de ${escapeHtml(p.nome)}">Aceitar</button>`
+        + `<button class="pn-ib" data-fdecline="${escapeHtml(p.codigo)}" aria-label="Recusar o pedido de ${escapeHtml(p.nome)}">${svgIcon(FRIEND_ICONS.decline)}</button>`,
         'Pedido de amizade'))), 'pedidos');
     }
-    sections += panelSection(`Seus amigos (${r.amigos.length})`, r.amigos.length
-      ? friendListHtml(sortByOnline(r.amigos).map(p => friendRowHtml(p,
-        `<button class="btn${friendOnline(p) ? ' pri' : ''}" data-finvite="${code(p)}" data-fname="${name(p)}" aria-label="Chamar ${name(p)} para jogar">Jogar</button>`
-        + `<button class="pn-ib" data-fremove="${code(p)}" data-fname="${name(p)}" aria-label="Remover ${name(p)} dos amigos">${svgIcon(FRIEND_ICONS.remove)}</button>`,
-        [friendStatusHtml(p.visto).replace(/\s*·\s*$/, ''), p.jogou_hoje ? '✓ jogou hoje' : '', p.sequencia ? `🔥 ${p.sequencia}` : ''].filter(Boolean).join(' · '))))
-      : '<div class="pn-bloco note">Nenhum ainda. Passe o seu ID e adicione o dos amigos aqui embaixo.</div>', 'amigos');
-    if (r.enviados.length) {
-      sections += panelSection('Pedidos enviados', friendListHtml(r.enviados.map(p => friendRowHtml(p,
-        `<button class="btn" data-fcancel="${code(p)}" aria-label="Cancelar o pedido para ${name(p)}">Cancelar</button>`, 'Esperando a resposta'))), 'enviados');
-    }
+    const total = r.amigos.length;
+    const preview = total ? friendListHtml(sortFriends(r.amigos).slice(0, FRIEND_PREVIEW).map(friendItemHtml))
+      : '<div class="pn-bloco note">Nenhum ainda. Passe o seu ID e adicione o dos amigos aqui embaixo.</div>';
+    const more = total > FRIEND_PREVIEW
+      ? panelRow({ title: `Ver todos os amigos (${total})`, sub: r.enviados.length ? `Com a busca e os pedidos enviados (${r.enviados.length})` : 'Com a busca por apelido ou ID',
+        icon: FRIEND_ICONS.people, attrs: 'data-friends-all' })
+      : r.enviados.length
+        ? panelRow({ title: `Pedidos enviados (${r.enviados.length})`, sub: 'Esperando a resposta', icon: FRIEND_ICONS.sent, attrs: 'data-friends-all="enviados"' }) : '';
+    sections += panelSection(`Seus amigos (${total})`, preview + more, 'amigos');
   }
+  const count = ready ? r.amigos.length : 0;
+  const counter = count >= FRIEND_COUNT_FROM
+    ? `<p class="note pn-contador" id="fCount">${count > FRIEND_LIMIT ? `${count} amigos (o limite agora é ${FRIEND_LIMIT})` : `${count} de ${FRIEND_LIMIT} amigos`}</p>` : '';
   const field = `<div class="pn-bloco pn-campo"><label for="fid">ID do amigo</label>
     <div class="pn-campo-linha"><input id="fid" class="inp" placeholder="#ABC123" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"
-      inputmode="text" enterkeyhint="go" aria-describedby="fErr" aria-invalid="${error ? 'true' : 'false'}"><button class="btn pri" data-fadd>Adicionar</button></div>
-    <p class="note pn-erro" id="fErr" role="alert">${escapeHtml(error)}</p></div>`;
+      inputmode="text" enterkeyhint="go" aria-describedby="${counter ? 'fCount ' : ''}fErr" aria-invalid="${error ? 'true' : 'false'}"><button class="btn pri" data-fadd>Adicionar</button></div>
+    ${counter}<p class="note pn-erro" id="fErr" role="alert">${escapeHtml(error)}</p></div>`;
   return sections + panelSection('Adicionar amigo', field, 'adicionar',
     '<p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>');
+}
+
+/**
+ * Corpo da tela "Seus amigos": a lista completa (online, vistos há pouco, depois em ordem
+ * alfabética) e, embaixo, os pedidos enviados recolhidos.
+ * @param {object|null} r lista do servidor
+ * @param {boolean} sentOpen abre os pedidos enviados
+ */
+function friendsListBodyHtml(r, sentOpen) {
+  if (!r || r.semRede) return panelSection('Amigos', `<div class="pn-bloco note">${r ? 'Sem conexão agora.' : 'Carregando…'}</div>`, 'lista');
+  const list = r.amigos.length
+    ? friendListHtml(sortFriends(r.amigos).map(friendItemHtml), 'id="fLista"')
+      + '<p class="pn-bloco note" id="fNada" hidden>Nenhum amigo encontrado. Confira o apelido ou o ID.</p>'
+    : '<div class="pn-bloco note">Nenhum amigo ainda. Adicione pelo ID em Amigos e conta.</div>';
+  let html = panelSection(`Amigos (${r.amigos.length})`, list, 'lista');
+  if (r.enviados.length) {
+    html += panelSection('Esperando resposta', `<details class="pn-det" id="fEnviados"${sentOpen ? ' open' : ''}>`
+      + `<summary class="pn-linha pn-toque"><i class="pn-ic" aria-hidden="true">${svgIcon(FRIEND_ICONS.sent)}</i>`
+      + `<span class="pn-tx"><b>Pedidos enviados (${r.enviados.length})</b><small>Cancele os que não quer mais</small></span><span class="pn-fim">${svgIcon(CHEVRON_DOWN, 'pn-seta')}</span></summary>`
+      + friendListHtml(r.enviados.map(sentRequestHtml)) + '</details>', 'enviados');
+  }
+  return html;
+}
+
+/** Busca da tela "Seus amigos" (com mais de 10): no cabeçalho fixo, filtra na hora, sem servidor. */
+const friendSearchHtml = total => `<div class="pn-campo pn-busca"><label for="fBusca">Procurar entre os amigos</label>
+  <input id="fBusca" class="inp" type="search" placeholder="Apelido ou #ID" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-describedby="fBuscaN">
+  <p class="note" id="fBuscaN" role="status" aria-live="polite">${plural(total, 'amigo', 'amigos')}</p></div>`;
+
+/** Filtra a lista aberta pelo que foi digitado e conta os encontrados (para quem lê e para o leitor de tela). */
+function filterFriendList(query) {
+  const term = friendSearchText(query);
+  const rows = [...document.querySelectorAll('#fLista > li[data-busca]')];
+  let shown = 0;
+  rows.forEach(row => {
+    const match = !term || row.dataset.busca.includes(term);
+    row.hidden = !match;
+    if (match) shown++;
+  });
+  const none = $('#fNada'), count = $('#fBuscaN');
+  if (none) none.hidden = shown > 0;
+  if (count) count.textContent = !term ? plural(rows.length, 'amigo', 'amigos')
+    : shown ? `${plural(shown, 'amigo encontrado', 'amigos encontrados')}` : 'Nenhum amigo encontrado';
+}
+
+/**
+ * Desenha a tela "Seus amigos" com a lista guardada (accountFriends, torneios.js): ir e voltar entre
+ * as telas não pergunta de novo ao servidor.
+ * @param {object} [options]
+ * @param {boolean} [options.first] primeira vez (sem manter o clique da janela)
+ * @param {boolean} [options.sent] abre os pedidos enviados e rola até eles
+ */
+function drawFriendsList({ first = false, sent = false } = {}) {
+  const r = accountFriends;
+  const query = $('#fBusca') ? $('#fBusca').value : '';
+  const search = r && !r.semRede && r.amigos.length > FRIEND_SEARCH_FROM;
+  openPanel({
+    id: 'amigos', title: 'Seus amigos', back: 'Amigos e conta', onBack: () => backToAccount(),
+    head: search ? friendSearchHtml(r.amigos.length) : '', body: friendsListBodyHtml(r, sent),
+    start: sent ? 'enviados' : '', keep: !first,
+  });
+  const input = $('#fBusca');
+  if (!input) return;
+  input.addEventListener('input', () => filterFriendList(input.value));
+  input.addEventListener('keydown', event => {          // Esc limpa a busca antes de fechar a janela
+    if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); input.value = ''; filterFriendList(''); }
+  });
+  if (query) { input.value = query; filterFriendList(query); }
+}
+
+/**
+ * Tela própria da lista de amigos (painel "Seus amigos", com "‹ Amigos e conta"). Usa a lista que
+ * a janela Amigos e conta já pediu; aberta de fora (sem a lista), pede uma vez.
+ * @param {object} [options]
+ * @param {boolean} [options.sent] abre os pedidos enviados
+ */
+function showFriendsList({ sent = false } = {}) {
+  if (!signedIn()) return showAccount();
+  const cached = accountFriends && !accountFriends.semRede;
+  drawFriendsList({ first: true, sent });
+  $('#md').onclick = onAccountClick;                    // torneios.js: os mesmos botões de Amigos e conta
+  if (!cached) refreshAccountFriends();
 }
 
 /** Adiciona o amigo pelo ID digitado no campo da janela Amigos e conta. */
@@ -545,6 +674,9 @@ async function addFriendFromField() {
   const input = $('#fid');
   const code = input ? input.value.trim() : '';
   if (!code) return;
+  if (accountFriends && accountFriends.amigos && accountFriends.amigos.length >= FRIEND_LIMIT) {   // nem pergunta ao servidor
+    return drawAccount({ error: FRIEND_ERRORS.limite_amigos });
+  }
   const r = await addFriend(code);
   if (r.erro) return refreshAccountFriends({ error: r.erro });
   if ($('#fid')) $('#fid').value = '';
@@ -555,25 +687,38 @@ async function addFriendFromField() {
 /** Botões das linhas de amigos e do campo "ID do amigo" (data-* do botão tocado). */
 async function onFriendClick(data) {
   if ('fadd' in data) return addFriendFromField();
-  if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos'); return refreshAccountFriends(); }
+  if ('friendsAll' in data) return showFriendsList({ sent: data.friendsAll === 'enviados' });
+  if (data.faccept) {
+    const r = await answerFriend(data.faccept, true);
+    if (r.erro) { toast(r.erro, 3200); return refreshAccountFriends(); }
+    toast('Agora vocês são amigos');
+    return refreshAccountFriends();
+  }
   if (data.fdecline) { await answerFriend(data.fdecline, false); return refreshAccountFriends(); }
   if (data.fcancel) { await removeFriend(data.fcancel); return refreshAccountFriends(); }
   if (data.fremove) {
     const name = data.fname || 'essa pessoa';
+    const fromList = !!$('#md [data-painel="amigos"]');
+    const back = () => (fromList ? showFriendsList() : backToAccount());
     return confirmDialog({
       title: `Remover ${escapeHtml(name)}?`,
       text: 'Vocês deixam de aparecer juntos no ranking dos amigos. Para voltar, é preciso um pedido novo.',
       confirm: 'Remover', danger: true,
-      onConfirm: async () => { await removeFriend(data.fremove); showAccount('amigos'); },
-      onCancel: () => showAccount('amigos'),
+      onConfirm: async () => {
+        await removeFriend(data.fremove);
+        accountFriends = null;                          // a lista mudou: as duas telas pedem de novo
+        back();
+      },
+      onCancel: back,
     });
   }
   if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js
 }
 
-/** Amigos: abre a janela Amigos e conta na lista de amigos (pedidos, amigos e adicionar pelo ID). */
+/** Amigos: abre a tela própria da lista de amigos (de fora, pede a lista ao servidor uma vez). */
 function showFriends() {
-  showAccount('amigos');
+  if (!isModalOpen()) accountFriends = null;            // janela fechada: a lista guardada já pode estar velha
+  showFriendsList();
 }
 
 const RANKING_NOTES = {

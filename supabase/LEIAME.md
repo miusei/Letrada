@@ -9,6 +9,7 @@ Ranking da Palavra do dia e progresso salvo com login Google. O jogo continua fu
 | `estrutura.sql` | Tabelas, regras de segurança, funções que conferem os palpites, rankings e limpeza automática (o original, para editar) | Sim |
 | `estrutura-parte1.sql`, `estrutura-parte2.sql`, ... | O mesmo `estrutura.sql` dividido em partes que cabem no SQL Editor (ele corta colagens com mais de ~100 mil caracteres). **É isto que se roda à mão no Supabase** (a Action aplica o `estrutura.sql` sozinha) | Sim |
 | `notificacoes.sql` | Só as mudanças da 1.57.0 e da 1.57.1 (`confirmar_aviso` das notificações, com o tipo 'convite'; convite para jogar valendo 3 minutos), para colar no SQL Editor e rodar enquanto a Action estiver sem o segredo `SUPABASE_DB_URL`. Pode rodar de novo; já está dentro do `estrutura.sql` | Sim |
+| `amigos-limite.sql` | Só o limite de 50 amigos (`adicionar_amigo`, `responder_pedido` e `privado.amigos_cheio`), para colar no SQL Editor e rodar uma vez enquanto a Action estiver sem o segredo `SUPABASE_DB_URL`. Pode rodar de novo; já está dentro do `estrutura.sql` | Sim |
 | `palavras.sql` | Palavras aceitas como palpite e datas especiais (gerado; a Action aplica sozinha depois da estrutura) | Sim |
 | `bloqueadas.sql` | Lista inicial de palavras proibidas em apelidos e nomes reservados | Sim |
 | `diarias.sql` | **Ordem secreta** das palavras do dia (gerado) | **Não** (está no `.gitignore`) |

@@ -620,6 +620,69 @@
   font-weight: 500;
 }
 
+/* contador discreto embaixo de um campo ("42 de 50 amigos") */
+.md .pn-campo .pn-contador {
+  font-variant-numeric: tabular-nums;
+  color: var(--mute);
+}
+/* busca no cabeçalho fixo (lista de amigos): rótulo, campo e o número de resultados */
+.pn-busca {
+  gap: var(--s1);
+}
+.md .pn-busca .inp {
+  margin: 0;
+  min-height: var(--alvo);
+}
+.md .pn-busca .note {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+
+/* estado vazio de uma tela (Amigos e conta sem conta): ícone, título, frase e o botão principal */
+.pn-vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s5) var(--s3) var(--s2);
+  text-align: center;
+}
+.pn-vazio-ic {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg));
+  color: color-mix(in srgb, var(--ok) 70%, var(--ink));
+}
+.pn-vazio-ic svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.md .pn-vazio h3 {
+  margin: var(--s1) 0 0;
+  font: 700 var(--t-xl) / 1.2 var(--f-titulo);
+  color: var(--ink);
+}
+.md .pn-vazio p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--t-md);
+  line-height: 1.45;
+  color: var(--ink);
+}
+.pn-vazio .btn {
+  margin-top: var(--s2);
+  min-width: min(100%, 260px);
+}
+
 /* grade de cartões solta (temas, animações): sem o cartão em volta */
 .pn-cartao:has(> .pn-grade:only-child) {
   border: 0;

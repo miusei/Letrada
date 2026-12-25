@@ -1168,7 +1168,7 @@ const MORE_ACTIONS = {
   talk: () => showFeedback(null, closeModal, ''),
   ach: () => showStats('conquistas'),
   look: () => showAppearance(),
-  friends: () => (signedIn() ? showAccount() : showSettings('geral')),
+  friends: () => showAccount(),                 // sem conta, o convite para entrar (torneios.js)
   settings: () => showSettings(),
   support: () => openSupportFromHeader(),
 };

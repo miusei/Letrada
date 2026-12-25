@@ -181,7 +181,7 @@ const MODAL_ACTIONS = {
   login: () => signInWithGoogle(),
   logout: () => signOut(),
   nick: () => showNickname(false),
-  friends: () => showFriends(),
+  friends: (button, data) => showAccount(data.friends === 'pedidos' ? 'pedidos' : 'amigos'),   // "Ver pedidos"/"Ver amigos" do aviso
   accountOpen: () => showAccount(),
   delacct: () => confirmDeleteAccount(),
   reset: () => confirmResetStats(),
@@ -341,7 +341,7 @@ $('#sb').addEventListener('click', openOpponentCard);
 $('#lens').addEventListener('click', openOpponentCard);
 $('#lens').addEventListener('click', e => {
   if (e.target.closest('[data-go-classic]')) setMode('classic');
-  if (e.target.closest('[data-rank-login]')) showSettings('geral');
+  if (e.target.closest('[data-rank-login]')) showAccount();
   if (e.target.closest('[data-tour-list]')) showTournaments();
 });
 /** Selo discreto "Sem internet" no cabeçalho enquanto o aparelho estiver sem conexão. */

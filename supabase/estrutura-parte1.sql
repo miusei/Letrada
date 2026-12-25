@@ -1311,7 +1311,15 @@ begin
   insert into privado.avisos (jogador, texto, tipo) values (p_para, v_texto, 'amizade');
 end $$;
 
+-- Limite de amigos por conta (50). Vale para mandar e para aceitar pedido, dos dois lados; quem já
+-- tinha mais (o limite antigo era 200) não perde ninguém, só não adiciona outro até ficar abaixo.
+create or replace function privado.amigos_cheio(p_jogador int) returns boolean
+language sql stable set search_path = '' as $$
+  select (select count(*) from privado.amizades a where p_jogador in (a.a, a.b)) >= 50
+$$;
+
 -- Manda pedido de amizade. Se a outra pessoa já tinha pedido, vira amizade na hora.
+-- 'limite_amigos': eu já tenho 50; 'limite_amigos_outro': a outra pessoa já tem 50.
 create or replace function public.adicionar_amigo(codigo text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1323,14 +1331,13 @@ begin
   if exists (select 1 from privado.amizades a where a.a = least(v_eu, v_outro) and a.b = greatest(v_eu, v_outro)) then
     return jsonb_build_object('erro', 'ja_amigos');
   end if;
+  if privado.amigos_cheio(v_eu) then return jsonb_build_object('erro', 'limite_amigos'); end if;
+  if privado.amigos_cheio(v_outro) then return jsonb_build_object('erro', 'limite_amigos_outro'); end if;
   if exists (select 1 from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu) then
     delete from privado.pedidos_amizade p where (p.de, p.para) in ((v_outro, v_eu), (v_eu, v_outro));
     insert into privado.amizades (a, b) values (least(v_eu, v_outro), greatest(v_eu, v_outro));
     perform privado.avisar_amizade(v_outro, v_eu, true);
     return jsonb_build_object('ok', true, 'amigos', true);
-  end if;
-  if (select count(*) from privado.amizades a where v_eu in (a.a, a.b)) >= 200 then
-    return jsonb_build_object('erro', 'limite_amigos');
   end if;
   if (select count(*) from privado.pedidos_amizade p where p.de = v_eu and p.criado > now() - interval '1 day') >= 30 then
     return jsonb_build_object('erro', 'limite_pedidos');
@@ -1340,15 +1347,20 @@ begin
   return jsonb_build_object('ok', true, 'pedido', true);
 end $$;
 
--- Aceita ou recusa um pedido recebido.
+-- Aceita ou recusa um pedido recebido. Aceitar com um dos dois já em 50 amigos devolve
+-- 'limite_amigos' (eu) ou 'limite_amigos_outro' (quem pediu) e o pedido continua esperando.
 create or replace function public.responder_pedido(codigo text, aceitar boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_eu int := privado.jogador_atual();
   v_outro int := privado.por_codigo(codigo);
 begin
+  if not exists (select 1 from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu) then
+    return jsonb_build_object('erro', 'sem_pedido');
+  end if;
+  if aceitar and privado.amigos_cheio(v_eu) then return jsonb_build_object('erro', 'limite_amigos'); end if;
+  if aceitar and privado.amigos_cheio(v_outro) then return jsonb_build_object('erro', 'limite_amigos_outro'); end if;
   delete from privado.pedidos_amizade p where p.de = v_outro and p.para = v_eu;
-  if not found then return jsonb_build_object('erro', 'sem_pedido'); end if;
   if aceitar then
     insert into privado.amizades (a, b) values (least(v_eu, v_outro), greatest(v_eu, v_outro)) on conflict do nothing;
     perform privado.avisar_amizade(v_outro, v_eu, true);

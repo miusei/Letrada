@@ -229,8 +229,8 @@ async function openFromPush(place) {
     return;
   }
   await waitForSavedSession();
-  if (place === 'convite') return signedIn() ? checkInvitesNow() : showSettings('conta');
-  if (place === 'pedidos') return signedIn() ? showAccount('pedidos') : showSettings('conta');
+  if (place === 'convite') return signedIn() ? checkInvitesNow() : showAccount();
+  if (place === 'pedidos') return signedIn() ? showAccount('pedidos') : showAccount();
   return openLatestReplies();
 }
 

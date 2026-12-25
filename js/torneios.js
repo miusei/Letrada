@@ -34,7 +34,7 @@ function accountProfileHtml() {
     + `${copy ? `<span class="pn-fim">${copy}</span>` : ''}</div>`;
 }
 
-/** Seção "Conta": apelido, insígnias, online, ranking, painel da equipe, sair e apagar. */
+/** Seção "Conta": apelido, insígnias, online, notificações, ranking, painel da equipe, sair e apagar. */
 function accountSectionHtml() {
   const online = profile ? panelToggle({ title: 'Mostrar quando estou online', on: profile.mostrar_online !== false, attrs: 'data-online-sw',
     icon: ACCOUNT_ICONS.online, sub: 'Seus amigos veem a bolinha verde e podem te chamar para jogar. Desligando, você também não vê a deles' }) : '';
@@ -42,6 +42,8 @@ function accountSectionHtml() {
     panelRow({ title: 'Mudar apelido', sub: 'O nome que aparece no ranking', icon: ACCOUNT_ICONS.pencil, attrs: 'data-nick' }),
     badgeChooserHtml(),
     online,
+    reminderSupported()                                 // lembrete.js: sem notificações no navegador, a linha não aparece
+      ? panelRow({ title: 'Notificações', sub: 'Pedidos de amizade, convites e respostas da equipe', icon: SETTINGS_ICONS.bell, attrs: 'data-account-alerts' }) : '',
     panelRow({ title: 'Ver o ranking', sub: 'Quem foi melhor na Palavra do dia', icon: ICONS.trophy, attrs: 'data-ranking' }),
     profile && profile.equipe
       ? panelRow({ title: 'Painel da equipe', sub: 'Moderação, mensagens e finanças', icon: ACCOUNT_ICONS.shield, href: 'painel.html', external: true, attrs: 'data-staff-link' }) : '',
@@ -51,49 +53,92 @@ function accountSectionHtml() {
 }
 
 /**
+ * Amigos e conta sem conta: o convite para entrar, com o motivo (ranking, amigos e progresso em
+ * qualquer aparelho) e o aviso de que é opcional; o ranking continua à mão.
+ */
+function accountSignedOutHtml() {
+  const login = serverEnabled()
+    ? `<button class="btn pri gbtn" data-login>${GOOGLE_G}<span>Entrar com Google</span></button>`
+    : '<p class="note">A conta precisa de internet e do servidor, que não está disponível agora.</p>';
+  return `<div class="pn-vazio"><i class="pn-vazio-ic" aria-hidden="true">${svgIcon(FRIEND_ICONS.people)}</i>`
+    + '<h3>Jogue junto com seus amigos</h3>'
+    + '<p>Entrando com sua conta Google, você aparece no ranking, adiciona amigos e leva o progresso para qualquer aparelho.</p>'
+    + `${login}</div>`
+    + panelSection('Com uma conta', [
+      panelRow({ title: 'Ranking da Palavra do dia', sub: 'Seu apelido na lista de hoje, da semana e do mês', icon: ICONS.trophy }),
+      panelRow({ title: 'Amigos', sub: 'Adicione pelo ID, veja quem está online e chame para jogar', icon: FRIEND_ICONS.people }),
+      panelRow({ title: 'Progresso em qualquer aparelho', sub: 'Estatísticas, sequências e conquistas guardadas na nuvem', icon: SETTINGS_ICONS.cloud }),
+    ], 'vantagens', '<p class="note">É opcional: sem conta, tudo continua funcionando e fica guardado neste aparelho. Seu nome e seu e-mail nunca aparecem, só o apelido que você escolher.</p>')
+    + (serverEnabled() ? panelSection('Ranking', panelRow({ title: 'Ver o ranking', sub: 'Quem foi melhor na Palavra do dia', icon: ICONS.trophy, attrs: 'data-ranking' }), 'ranking') : '');
+}
+
+/**
  * Desenha a janela Amigos e conta com o que já se sabe (os amigos vêm de accountFriends).
  * @param {object} [options]
  * @param {boolean} [options.first] primeira vez (sem manter o clique da janela)
- * @param {string} [options.start] seção onde abrir ('amigos', 'conta')
+ * @param {string} [options.start] seção onde abrir ('pedidos', 'amigos', 'conta')
  * @param {string} [options.error] erro do campo "ID do amigo"
  */
 function drawAccount({ first = false, start = '', error = '' } = {}) {
   const typed = $('#fid') ? $('#fid').value : '';     // o que já foi digitado continua no redesenho
+  const on = signedIn();
   openPanel({
     id: 'conta', title: 'Amigos e conta', back: 'Configurações', onBack: () => showSettings('conta'),
-    start, keep: !first, head: accountProfileHtml(),
-    body: `<div data-account-view>${friendSectionsHtml(accountFriends, error)}${accountSectionHtml()}</div>`,
+    start: on ? start : '', keep: !first, head: on ? accountProfileHtml() : '',
+    body: `<div data-account-view>${on ? friendSectionsHtml(accountFriends, error) + accountSectionHtml() : accountSignedOutHtml()}</div>`,
   });
   const input = $('#fid');
+  if (!input) return;
   if (typed) input.value = typed;
   input.addEventListener('keydown', event => {           // Enter no campo adiciona o amigo
     if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); addFriendFromField(); }
   });
-}
-
-/** Pede a lista de amigos ao servidor e redesenha a janela, se ela ainda estiver aberta. */
-async function refreshAccountFriends({ start = '', error = '' } = {}) {
-  try { accountFriends = await loadFriends(); } catch (e) { accountFriends = { semRede: true }; }
-  if ($('#md [data-painel="conta"]')) drawAccount({ start, error });
+  if (error) input.focus();
 }
 
 /**
- * Janela "Amigos e conta" (o desenho aprovado): o perfil com o ID no cabeçalho fixo; pedidos,
- * amigos, adicionar pelo ID e, no fim, o que é da conta. Sem conta, vai para as Configurações.
- * @param {string} [section] 'amigos' abre na lista de amigos; 'conta', nas opções da conta
+ * Pede a lista de amigos ao servidor (meus_amigos, uma chamada) e redesenha a tela aberta: Amigos e
+ * conta ou "Seus amigos". A lista fica guardada enquanto a janela está aberta.
+ */
+async function refreshAccountFriends({ start = '', error = '' } = {}) {
+  try { accountFriends = await loadFriends(); } catch (e) { accountFriends = { semRede: true }; }
+  if ($('#md [data-painel="conta"]')) drawAccount({ start, error });
+  else if ($('#md [data-painel="amigos"]')) drawFriendsList();
+}
+
+/**
+ * Janela "Amigos e conta" (o desenho aprovado): o perfil com o ID no cabeçalho fixo; pedidos, uma
+ * prévia dos amigos, adicionar pelo ID e, no fim, tudo o que é da conta. Sem conta, o convite para
+ * entrar e o ranking.
+ * @param {string} [section] 'pedidos', 'amigos' ou 'conta': abre rolando até a seção
  */
 function showAccount(section = '') {
-  if (!signedIn()) return showSettings('conta');
   accountFriends = null;
   drawAccount({ first: true, start: section });
   $('#md').onclick = onAccountClick;
-  refreshAccountFriends({ start: section });
+  if (signedIn()) refreshAccountFriends({ start: section });
 }
 
-/** Redesenha a janela aberta (o perfil mudou) sem pedir os amigos de novo. */
-const redrawAccount = () => drawAccount();
+/**
+ * Volta para Amigos e conta de uma tela dela (a lista de amigos, insígnias, apelido) com a lista já
+ * guardada; sem ela (outra tela mudou a lista), pede de novo. O foco vai para quem abriu a tela.
+ * @param {string} [focus] seletor do controle que recebe o foco ao voltar
+ */
+function backToAccount(focus = '[data-friends-all]') {
+  if (!signedIn() || !accountFriends || accountFriends.semRede) return showAccount();
+  drawAccount({ first: true });
+  $('#md').onclick = onAccountClick;
+  const target = $(`#md ${focus}`);
+  if (target) { target.scrollIntoView({ block: 'nearest' }); target.focus({ preventScroll: true }); }
+}
 
-/** Cliques da janela Amigos e conta (os comuns, como data-nick e data-logout, ficam em MODAL_ACTIONS). */
+/** Redesenha a janela aberta (o perfil mudou ou a pessoa entrou ou saiu da conta). */
+function redrawAccount() {
+  if (signedIn() && !accountFriends) return showAccount();
+  drawAccount();
+}
+
+/** Cliques da janela Amigos e conta e da lista de amigos (os comuns, como data-nick e data-logout, ficam em MODAL_ACTIONS). */
 async function onAccountClick(event) {
   const button = event.target.closest('button');
   if (!button) return;
@@ -101,11 +146,15 @@ async function onAccountClick(event) {
     await toggleOnlineStatus(button);
     return refreshAccountFriends();
   }
+  if ('accountAlerts' in button.dataset) return showSettings('notificacoes');
   onFriendClick(button.dataset);                        // avisos.js
 }
 
-/** Volta das telas da conta (insígnias, apelido): para "Amigos e conta" ou, sem conta, Configurações. */
-const showAccountHome = () => (signedIn() ? showAccount() : showSettings());
+/**
+ * Volta das telas da conta (insígnias, apelido, apagar): para "Amigos e conta", com a lista guardada.
+ * @param {string} [focus] seletor da linha que abriu a tela (recebe o foco)
+ */
+const showAccountHome = (focus = '[data-nick]') => backToAccount(focus);
 
 /** Insígnias que aparecem agora (ids, na ordem). */
 function shownBadgeIds() {

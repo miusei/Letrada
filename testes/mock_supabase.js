@@ -835,12 +835,15 @@
         .map((p, i) => ({ posicao: i + 1, nome: p.nome || 'Jogador ' + p.id, sequencia: p.sequencia, melhor: p.melhor, eu: p === me, id: p.id, selo: seloOf(p) }));
     },
     adicionar_amigo({ codigo }) {
+      const friendsOf = id => (st.friends || []).filter(f => f.includes(id)).length;
       const me = player(), c = String(codigo || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
       const o = Object.values(st.players).find(p => p.codigo === c);
       if (!o) return { erro: 'nao_encontrado' };
       if (o === me) return { erro: 'proprio' };
       st.friends = st.friends || []; st.requests = st.requests || [];
       if (st.friends.some(f => f.includes(me.id) && f.includes(o.id))) return { erro: 'ja_amigos' };
+      if (friendsOf(me.id) >= 50) return { erro: 'limite_amigos' };            // o mesmo limite de estrutura.sql
+      if (friendsOf(o.id) >= 50) return { erro: 'limite_amigos_outro' };
       if (st.requests.some(r => r.de === o.id && r.para === me.id)) {
         st.requests = st.requests.filter(r => !(r.de === o.id && r.para === me.id));
         st.friends.push([me.id, o.id]); friendNote(o, me, true); save(); return { ok: true, amigos: true };
@@ -849,7 +852,11 @@
       save(); return { ok: true, pedido: true };
     },
     responder_pedido({ codigo, aceitar }) {
+      const friendsOf = id => (st.friends || []).filter(f => f.includes(id)).length;
       const me = player(), o = Object.values(st.players).find(p => p.codigo === codigo);
+      if (!o || !(st.requests || []).some(r => r.de === o.id && r.para === me.id)) return { erro: 'sem_pedido' };
+      if (aceitar && friendsOf(me.id) >= 50) return { erro: 'limite_amigos' };
+      if (aceitar && friendsOf(o.id) >= 50) return { erro: 'limite_amigos_outro' };
       st.requests = (st.requests || []).filter(r => !(r.de === o.id && r.para === me.id));
       if (aceitar) { st.friends = st.friends || []; st.friends.push([me.id, o.id]); friendNote(o, me, true); }
       me.avisos = (me.avisos || []).filter(a => !(a.tipo === 'amizade' && a.texto.endsWith(`(#${o.codigo}) quer ser seu amigo.`)));

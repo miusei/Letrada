@@ -612,9 +612,14 @@ function applyAccessibility() {
 const LOGO_SVG = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="104" fill="#2f7a4a"/><rect x="24" y="24" width="464" height="430" rx="104" fill="#3d8b56"/><path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/><circle cx="372" cy="150" r="30" fill="#e3ad3c"/></svg>';
 
 /** Seções das Configurações (lista única), na ordem: [id, rótulo do atalho]. */
-const SETTINGS_SECTIONS = [['jogo', 'Jogo'], ['visual', 'Visual'], ['acesso', 'Acessibilidade'], ['conta', 'Conta e dados'], ['sobre', 'Sobre']];
-/** Nomes antigos (das abas) que ainda chegam a showSettings: rolam até a seção nova. */
-const SETTINGS_ALIASES = { geral: 'conta', dados: 'conta', acessibilidade: 'acesso' };
+const SETTINGS_SECTIONS = [['jogo', 'Jogo'], ['visual', 'Visual'], ['acesso', 'Acessibilidade'], ['conta', 'Conta'], ['dados', 'Dados'], ['sobre', 'Sobre']];
+/**
+ * Nomes antigos que ainda chegam a showSettings: rolam até a seção nova. 'geral' e 'conta' levam à
+ * linha "Amigos e conta" (tudo da conta mora lá); 'dados', a Guardar progresso e Apagar estatísticas.
+ */
+const SETTINGS_ALIASES = { geral: 'conta', acessibilidade: 'acesso', notificacao: 'notificacoes', amigos: 'conta' };
+/** Seções que existem fora dos atalhos (o bloco Notificações, de notificacoes.js). */
+const SETTINGS_EXTRA_SECTIONS = ['notificacoes'];
 
 /** Ícones das linhas das Configurações (traços de 24×24). */
 const SETTINGS_ICONS = {
@@ -626,23 +631,27 @@ const SETTINGS_ICONS = {
   shield: '<path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z"/>',
 };
 
-/** Linhas da seção "Conta e dados": a conta (ou o convite para entrar), guardar progresso e apagar. */
-function settingsAccountRows() {
-  const rows = [];
-  if (serverEnabled() && signedIn()) {
-    const name = profile ? nameHtml(profile.nome, profile.selo) : 'Carregando…';
-    const code = profile && profile.codigo ? `#${escapeHtml(profile.codigo)} · ` : '';
-    const badge = friendRequests
-      ? `<span class="badge" aria-label="${plural(friendRequests, 'pedido de amizade', 'pedidos de amizade')}">${friendRequests}</span>` : '';
-    rows.push(panelRow({ title: name, sub: `${code}Perfil, amigos, insígnias e conta`, icon: SETTINGS_ICONS.person, tone: 'ok', attrs: 'data-account-open data-account', end: badge }));
-  } else if (serverEnabled()) {
-    rows.push(panelRow({ title: 'Entrar com Google', sub: 'Ranking e progresso em qualquer aparelho. É opcional', icon: SETTINGS_ICONS.person, tone: 'ok', attrs: 'data-login data-account' }));
-    rows.push(panelRow({ title: 'Ver o ranking', sub: 'Quem foi melhor na Palavra do dia', icon: ICONS.trophy, attrs: 'data-ranking' }));
+/**
+ * Seção "Conta": uma linha só. Com conta, "Amigos e conta" (com a bolinha dos pedidos de amizade);
+ * sem conta, "Entrar com Google", que abre Amigos e conta com o convite e o motivo. Tudo da conta
+ * (perfil, amigos, insígnias, online, ranking, sair e apagar) mora em Amigos e conta (torneios.js).
+ */
+function settingsAccountRow() {
+  if (!serverEnabled()) return '';
+  if (!signedIn()) {
+    return panelRow({ title: 'Entrar com Google', sub: 'Ranking, amigos e progresso em qualquer aparelho. É opcional', icon: SETTINGS_ICONS.person, tone: 'ok', attrs: 'data-account-open data-account' });
   }
-  rows.push(panelRow({ title: 'Guardar progresso', sub: 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', icon: SETTINGS_ICONS.cloud, attrs: 'data-backup' }));
-  rows.push(panelRow({ title: 'Apagar estatísticas', sub: 'Zera os números de todos os modos', icon: SETTINGS_ICONS.trash, attrs: 'data-reset', danger: true }));
-  return rows;
+  const who = profile ? `${nameHtml(profile.nome, profile.selo)}${profile.codigo ? ` · #${escapeHtml(profile.codigo)}` : ''}` : 'Carregando…';
+  const badge = friendRequests
+    ? `<span class="badge" aria-label="${plural(friendRequests, 'pedido de amizade', 'pedidos de amizade')}">${friendRequests}</span>` : '';
+  return panelRow({ title: 'Amigos e conta', sub: who, icon: SETTINGS_ICONS.person, tone: 'ok', attrs: 'data-account-open data-account', end: badge });
 }
+
+/** Seção "Dados": guardar o progresso (sem conta) e apagar as estatísticas deste aparelho. */
+const settingsDataRows = () => [
+  panelRow({ title: 'Guardar progresso', sub: 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', icon: SETTINGS_ICONS.cloud, attrs: 'data-backup' }),
+  panelRow({ title: 'Apagar estatísticas', sub: 'Zera os números de todos os modos', icon: SETTINGS_ICONS.trash, attrs: 'data-reset', danger: true }),
+];
 
 /** Seção "Sobre", enxuta: versão, quem fez, Privacidade, créditos e links pequenos. */
 function settingsAboutSection() {
@@ -664,11 +673,12 @@ function settingsAboutSection() {
 }
 
 /**
- * Configurações: painel com uma lista única (Jogo, Visual, Acessibilidade, Conta e dados, Sobre) e
- * atalhos no alto. Com `section` (ou um nome antigo de aba: 'geral', 'dados'), abre rolando até ela.
+ * Configurações: painel com uma lista única (Jogo, Notificações, Visual, Acessibilidade, Conta, Dados,
+ * Sobre) e atalhos no alto. Com `section` (ou um nome antigo: 'geral'), abre rolando até ela.
  */
 function showSettings(section) {
-  const start = SETTINGS_ALIASES[section] || (SETTINGS_SECTIONS.some(([id]) => id === section) ? section : '');
+  const known = SETTINGS_SECTIONS.some(([id]) => id === section) || SETTINGS_EXTRA_SECTIONS.includes(section);
+  const start = SETTINGS_ALIASES[section] || (known ? section : '');
   const c = { ...a11y, cb: !!a11y.cb, textLg: a11y.text === 'lg', theme: store.get('theme', 'auto'), skin: currentSkin() };
   const skinInfo = SKINS.find(s => s.id === c.skin) || SKINS[0];
   const animName = (ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name;
@@ -691,15 +701,16 @@ function showSettings(section) {
       panelToggle({ title: 'Reduzir animações', on: c.motion, attrs: 'data-sw="motion"', sub: 'Desliga giros, tremidas e transições' }),
       panelToggle({ title: 'Tempo extra', on: c.extra, attrs: 'data-sw="extra"', sub: '+50% nos temporizadores, jogando sozinho ou em dupla' }),
     ], 'acesso', '<p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>'),
-    panelSection('Conta e dados', settingsAccountRows(), 'conta',
+    serverEnabled() ? panelSection('Conta', settingsAccountRow(), 'conta') : '',
+    panelSection('Dados', settingsDataRows(), 'dados',
       `<p class="note">${signedIn() ? 'Com a conta conectada, o progresso também é guardado na nuvem no fim de cada partida.' : 'Sem conta, tudo fica só neste aparelho. Entrando com Google, o progresso vai junto para qualquer aparelho.'}</p>`),
     settingsAboutSection(),
   ].join('');
-  const draw = (first = false) => openPanel({ id: 'config', title: 'Configurações', nav: SETTINGS_SECTIONS, body: body(), start: first ? start : '', keep: !first });
+  const nav = serverEnabled() ? SETTINGS_SECTIONS : SETTINGS_SECTIONS.filter(([id]) => id !== 'conta');
+  const draw = (first = false) => openPanel({ id: 'config', title: 'Configurações', nav, body: body(), start: first ? start : '', keep: !first });
   draw(true);
   $('#md').onclick = event => {
     const button = event.target.closest('button');
-    if (button && 'onlineSw' in button.dataset) return toggleOnlineStatus(button);   // convites.js
     if (button && 'reminder' in button.dataset) return showReminder();           // lembrete.js
     if (button && button.dataset.push) return togglePushAlert(button);           // notificacoes.js
     if (!button || !applyFormClick(c, button.dataset)) return;

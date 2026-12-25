@@ -25,19 +25,20 @@ def teste_layout_em_todas_as_telas(t):
 
 
 def teste_configuracoes_em_lista_unica(t):
-    """Configurações sem abas: seções Jogo, Visual, Acessibilidade, Conta e dados e Sobre, com atalhos; todas
-    as opções continuam; mudar uma opção não tira a lista do lugar; textos do glossário."""
+    """Configurações sem abas: seções Jogo, Visual, Acessibilidade, Conta, Dados e Sobre, com atalhos; todas
+    as opções continuam (as da conta moram em Amigos e conta: aqui fica só a linha); mudar uma opção não
+    tira a lista do lugar; textos do glossário."""
     pg = t.pagina()
     t.menu(pg, "Configurações")
     t.igual(pg.locator("#md [role=tab]").count(), 0, "sem abas")
-    secoes = ["Jogo", "Visual", "Acessibilidade", "Conta e dados", "Sobre"]
+    secoes = ["Jogo", "Visual", "Acessibilidade", "Conta", "Dados", "Sobre"]
     t.igual(pg.locator("#md .pn-atalho").all_inner_texts(), secoes, "atalhos")
     t.igual([s.strip().lower() for s in pg.locator("#md .pn-rotulo").all_inner_texts()], [s.lower() for s in secoes], "seções na ordem")
     opcoes = ["[data-sw=hard]", "[data-sw=vib]", "[data-sw=cb]", "[data-sw=sym]", "[data-sw=textLg]", "[data-sw=motion]",
               "[data-sw=extra]", "[data-set=theme][data-v=auto]", "[data-set=theme][data-v=light]", "[data-set=theme][data-v=dark]",
               "[data-appearance]", "[data-backup]", "[data-reset]", "a[href='privacidade.html']", ".pn-det summary"]
     condicionais = {"[data-reminder]": "reminderSupported()", "[data-news]": "!!latestNews()", "[data-feedback]": "serverEnabled()",
-                    "[data-login]": "serverEnabled() && !signedIn()", "[data-ranking]": "serverEnabled() && !signedIn()",
+                    "[data-account-open]": "serverEnabled()",
                     "[data-donate]": "hasDonationMethods()"}
     faltando = [o for o in opcoes if pg.locator(f"#md {o}").count() != 1]
     faltando += [o for o, cond in condicionais.items() if pg.evaluate(cond) and pg.locator(f"#md {o}").count() != 1]
@@ -75,9 +76,9 @@ def teste_configuracoes_em_lista_unica(t):
 
 
 def teste_configuracoes_abrem_na_secao_pedida(t):
-    """showSettings('dados'), ('sobre'), ('acesso') e ('geral') abrem rolando até a seção (atalhos antigos)."""
+    """showSettings('dados'), ('sobre'), ('acesso'), ('conta') e ('geral') abrem rolando até a seção (atalhos antigos)."""
     pg = t.pagina()
-    for pedido, secao in (("dados", "conta"), ("sobre", "sobre"), ("acesso", "acesso"), ("geral", "conta"), ("jogo", "jogo")):
+    for pedido, secao in (("dados", "dados"), ("sobre", "sobre"), ("acesso", "acesso"), ("conta", "conta"), ("geral", "conta"), ("amigos", "conta"), ("jogo", "jogo")):
         pg.evaluate(f"closeModal(); showSettings('{pedido}')")
         pg.wait_for_timeout(200)
         alto = pg.evaluate(f"""(() => {{ const a = document.querySelector('#md .pn-corpo'), s = document.getElementById('pn-{secao}');
