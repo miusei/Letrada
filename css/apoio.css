@@ -71,7 +71,8 @@
 }
 .qr svg {
   display: block;
-  --qr: clamp(96px, calc(100dvh - 660px), 150px);
+  /* o espaço do resto da janela em rem: com letra maior (fonte do sistema), o QR Code cede a altura */
+  --qr: clamp(96px, calc(100dvh - 42.5rem), 150px);
   width: var(--qr);
   height: var(--qr);
 }
@@ -622,6 +623,14 @@
 .pix-choice b {
   font-weight: 700;
 }
+/* na linha do painel, o respiro abaixo da escolha do valor já vem do padding da linha; cada botão
+   parte da largura do próprio rótulo, para o preço não invadir o vizinho com letra mais larga */
+.pn-linha-seg > .pix-choice {
+  margin-bottom: 0;
+}
+.pn-linha-seg > .pix-choice button {
+  flex: 1 1 auto;
+}
 .md .pn-corpo > .donate-foot {
   margin: var(--s4) var(--s1) 0;
   text-align: center;
@@ -648,8 +657,18 @@
   [data-painel="apoio"] .pn-corpo {
     padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom));
   }
-  .md [data-painel="apoio"] .donate-msg {
+  .md [data-painel="apoio"] .donate-msg,
+  [data-painel="apoio"] .pixbadge p {
     font-size: var(--t-sm);
+    line-height: 1.35;
+  }
+  /* a letra de máquina de escrever do Terminal é mais larga: um passo menor para caber igual */
+  :root[data-skin="terminal"] .md [data-painel="apoio"] :is(.donate-msg, .pixbadge p) {
+    font-size: var(--t-xs);
+  }
+  [data-painel="apoio"] .pixbadge > .pn-bloco {
+    padding-top: var(--s2);
+    padding-bottom: var(--s2);
   }
   [data-painel="apoio"] .pn-linha-seg {
     padding-top: var(--s2);
@@ -660,5 +679,12 @@
   }
   [data-painel="apoio"] .pix {
     padding: var(--s2) var(--s3);
+  }
+  /* "Chave" na mesma linha do começo da chave: a chave inteira continua à vista, numa linha a menos */
+  [data-painel="apoio"] .pix-chave {
+    display: block;
+  }
+  [data-painel="apoio"] .pix-chave .sub {
+    margin-right: var(--s1);
   }
 }

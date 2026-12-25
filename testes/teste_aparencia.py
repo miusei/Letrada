@@ -251,6 +251,33 @@ def teste_janela_de_apoio_cabe_na_tela(t):
     t.confere("sem anúncios para sempre" in texto and "até 1 dia" in texto, f"\"sem anúncios para sempre\", liberado em até 1 dia: {texto[:200]!r}")
 
 
+# folga entre o fim do conteúdo e o fim da área do painel (sem contar o padding de baixo)
+FOLGA_DO_PAINEL = """(() => { const c = document.querySelector('#md .pn-corpo');
+  const fim = Math.max(...[...c.children].filter(e => e.getClientRects().length)
+    .map(e => e.getBoundingClientRect().bottom + parseFloat(getComputedStyle(e).marginBottom)));
+  return Math.round(c.getBoundingClientRect().bottom - parseFloat(getComputedStyle(c).paddingBottom) - fim); })()"""
+
+
+def teste_janela_de_apoio_tem_folga_com_outras_letras(t):
+    """Em 360x640 a janela de apoio não fica no limite: sobra folga (16 px) com as letras do jogo e ela
+    continua sem rolar com letra maior (fonte do sistema), com e sem conta e no Terminal (letra mais larga)."""
+    casos = (("letra do jogo", "", "", 16), ("letra 17 px", "html { font-size: 17px !important }", "", 0),
+             ("com conta", "", "profile = {nome: 'Myusei', codigo: 'ABC123'};", 16),
+             ("Terminal com conta", "", "profile = {nome: 'Myusei', codigo: 'ABC123'}; setSkinColors('terminal'); document.documentElement.dataset.skin = 'terminal';", 16))
+    for nome, css, antes, minimo in casos:
+        ctx = t.contexto(largura=360, altura=640)
+        if css:
+            ctx.add_init_script(f"document.addEventListener('DOMContentLoaded', () => {{ const s = document.createElement('style'); s.textContent = {css!r}; document.head.append(s); }})")
+        pg = t.pagina(ctx)
+        pg.evaluate(f"closeModal(); {antes} showDonation()")
+        pg.wait_for_function("document.fonts.status === 'loaded' && !!document.querySelector('#pixQr svg')", timeout=8000)
+        rola = pg.evaluate("(() => { const c = document.querySelector('#md .pn-corpo'); return c.scrollHeight > c.clientHeight + 1; })()")
+        folga = pg.evaluate(FOLGA_DO_PAINEL)
+        t.confere(not rola and folga >= minimo, f"{nome}: sem rolar e com folga de {minimo} px (folga {folga} px)")
+        escolha = pg.evaluate("[...document.querySelectorAll('#md .pix-choice button')].every(b => b.scrollWidth <= b.clientWidth + 1)")
+        t.confere(escolha, f"{nome}: o preço cabe no botão da escolha do valor")
+
+
 def teste_coracao_de_apoio_aparece_no_topo_do_celular(t):
     """O botão de apoio fica no topo também no celular, sem o nome encostar nos ícones (em qualquer tema)."""
     for largura in (320, 360, 390, 412):

@@ -35,6 +35,15 @@ JA_JOGOU = ("localStorage.setItem('palpite:seen','true');"
             "localStorage.setItem('palpite:dicaSemPerguntar','true');")
 
 
+# Endereços de fora (o script do AdSense no <head>, o Google Sign-In...): nenhum teste depende deles e
+# cada máquina os recebia de um jeito (num computador sem acesso, nada carrega; no GitHub, o script
+# do Google carregava e acrescentava à página os próprios elementos ins.adsbygoogle, e os testes que
+# contam anúncios viam um a mais). Bloqueados em todo aparelho, a suíte vê sempre a mesma página
+# (como com bloqueador de anúncios) e nunca manda pedido de anúncio de verdade para a conta do site.
+# Um teste pode entregar algo num endereço de fora com ctx.route depois de t.contexto() (vale o último).
+FORA = re.compile(r"^https?://(?!(127\.0\.0\.1|localhost|\[::1\])(:\d+)?/)")
+
+
 def data_fixa(iso):
     """Script que faz o navegador achar que agora é `iso` (ex.: '2026-12-10T09:00:00-03:00')."""
     return f"""(()=>{{const R=Date, base=new R('{iso}').getTime(), t0=R.now();
@@ -164,6 +173,7 @@ class Teste:
         # bypass_csp: a política de segurança do site proíbe "eval", que o Playwright usa em wait_for_function
         rapido = opcoes.pop("rapido", self.rapido)
         ctx = self.navegador.new_context(viewport={"width": largura, "height": altura}, bypass_csp=True, **opcoes)
+        ctx.route(FORA, lambda rota: rota.abort("blockedbyclient"))
         if rapido:
             ctx.add_init_script(RAPIDO_JS)
         if data is None:
