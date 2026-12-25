@@ -6,8 +6,12 @@ registro de apoios no painel: `painel.md`.
 ## Decisões já tomadas
 
 - Insígnia de Apoiador: a pessoa escreve o ID do jogo no comentário do Pix; a insígnia é dada no painel.
-- Janela de apoio cabe numa tela só: aviso da insígnia no começo, QR Code que encolhe com a
-  altura da tela. O coração de apoio fica no topo também no celular (ícones encolhem em `css/apoio.css`).
+- Janela de apoio (`showDonation`, `js/servicos.js`) é um painel e cabe sem rolar, até em 360×640:
+  aviso da insígnia no começo ("sua conta fica sem anúncios para sempre; liberado em até 1 dia",
+  com o ID e "Copiar" ou "Entrar com Google"), o Pix (Sem anúncios · preço ou Valor livre, QR Code
+  que encolhe com a altura da tela, copia e cola e a chave) e as outras formas. O "sem anúncios" é
+  para sempre: `sem_anuncios` é um booleano permanente na conta (`supabase/estrutura.sql`); nunca
+  escreva que é por um ano ou por um tempo. O item do ☰ diz "Sem anúncios para sempre". O coração de apoio fica no topo também no celular (ícones encolhem em `css/apoio.css`).
 - Anúncios: Google AdSense, editor `ca-pub-4063759559656648` (script no `<head>` do index.html e
   `ads.txt` na raiz). Regra do Raphael: nada intrusivo (sem pop-up, sem anúncio que cubra o jogo ou
   redirecione), então os "anúncios automáticos" de tela cheia e âncora ficam desligados no AdSense
@@ -68,3 +72,45 @@ registro de apoios no painel: `painel.md`.
   jogo, sem pulo nem cobertura); artigo "Sobre o Letrada" (dois, para quem rola até lá: conteúdo do
   editor); celular abaixo do teclado só depois do fim (a partida nunca tem anúncio perto do dedo);
   janelas de leitura desligadas (`ADS.modais: false`).
+
+## Anúncio com recompensa nas dicas (DESLIGADO)
+
+Pronto no código e **desligado** (`ADS.recompensa: false` em `js/config.js`) até o Google aprovar o
+site no beta do H5 Games Ads (Ad Placement API do AdSense). Ligar sem a aprovação pode dar problema
+de política na conta. Desligado, nada de `js/recompensa.js` roda: nenhuma chamada a
+`adBreak`/`adConfig`, nenhuma mudança na tag do AdSense, sem selo nas pílulas, e as dicas funcionam
+como sempre (o clique vai direto para `askHint`, em `js/main.js`). Não sai em Novidades enquanto
+estiver desligado.
+
+A regra (ideia do Raphael: o primeiro uso do dia grátis):
+
+- cada dica (Revelar, Eliminar e a dica do Tema) tem 1 uso grátis por dia, na data de Brasília
+  (`dicasGratis` no store, zera sozinho à meia-noite de Brasília);
+- os usos seguintes oferecem "Ver anúncio para usar": um anúncio curto por vez, sempre a pedido da
+  pessoa, numa confirmação no cartão da base ("Mais uma dica?", "Agora não" / "Ver anúncio"). A dica
+  continua custando o mesmo (1 tentativa, ou pontos no versus): o anúncio só libera o uso além do grátis;
+- só se oferece anúncio para uma dica que vai funcionar (regra do Google: nunca oferecer recompensa
+  que não pode ser resgatada);
+- sem anúncio disponível, a dica sai por nossa conta ("Sem anúncio agora; esta é por nossa conta"):
+  ninguém fica preso. Anúncio fechado antes do fim: a dica não sai, com um aviso gentil;
+- durante o anúncio a confirmação continua aberta por baixo, então o cronômetro para, e o som do
+  jogo é desligado;
+- fora: Palavra do dia e torneio (não têm dicas), online (a disputa e o ranking não misturam
+  vantagem com tempo de anúncio), Speedrun e contas sem anúncios;
+- nas pílulas, um selo no canto (`.premio`, `syncRewardPills`, chamado no fim de `renderHints`):
+  "grátis hoje" ou "▶ anúncio" ("grátis"/"▶" em tela estreita). Fica por cima da borda: a pílula
+  não muda de largura e a linha das dicas não quebra. O nome acessível da pílula ganha o estado.
+
+Como ligar:
+
+1. Pedir no AdSense o acesso ao H5 Games Ads (Ad Placement API) para o site e esperar a aprovação.
+2. Testar com `ADS.recompensa: true` e `ADS.recompensaTeste: true` (põe `data-adbreak-test="on"`
+   na tag do AdSense: anúncios de teste do Google) num envio que não vai para os jogadores, ou só
+   localmente.
+3. Com tudo certo, tirar `recompensaTeste` (deixar `false`) e publicar com `ADS.recompensa: true`.
+   A tag do AdSense recebe `data-ad-frequency-hint="30s"` sozinha (`markAdsenseTag`).
+4. Para desligar de novo: `ADS.recompensa: false`.
+
+Testes: `testes/teste_recompensa.py` (desligado = jogo de sempre; grátis do dia, anúncio visto,
+fechado ou indisponível, "Agora não", virada do dia, conta sem anúncios, Palavra do dia e online de
+fora, cronômetro e som parados, dica que não funcionaria).

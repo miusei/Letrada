@@ -12,10 +12,10 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Assunto | Parte | O que tem |
 |---|---|---|
 | Jogo e modos | `guia/jogo.md` | Chip de tamanho (número de letras), dicas em pílulas com confirmação, gaveta Modos de jogo e sugestão do dia, Modo difícil, Modo Frase, Palavra do dia (com conta) e lançamento, Speedrun, palavras ofensivas (bloqueio, só palpite, duvidosas), conquistas, compartilhar, lembrete |
-| Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, cores, contraste e tokens, botões, temas (de apoiador, de data, Prancheta), cabeçalho com o menu ☰, janelas (foco, gaveta, menu, fim curto, Novidades e avisos recolhidos, tour), conta, lista de amigos, celular em pé (camadas, avisos, linha extra), computador em colunas, glossário de textos |
+| Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, cores, contraste e tokens, botões, temas (de apoiador, de data, Prancheta), cabeçalho com o menu ☰, janelas (foco, gaveta, menu, fim curto, Novidades e avisos recolhidos, tour), painéis (`openPanel`, confirmação curta, recado) e cada janela no padrão, conta, lista de amigos, celular em pé (camadas, avisos, linha extra), computador em colunas, glossário de textos |
 | Servidor, SQL e salas | `guia/servidor.md` | SQL automático (Action: estrutura e palavras), site novo com servidor velho, Supabase × Cloudflare, endereço oficial, salas online, conta no online, palavra protegida, amizade |
 | Painel e finanças | `guia/painel.md` | Finanças (Resumo, Lançamentos, Contas, Balanço, Apoios, Promoções), jeito do painel (sem alert/confirm), erros automáticos, limites grátis |
-| Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços (coluna do computador, artigo, celular abaixo do teclado) e um bloco por espaço (`ADS.slots`), sem anúncios, bloqueador, CSP, janela de apoio, insígnia de Apoiador |
+| Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços (coluna do computador, artigo, celular abaixo do teclado) e um bloco por espaço (`ADS.slots`), sem anúncios para sempre, bloqueador, CSP, janela de apoio, insígnia de Apoiador, anúncio com recompensa nas dicas (desligado) |
 | Desempenho e abertura | `guia/desempenho.md` | Pacote único (`ferramentas/juntar.py`), fontes no próprio site, pré-carga, lista de palavras em pedaços, verbetes só no 1º palpite, espaços de anúncio reservados, módulos sob demanda, cópia guardada |
 | Testes e publicação | `guia/testes.md` | Comandos, ajudantes dos testes, data fixa, modo rápido |
 | Regras e segurança | `guia/regras.md` | Decisões gerais, segurança em detalhe |
@@ -50,15 +50,17 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 |---|---|
 | Regras do jogo, partidas, estatísticas, coleção, segredos | `js/jogo.js` |
 | Tela principal: botão de modo e chip de tamanho (`renderModes`), dicas em pílulas, tabuleiro (`fitBoard`), teclado, placar, tema da vez no online, selo de pontos do versus (`scoreNotice`), selo "Novo" e sugestão de modo do dia (`suggestedModeOfDay`), tour da primeira visita | `js/tela.js` |
-| Janelas (`openModal`: foco preso, `inert`, jeitos `'gaveta'` e `'menu'`), Como jogar, fim de partida curto, estatísticas, formulários, gaveta de modos (`showModesSheet`), menu ☰ (`showMoreMenu`) | `js/janelas.js` |
-| Configurações, acessibilidade, temas (`SKINS`), `THEME_FX`, prévia, sons | `js/aparencia.js` |
-| Conta, ranking, torneios | `js/torneios.js` |
-| Avisos e enquetes; listas recolhidas de avisos e Novidades (`noticeListHtml`, `newsListHtml`) | `js/avisos.js` |
-| Progresso, atualização, novidades, sugestões, apoio (Pix) | `js/servicos.js` |
+| Janelas (`openModal`: foco preso, `inert`, jeitos `'gaveta'`, `'menu'`, `'painel'`, `'confirmar'` e `'recado'`), Como jogar, fim de partida curto, Estatísticas com Coleção e Conquistas (`showStats`), Personalizar, Guardar progresso, gaveta de modos (`showModesSheet`), menu ☰ (`showMoreMenu`, com "Fale com a gente") | `js/janelas.js` |
+| Painéis das janelas secundárias (`openPanel` com `head`/`foot`, `panelSection`, `panelRow`, `panelToggle`, `panelSegment`, `panelStats`, `panelTabs`, `panelProgress`, `panelAvatar`), confirmação curta (`confirmDialog`) e recado (`messageDialog`) | `js/paineis.js` + `css/paineis.css` (veja `guia/aparencia.md`) |
+| Configurações em lista única (`showSettings`, `SETTINGS_ALIASES`), acessibilidade, Aparência e Temas, temas (`SKINS`), `THEME_FX`, prévia, sons | `js/aparencia.js` |
+| Amigos e conta (`showAccount`), torneios | `js/torneios.js` |
+| Avisos e enquetes; listas recolhidas de avisos e Novidades (`noticeListHtml`, `newsListHtml`); amigos (`showFriends`), apelido, insígnias (`showBadgePicker`), Ranking e cartão do jogador (`showRanking`, `showPlayerCard`) | `js/avisos.js` |
+| Progresso, atualização, novidades, Sugestão ou erro e respostas (`unreadReplies`), apoio (Pix, `showDonation`) | `js/servicos.js` |
 | Online (salas, coop, versus) | `js/online.js` |
 | Modo Frase (lista de frases e a troca palavra a palavra) | `js/frase.js` |
 | Modo Speedrun (cronômetro, divisões, recordes, painel na linha extra) | `js/corrida.js` + `css/corrida.css` |
 | Anúncios (AdSense, espaços, inclusive o do celular `#phoneAd` e o da coluna `#sideAd`; bloco por espaço em `ADS.slots`) | `js/publicidade.js` (`ADS` em `js/config.js`) |
+| Anúncio com recompensa nas dicas (desligado: `ADS.recompensa`) e o selo das pílulas (`syncRewardPills`) | `js/recompensa.js` (veja `guia/anuncios.md`) |
 | Coluna lateral do computador: ranking de hoje resumido (`renderSideRank`) | `js/lateral.js` |
 | Compartilhar como imagem (baixado sob demanda) | `js/imagem.js` (`LAZY_MODULES` em `js/modulos.js`) |
 | Fontes do jogo | `fontes/*.woff2` + `css/fontes.css` |
@@ -67,7 +69,7 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Conexão com o servidor de salas (WebSocket, com a cara de Peer/DataConnection) | `js/salas.js` |
 | Servidor de salas na Cloudflare (regras, Worker, publicação) | `salas/` (veja `salas/LEIAME.md`) |
 | Chamadas ao servidor | `js/servidor.js` |
-| Conquistas / modos secretos / animações / convites | `js/conquistas.js`, `js/efeitos.js`, `js/animacoes.js`, `js/convites.js` |
+| Conquistas ("Quase lá": `nearAchievements`) / modos secretos / animações / convites | `js/conquistas.js`, `js/efeitos.js`, `js/animacoes.js`, `js/convites.js` |
 | Textos da janela de Novidades | `js/novidades.js` |
 | Endereço do servidor, do servidor de salas (`ROOMS`), chave pública, Pix | `js/config.js` |
 | Liga os eventos e abre o jogo | `js/main.js` |

@@ -70,7 +70,9 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 
 ### Janelas e telas
 
-- Janelas: "voltar" é sempre o link no alto (`backButton` / `settingsBackLink`); botões embaixo são ações.
+- Janelas: "voltar" é sempre o link no alto (o `back` do `openPanel`; nas antigas, `backButton`);
+  botões embaixo são ações. O rótulo do voltar é o nome da janela de destino ("‹ Configurações",
+  "‹ Amigos e conta", "‹ Modos de jogo").
 - Toda janela abre por `openModal`: o foco entra (no título ou no campo com `autofocus`), fica preso
   (Tab e Shift+Tab não saem), o resto da página fica `inert`, a janela tem nome (`aria-labelledby`
   no título) e, ao fechar, o foco volta ao botão que abriu. Esc fecha. O Enter no botão focado pelo
@@ -105,58 +107,114 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   botão de modo), uma vez só (`tourIcones`, `ICON_TOUR_STEPS` em `js/tela.js`). É um balão, não janela: sai da frente
   quando uma janela abre e usa a camada `--z-janelas`.
 - Ranking com reticências nos nomes compridos; apoio com "Entre com Google" e o ID com "Copiar".
-- Conta: com conta, a aba Geral mostra só um cartão (`accountCardHtml`); tudo da conta fica em
-  "Sua conta" (`showAccount`), e as telas dela voltam para lá (`showAccountHome`).
+- Conta: com conta, Configurações → Conta e dados mostra só uma linha (nome, ID, "Perfil, amigos,
+  insígnias e conta"); tudo da conta fica em "Amigos e conta" (`showAccount`), e as telas dela
+  voltam para lá (`showAccountHome`).
 - Lista de amigos: nome em cima (inteiro, quebra linha se precisar), situação embaixo e botões ao
-  lado; abaixo de 440px os botões descem para baixo do nome.
+  lado; sem espaço, os botões descem para baixo do nome (`.pn-pessoa`).
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
 
 ### Painéis (janelas secundárias) e confirmação curta
 
-Configurações, Conquistas, Amigos e as outras janelas secundárias seguem o padrão da gaveta de modos
-e do menu ☰. A base fica em `js/paineis.js` e `css/paineis.css` (no pacote, logo depois de
-`janelas.js` e antes de `celular.css`). Tudo abre por `openModal`: foco preso, Esc fecha e o foco
-volta a quem abriu. Textos que vêm do jogador passam por `escapeHtml()` antes de entrar nas peças.
+Todas as janelas secundárias (Configurações, Estatísticas e Conquistas, Ranking, Amigos e conta,
+Apoie, Aparência, Temas, Torneios, Speedrun, Como jogar, Sugestão ou erro, Lembrete, Guardar
+progresso…) seguem o padrão da gaveta de modos e do menu ☰. A base fica em `js/paineis.js` e
+`css/paineis.css` (no pacote, logo depois de `janelas.js` e antes de `celular.css`). Tudo abre por
+`openModal`: foco preso, Esc fecha e o foco volta a quem abriu. Textos que vêm do jogador passam por
+`escapeHtml()` antes de entrar nas peças. Não crie estilo de painel paralelo: se faltar uma peça,
+ela entra na base, de forma genérica.
 
-- `openPanel({ title, body, nav, back, onBack, wide, id, start, keep })`: no celular, gaveta que
-  sobe de baixo, quase até o alto (`openModal(html, keep, 'painel')`, que também liga `ov-gaveta`);
-  no computador, centrada, com altura fixa (até 720 px) e 560 px de largura (`wide`: 680). O
-  cabeçalho é fixo: alça (celular), título em Fraunces, fechar de 40 px (44 de toque) e, com `back`,
-  o "‹ Voltar" (`onBack` decide para onde). `nav` é a fila de atalhos `[[id, rótulo], …]`: rola até
-  a seção, leva o foco ao título dela e marca a seção à vista (`aria-current`). Só o corpo
-  (`.pn-corpo`) rola. `id` dá nome ao painel (`data-painel`): o redesenho do mesmo painel mantém a
-  rolagem; `start` abre rolando até uma seção (sem animação); `keep` mantém o clique da janela,
-  para redesenhar a cada opção (como o `keepHandler` de `openModal`). Rolagem suave só sem
-  "Reduzir animações". Ajudantes: `panelScrollTo(id, suave)` e `markPanelSection()`.
+Mesma aparência em tudo (painel, confirmação, recado, gaveta, menu ☰ e fim de partida): título em
+Fraunces, fechar de 40 px com fundo `--surf` e raio `--r-md` (44 de toque; `.pn-x` e `.md > .x`),
+cartões com raio `--r-lg` e borda `--line`, botões do sistema único (`.btn`, `.btn.pri`,
+`.btn.perigo`) e espaços `--s*`.
+
+- `openPanel({ title, body, nav, head, foot, back, onBack, wide, id, start, keep })`: no celular,
+  gaveta que sobe de baixo, quase até o alto (`openModal(html, keep, 'painel')`, que também liga
+  `ov-gaveta`); no computador, centrada, com altura fixa (até 720 px; `.ov-painel .md:has(.pn)`
+  vence a regra mais baixa das janelas com abas, `.md:has(.stabs[role="tablist"])`) e 560 px de
+  largura (`wide`: 680). Só o corpo (`.pn-corpo`) rola. O cabeçalho é fixo, de cima para baixo:
+  - alça (celular) e, com `back`, o "‹ Voltar" (`onBack` decide para onde);
+  - título e fechar;
+  - `nav`: fila de atalhos `[[id, rótulo], …]`. Rola até a seção, leva o foco ao título dela e
+    marca a seção à vista (`aria-current`). A seção pedida por um atalho fica marcada mesmo se não
+    chega ao alto (as últimas), até a pessoa rolar por conta própria; aí volta a valer a seção do
+    alto (`panelWanted`, `panelWantedTop`);
+  - `head`: HTML fixo (`.pn-cabeca`), à vista enquanto o corpo rola. Serve a três usos:
+    abas com `panelTabs` (Estatísticas, Torneios), filtros com `.seg.pn-seg` (o período e
+    Todos/Amigos do Ranking) e cartões (o perfil de Amigos e conta, a prévia de Aparência e Temas).
+    Com abas, `linkPanelTabs` liga cada aba (`aria-controls`) ao painel delas e o painel à aba
+    marcada (`aria-labelledby`): o `[role="tabpanel"]` que o corpo já tiver (Torneios, `#tourBody`,
+    que se desenha quando o servidor responde) ou, sem ele, o próprio corpo (Estatísticas). As
+    abas encostam no pé do cabeçalho e a linha delas faz a separação;
+  - `foot`: pé fixo (`.pn-pe`) com o botão principal de um formulário (Jogar, Pronto, Enviar),
+    sempre à vista.
+
+  `id` dá nome ao painel (`data-painel`): o redesenho do mesmo painel mantém a rolagem; `start`
+  abre rolando até uma seção (sem animação); `keep` mantém o clique da janela, para redesenhar a
+  cada opção (como o `keepHandler` de `openModal`). Rolagem suave só sem "Reduzir animações".
+  Ajudantes: `panelScrollTo(id, suave)` e `markPanelSection()`.
 - Peças (devolvem HTML):
   - `panelSection(título, conteúdo, id?, depois?)`: rótulo em maiúsculas pequenas e um cartão;
     `conteúdo` é HTML ou uma lista; `id` (sem ele, sai do título) serve aos atalhos e ao `start`
     (`#pn-<id>`, título `#pn-<id>-t`); `depois` é o que vem abaixo do cartão (uma `.note`).
-  - `panelRow({ title, sub, icon, tone, end, attrs, href, external, danger, subId })`: linha de
-    56 px ou mais. Com `attrs` (os `data-*` que a janela ou o `MODAL_ACTIONS` tratam), a linha toda é
-    um botão com seta (um `end` em HTML, como um contador, entra antes da seta). Com `href`, é um
-    link (`external`: outra aba, com ↗). Com um controle no fim (`end` com `.sw` ou `.btn`), a
-    linha é só texto. `icon` são os traços de 24×24; `tone`: `'ok'` ou `'perigo'`; `danger` pinta a
-    linha com `--perigo-tx`.
+  - `panelRow({ title, sub, icon, emoji, tone, end, attrs, href, external, danger, subId, extra, cls })`:
+    linha de 56 px ou mais. Com `attrs` (os `data-*` que a janela ou o `MODAL_ACTIONS` tratam), a
+    linha toda é um botão com seta (um `end` em HTML, como um contador, entra antes da seta; botão
+    de ligar e desligar, com `aria-pressed` em `attrs`, fica sem seta). Com `href`, é um link
+    (`external`: outra aba, com ↗ e `noopener noreferrer`). Com um controle no fim (`end` com
+    `.sw` ou `.btn`), a linha é só texto. `icon` são os traços de 24×24; `emoji` troca o ícone por
+    um emoji num quadrado maior (conquistas, insígnias); `tone`: `'ok'` ou `'perigo'`; `danger`
+    pinta a linha com `--perigo-tx`; `extra` entra embaixo da linha de apoio (uma barra de
+    progresso); `cls` acrescenta classes (`pn-mudo`: ainda não alcançada, só o ícone apaga).
   - `panelToggle({ title, on, attrs, sub, icon })`: linha com o interruptor `.sw` (`role="switch"`,
     nome = título, descrição = linha de apoio). Ex.: `attrs: 'data-sw="hard"'` (`applyFormClick`).
   - `panelSegment({ title, name, options, value, sub })`: escolha de uma entre poucas, embaixo do
     título (`data-set`/`data-v`, `aria-pressed`, `role="group"`).
-  - `panelStat(valor, rótulo)` e `panelStats([[valor, rótulo], …])`: números em destaque.
-  - Livres: `.pn-bloco` (texto ou cartão antigo dentro do cartão), `.pn-links` com `.pn-link`
-    (links pequenos no pé da seção, cor da tinta com o sublinhado no verde) e
-    `<details class="pn-det">` com `<summary class="pn-linha pn-toque">` (recolhido).
-- `confirmDialog({ title, text, confirm, cancel, danger, icon, onConfirm, onCancel })`: pergunta
-  curta (`role="alertdialog"`, descrita pela frase): ícone, título, frase e dois botões. Perigosa:
-  confirmar em `.btn.perigo` (`--perigo`), ícone ⚠ e foco inicial em Cancelar; sem perigo, o foco
-  começa em confirmar. Confirmar fecha e chama `onConfirm`; Cancelar chama `onCancel` (para voltar
-  à janela de antes) ou só fecha; Esc e tocar fora fecham. Botões: `data-cf-ok` e `data-cf-cancel`.
+  - `panelStat(valor, rótulo)` e `panelStats([[valor, rótulo], …])`: números em destaque (quatro
+    cabem numa linha em 360 px).
+  - `panelTabs([[id, rótulo], …], marcada, atributo, nome?)`: abas para o `head` (`role="tablist"`,
+    `.stabs.pn-abas`); os ids, o Tab só na marcada e as setas ←/→ vêm de `openModal`
+    (`enhanceModalTabs`). Quem abre o painel trata o clique (o `atributo`, como `data-stats-tab`
+    ou `data-ttab`, leva o id) e redesenha.
+  - `panelProgress(valor, meta, nome)`: barra fina (`role="progressbar"`, com valor e nome).
+  - `panelAvatar(nome, minha?)`: bolinha com a inicial (enfeite, `aria-hidden`; a da pessoa no verde).
+  - Livres: `.pn-bloco` (texto, campo ou cartão antigo dentro do cartão), `.pn-texto` (texto
+    corrido com `h4`, como no Como jogar), `.pn-valor` (valor no fim da linha, em números
+    alinhados), `.pn-links` com `.pn-link` (links pequenos no pé da seção), `<details class="pn-det">`
+    com `<summary class="pn-linha pn-toque">` (recolhido), `.pn-perfil` (cartão do perfil),
+    `.pn-lista` com `.pn-linha.pn-pessoa` (pessoas: o nome nunca fica espremido; sem espaço, os
+    botões descem), `.pn-campo` (rótulo, entrada e botão, com `.pn-erro`), `.pn-ib` (botão só com
+    ícone no fim da linha, 40 px e 44 de toque), `.pn-grade` (grade de cartões solta, sem o cartão
+    em volta), `.pn-intro` (texto de abertura do corpo) e `.pn-acoes` (fila de botões no fim).
+- `confirmDialog({ title, text, confirm, cancel, danger, icon, extra, onConfirm, onCancel })`:
+  pergunta curta (`role="alertdialog"`, descrita pela frase): ícone, título, frase, `extra` (HTML
+  entre a frase e os botões: um resumo, a caixa "Não perguntar de novo") e dois botões, do mesmo
+  tamanho lado a lado; sem caber, um embaixo do outro. Perigosa: confirmar em `.btn.perigo`
+  (`--perigo`), ícone ⚠ e foco inicial em Cancelar; sem perigo, o foco começa em confirmar.
+  Confirmar fecha e chama `onConfirm(janela)` (a janela fechada ainda está no documento, para ler o
+  que havia em `extra`); Cancelar chama `onCancel` (para voltar à janela de antes) ou só fecha; Esc
+  e tocar fora fecham. Botões: `data-cf-ok` e `data-cf-cancel`. Todas as perguntas do jogo usam a
+  confirmação curta: Abandonar, Sair da partida, Usar a dica, Zerar recordes, Recomeçar a corrida,
+  Encerrar o torneio, Sair da chave, Importar progresso, Qual progresso manter, Remover amigo,
+  Apagar a conta, Denunciar apelido e as outras.
+- `messageDialog({ title, text, body, icon, button, attrs, more })`: recado curto no mesmo cartão
+  (jeito `'recado'`, que herda `'confirmar'`; `role="dialog"`, não alertdialog): ícone, título,
+  frase, conteúdo livre e o botão principal, com o foco, que fecha (`attrs`, padrão `data-close`;
+  `more` é outro botão antes dele). Comemorações e avisos de uma tela só: Tema novo, Um recado,
+  Mensagem enviada, apelido trocado, a outra pessoa saiu da sala. Ícones em `DIALOG_ICONS` (check,
+  bulb, palette, login, swap) e `PANEL_ICONS.warning`.
 - Cores: só tokens. `--perigo` (fundo do botão, letra `--on-perigo`) e `--perigo-tx` (texto e
   ícone sobre a página) ficam em `css/base.css`. O teste de contraste mede atalhos, rótulo, linha,
-  linha perigosa, ícones, links, números e a confirmação em todos os temas.
-- Testes: `teste_painel_cabecalho_fixo_atalhos_foco_e_esc` e
-  `teste_confirmacao_curta_com_foco_em_cancelar_quando_perigosa` (`testes/teste_janelas.py`); as
-  Configurações em `testes/teste_telas.py`. Nos testes, o atalho é `#md [data-panel-go=<id>]`.
+  linha perigosa, ícones, links, números, abas, pé, valor, texto corrido, conquistas, insígnias,
+  ranking, perfil, campo, Pix, a confirmação e o recado em todos os temas.
+- Testes: `teste_painel_cabecalho_fixo_atalhos_foco_e_esc`,
+  `teste_confirmacao_curta_com_foco_em_cancelar_quando_perigosa`,
+  `teste_todas_as_perguntas_usam_a_confirmacao_curta`, `teste_janelas_secundarias_no_padrao_de_painel`,
+  `teste_comemoracoes_no_cartao_da_base` e
+  `teste_estatisticas_em_painel_com_abas_e_conquistas_no_desenho` (`testes/teste_janelas.py`); as
+  Configurações em `testes/teste_telas.py`; Amigos e conta, Ranking e cartão em
+  `testes/teste_servidor.py`. Nos testes, o atalho é `#md [data-panel-go=<id>]`.
 
 Exemplo:
 
@@ -184,11 +242,45 @@ function showExemplo(section) {
     if (button && applyFormClick(c, button.dataset)) { store.set('hard', c.hard); draw(); }
   };
 }
+
+// com abas no cabeçalho: o corpo vira o painel da aba marcada
+function showExemploAbas(tab = 'a') {
+  openPanel({ id: `abas-${tab}`, title: 'Exemplo', head: panelTabs([['a', 'Uma'], ['b', 'Outra']], tab, 'data-ex-tab'),
+    body: panelSection('Conteúdo', panelRow({ title: tab === 'a' ? 'Uma' : 'Outra' })) });
+  $('#md').onclick = event => { const t = event.target.closest('[data-ex-tab]'); if (t) showExemploAbas(t.dataset.exTab); };
+}
 ```
 
 As Configurações (`showSettings`, `js/aparencia.js`) são o exemplo completo: lista única com Jogo,
 Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dados')`, `('sobre')` e
 `('geral')` rolam até a seção (`SETTINGS_ALIASES`).
+
+#### Cada janela no padrão
+
+- Estatísticas (`showStats`, `js/janelas.js`): abas Números, Coleção (N) e Conquistas no `head`.
+  Números: modo, os quatro números, acertos por tentativa e a linha do Ranking. Coleção: as palavras
+  da Palavra do dia; tocar abre a palavra num painel (`showCollectionWord`, "‹ Coleção" volta).
+- Conquistas (aba de Estatísticas; o ☰ → Conquistas abre nela): resumo no topo (conquistadas de N
+  e níveis), "Quase lá" (até 3, as mais perto do próximo nível, com barra; `nearAchievements`, a
+  mesma regra da "Próxima conquista"), "Conquistadas" (com o nível, também para o leitor de tela) e
+  "Ainda não". Cada conquista aparece uma vez; as secretas ficam como ???; a oculta não aparece.
+- Ranking (`showRanking`, `js/avisos.js`): período (Hoje, Semana, Mês, Sequências) e, com conta,
+  Todos ou Amigos no `head`; tocar num nome abre o cartão do jogador (`showPlayerCard`, "‹ Ranking"
+  volta). Sem amigos, o vazio manda para "Amigos e conta".
+- Amigos e conta (`showAccount`, `js/torneios.js`; `showFriends()` = `showAccount('amigos')`):
+  perfil com o ID e "Copiar ID" no `head`; pedidos, amigos (Jogar, remover com confirmação),
+  adicionar pelo ID (Enter adiciona) e, no fim, a conta (apelido, insígnias, online, ranking, painel
+  da equipe, sair e apagar). Sem conta, vai para Configurações → Conta e dados. As telas da conta
+  (apelido `showNickname`, insígnias `showBadgePicker`) voltam com "‹ Amigos e conta"
+  (`showAccountHome`).
+- Aparência e Temas (`showAppearance`, `showThemes`, `js/aparencia.js`): a prévia fica no `head`;
+  temas em grade (`.pn-grade`); tema de apoiador trancado em `showSupporterLook`.
+- Torneios (`showTournaments`, `js/torneios.js`): abas Oficiais, Entre amigos e Neste aparelho no
+  `head` ("‹ Modos de jogo" volta); classificação e chave em painéis com "‹ Torneios".
+- Speedrun (`showRaceSetup`, `showRaceRecords`), Personalizar (`showSoloRules`), Lembrete
+  (`showReminder`), Sugestão ou erro (`showFeedback`, com as Respostas) e Guardar progresso
+  (`showBackup`): painéis com o botão principal no `foot`. Como jogar (`showHelp`): curto, com
+  "Jogar a Palavra do dia" no pé; o completo tem atalhos e o texto em `.pn-texto`.
 
 ### Cabeçalho e linha de cima
 
@@ -196,8 +288,11 @@ Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dado
   opções". O ☰ ganha uma bolinha quando há novidade ou aviso não visto (`newsPending`, em
   `js/servicos.js`; a mesma regra marca o item Novidades do menu).
 - Menu ☰ (`showMoreMenu`, `js/janelas.js`): Nova partida, Novidades (com o título da última),
-  Como jogar; Conquistas (com a próxima), Aparência, Amigos e conta, Configurações; e, se houver
-  como apoiar, "Apoiar o Letrada · Ajude a manter o jogo no ar". Sem anúncio no menu nem na gaveta.
+  Como jogar, "Fale com a gente" (com o servidor; abre Sugestão ou erro, com as respostas) e, com
+  bolinha, quando há resposta não lida (`unreadReplies`, `js/servicos.js`; lidas em `fbLidas`);
+  Conquistas (com a próxima), Aparência, Amigos e conta, Configurações; e, se houver como apoiar,
+  "Apoiar o Letrada · Sem anúncios para sempre" (com a conta já sem anúncios, "Sua conta já está
+  sem anúncios"). Sem anúncio no menu nem na gaveta.
 - Linha de cima do jogo (`renderModes`, `js/tela.js`): o botão do modo atual (ícone, nome e
   "Modos ⌄"; abre a gaveta Modos de jogo, `showModesSheet`) e o chip de tamanho ("5 letras ⌄"; na
   Palavra do dia, "Nº 16", só para ver). Os dois com 44 px de altura. Uma bolinha no ícone do modo
@@ -245,6 +340,13 @@ Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dado
 
 - "Modos de jogo" (não "Outros modos") para a gaveta e o botão de modo; "Mais opções" para o ☰;
   "Nova partida".
+- Nomes das janelas como aparecem no título: "Configurações" (seções Jogo, Visual, Acessibilidade,
+  Conta e dados, Sobre; não "aba Geral"), "Amigos e conta" (não "Sua conta" nem "Configurações →
+  Amigos"), "Aparência", "Estatísticas" (abas Números, Coleção, Conquistas), "Fale com a gente" (no
+  ☰; a janela é "Sugestão ou erro"). Caminho escrito para o jogador: "Mais opções ☰ → Aparência",
+  "Configurações, seção Jogo".
+- "Sem anúncios para sempre": o apoio a partir do preço deixa a conta sem anúncios de vez
+  (`sem_anuncios` é permanente na conta, no servidor), liberado em até 1 dia.
 - "partida" (não "jogo" nem "rodada", fora do versus); "Entrar"/"Sair" (conta e sala); "Palavra do
   dia" com P maiúsculo; "a sessão terminou"; "para" (não "pra"); "Jogar mais no Clássico".
 - Avisos rápidos curtos, sem ponto final (ponto só entre duas frases); um aviso igual ao que está na

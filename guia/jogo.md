@@ -17,6 +17,8 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
   altura, e o tabuleiro não pula. A primeira dica pede confirmação com o
   custo ("Usar a dica?", em tentativa ou, no versus por pontos, em pontos); "Não perguntar de novo"
   vem marcado (`dicaSemPerguntar`). Os testes já começam com ele marcado (`JA_JOGOU`, em `testes/apoio.py`).
+  A pergunta é a confirmação curta (`confirmDialog` com `extra`). O anúncio com recompensa nas dicas
+  (1 uso grátis por dia, depois um anúncio a pedido) está pronto e desligado: `anuncios.md`.
 - Trocar de modo não mostra o aviso "Modo X": o próprio botão de modos já diz qual é.
 - Modos de jogo (gaveta em cartões, `showModesSheet` em `js/janelas.js`, aberta pelo botão de modo
   "Clássico · Modos ⌄"): grupos "Todo dia" (Palavra do dia, com "Jogar" ou "Jogada"), "À vontade"
@@ -28,7 +30,7 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índic
   (`MODE_NEW_UNTIL`, em `js/tela.js`); o mesmo selo serve para modos novos depois.
 - Fim da Palavra do dia: "Hoje experimente: …" sugere um modo por dia, em rodízio
   (`DAILY_MODE_SUGGESTIONS`, nunca os secretos), logo abaixo do compartilhar; um toque abre o modo.
-- Modo difícil (`a11y.hard`, em Configurações → Geral): decidido no 1º palpite da partida, só com um
+- Modo difícil (`a11y.hard`, em Configurações, seção Jogo): decidido no 1º palpite da partida, só com um
   tabuleiro e sem coop/versus; o resultado compartilhado leva `*`.
 
 ### Modo Frase
@@ -113,6 +115,11 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
 
 ### Conquistas
 
+- Conquistas na aba de Estatísticas (desenho aprovado): resumo (conquistadas de N e níveis),
+  "Quase lá" (até 3, com barra: `nearAchievements`, só as que já começaram e nunca as secretas ou a
+  oculta), "Conquistadas" (com o nível) e "Ainda não" (secretas como ???). A "Próxima conquista"
+  do fim de partida e do ☰ usa a mesma regra.
+
 - Conquista oculta "Abre-alas" 👀 (`s-aureo`, `hidden`: nem o "???" aparece antes): vencer `VOWEL_OPENER_GOAL` (10) partidas **seguidas** abrindo com uma das palavras de `VOWEL_OPENERS` (AUREO, ÁUDIO, UNIÃO…); só abrir com outra palavra zera; perder abrindo com uma delas não soma nem zera (`recordVowelOpener`, guardado em `abreAlas`, vai no
   "Guardar progresso"). Como toda secreta, não entra nas Novidades.
 
@@ -122,7 +129,7 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
   (`js/imagem.js`, baixado só quando usado; veja `desempenho.md`): cartão 1080×1350 com as cores do tema de quem
   joga, placar e quadradinhos, sem letras (não entrega a palavra). Web Share com arquivo no
   celular; sem ele, baixa o PNG.
-- Lembrete diário: opcional, desligado de início (Configurações → Geral → Lembrete diário).
+- Lembrete diário: opcional, desligado de início (Configurações, seção Jogo → Lembrete diário; painel `showReminder`, com os botões no pé).
   A inscrição fica no servidor de salas (Cloudflare, `Lembretes`), não no Supabase; o cron de
   hora em hora avisa quem escolheu a hora e ainda não jogou. O aviso chega vazio e o texto
   sai do `sw.js` (nº da Palavra do dia pela data de Brasília: se `DAILY.start` mudar, mude

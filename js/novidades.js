@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-25 01',
+    titulo: 'Janelas no visual novo',
+    itens: [
+      'As Configurações agora ficam numa lista só, com atalhos no alto para cada parte.',
+      'Em Conquistas, "Quase lá" mostra as que estão mais perto, com uma barra de quanto falta.',
+      'Amigos e conta ficam num lugar só: seu ID, seus amigos, os pedidos e as opções da conta.',
+      'As perguntas antes de abandonar, apagar ou sair ficaram mais claras, com o botão em vermelho quando não dá para desfazer.',
+      'Para mandar uma sugestão ou avisar de um erro, toque em "Fale com a gente", no menu ☰. Quando chega uma resposta, ele ganha uma bolinha.',
+    ],
+  },
+  {
     data: '2026-12-24 21',
     titulo: 'Visual novo',
     itens: [
