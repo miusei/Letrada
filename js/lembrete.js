@@ -1,7 +1,7 @@
 /**
  * Letrada — lembrete diário da Palavra do dia.
  *
- * Opcional e desligado de início (Configurações → Geral → Lembrete). Liga as
+ * Opcional e desligado de início (Configurações, seção Jogo → Lembrete diário). Liga as
  * notificações do navegador e manda a inscrição ao servidor de salas
  * (salas/src/lembretes.js), que avisa na hora escolhida (Brasília) se a pessoa
  * ainda não jogou o dia. O aviso chega vazio e o texto é montado aqui no
@@ -82,7 +82,7 @@ function reminderSummary() {
   return saved ? `Ligado · todo dia às ${saved.hora}h, se você ainda não jogou` : 'Um aviso por dia, na hora que você escolher';
 }
 
-/** Janela do lembrete (Configurações → Jogo → Lembrete diário): painel, com os botões fixos no pé. */
+/** Janela do lembrete (Configurações, seção Jogo → Lembrete diário): painel, com os botões fixos no pé. */
 function showReminder(message = '') {
   const saved = store.get('lembrete', null);
   const hour = saved ? saved.hora : REMINDER_DEFAULT_HOUR;

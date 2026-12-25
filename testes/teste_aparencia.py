@@ -236,7 +236,8 @@ def teste_aparencia_e_temas_no_padrao_dos_paineis(t):
 
 def teste_janela_de_apoio_cabe_na_tela(t):
     """A janela de apoio é um painel: o aviso da insígnia fica à vista e tudo (QR Code, copia e cola e
-    chave) cabe sem rolar, até em celular pequeno, e o texto é honesto (sem "para sempre")."""
+    chave) cabe sem rolar, até em celular pequeno, e o texto diz que "sem anúncios" é para sempre (sem_anuncios é
+    permanente na conta, no servidor)."""
     for largura, altura in ((360, 640), (390, 844), (1280, 720), (1366, 768)):
         pg = t.pagina(t.contexto(largura=largura, altura=altura))
         pg.evaluate("closeModal(); showDonation()")
@@ -247,7 +248,7 @@ def teste_janela_de_apoio_cabe_na_tela(t):
                   aviso: b.bottom <= innerHeight, chave: k.bottom <= c.getBoundingClientRect().bottom}; })()""")
         t.igual(medidas, {"painel": True, "rola": False, "aviso": True, "chave": True}, f"cabe na tela {largura}x{altura}")
     texto = t.texto_modal(pg)
-    t.confere("sem anúncios" in texto and "para sempre" not in texto, f"\"sem anúncios\" sem prometer para sempre: {texto[:200]!r}")
+    t.confere("sem anúncios para sempre" in texto and "até 1 dia" in texto, f"\"sem anúncios para sempre\", liberado em até 1 dia: {texto[:200]!r}")
 
 
 def teste_coracao_de_apoio_aparece_no_topo_do_celular(t):
@@ -592,7 +593,7 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
         <button class="gv-card" data-tone="tijolo"><i>i</i><span class="gv-tx"><b>Speedrun</b><small>Contra o relógio</small></span></button>
         <button class="gv-card" data-tone="dia"><i>i</i><span class="gv-tx"><b>Palavra do dia</b></span><small class="gv-pilula">Jogar</small></button>
         <div class="mais"><button class="mais-it"><span><b>Novidades</b><small>Mais fácil de ler</small></span></button>
-          <button class="mais-it mais-apoio"><span><b>Apoiar o Letrada</b><small>Ajude a manter o jogo</small></span></button></div>
+          <button class="mais-it mais-apoio"><span><b>Apoiar o Letrada</b><small>Sem anúncios para sempre</small></span></button></div>
         <details class="news-old"><summary>Ver anteriores <small>(40)</small></summary></details>
         <p class="end-next">Próxima conquista: <b>Constância</b></p><p class="field-err">Escreva um nome para entrar</p>
         <label class="ask-again"><input type="checkbox"> Não perguntar de novo</label>

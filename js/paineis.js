@@ -31,8 +31,14 @@ const PANEL_ICONS = {
 /** Distância (px) entre o alto da área que rola e a seção, ao chegar nela por um atalho. */
 const PANEL_SCROLL_GAP = 8;
 
-/** Seção pedida por um atalho: fica marcada enquanto está à vista (mesmo se não chega ao alto). */
+/**
+ * Seção pedida por um atalho: fica marcada (mesmo se não chega ao alto) até a pessoa rolar por conta
+ * própria. panelWantedTop é a rolagem que o atalho pediu; panelWantedReached diz se ela já chegou lá
+ * (a rolagem suave passa por outras posições no caminho).
+ */
 let panelWanted = '';
+let panelWantedTop = 0;
+let panelWantedReached = false;
 /** O que fazer no "‹ Voltar" do painel aberto. */
 let panelOnBack = null;
 
@@ -125,9 +131,11 @@ function onPanelClick(event) {
 function panelScrollTo(sec, smooth = false) {
   const area = $('#md .pn-corpo'), target = $(`#md #pn-${sec}`);
   if (!area || !target) return false;
-  panelWanted = sec;
   const top = target.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop - PANEL_SCROLL_GAP;
   const still = !smooth || FAST_TESTS || document.documentElement.dataset.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  panelWanted = sec;
+  panelWantedTop = Math.round(Math.min(Math.max(0, top), area.scrollHeight - area.clientHeight));
+  panelWantedReached = false;
   area.scrollTo({ top: Math.max(0, top), behavior: still ? 'instant' : 'smooth' });
   markPanelSection();
   return true;
@@ -135,8 +143,9 @@ function panelScrollTo(sec, smooth = false) {
 
 /**
  * Marca o atalho da seção à vista (aria-current) e põe a sombra do cabeçalho quando a lista rolou.
- * A seção à vista é a última que já passou do alto (no fim da lista, a última); a pedida por um
- * atalho vence enquanto aparece (as últimas seções podem não chegar ao alto).
+ * A seção à vista é a última que já passou do alto (no fim da lista, a última). A pedida por um
+ * atalho vence (as últimas seções podem não chegar ao alto) até a pessoa rolar para outro lugar ou
+ * ela sair de vista: aí volta a valer a seção do alto.
  */
 function markPanelSection() {
   const panel = $('#md .pn');
@@ -149,6 +158,11 @@ function markPanelSection() {
   let current = 0;
   sections.forEach((sec, i) => { if (sec && sec.getBoundingClientRect().top - box.top <= PANEL_SCROLL_GAP * 3) current = i; });
   if (area.scrollTop > 0 && area.scrollTop + area.clientHeight >= area.scrollHeight - 2) current = links.length - 1;   // no fim, a última
+  if (panelWanted) {                                // a pessoa rolou depois do atalho: ele deixa de valer
+    const there = Math.abs(area.scrollTop - panelWantedTop) <= 2;
+    if (there) panelWantedReached = true;
+    else if (panelWantedReached) panelWanted = '';
+  }
   const wanted = links.findIndex(link => link.dataset.panelGo === panelWanted);
   if (wanted >= 0 && sections[wanted]) {
     const r = sections[wanted].getBoundingClientRect();

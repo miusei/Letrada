@@ -79,7 +79,7 @@ def teste_frase_no_menu_de_modos(t):
     pg.click("[data-more]")
     pg.click("#md [data-pick=frase]")
     pg.wait_for_timeout(500)
-    t.igual(pg.evaluate("game.mode"), "frase", "o menu Outros modos abre o Modo Frase")
+    t.igual(pg.evaluate("game.mode"), "frase", "os Modos de jogo abrem o Modo Frase")
     t.confere(pg.is_visible(".frase-strip"), "a frase aparece acima do tabuleiro")
     t.confere(not pg.locator("#modes [data-tam]").count(), "sem seletor de tamanho")
 

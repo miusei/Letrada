@@ -208,7 +208,7 @@ function badgeChooserHtml() {
 /**
  * Insígnias (painel): todas as que a pessoa tem, em grupos; até 3 aparecem ao lado do nome (a 1ª dá
  * a cor). Cada linha liga e desliga (aria-pressed, data-selo, tratado em MODAL_ACTIONS) e mostra a
- * ordem. "‹ Sua conta" volta.
+ * ordem. "‹ Amigos e conta" volta (sem conta, as Configurações).
  */
 function showBadgePicker() {
   const options = (profile && profile.insignias) || [];
@@ -228,7 +228,7 @@ function showBadgePicker() {
     ['Datas comemorativas', options.filter(isDate)],
   ].filter(([, list]) => list.length);
   openPanel({
-    id: 'insignias', title: 'Insígnias', back: 'Sua conta', onBack: () => showSettings(),
+    id: 'insignias', title: 'Insígnias', back: 'Amigos e conta', onBack: () => showAccountHome(),
     body: panelSection('Ao lado do nome', [
       panelRow({ title: chosen.length ? chosen.map(o => `${escapeHtml(o.i)} ${escapeHtml(o.n)}`).join(' · ') : 'Nenhuma',
         sub: 'Toque nas insígnias abaixo para escolher até 3. A primeira dá a cor; tocar de novo tira.' }),
@@ -301,7 +301,7 @@ function useUnlockedLook(id) {
   if (!season || id !== season.id) store.set('skin', id);
   applySkin(id);
   closeModal();
-  toast('Tema trocado. Para mudar de novo: Configurações → Aparência', 3200);
+  toast('Tema trocado. Para mudar de novo: Mais opções ☰ → Aparência', 3200);
 }
 
 /** Efeitos das insígnias no próprio jogo: aparências liberadas e a cor da casa selecionada. */
@@ -332,9 +332,9 @@ function showNoticesWhenFree(list, tries = 0) {
     ${prizes.map(a => `<p class="prize">${escapeHtml(a.texto)}</p>`).join('')}
     ${prizes.length && penalties.length ? '<h3>Moderação</h3>' : ''}
     ${penalties.map(a => `<p>${escapeHtml(a.texto)}</p>`).join('')}
-    ${prizes.length ? '<p class="note">Escolha quais insígnias aparecem ao lado do seu nome em Configurações → Sua conta.</p>' : ''}
+    ${prizes.length ? '<p class="note">Escolha quais insígnias aparecem ao lado do seu nome em Amigos e conta.</p>' : ''}
     ${prizes.length ? unlockedLooksHtml() : ''}
-    ${penalties.length ? '<p class="note">Se achar que foi um engano, mande uma mensagem em Configurações → Sobre → Enviar sugestão ou erro.</p>' : ''}
+    ${penalties.length ? '<p class="note">Se achar que foi um engano, mande uma mensagem em Mais opções ☰ → Fale com a gente.</p>' : ''}
     ${friendsHtml}
     <div class="btns">${friends.length ? `<button class="btn" data-friends>${pendingRequest ? 'Ver pedidos' : 'Ver amigos'}</button>` : ''}<button class="btn pri" data-close>${penalties.length ? 'Entendi' : prizes.length ? 'Oba!' : 'Fechar'}</button></div>`);
   noticesSeen(list.map(a => a.id));
@@ -423,7 +423,7 @@ function confirmResetStats() {
   });
 }
 
-/** Confirmação antes de apagar a conta. Cancelar volta para "Sua conta". */
+/** Confirmação antes de apagar a conta. Cancelar volta para "Amigos e conta". */
 function confirmDeleteAccount() {
   confirmDialog({
     title: 'Apagar sua conta?',
@@ -453,7 +453,7 @@ const highlightAttrs = selo => (selo && isHexColor(selo.c) ? ` data-selo-row${se
 function rankingRows(kind, rows, friendsOnly) {
   if (!rows.length) {
     const text = friendsOnly
-      ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Configurações → Amigos.'
+      ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Amigos e conta.'
       : kind === 'dia' ? 'Ninguém acertou a Palavra do dia ainda. Que tal ser a primeira pessoa?' : 'Ainda não tem ninguém aqui.';
     return `<p class="pn-bloco note loading">${text}</p>`;
   }

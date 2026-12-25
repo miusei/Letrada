@@ -101,7 +101,7 @@ async function salvarTorneio() {
     const premio = premiosCache.find(i => i.id === args.insignia);
     const a = await publicarAviso({
       titulo: args.nome.slice(0, 60), formato: 'janela', inicio: args.inicio, fim: args.fim, botao: 'Ver torneios', acao: 'torneios', link: null,
-      texto: `${args.descricao ? args.descricao + ' ' : ''}${plural(args.quantidade, 'palavra', 'palavras')}${premio ? `, e o campeão ganha a insígnia ${premio.i} ${premio.n}` : ''}. Jogue em Outros modos → Torneios.`.slice(0, 400),
+      texto: `${args.descricao ? args.descricao + ' ' : ''}${plural(args.quantidade, 'palavra', 'palavras')}${premio ? `, e o campeão ganha a insígnia ${premio.i} ${premio.n}` : ''}. Jogue em Modos de jogo → Torneios.`.slice(0, 400),
     });
     if (!a || a.erro) avisar('O torneio foi criado, mas o aviso não. Publique pela seção Avisos.');
   }

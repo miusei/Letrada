@@ -625,8 +625,8 @@ const DONATION_OK_ICON = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
 
 /**
  * Como ganhar a insígnia de Apoiador: o ID do jogador no comentário do Pix (só o ID,
- * sem nome). A insígnia é dada à mão, pela ficha do jogador no painel. Texto honesto: o apoio
- * a partir do preço do momento deixa a conta sem anúncios (sem prometer prazo).
+ * sem nome). A insígnia é dada à mão, pela ficha do jogador no painel. O apoio a partir do
+ * preço do momento deixa a conta sem anúncios para sempre (sem_anuncios é permanente no servidor).
  */
 function supporterBadgeNote() {
   const code = profile && profile.codigo;
@@ -641,7 +641,7 @@ function supporterBadgeNote() {
       ? `<button class="pn-linha pn-toque pix-login" data-login><i class="pn-ic" aria-hidden="true">${GOOGLE_G}</i>`
         + `<span class="pn-tx"><b>Entrar com Google</b><small>Para o apoio chegar na sua conta</small></span>`
         + `<span class="pn-fim">${svgIcon(PANEL_ICONS.chevron, 'pn-seta')}</span></button>` : '';
-  return `<div class="pixbadge"><div class="pn-bloco"><p>${ask}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, sua conta fica <b>sem anúncios</b> (liberado em até 1 dia).</p></div>${row}</div>`;
+  return `<div class="pixbadge"><div class="pn-bloco"><p>${ask}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, sua conta fica <b>sem anúncios para sempre</b> (liberado em até 1 dia).</p></div>${row}</div>`;
 }
 
 /**

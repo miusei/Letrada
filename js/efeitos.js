@@ -250,5 +250,5 @@ function animateKeyMoves(before) {
 function unlockSecretLook(id) {
   const first = !secrets.unlocked.includes(id);
   if (first) { secrets.unlocked.push(id); store.set('secrets', secrets); }
-  toast(first ? `Tema ${SECRET_LOOKS[id]} liberado! Veja em Configurações → Aparência` : `O tema ${SECRET_LOOKS[id]} já é seu`, 3200);
+  toast(first ? `Tema ${SECRET_LOOKS[id]} liberado! Veja em Mais opções ☰ → Aparência` : `O tema ${SECRET_LOOKS[id]} já é seu`, 3200);
 }

@@ -594,7 +594,7 @@ function showHelp(full = false) {
         + topic('Temas', '<p>Em Modos de jogo, Comidas e Lugares têm a resposta sempre de um assunto, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>')
         + topic('Torneios', '<p>Em Modos de jogo → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>')), 'modos')
       + panelSection('Regras', text(topic('Escrevendo', '<p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>')
-        + topic('Modo difícil', '<p>Em Configurações → Jogo. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>')
+        + topic('Modo difícil', '<p>Em Configurações, na seção Jogo. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>')
         + topic('Dicas', '<p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>')
         + topic('Insígnias', '<p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>')), 'regras')
       + panelSection('Versus', text(topic('Pontos', `<p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>`)
@@ -1205,7 +1205,8 @@ function showMoreMenu() {
     moreItemHtml('look', MORE_ICONS.look, 'Aparência', 'Temas, cores e letras'),
     moreItemHtml('friends', MORE_ICONS.friends, 'Amigos e conta', signedIn() ? '' : 'Entre para jogar com amigos'),
     moreItemHtml('settings', MORE_ICONS.settings, 'Configurações'),
-    hasDonationMethods() ? `<div class="mais-sep" role="separator"></div>${moreItemHtml('support', ICONS.heart, 'Apoiar o Letrada', 'Ajude a manter o jogo no ar').replace('class="mais-it"', 'class="mais-it mais-apoio"')}` : '',
+    hasDonationMethods() ? `<div class="mais-sep" role="separator"></div>${moreItemHtml('support', ICONS.heart, 'Apoiar o Letrada',
+      accountAdFree() ? 'Sua conta já está sem anúncios' : 'Sem anúncios para sempre').replace('class="mais-it"', 'class="mais-it mais-apoio"')}` : '',
   ].join('');
   placeMoreMenu(opener && opener !== document.body ? opener : null);
   openModal(`<h2 class="u-sr-h">Mais opções</h2><div class="mais" role="menu" aria-label="Mais opções">${items}</div>`, false, 'menu');

@@ -295,7 +295,7 @@ def teste_no_menu_de_modos_e_nos_temas(t):
     pg.click("[data-more]")
     pg.click("#md [data-pick=corrida]")
     pg.wait_for_timeout(400)
-    t.igual(pg.evaluate("game.mode"), "corrida", "o Speedrun está em Outros modos")
+    t.igual(pg.evaluate("game.mode"), "corrida", "o Speedrun está nos Modos de jogo")
     t.igual(pg.inner_text("#modes .modo-nome").strip(), "Speedrun", "o botão de modos mostra o nome do modo atual")
     for tema, escuro in (("realeza", False), ("prancheta", False), ("neon", True)):
         pg.evaluate(f"applySkin('{tema}'); applyTheme('{'dark' if escuro else 'light'}')")
