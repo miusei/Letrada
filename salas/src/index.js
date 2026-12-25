@@ -5,8 +5,9 @@
  * daquela sala (um por código). As regras ficam em regras.js.
  * Usa a API de hibernação: a sala dorme entre uma mensagem e outra e só
  * gasta processamento quando alguém joga.
- * Também cuida do lembrete diário (Durable Object `Lembretes`, src/lembretes.js)
- * e conta o uso do dia para o painel (src/uso.js), sem gravar a cada mensagem.
+ * Também cuida do lembrete diário e das notificações de amizade e de respostas (Durable
+ * Object `Lembretes`, src/lembretes.js e src/avisos.js) e conta o uso do dia para o painel
+ * (src/uso.js), sem gravar a cada mensagem.
  *
  * Publicação e configuração: salas/LEIAME.md.
  */
@@ -15,6 +16,28 @@ import { entradaValida, listar } from './saguao.js';
 import { pedido as pedidoAoArbitro } from './arbitro.js';
 import { agoraEmBrasilia, inscricaoValida, criarChaves, avisar, MAX_INSCRICOES, LOTE } from './lembretes.js';
 import { somarUso, diaDeUso, USO_DIAS } from './uso.js';
+import { Avisos, entregar, inscricaoValida as inscricaoComChaves, conteudoNovaPalavra } from './avisos.js';
+
+/**
+ * Notificações: pergunta ao Supabase, com a sessão de quem pediu e a chave pública, quem é a
+ * pessoa ('conta') ou se o aviso é de verdade (pedido, amizade ou resposta recente entre os dois).
+ * Devolve { de, para?, nome? } ou null. Nenhuma chave secreta: quem decide é o próprio Supabase.
+ */
+async function confirmarNoSupabase(env, token, tipo, alvo) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_CHAVE) return null;
+  try {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/confirmar_aviso`, {
+      method: 'POST',
+      headers: { apikey: env.SUPABASE_CHAVE, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tipo, alvo }),
+    });
+    if (!r.ok) return null;
+    const c = await r.json();
+    return c && !c.erro && c.de ? c : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 /**
  * Confere a sessão do Supabase pedindo o próprio perfil com o token do jogador.
@@ -232,14 +255,50 @@ export class Saguao {
   }
 }
 
-/** Lembrete diário: inscrições (SQLite do Durable Object) e o envio de hora em hora, em lotes. */
+/**
+ * Lembrete diário (inscrições no SQLite do Durable Object e o envio de hora em hora, em lotes) e as
+ * notificações de amizade e de respostas (src/avisos.js). Os dois usam a mesma inscrição do navegador
+ * e as mesmas chaves VAPID; um alarme só cuida dos dois.
+ */
 export class Lembretes {
-  constructor(ctx) {
+  constructor(ctx, env) {
     this.ctx = ctx;
     this.sql = ctx.storage.sql;
     this.sql.exec(`create table if not exists inscricoes (endpoint text primary key, hora integer not null,
       jogou integer not null default 0, enviado integer not null default 0, criado integer not null)`);
     this.sql.exec('create index if not exists inscricoes_hora on inscricoes (hora, enviado)');
+    // "Nova Palavra do dia": quem quer o aviso à 00:00 (sem conta; o texto vai criptografado)
+    this.sql.exec(`create table if not exists novas_dia (endpoint text primary key, p256dh text not null, auth text not null,
+      enviado integer not null default 0, criado integer not null)`);
+    this.avisos = new Avisos({
+      sql: this.sql,
+      confirmar: (token, tipo, alvo) => confirmarNoSupabase(env, token, tipo, alvo),
+      entregar: async (conta, conteudo) => entregar(await this.chaves(), conta, conteudo),
+      aoSumir: endpoint => this.esquecer(endpoint, false),
+    });
+  }
+
+  /** Inscrição cancelada no navegador (404/410): apaga do lembrete, da Palavra nova e, se pedido, das notificações. */
+  esquecer(endpoint, avisosTambem = true) {
+    this.sql.exec('delete from inscricoes where endpoint = ?', endpoint);
+    this.sql.exec('delete from novas_dia where endpoint = ?', endpoint);
+    if (avisosTambem) this.avisos.sair({ endpoint });
+  }
+
+  /** Acorda o alarme até `quando` (ms), sem atrasar um que já esteja marcado antes. */
+  async acordarAte(quando) {
+    const marcado = await this.ctx.storage.getAlarm();
+    if (!marcado || quando < marcado) await this.ctx.storage.setAlarm(quando);
+  }
+
+  /** Notificações (/aviso/inscrever, /aviso/sair, /aviso/avisar): a resposta ao jogo não diz se a outra pessoa tem notificações. */
+  async aviso(acao, corpo, ip) {
+    const r = acao === 'inscrever' ? await this.avisos.inscrever(corpo, ip)
+      : acao === 'sair' ? this.avisos.sair(corpo)
+        : await this.avisos.avisar(corpo, ip);
+    if (r.quando) await this.acordarAte(r.quando);
+    const status = { ok: 200, invalido: 400, recusado: 403, limite: 429, lotado: 503 }[r.status] || 400;
+    return new Response(r.status, { status });
   }
 
   /** As chaves VAPID: nascem aqui no primeiro uso e nunca saem do armazenamento. */
@@ -257,7 +316,8 @@ export class Lembretes {
     if (url.pathname === '/chave') return Response.json({ chave: (await this.chaves()).publica });
     if (url.pathname === '/uso') {
       const total = this.sql.exec('select count(*) as n from inscricoes').one().n;
-      return Response.json({ inscricoes: total, enviados: (await this.ctx.storage.get('enviados')) || {} });
+      const novas = this.sql.exec('select count(*) as n from novas_dia').one().n;
+      return Response.json({ inscricoes: total, enviados: (await this.ctx.storage.get('enviados')) || {}, avisos: { ...this.avisos.uso(), nova_palavra: novas } });
     }
     if (url.pathname === '/enviar') {
       await this.ctx.storage.put('rodada', agoraEmBrasilia());
@@ -265,6 +325,7 @@ export class Lembretes {
       return new Response('ok');
     }
     const corpo = (await request.json().catch(() => null)) || {};
+    if (url.pathname.startsWith('/aviso/')) return this.aviso(url.pathname.slice('/aviso/'.length), corpo, request.headers.get('X-IP') || '');
     const hoje = agoraEmBrasilia().dia;
     if (url.pathname === '/inscrever') {
       const c = inscricaoValida(corpo);
@@ -274,6 +335,19 @@ export class Lembretes {
       const jogou = Number(corpo.jogou) === hoje ? hoje : 0;
       this.sql.exec(`insert into inscricoes (endpoint, hora, jogou, criado) values (?, ?, ?, ?)
         on conflict (endpoint) do update set hora = excluded.hora, jogou = max(inscricoes.jogou, excluded.jogou)`, c.endpoint, c.hora, jogou, Date.now());
+      return new Response('ok');
+    }
+    if (url.pathname === '/nova') {                     // liga ou desliga a "Nova Palavra do dia"
+      if (corpo.liga === false) {
+        this.sql.exec('delete from novas_dia where endpoint = ?', String(corpo.endpoint || ''));
+        return new Response('ok');
+      }
+      const c = inscricaoComChaves(corpo);
+      if (!c) return new Response('inscrição inválida', { status: 400 });
+      const existe = this.sql.exec('select 1 from novas_dia where endpoint = ?', c.endpoint).toArray().length;
+      if (!existe && this.sql.exec('select count(*) as n from novas_dia').one().n >= MAX_INSCRICOES) return new Response('lotado', { status: 503 });
+      this.sql.exec(`insert into novas_dia (endpoint, p256dh, auth, enviado, criado) values (?, ?, ?, ?, ?)
+        on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth`, c.endpoint, c.p256dh, c.auth, hoje, Date.now());
       return new Response('ok');
     }
     if (url.pathname === '/remover' && typeof corpo.endpoint === 'string') {
@@ -287,10 +361,37 @@ export class Lembretes {
     return new Response('pedido inválido', { status: 400 });
   }
 
-  /** Avisa um lote de quem escolheu esta hora e ainda não jogou hoje; continua no próximo alarme. */
+  /** O alarme: notificações que venceram e, na rodada do lembrete, um lote de quem ainda não jogou. */
   async alarm() {
+    const proximoAviso = await this.avisos.processar();
+    const maisNovas = await this.novaPalavraLote();
+    const maisLembretes = await this.lembrarLote(maisNovas);
+    const quando = Math.min(maisLembretes || maisNovas ? Date.now() + 1000 : Infinity, proximoAviso || Infinity);
+    if (quando !== Infinity) await this.ctx.storage.setAlarm(quando);
+  }
+
+  /** Na rodada da 00:00 de Brasília: um lote da "Nova Palavra do dia". Devolve true se ainda falta gente. */
+  async novaPalavraLote() {
     const rodada = await this.ctx.storage.get('rodada');
-    if (!rodada) return;
+    if (!rodada || rodada.hora !== 0) return false;
+    const lote = this.sql.exec('select endpoint, p256dh, auth from novas_dia where enviado < ? limit ?', rodada.dia, LOTE).toArray();
+    if (!lote.length) return false;
+    const chaves = await this.chaves();
+    const resultados = await Promise.all(lote.map(l => entregar(chaves, l, conteudoNovaPalavra(rodada.dia))));
+    lote.forEach((l, i) => {
+      if (resultados[i] === 'sumiu') this.esquecer(l.endpoint);
+      else this.sql.exec('update novas_dia set enviado = ? where endpoint = ?', rodada.dia, l.endpoint);   // falhou: só amanhã
+    });
+    return lote.length === LOTE;
+  }
+
+  /**
+   * Avisa um lote de quem escolheu esta hora e ainda não jogou hoje. Devolve true se ainda falta gente.
+   * @param {boolean} [continua] a Palavra nova ainda tem lotes: a rodada não termina aqui
+   */
+  async lembrarLote(continua = false) {
+    const rodada = await this.ctx.storage.get('rodada');
+    if (!rodada) return false;
     const lote = this.sql.exec('select endpoint from inscricoes where hora = ? and enviado < ? and jogou < ? limit ?',
       rodada.hora, rodada.dia, rodada.dia, LOTE).toArray();
     if (lote.length) {
@@ -298,7 +399,7 @@ export class Lembretes {
       const resultados = await Promise.all(lote.map(l => avisar(chaves, l.endpoint)));
       let ok = 0;
       lote.forEach((l, i) => {
-        if (resultados[i] === 'sumiu') this.sql.exec('delete from inscricoes where endpoint = ?', l.endpoint);
+        if (resultados[i] === 'sumiu') this.esquecer(l.endpoint);   // a inscrição morreu para as notificações também
         else this.sql.exec('update inscricoes set enviado = ? where endpoint = ?', rodada.dia, l.endpoint);   // falhou: tenta amanhã
         if (resultados[i] === 'ok') ok++;
       });
@@ -307,8 +408,9 @@ export class Lembretes {
       for (const d of Object.keys(enviados)) if (+d < rodada.dia - 13) delete enviados[d];
       await this.ctx.storage.put('enviados', enviados);
     }
-    if (lote.length === LOTE) await this.ctx.storage.setAlarm(Date.now() + 1000);
-    else await this.ctx.storage.delete('rodada');
+    if (lote.length === LOTE) return true;
+    if (!continua) await this.ctx.storage.delete('rodada');
+    return false;
   }
 }
 
@@ -333,6 +435,16 @@ export default {
     // só o próprio jogo abre salas e lê o saguão (o navegador sempre manda a origem)
     const origens = String(env.ORIGENS || '').split(',').map(s => s.trim()).filter(Boolean);
     const origem = request.headers.get('Origin') || '';
+    if (url.pathname.startsWith('/aviso/')) {
+      if (origens.length && !origens.includes(origem)) return new Response('origem não permitida', { status: 403 });
+      const acao = url.pathname.slice('/aviso/'.length);
+      if (!['inscrever', 'sair', 'avisar'].includes(acao)) return new Response('não encontrado', { status: 404 });
+      if (request.method !== 'POST') return new Response('use POST', { status: 405 });
+      const corpo = (await request.text()).slice(0, 8000);      // a sessão do Supabase vai junto
+      const lembretes = env.LEMBRETES.get(env.LEMBRETES.idFromName('lembretes'));
+      const ip = request.headers.get('CF-Connecting-IP') || '';
+      return paraOJogo(await lembretes.fetch(`https://lembretes/aviso/${acao}`, { method: 'POST', body: corpo, headers: { 'X-IP': ip } }), origem);
+    }
     if (url.pathname.startsWith('/lembrete/') || url.pathname === '/uso') {
       if (origens.length && !origens.includes(origem)) return new Response('origem não permitida', { status: 403 });
       const lembretes = env.LEMBRETES.get(env.LEMBRETES.idFromName('lembretes'));
@@ -344,7 +456,7 @@ export default {
         return paraOJogo(Response.json({ dias: salas, lembretes: avisos }), origem);
       }
       const acao = url.pathname.slice('/lembrete/'.length);
-      if (!['chave', 'inscrever', 'remover', 'jogou'].includes(acao)) return new Response('não encontrado', { status: 404 });
+      if (!['chave', 'inscrever', 'remover', 'jogou', 'nova'].includes(acao)) return new Response('não encontrado', { status: 404 });
       if (acao !== 'chave' && request.method !== 'POST') return new Response('use POST', { status: 405 });
       const corpo = acao === 'chave' ? undefined : (await request.text()).slice(0, 2000);
       return paraOJogo(await lembretes.fetch(`https://lembretes/${acao}`, { method: corpo ? 'POST' : 'GET', body: corpo }), origem);

@@ -614,7 +614,8 @@
   font-size: var(--t-sm);
   line-height: 1.4;
 }
-.md .pn-campo .pn-erro {
+.md .pn-campo .pn-erro,
+.md .pn-sec > .note.pn-erro {
   color: var(--perigo-tx);
   font-weight: 500;
 }

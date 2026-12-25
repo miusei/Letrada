@@ -1,6 +1,6 @@
 # Jogo e modos
 
-Regras de cada modo, Palavra do dia, conquistas, compartilhar e lembrete. Índice geral em `../GUIA.md`.
+Regras de cada modo, Palavra do dia, conquistas, compartilhar, lembrete e notificações. Índice geral em `../GUIA.md`.
 
 ## Decisões já tomadas
 
@@ -135,3 +135,34 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
   sai do `sw.js` (nº da Palavra do dia pela data de Brasília: se `DAILY.start` mudar, mude
   `DIA_1` no `sw.js` e em `salas/src/lembretes.js`). Chaves VAPID nascem e ficam na
   Cloudflare; nada para configurar. No iPhone só com o jogo na tela de início.
+
+### Notificações (1.57.0)
+
+- Bloco "Notificações" nas Configurações, logo depois de Jogo (`notificationsSection` em
+  `js/notificacoes.js`): "Nova Palavra do dia", "Lembrete diário" e, só com conta, "Pedidos de
+  amizade", "Pedidos aceitos" e "Respostas da equipe". Sem conta, no lugar dos três, uma linha
+  discreta "Entre para receber avisos de amigos" (`data-login`). Tudo desligado no começo, cada um
+  liga e desliga à parte; ao ligar o primeiro, o navegador pede a permissão. Erro (bloqueado,
+  sessão vencida, sem internet) aparece no `#pushMsg`, embaixo do bloco.
+- Nada de notificação de ranking ou de "amigo jogou" (decisão do Raphael). No iPhone, só com o
+  jogo na tela de início, como o lembrete.
+- "Nova Palavra do dia": sem conta, inscrição anônima (`/lembrete/nova`), à 00:00 de Brasília pelo
+  cron de hora em hora, em lotes. Fica fora do silêncio e do limite por dia; independente do
+  lembrete (os dois podem tocar). Texto "Palavra do dia nº N já está disponível" (o nº sai do
+  `sw.js`, com o recomeço do lançamento); tocar abre a Palavra do dia.
+- Amizade e respostas: o aparelho registra a inscrição mandando a sessão do Supabase; quem manda o
+  pedido (`addFriend`), aceita (`answerFriend`) ou responde no painel (`avisarResposta`, em
+  `js/painel/mensagens.js`) pede o aviso com a própria sessão (`pushAlertNotify`), e o servidor só
+  manda se o Supabase confirmar (`confirmar_aviso`). Texto: "Fulano quer ser seu amigo.",
+  "Fulano aceitou seu pedido de amizade.", "A equipe do Letrada respondeu a sua mensagem."
+- Regras (no servidor, `salas/src/avisos.js`): das 22h às 8h de Brasília fica guardado e sai às 8h
+  numa notificação só ("Você tem 2 pedidos de amizade e 1 resposta da equipe."); no máximo 3 por
+  pessoa por dia; vários do mesmo tipo em 3 minutos viram um ("3 pedidos de amizade"); o mesmo
+  aviso entre as mesmas pessoas só uma vez por dia; a nova substitui a anterior do mesmo tipo (tag).
+- Tocar: "pedidos" abre Amigos e conta nos pedidos; "resposta" abre a resposta da equipe
+  (`openLatestReplies`); "dia" abre a Palavra do dia. Com o jogo fechado, o `sw.js` abre
+  `./?abrir=…`; com ele aberto, manda uma mensagem à janela (`initPushAlerts`).
+- A inscrição do navegador é uma só para o lembrete e as notificações: só é cancelada quando nada
+  mais usa (`pushSubscriptionInUse`). Sair da conta ou apagar a conta desliga os três da conta e
+  tira a ligação no servidor (`unlinkPushAlerts`; sem internet, tenta de novo ao abrir:
+  `avisosSair`). Outra conta entrando no aparelho passa as notificações para ela (`refreshPushAlerts`).

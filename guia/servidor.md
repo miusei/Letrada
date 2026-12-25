@@ -112,6 +112,24 @@ Hoje são 3 partes; rode todas, em ordem.
   `node ferramentas/respostas_servidor.mjs` (rode de novo quando as listas mudarem). Sem
   resposta ao sortear, a partida segue com a palavra do aparelho, como antes.
 
+### Notificações (servidor de salas)
+
+- As notificações de amizade e de respostas e a "Nova Palavra do dia" moram no Durable Object
+  `Lembretes`, junto com o lembrete (a mesma inscrição do navegador e as mesmas chaves VAPID; um
+  alarme só cuida de tudo). Regras em `salas/src/avisos.js` (classe `Avisos`, sem depender da
+  Cloudflare; o servidor local dos testes usa a mesma, com o SQLite do Node).
+- Sem segredo novo: o Worker confere tudo chamando `public.confirmar_aviso(tipo, alvo)` com a sessão
+  de quem pede e a chave publicável. 'conta' devolve o ID de quem chama; 'pedido', 'aceito' e
+  'resposta' só confirmam um pedido, uma amizade (com o aviso "aceitou" do próprio servidor) ou uma
+  resposta da equipe de até 10 minutos entre os dois. Sem `service_role`.
+- O texto vai criptografado (RFC 8291, aes128gcm, WebCrypto); o aviso vazio continua sendo o
+  lembrete. A resposta ao jogo é sempre igual (não conta se a outra pessoa tem notificações).
+  Limites: 30 pedidos por minuto por endereço de rede e 20 avisos por hora por conta; 5 aparelhos
+  por conta. Aviso devolvido como cancelado (404/410) apaga a inscrição em todo lugar.
+- `confirmar_aviso` está em `estrutura.sql` e, para colar no SQL Editor enquanto a Action estiver
+  sem `SUPABASE_DB_URL`, em `supabase/notificacoes.sql` (só a mudança da 1.57.0). Jogo novo com
+  servidor velho: sem a função, o Worker não confirma e nada sai (o jogo segue igual).
+
 ### Amizade
 
 - Avisos de amizade (`privado.avisar_amizade`, tipo 'amizade' em `privado.avisos`): quem recebe

@@ -65,7 +65,7 @@ async function disableReminder() {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
     const endpoint = (subscription && subscription.endpoint) || (saved && saved.endpoint);
-    if (subscription) await subscription.unsubscribe();
+    if (subscription && !pushSubscriptionInUse()) await subscription.unsubscribe();   // as notificações usam a mesma (notificacoes.js)
     if (endpoint) await reminderCall('remover', { endpoint });
   } catch (e) { /* sem internet: o servidor apaga sozinho quando o aviso voltar como cancelado */ }
 }

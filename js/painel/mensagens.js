@@ -3,6 +3,23 @@
 const TIPOS = { sugestao: 'Sugestão', erro: 'Erro', outro: 'Outro' };
 let verResolvidas = false;
 
+/**
+ * Respondeu a quem tinha conta: pede ao servidor de salas a notificação (salas/src/avisos.js). A pessoa
+ * só recebe se ligou "Respostas da equipe"; o servidor confere no Supabase, com a sessão de quem
+ * respondeu, que a resposta existe e é recente. Sem servidor de salas ou sem internet, ela vê no jogo.
+ */
+async function avisarResposta(id, codigo) {
+  if (typeof ROOMS === 'undefined' || !ROOMS.url || !sb) return;
+  try {
+    const { data } = await sb.auth.getSession();
+    const token = data && data.session && data.session.access_token;
+    if (!token) return;
+    await fetch(`${ROOMS.url.replace(/^ws/, 'http').replace(/\/$/, '')}/aviso/avisar`, {
+      method: 'POST', body: JSON.stringify({ tipo: 'resposta', alvo: String(id), para: codigo, token }),
+    });
+  } catch (e) { /* a resposta aparece no jogo de qualquer jeito */ }
+}
+
 secao({
   id: 'mensagens', grupo: 'Comunidade', nome: 'Mensagens', contador: 'nMsg',
   icone: '<path d="M4 5h16v11H8l-4 4z"/>',
@@ -13,7 +30,7 @@ secao({
     contador('nMsg', data.novas);
     const tec = t => Object.entries(t || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ');
     const itens = data.mensagens.map(m => `
-      <div class="den mens${!m.lida && !m.resolvida ? ' nova' : ''}" data-m="${m.id}">
+      <div class="den mens${!m.lida && !m.resolvida ? ' nova' : ''}" data-m="${m.id}"${m.codigo ? ` data-cod="${esc(m.codigo)}"` : ''}>
         <div class="note"><span class="tipo ${esc(m.tipo)}">${TIPOS[m.tipo] || esc(m.tipo)}</span> · ${quando(m.criado)}
           · ${m.codigo ? `${esc(m.apelido || '(sem apelido)')} #${esc(m.codigo)}` : 'sem conta'}${!m.lida && !m.resolvida ? ' · <b>nova</b>' : ''}</div>
         <p class="texto">${esc(m.texto)}</p>
@@ -31,7 +48,7 @@ secao({
     mostrar(`${cabecalho('Mensagens', 'Sugestões e erros enviados pelos jogadores. A resposta aparece no jogo de quem mandou.',
       `<button class="btn sm" data-alternar>${verResolvidas ? 'Ver pendentes' : 'Ver resolvidas'}</button>`)}
       ${bloco(verResolvidas ? 'Resolvidas' : 'Pendentes', itens)}
-      <p class="note">A resposta aparece na próxima vez que a pessoa abrir o jogo: no aparelho de onde mandou ou, se tinha conta, em qualquer aparelho. Quem não tinha conta e limpou o navegador não recebe. As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano.</p>`);
+      <p class="note">A resposta aparece na próxima vez que a pessoa abrir o jogo: no aparelho de onde mandou ou, se tinha conta, em qualquer aparelho. Quem tem conta e ligou "Respostas da equipe" também recebe uma notificação. Quem não tinha conta e limpou o navegador não recebe. As resolvidas são apagadas sozinhas depois de 6 meses; as outras, depois de 1 ano.</p>`);
   },
   async agir(evento) {
     const alvo = evento.target.closest('button');
@@ -47,6 +64,7 @@ secao({
       alvo.disabled = true;
       const { data: r } = await chamar('admin_responder', { id: +card.dataset.m, resposta: texto });
       if (!r || r.erro) avisar('Não deu certo. Tente de novo.');
+      else if (texto && card.dataset.cod) avisarResposta(card.dataset.m, card.dataset.cod);
       return this.carregar();
     }
     if (acao === 'apagar') {

@@ -284,6 +284,7 @@ async function boot() {
   checkAchievements(true);                 // quem já tinha feito algo antes das conquistas: entra sem aviso
   wordsLoading = loadExternalData().catch(() => {}).then(onWordsLoaded);
   startApp();
+  initPushAlerts();                        // tocou numa notificação: abre o lugar dela (notificacoes.js)
   if (game && game.g.length) loadMeanings();   // partida retomada com palpites: os verbetes já podem vir (jogo.js)
   initPromo();                             // faixa da promoção de "sem anúncios" (promocao.js)
   startAds();                              // anúncios: bloqueador e espaço do painel lateral (publicidade.js)

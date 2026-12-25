@@ -584,6 +584,8 @@ function showReplies(list, fresh, back = () => showSettings('sobre'), backLabel 
 
 /** Espera nenhuma janela estar aberta para não atrapalhar (desiste depois de 2 minutos). */
 function showRepliesWhenFree(list, tries = 0) {
+  const read = store.get(REPLIES_READ_KEY, []);
+  if (list.every(r => read.includes(r.id))) return;   // já abertas por outro caminho (a notificação, por exemplo)
   if (isModalOpen()) {
     if (tries < 80) setTimeout(() => showRepliesWhenFree(list, tries + 1), 1500);
     else repliesChecked = false;

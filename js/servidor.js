@@ -238,6 +238,7 @@ async function signInWithGoogle() {
 /** Sai da conta. */
 async function signOut() {
   store.del('comConta');                     // saiu de propósito: não avisa de sessão perdida
+  unlinkPushAlerts();                        // as notificações de amigos deixam de ser desta conta (notificacoes.js)
   try { if (sb) await sb.auth.signOut(); } catch (e) { /* sai mesmo assim */ }
   account = null; profile = null;
   store.set('cloudAt', null);
@@ -254,6 +255,7 @@ async function deleteAccount() {
     return toast('Não deu para apagar agora. Tente de novo', 2600);
   }
   store.del('comConta');
+  unlinkPushAlerts();                        // notificacoes.js
   try { if (sb) await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* a conta já não existe */ }
   account = null; profile = null;
   store.set('cloudAt', null);
@@ -308,6 +310,7 @@ async function onAuthChange(event, session) {
   syncAdFree();
   applyBadgePerks();
   renderAccountViews();
+  refreshPushAlerts();                       // outra conta tinha ligado as notificações neste aparelho (notificacoes.js)
   checkReplies();
   if (profile && profile.avisos && profile.avisos.length) showNoticesWhenFree(profile.avisos);
   await syncProgress(true);
@@ -416,6 +419,21 @@ async function checkReplies() {
   let list;
   try { list = await rpc('minhas_respostas', { visitante: visitorId() }); } catch (e) { repliesChecked = false; return; }
   if (Array.isArray(list) && list.length) showRepliesWhenFree(list);
+}
+
+/** Tocou na notificação de resposta da equipe: mostra as novas ou, se já foram vistas, as guardadas. */
+async function openLatestReplies() {
+  repliesChecked = true;
+  let list = [];
+  try { list = await rpc('minhas_respostas', { visitante: visitorId() }); } catch (e) { /* sem internet: as guardadas */ }
+  if (Array.isArray(list) && list.length) {
+    showReplies(list, true);
+    rememberReplies(list);
+    return;
+  }
+  const kept = store.get('fbReplies', []);
+  if (kept.length) showReplies(kept, false);
+  else showFeedback();
 }
 
 /** Guarda no aparelho (para reler nas Configurações) e avisa o servidor que foram vistas. */
@@ -759,13 +777,17 @@ async function addFriend(code) {
   try {
     const r = await rpc('adicionar_amigo', { codigo: code });
     if (r.erro) return { erro: FRIEND_ERRORS[r.erro] || 'Não deu para adicionar.' };
+    pushAlertNotify(r.amigos ? 'aceito' : 'pedido', code);   // a outra pessoa recebe, se ligou (notificacoes.js)
     return { ok: true, amigos: !!r.amigos };
   } catch (e) { return { erro: 'Sem conexão. Tente de novo.' }; }
 }
 
 /** Aceita ou recusa um pedido de amizade. */
 async function answerFriend(code, accept) {
-  try { await rpc('responder_pedido', { codigo: code, aceitar: accept }); } catch (e) { toast('Sem conexão. Tente de novo'); }
+  try {
+    const r = await rpc('responder_pedido', { codigo: code, aceitar: accept });
+    if (accept && r && r.ok) pushAlertNotify('aceito', code);   // quem pediu recebe, se ligou (notificacoes.js)
+  } catch (e) { toast('Sem conexão. Tente de novo'); }
 }
 
 /** Desfaz uma amizade. */

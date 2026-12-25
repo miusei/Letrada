@@ -85,7 +85,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
-      globals: { console: 'readonly', Response: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', WebSocket: 'readonly', fetch: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly', setInterval: 'readonly', crypto: 'readonly', btoa: 'readonly', atob: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly' },
+      globals: { console: 'readonly', Response: 'readonly', Request: 'readonly', URL: 'readonly', WebSocketPair: 'readonly', WebSocket: 'readonly', fetch: 'readonly', globalThis: 'readonly', Buffer: 'readonly', process: 'readonly', setTimeout: 'readonly', setInterval: 'readonly', crypto: 'readonly', btoa: 'readonly', atob: 'readonly', TextEncoder: 'readonly', TextDecoder: 'readonly' },
     },
     rules,
   },

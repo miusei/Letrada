@@ -98,6 +98,22 @@ nesta pasta é publicada sozinha pelo GitHub.
   inscrições antigas param de funcionar e cada pessoa liga o lembrete de novo.
 - Só aceita endereços dos serviços de aviso dos navegadores (Google, Mozilla, Apple, Microsoft).
 
+## Notificações de amizade, de respostas e da Palavra nova
+
+- `src/avisos.js` (classe `Avisos`, sem depender da Cloudflare) dentro do mesmo Durable Object
+  `Lembretes`: `/aviso/inscrever` (a inscrição, com a sessão do Supabase e os tipos ligados),
+  `/aviso/sair` (desliga o aparelho) e `/aviso/avisar` (quem mandou o pedido, aceitou ou respondeu
+  pede o aviso com a própria sessão). `/lembrete/nova` liga ou desliga a "Nova Palavra do dia"
+  (sem conta), enviada em lotes na rodada da 00:00 de Brasília do cron.
+- O Worker confere a conta e o aviso chamando `confirmar_aviso` no Supabase com a sessão de quem
+  pede e a chave pública (`SUPABASE_URL` e `SUPABASE_CHAVE`): nenhum segredo novo.
+- Conteúdo criptografado (RFC 8291, aes128gcm, só WebCrypto); horário de silêncio (22h às 8h,
+  sai às 8h num resumo), no máximo 3 por pessoa por dia, agrupamento de 3 minutos, limites por
+  endereço de rede e por conta.
+- `node --disable-warning=ExperimentalWarning salas/teste/avisos.test.mjs`: criptografia (o
+  exemplo da RFC 8291 byte a byte), regras, fila, silêncio, limite e o Durable Object com um
+  armazenamento de mentira. A Action testa antes de publicar.
+
 ## Testar sem publicar
 
 `python testes/rodar.py salas` sobe um servidor local com as mesmas regras

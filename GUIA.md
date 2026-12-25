@@ -11,9 +11,9 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 
 | Assunto | Parte | O que tem |
 |---|---|---|
-| Jogo e modos | `guia/jogo.md` | Chip de tamanho (número de letras), dicas em pílulas com confirmação, gaveta Modos de jogo e sugestão do dia, Modo difícil, Modo Frase, Palavra do dia (com conta) e lançamento, Speedrun, palavras ofensivas (bloqueio, só palpite, duvidosas), conquistas, compartilhar, lembrete |
+| Jogo e modos | `guia/jogo.md` | Chip de tamanho (número de letras), dicas em pílulas com confirmação, gaveta Modos de jogo e sugestão do dia, Modo difícil, Modo Frase, Palavra do dia (com conta) e lançamento, Speedrun, palavras ofensivas (bloqueio, só palpite, duvidosas), conquistas, compartilhar, lembrete, notificações |
 | Telas, temas e aparência | `guia/aparencia.md` | Visual, letras, cores, contraste e tokens, botões, temas (de apoiador, de data, Prancheta), cabeçalho com o menu ☰, janelas (foco, gaveta, menu, fim curto, Novidades e avisos recolhidos, tour), painéis (`openPanel`, confirmação curta, recado) e cada janela no padrão, conta, lista de amigos, celular em pé (camadas, avisos, linha extra), computador em colunas, glossário de textos |
-| Servidor, SQL e salas | `guia/servidor.md` | SQL automático (Action: estrutura e palavras), site novo com servidor velho, Supabase × Cloudflare, endereço oficial, salas online, conta no online, palavra protegida, amizade |
+| Servidor, SQL e salas | `guia/servidor.md` | SQL automático (Action: estrutura e palavras), site novo com servidor velho, Supabase × Cloudflare, endereço oficial, salas online, conta no online, palavra protegida, notificações, amizade |
 | Painel e finanças | `guia/painel.md` | Finanças (Resumo, Lançamentos, Contas, Balanço, Apoios, Promoções), jeito do painel (sem alert/confirm), erros automáticos, limites grátis |
 | Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços (coluna do computador, artigo, celular abaixo do teclado) e um bloco por espaço (`ADS.slots`), sem anúncios para sempre, bloqueador, CSP, janela de apoio, insígnia de Apoiador, anúncio com recompensa nas dicas (desligado) |
 | Desempenho e abertura | `guia/desempenho.md` | Pacote único (`ferramentas/juntar.py`), fontes no próprio site, pré-carga, lista de palavras em pedaços, verbetes só no 1º palpite, espaços de anúncio reservados, módulos sob demanda, cópia guardada |
@@ -66,6 +66,7 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Fontes do jogo | `fontes/*.woff2` + `css/fontes.css` |
 | Alto contraste por cima de qualquer tema | `css/acesso.css` (carregado por último) |
 | Lembrete diário (notificação) | `js/lembrete.js` + `salas/src/lembretes.js` + `push` no `sw.js` |
+| Notificações (Nova Palavra do dia, pedidos de amizade, pedidos aceitos, respostas da equipe; bloco "Notificações" das Configurações) | `js/notificacoes.js` + `salas/src/avisos.js` + `push` e `notificationclick` no `sw.js` + `confirmar_aviso` (veja `guia/jogo.md`) |
 | Conexão com o servidor de salas (WebSocket, com a cara de Peer/DataConnection) | `js/salas.js` |
 | Servidor de salas na Cloudflare (regras, Worker, publicação) | `salas/` (veja `salas/LEIAME.md`) |
 | Chamadas ao servidor | `js/servidor.js` |

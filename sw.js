@@ -1,7 +1,7 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.56.0';
+const VERSAO = 'letrada-1.57.0';
 const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'pacote/letrada.css', 'css/privacidade.css',
   'pacote/letrada.js', 'js/imagem.js', 'js/vendor/qrcode.js',
   'fontes/inter.woff2', 'fontes/lexend.woff2', 'fontes/fraunces.woff2',
@@ -19,22 +19,48 @@ self.addEventListener('install', e => {
     .then(() => self.skipWaiting()));
 });
 
-// Lembrete diário (js/lembrete.js): o aviso chega vazio e o texto é montado aqui.
+// Avisos. Vazio: o lembrete diário (js/lembrete.js), com o texto montado aqui. Com conteúdo
+// (criptografado pelo servidor de salas e aberto pelo navegador): a "Nova Palavra do dia"
+// ({ tipo: 'nova', dia }) ou as notificações de amizade e de respostas ({ titulo, texto, tag, abrir };
+// js/notificacoes.js). Tocar abre o jogo no lugar certo (ou avisa a janela já aberta).
 const DIA_1 = Date.UTC(2026, 11, 9);         // primeiro dia (DAILY.start em js/config.js)
 const LANCAMENTO = Date.UTC(2027, 0, 1);     // volta a ser nº 1 (DAILY.launch)
+const LUGARES = { pedidos: './?abrir=pedidos', resposta: './?abrir=resposta', dia: './?abrir=dia' };
+const ICONES = { icon: 'icones/letrada-192.png', badge: 'icones/letrada-maskable-192.png' };
+/** Dia interno da Palavra do dia (1 = DIA_1) pela data de Brasília. */
+const diaDeHoje = () => Math.floor((Date.now() - 3 * 3600000 - DIA_1) / 86400000) + 1;   // Brasília: UTC−3
+/** Número que o jogador vê (recomeça no lançamento). */
+const numeroVisto = dia => {
+  const data = DIA_1 + (dia - 1) * 86400000;
+  return data >= LANCAMENTO ? Math.round((data - LANCAMENTO) / 86400000) + 1 : dia;
+};
+/** O conteúdo do aviso (null quando vem vazio, como o do lembrete). */
+function lerAviso(e) {
+  try { return e.data ? e.data.json() : null; } catch (erro) { return null; }
+}
 self.addEventListener('push', e => {
-  const agora = Date.now() - 3 * 3600000;    // Brasília: UTC−3
-  const numero = Math.floor((agora - (agora >= LANCAMENTO ? LANCAMENTO : DIA_1)) / 86400000) + 1;
-  e.waitUntil(self.registration.showNotification('Letrada', {
-    body: `A Palavra do dia nº ${numero} está esperando por você.`,
-    icon: 'icones/letrada-192.png', badge: 'icones/letrada-maskable-192.png', tag: 'palavra-do-dia', data: { url: './' },
-  }));
+  const aviso = lerAviso(e);
+  let titulo = 'Letrada', opcoes;
+  if (aviso && aviso.tipo === 'nova') {
+    const dia = Number.isInteger(aviso.dia) && aviso.dia > 0 ? aviso.dia : diaDeHoje();
+    opcoes = { body: `Palavra do dia nº ${numeroVisto(dia)} já está disponível`, tag: 'nova-palavra', data: { abrir: 'dia' } };
+  } else if (aviso && typeof aviso.titulo === 'string' && typeof aviso.texto === 'string') {
+    titulo = aviso.titulo.slice(0, 60);
+    opcoes = { body: aviso.texto.slice(0, 200), tag: /^[a-z-]{1,20}$/.test(aviso.tag) ? aviso.tag : 'letrada', renotify: true,
+      data: { abrir: LUGARES[aviso.abrir] ? aviso.abrir : '' } };
+  } else {
+    opcoes = { body: `A Palavra do dia nº ${numeroVisto(diaDeHoje())} está esperando por você.`, tag: 'palavra-do-dia', data: { url: './' } };
+  }
+  e.waitUntil(self.registration.showNotification(titulo, { ...ICONES, ...opcoes }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const abrir = (e.notification.data && e.notification.data.abrir) || '';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(janelas => {
     const aberta = janelas.find(j => new URL(j.url).origin === location.origin);
-    return aberta ? aberta.focus() : self.clients.openWindow('./');
+    if (!aberta) return self.clients.openWindow(LUGARES[abrir] || './');
+    if (abrir) aberta.postMessage({ abrir });
+    return aberta.focus();
   }));
 });
 

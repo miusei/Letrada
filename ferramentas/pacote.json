@@ -25,6 +25,7 @@
       "js/avisos.js",
       "js/servicos.js",
       "js/lembrete.js",
+      "js/notificacoes.js",
       "js/faixa-promocao.js",
       "js/promocao.js",
       "js/animacoes.js",

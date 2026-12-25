@@ -63,7 +63,7 @@ def servidor_de_salas_local():
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             porta = s.getsockname()[1]
-        proc = subprocess.Popen(["node", os.path.join(os.path.dirname(PASTA), "salas", "teste", "servidor-local.mjs"), str(porta)],
+        proc = subprocess.Popen(["node", "--disable-warning=ExperimentalWarning", os.path.join(os.path.dirname(PASTA), "salas", "teste", "servidor-local.mjs"), str(porta)],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         atexit.register(proc.kill)
         proc.stdout.readline()                       # "pronto"

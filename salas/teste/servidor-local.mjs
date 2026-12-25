@@ -13,6 +13,8 @@ import { entradaValida, listar } from '../src/saguao.js';
 import { pedido as pedidoAoArbitro } from '../src/arbitro.js';
 import { agoraEmBrasilia, inscricaoValida, criarChaves } from '../src/lembretes.js';
 import { somarUso, diaDeUso } from '../src/uso.js';
+import { Avisos, LIMITES, inscricaoValida as inscricaoComChaves, conteudoNovaPalavra } from '../src/avisos.js';
+import { bancoNaMemoria } from './sqlite.mjs';
 
 const jogos = new Map();     // código → partida guardada pelo árbitro
 
@@ -22,6 +24,7 @@ const inatividade = Number(process.argv[3] || 0);
 const publicas = new Map();  // código → { modo, info } das salas abertas
 const saguao = new Map();    // código → entrada da lista
 const inscricoes = new Map(); // lembrete diário: endpoint → { hora, jogou }
+const novas = new Set();      // "Nova Palavra do dia": endpoints ligados
 const uso = { dia: diaDeUso() };
 const chaves = await criarChaves();
 
@@ -37,9 +40,43 @@ function lembrete(acao, corpo) {
     return 'ok';
   }
   if (acao === 'remover') { inscricoes.delete(corpo.endpoint); return 'ok'; }
+  if (acao === 'nova') {
+    if (corpo.liga === false) { novas.delete(corpo.endpoint); return 'ok'; }
+    const c = inscricaoComChaves(corpo);
+    if (!c) return null;
+    novas.add(c.endpoint);
+    return 'ok';
+  }
   if (acao === 'jogou' && inscricoes.has(corpo.endpoint) && Number(corpo.dia) === hoje) { inscricoes.get(corpo.endpoint).jogou = hoje; return 'ok'; }
   return null;
 }
+
+/**
+ * Notificações de amizade e de respostas: a mesma classe do servidor de verdade (src/avisos.js), com
+ * um SQLite na memória. A sessão de mentira dos testes ("teste:Nome:CODIGO") vale como conta conferida
+ * e confirma qualquer aviso; o que seria enviado fica guardado (GET /teste/avisos), com o texto aberto.
+ * O relógio das notificações pode ser adiantado (POST /teste/relogio {ms}) para o silêncio e o agrupamento.
+ */
+const relogioAvisos = { desvio: 0 };
+const entregues = [];
+const sumidos = new Set();                              // endpoints que o "serviço de avisos" diz que sumiram
+const avisos = new Avisos({
+  sql: bancoNaMemoria(),
+  agora: () => Date.now() + relogioAvisos.desvio,
+  confirmar: async (token, tipo, alvo, para) => {
+    const [marca, nome, codigo] = String(token).split(':');
+    if (marca !== 'teste' || !codigo) return null;
+    return tipo === 'conta' ? { de: codigo } : { de: codigo, nome, para: tipo === 'resposta' ? para : alvo };
+  },
+  entregar: async (conta, conteudo) => {
+    if (sumidos.has(conta.endpoint)) return 'sumiu';
+    entregues.push({ endpoint: conta.endpoint, ...conteudo, em: Date.now() + relogioAvisos.desvio });
+    return 'ok';
+  },
+  aoSumir: endpoint => { inscricoes.delete(endpoint); novas.delete(endpoint); },
+  limites: { ip: [LIMITES.ip[0] * 20, LIMITES.ip[1]], conta: LIMITES.conta },   // todos os testes vêm do mesmo endereço
+});
+setInterval(() => avisos.processar().catch(() => {}), 100).unref();   // o alarme do Durable Object
 
 /** O mesmo que a sala faz no servidor de verdade: entra na lista esperando, sai cheia ou fechada. */
 function atualizarSaguao(codigo, fechando = false) {
@@ -83,6 +120,37 @@ const servidor = createServer((req, res) => {
   if (url.pathname === '/teste/lembretes') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(Object.fromEntries(inscricoes)));
+    return;
+  }
+  if (url.pathname === '/teste/avisos') {
+    let corpo = '';
+    req.on('data', p => { corpo += p; });
+    req.on('end', () => {
+      if (req.method === 'POST') {             // { desvio?, sumiu? }: adianta o relógio ou faz um aparelho "sumir"
+        const d = JSON.parse(corpo || '{}');
+        if (typeof d.desvio === 'number') relogioAvisos.desvio = d.desvio;
+        if (d.sumiu) sumidos.add(d.sumiu);
+        if (d.meiaNoite) novas.forEach(endpoint => entregues.push({ endpoint, ...conteudoNovaPalavra(agoraEmBrasilia().dia) }));   // a rodada da 00:00
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ entregues, agora: Date.now() + relogioAvisos.desvio, novas: [...novas],
+        contas: avisos.linhas('select endpoint, codigo, tipos from avisos_contas'), fila: avisos.linhas('select * from avisos_fila') }));
+    });
+    return;
+  }
+  if (url.pathname.startsWith('/aviso/')) {
+    let corpo = '';
+    req.on('data', p => { corpo += p; });
+    req.on('end', async () => {
+      let dados = {};
+      try { dados = JSON.parse(corpo || '{}'); } catch (e) { /* inválido */ }
+      const acao = url.pathname.slice('/aviso/'.length);
+      const r = acao === 'inscrever' ? await avisos.inscrever(dados, 'local') : acao === 'sair' ? avisos.sair(dados)
+        : acao === 'avisar' ? await avisos.avisar(dados, 'local') : { status: 'invalido' };
+      const status = { ok: 200, invalido: 400, recusado: 403, limite: 429, lotado: 503 }[r.status] || 400;
+      res.writeHead(status, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' });
+      res.end(r.status);
+    });
     return;
   }
   if (url.pathname.startsWith('/lembrete/')) {

@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-25 02',
+    titulo: 'Notificações',
+    itens: [
+      'Novo em Configurações, no bloco Notificações: um aviso à meia-noite quando sai a Palavra do dia nova.',
+      'Com conta, dá para receber também os pedidos de amizade, os pedidos aceitos e as respostas da equipe, mesmo com o jogo fechado.',
+      'Cada uma liga e desliga à parte, e todas começam desligadas.',
+    ],
+  },
+  {
     data: '2026-12-25 01',
     titulo: 'Janelas no visual novo',
     itens: [

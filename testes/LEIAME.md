@@ -48,7 +48,7 @@ Alguns exemplos da escolha (a lista completa está no próprio script):
 | `testes/apoio.py`, `rodar.py`, `mock_supabase.js`, `rapido.js` | tudo |
 | `js/painel/`, `painel.html` | servidor, servidor_b, extras |
 | `css/temas/`, `js/temas/` | aparencia, qualidade, servidor_b |
-| `salas/` | salas, online, extras + `node salas/teste/regras.test.mjs` |
+| `salas/` | salas, online, extras, notificacoes + `node salas/teste/regras.test.mjs` e `avisos.test.mjs` |
 | `supabase/` | qualidade, servidor, servidor_b + testes do SQL (`supabase/teste/rodar.sh`, se houver `PGHOST`) |
 | outros `css/` | aparencia, qualidade, revisao, telas, basico |
 | `js/jogo.js`, `js/tela.js`, `index.html`, listas de palavras… | tudo |
@@ -118,6 +118,7 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_carregamento.py` | O jogo abre antes de a lista de palavras chegar (internet lenta); o `index.html` carrega só o pacote (`pacote/`), e ele está em dia com `js/` e `css/` |
 | `teste_revisao.py` | Pontos de revisões passadas: cada teste garante que um problema relatado não volta |
 | `teste_zz_auditoria.py` | Só tira fotos das telas para revisão (fica fora do `tudo.sh`) |
+| `teste_notificacoes.py` | Notificações com o serviço de avisos e o servidor de salas simulados: tudo desligado no começo, bloco Notificações (com e sem conta), permissão pedida uma vez, registro com a sessão, Nova Palavra do dia sem conta, pedido e aceite avisando a outra pessoa, resposta da equipe pelo painel, silêncio, agrupamento e limite por dia, toque que abre o lugar certo, o `sw.js` (o lembrete continua igual), sair e apagar a conta, lembrete e notificações na mesma inscrição |
 | `teste_extras.py` | Modo Frase, compartilhar como imagem, lembrete diário (com o servidor de salas local), erros automáticos e limites grátis no painel |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
 | `teste_recompensa.py` | Anúncio com recompensa nas dicas, que está desligado (`ADS.recompensa`): desligado é o jogo de sempre; ligado no teste, grátis do dia, anúncio visto, fechado ou indisponível, "Agora não", virada do dia, conta sem anúncios, Palavra do dia e online de fora, cronômetro e som parados (com um anúncio de mentira, `window.__anuncioModo`) |

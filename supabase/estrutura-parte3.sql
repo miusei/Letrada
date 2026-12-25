@@ -744,7 +744,7 @@ do $$ begin
     public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
     public.registrar_erro(text, text, text, text), public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint),
     public.admin_promocao_salvar(bigint, text, date, date, numeric, text, boolean, text, int, text), public.admin_promocao_apagar(bigint), public.admin_promocoes(),
-    public.promo_evento(bigint, text)
+    public.promo_evento(bigint, text), public.confirmar_aviso(text, text)
     from public, anon, authenticated';
 
   -- sem conta
@@ -772,5 +772,6 @@ do $$ begin
     public.admin_financas_salvar(text, date, numeric, text, text, text), public.admin_financas_apagar(bigint), public.admin_financas_editar(bigint, date, numeric, text, text, text), public.admin_apoio_meta(numeric), public.admin_financas(),
     public.admin_conta_fixa_salvar(bigint, text, numeric, text, date, text, text), public.admin_conta_fixa_apagar(bigint), public.admin_contas_fixas(),
     public.admin_erros(), public.admin_erro(text, text), public.admin_extrato(date, date), public.admin_conta_paguei(bigint),
-    public.admin_promocao_salvar(bigint, text, date, date, numeric, text, boolean, text, int, text), public.admin_promocao_apagar(bigint), public.admin_promocoes() to authenticated';
+    public.admin_promocao_salvar(bigint, text, date, date, numeric, text, boolean, text, int, text), public.admin_promocao_apagar(bigint), public.admin_promocoes(),
+    public.confirmar_aviso(text, text) to authenticated';
 end $$;

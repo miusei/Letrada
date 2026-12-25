@@ -675,9 +675,9 @@ function showSettings(section) {
   const body = () => [
     panelSection('Jogo', [
       panelToggle({ title: 'Modo difícil', on: c.hard, attrs: 'data-sw="hard"', sub: 'Letras descobertas entram nos próximos palpites. No Modo Frase, a frase fica toda escondida e sem dicas' }),
-      reminderSupported() ? panelRow({ title: 'Lembrete diário', sub: escapeHtml(reminderSummary()), icon: SETTINGS_ICONS.bell, attrs: 'data-reminder' }) : '',
       panelToggle({ title: 'Vibração', on: c.vib, attrs: 'data-sw="vib"', sub: 'Ao errar, ao acertar, quando o tempo está acabando e na sua vez' }),
     ], 'jogo'),
+    notificationsSection(),                // notificacoes.js: Nova Palavra do dia, Lembrete diário e avisos de amigos
     panelSection('Visual', [
       panelSegment({ title: 'Tema', name: 'theme', value: c.theme, options: [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']],
         sub: skinInfo.dark ? `O tema ${escapeHtml(skinInfo.name)} é sempre escuro` : '' }),
@@ -701,6 +701,7 @@ function showSettings(section) {
     const button = event.target.closest('button');
     if (button && 'onlineSw' in button.dataset) return toggleOnlineStatus(button);   // convites.js
     if (button && 'reminder' in button.dataset) return showReminder();           // lembrete.js
+    if (button && button.dataset.push) return togglePushAlert(button);           // notificacoes.js
     if (!button || !applyFormClick(c, button.dataset)) return;
     const themeChanged = c.theme !== store.get('theme', 'auto');
     store.set('theme', c.theme);

@@ -45,7 +45,9 @@ jobs:
 
       - name: Testar as regras das salas
         if: env.PULAR != '1'
-        run: node salas/teste/regras.test.mjs
+        run: |
+          node salas/teste/regras.test.mjs
+          node --disable-warning=ExperimentalWarning salas/teste/avisos.test.mjs
 
       - name: Publicar na Cloudflare
         if: env.PULAR != '1'

@@ -31,15 +31,22 @@ export function agoraEmBrasilia(ms = Date.now()) {
   return { dia: Math.floor((b - DIA_1) / 86400000) + 1, hora: new Date(b).getUTCHours() };
 }
 
+/** Endereço de um serviço de aviso dos navegadores (normalizado) ou null. */
+export function endpointValido(endpoint) {
+  if (typeof endpoint !== 'string' || endpoint.length > 1000) return null;
+  let url;
+  try { url = new URL(endpoint); } catch (e) { return null; }
+  if (url.protocol !== 'https:' || !SERVICOS.some(r => r.test(url.hostname))) return null;
+  return url.href;
+}
+
 /** Inscrição válida ({endpoint, hora}) ou null. */
 export function inscricaoValida(c) {
-  if (!c || typeof c.endpoint !== 'string' || c.endpoint.length > 1000) return null;
-  let url;
-  try { url = new URL(c.endpoint); } catch (e) { return null; }
-  if (url.protocol !== 'https:' || !SERVICOS.some(r => r.test(url.hostname))) return null;
+  const endpoint = endpointValido(c && c.endpoint);
+  if (!endpoint) return null;
   const hora = Number(c.hora);
   if (!Number.isInteger(hora) || hora < 0 || hora > 23) return null;
-  return { endpoint: url.href, hora };
+  return { endpoint, hora };
 }
 
 const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

@@ -8,7 +8,7 @@
 #   BASE=main sh testes/escolher.sh  # compara com outro ponto em vez de origin/main
 #
 # Mudou supabase/ e há um PostgreSQL configurado (PGHOST)? Roda também supabase/teste/rodar.sh.
-# Mudou salas/? Roda também node salas/teste/regras.test.mjs.
+# Mudou salas/? Roda também node salas/teste/regras.test.mjs e avisos.test.mjs.
 cd "$(dirname "$0")/.." || exit 1
 BASE=${BASE:-origin/main}
 
@@ -41,16 +41,16 @@ for f in $ARQUIVOS; do
     pacote/*) junta carregamento atualizacao ;;
     ferramentas/juntar.py|ferramentas/pacote.json) TUDO=1 ;;
     # painel
-    painel.html|js/painel/*|css/painel.css) junta servidor servidor_b extras ;;
+    painel.html|js/painel/*|css/painel.css) junta servidor servidor_b extras notificacoes ;;
     # temas
     css/temas/*|js/temas/*) junta aparencia qualidade servidor_b ;;
-    js/aparencia.js|js/efeitos.js) junta aparencia servidor_b segredos_e_novidades extras ;;
+    js/aparencia.js|js/efeitos.js) junta aparencia servidor_b segredos_e_novidades extras notificacoes ;;
     # servidor (Supabase) e o servidor de salas
     supabase/*) SQL=1; junta qualidade servidor servidor_b ;;
     ferramentas/divide_estrutura.py|ferramentas/gera_supabase.py) SQL=1; junta qualidade ;;
-    salas/*) REGRAS=1; junta salas online extras ;;
+    salas/*) REGRAS=1; junta salas online extras notificacoes ;;
     js/salas.js|js/online.js|js/convites.js) junta salas online varias_palavras dicas_e_versus mudanca servidor_b ;;
-    js/servidor.js|js/torneios.js|js/conquistas.js) junta servidor servidor_b extras palavra_do_dia progresso mudanca ;;
+    js/servidor.js|js/torneios.js|js/conquistas.js) junta servidor servidor_b extras palavra_do_dia progresso mudanca notificacoes ;;
     js/promocao.js|js/faixa-promocao.js|css/promocao.css) junta extras servidor servidor_b aparencia celular ;;
     # anúncios e o layout do computador
     js/recompensa.js) junta recompensa dicas_e_versus controles basico ;;
@@ -59,10 +59,11 @@ for f in $ARQUIVOS; do
     # Speedrun e o layout do celular
     js/corrida.js|css/corrida.css) junta corrida celular telas ;;
     css/celular.css) junta celular aparencia qualidade revisao telas basico corrida ;;
-    js/frase.js|js/imagem.js|js/lembrete.js) junta extras ;;
+    js/frase.js|js/imagem.js) junta extras ;;
+    js/lembrete.js|js/notificacoes.js) junta extras notificacoes ;;
     js/novidades.js) junta segredos_e_novidades dados ;;
     js/avisos.js|js/servicos.js) junta servidor servidor_b extras segredos_e_novidades mudanca ;;
-    sw.js|versao.json|manifest.webmanifest) junta atualizacao dados carregamento ;;
+    sw.js|versao.json|manifest.webmanifest) junta atualizacao dados carregamento notificacoes ;;
     significados.json) junta verbetes dados ;;
     privacidade.html) junta servidor_b ;;
     icones/*) junta dados ;;
@@ -95,6 +96,7 @@ fi
 falhou=0
 if [ "$REGRAS" = 1 ]; then
   node salas/teste/regras.test.mjs || falhou=1
+  node --disable-warning=ExperimentalWarning salas/teste/avisos.test.mjs || falhou=1
 fi
 if [ "$SQL" = 1 ]; then
   if [ -n "$PGHOST" ]; then
