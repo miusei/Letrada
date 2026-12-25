@@ -161,9 +161,10 @@ def teste_colecao_de_palavras(t):
     pg.wait_for_timeout(300)
     texto = t.texto_modal(pg)
     t.confere("Palavra do dia nº 2" in texto and "Você acertou" in texto, f"detalhe da palavra: {texto[:120]!r}")
-    pg.click("#md [data-stats-tab=colecao]")
+    pg.click("#md [data-panel-back]")
     pg.wait_for_timeout(200)
-    t.confere("Coleção (1)" in t.texto_modal(pg), "Voltar retorna à coleção")
+    t.confere("Coleção (1)" in t.texto_modal(pg) and pg.get_attribute("#md [data-stats-tab=colecao]", "aria-selected") == "true",
+              "‹ Coleção retorna à coleção")
 
     pg.evaluate("addToCollection(2, false, { w: 'outra' })")
     t.igual(pg.evaluate("parseCollection()[0].won"), True, "o mesmo dia não é registrado de novo")
@@ -210,7 +211,10 @@ def teste_conquistas(t):
     texto = t.texto_modal(pg)
     t.confere("Conquista secreta" in texto and "Fã número um" not in texto, "secretas escondidas até sair")
     t.confere("10/50 · nível 2 de 6" in texto, f"próxima meta do Vencedor (sem a do dia): {texto[texto.find('Vencedor'):][:120]!r}")
-    t.confere("Com amigos" in texto and "Parceria" in texto, "grupo das partidas com amigos")
+    secoes = [s.strip().lower() for s in pg.locator("#md .pn-rotulo").all_inner_texts()]
+    t.igual(secoes, ["quase lá", "conquistadas", "ainda não"], "seções do desenho: Quase lá, Conquistadas e Ainda não")
+    t.confere("Parceria" in pg.inner_text("#md #pn-ainda"), "as partidas com amigos também aparecem")
+    t.confere("Vencedor" in pg.inner_text("#md #pn-conquistadas"), "o Vencedor (nível 1) fica em Conquistadas")
     t.confere("BRONZE" in texto.upper(), "nível com nome")
 
     pg.evaluate("store.set('stats', {}); checkAchievements()")

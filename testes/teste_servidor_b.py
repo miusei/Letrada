@@ -430,7 +430,7 @@ def teste_conquistas_no_cartao(t):
     pg.evaluate(f"closeModal(); showPlayerCard({meu['id']}, closeModal)")
     pg.wait_for_timeout(500)
     texto = t.texto_modal(pg)
-    t.confere("Colecionador" in texto and "OURO" in texto.upper() and "7 níveis" in texto, f"cartão com as conquistas: {texto[:200]!r}")
+    t.confere("Colecionador" in texto and "OURO" in texto.upper() and "7 níveis" in texto.lower(), f"cartão com as conquistas: {texto[:200]!r}")
     t.confere("Fã número um" not in texto, "a secreta não aparece no cartão")
 
 

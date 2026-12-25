@@ -133,33 +133,37 @@ function showAnnouncementWindow(a) {
   };
 }
 
+/** Ícones do cartão do jogador e das insígnias (traços de 24×24). */
+const CARD_ICONS = {
+  friend: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.5 3.3-5.5 6.5-5.5 1.6 0 3 .5 4.1 1.4M18 14v6M15 17h6"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  none: '<circle cx="12" cy="12" r="8.5"/><path d="M6 18L18 6"/>',
+};
+
 /**
- * Cartão do jogador: insígnias (com o que cada uma significa) e os números da Palavra do dia.
- * Pelo ranking vem o número do jogador; pelo online, o ID público (byCode), e o cartão
- * ganha o botão de amizade conforme a relação ('amigo', 'enviado', 'recebido', 'eu' ou '').
+ * Cartão do jogador (painel): insígnias (com o que cada uma significa), os números da Palavra do
+ * dia e as conquistas. Pelo ranking vem o número do jogador; pelo online, o ID público (byCode), e
+ * o cartão ganha a linha de amizade conforme a relação ('amigo', 'enviado', 'recebido', 'eu' ou '').
+ * "‹ Voltar" (backLabel) chama `back`.
  */
 async function showPlayerCard(id, back, { byCode = false, backLabel = 'Ranking' } = {}) {
-  openModal('<h2>Jogador</h2><p class="note loading">Carregando…</p>', true);
+  const open = (title, body) => openPanel({ id: 'cartao', title, body, back: escapeHtml(backLabel), onBack: back });
+  open('Jogador', panelSection('Carregando', '<p class="pn-bloco note loading">Carregando…</p>', 'carregando'));
   let c = null;
   try { c = byCode ? await rpc('cartao_codigo', { codigo: id }) : await rpc('cartao', { jogador: id }); } catch (e) { /* sem internet */ }
+  if (!$('#md [data-painel="cartao"]')) return;                    // fechou enquanto carregava
   if (!c) { toast('Não deu para abrir o cartão', 2200); return back(); }
   const first = c.insignias[0];
-  const badges = c.insignias.map(b => `<li style="--sc:${safeColor(b.c)}"><span class="pc-i" aria-hidden="true">${escapeHtml(b.i)}</span>
-      <div><b>${escapeHtml(b.n)}</b>${b.d ? `<div class="sub">${escapeHtml(b.d)}</div>` : ''}</div></li>`).join('');
   const winRate = c.jogos ? Math.round(100 * c.vitorias / c.jogos) : 0;
-  const friend = byCode ? friendActionHtml(c) : '';
-  openModal(`<button class="backb" data-card-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} ${escapeHtml(backLabel)}</button>
-    <div class="pcard"${first && isHexColor(first.c) ? ` style="--sc:${first.c}"` : ''}>
-      <h2>${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</h2>
-      <div class="sub">#${escapeHtml(c.codigo || '')}</div>
-    </div>
-    <div class="stats"><div><b>${c.jogos}</b><span>Partidas</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>
-      <div><b>${c.sequencia}</b><span>Sequência</span></div><div><b>${c.melhor}</b><span>Melhor</span></div></div>
-    ${badges ? `<h3>Insígnias</h3><ul class="pc-list">${badges}</ul>` : ''}
-    ${cardAchievementsHtml(c.conquistas)}
-    <p class="note">Números da Palavra do dia.</p>${friend}`, true);
+  const badges = c.insignias.map(b => panelRow({ emoji: `<span class="pc-i" style="--sc:${safeColor(b.c)}">${escapeHtml(b.i)}</span>`,
+    title: escapeHtml(b.n), sub: b.d ? escapeHtml(b.d) : '' }));
+  open(`<span class="pc-nome">${nameHtml(c.nome, first ? { ...first, mais: c.insignias.slice(1) } : null)}</span>`,
+    panelSection(`Palavra do dia · #${escapeHtml(c.codigo || '')}`, panelStats([[c.jogos, 'Partidas'], [`${winRate}%`, 'Vitórias'],
+      [c.sequencia, 'Sequência'], [c.melhor, 'Melhor']]), 'numeros')
+    + (badges.length ? panelSection('Insígnias', badges, 'insignias') : '')
+    + cardAchievementsHtml(c.conquistas)
+    + (byCode ? friendActionHtml(c) : ''));
   $('#md').onclick = async event => {
-    if (event.target.closest('[data-card-back]')) return back();
     const button = event.target.closest('[data-card-friend]');
     if (!button) return;
     button.disabled = true;
@@ -175,14 +179,15 @@ async function showPlayerCard(id, back, { byCode = false, backLabel = 'Ranking' 
   };
 }
 
-/** Botão de amizade no cartão aberto pelo online. */
+/** Seção de amizade no cartão aberto pelo online. */
 function friendActionHtml(c) {
   if (c.relacao === 'eu') return '';
-  if (!c.conta) return '<p class="note">Entre com sua conta para adicionar amigos.</p>';
-  if (c.relacao === 'amigo') return '<p class="note pc-friend">✓ Vocês são amigos</p>';
-  if (c.relacao === 'enviado') return '<button class="btn btn-block u-mt8" disabled>Pedido de amizade enviado</button>';
-  if (c.relacao === 'recebido') return '<button class="btn pri btn-block u-mt8" data-card-friend="aceitar">Aceitar pedido de amizade</button>';
-  return '<button class="btn pri btn-block u-mt8" data-card-friend="adicionar">Adicionar aos amigos</button>';
+  const section = row => panelSection('Amizade', row, 'amizade');
+  if (!c.conta) return section('<p class="pn-bloco note">Entre com sua conta para adicionar amigos.</p>');
+  if (c.relacao === 'amigo') return section(panelRow({ title: 'Vocês são amigos', icon: CARD_ICONS.check, tone: 'ok' }));
+  if (c.relacao === 'enviado') return section(panelRow({ title: 'Pedido de amizade enviado', sub: 'Falta a outra pessoa aceitar', icon: CARD_ICONS.friend, attrs: 'data-card-friend="enviado" disabled', end: '' }));
+  if (c.relacao === 'recebido') return section(panelRow({ title: 'Aceitar pedido de amizade', icon: CARD_ICONS.friend, tone: 'ok', attrs: 'data-card-friend="aceitar"' }));
+  return section(panelRow({ title: 'Adicionar aos amigos', sub: 'Vocês aparecem juntos na aba Amigos do ranking', icon: CARD_ICONS.friend, tone: 'ok', attrs: 'data-card-friend="adicionar"' }));
 }
 
 /**
@@ -198,26 +203,36 @@ function badgeChooserHtml() {
     <em>${options.length}</em>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`;
 }
 
-/** Janela das insígnias: todas as que a pessoa tem, em grupos; até 3 aparecem (a 1ª dá a cor). */
+/**
+ * Insígnias (painel): todas as que a pessoa tem, em grupos; até 3 aparecem ao lado do nome (a 1ª dá
+ * a cor). Cada linha liga e desliga (aria-pressed, data-selo, tratado em MODAL_ACTIONS) e mostra a
+ * ordem. "‹ Sua conta" volta.
+ */
 function showBadgePicker() {
   const options = (profile && profile.insignias) || [];
   const shown = shownBadgeIds();
   const isDate = o => Boolean(o.v && SKINS.some(s => s.id === o.v && s.event));
-  const card = o => {
+  const row = o => {
     const pos = shown.indexOf(o.id);
-    return `<button class="badge-card${pos >= 0 ? ' on' : ''}" data-selo="${o.id}" aria-pressed="${pos >= 0}" style="--bc:${safeColor(o.c)}">
-      <span class="bi">${escapeHtml(o.i)}</span><b>${escapeHtml(o.n)}</b>${o.d ? `<small>${escapeHtml(o.d)}</small>` : ''}
-      ${pos >= 0 ? `<i class="bpos" aria-label="${pos + 1}ª">${pos + 1}</i>` : ''}</button>`;
+    return panelRow({
+      emoji: `<span class="pc-i" style="--sc:${safeColor(o.c)}">${escapeHtml(o.i)}</span>`, title: escapeHtml(o.n), sub: o.d ? escapeHtml(o.d) : '',
+      attrs: `data-selo="${o.id}" aria-pressed="${pos >= 0}" style="--bc:${safeColor(o.c)}"`, cls: 'selo-linha',
+      end: `<i class="bpos" aria-hidden="true">${pos >= 0 ? pos + 1 : ''}</i>${pos >= 0 ? `<span class="u-sr-h">, ${pos + 1}ª</span>` : ''}`,
+    });
   };
+  const chosen = shown.map(id => options.find(o => o.id === id)).filter(Boolean);
   const groups = [
     ['Equipe e conquistas', options.filter(o => !isDate(o))],
     ['Datas comemorativas', options.filter(isDate)],
   ].filter(([, list]) => list.length);
-  openModal(`${settingsBackLink('data-settings-back', 'Sua conta')}<h2>Insígnias</h2>
-    <p class="note">Toque para escolher até 3 para aparecer ao lado do seu nome. A primeira dá a cor. Tocar de novo tira.</p>
-    ${groups.map(([title, list]) => `<div class="look-group"><h4>${title} <span>${list.length}</span></h4><div class="badge-grid">${list.map(card).join('')}</div></div>`).join('')}
-    <button class="btn btn-block u-mt16" data-selo="0"${shown.length ? '' : ' disabled'}>Não mostrar nenhuma</button>`, true);
-  $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+  openPanel({
+    id: 'insignias', title: 'Insígnias', back: 'Sua conta', onBack: () => showSettings(),
+    body: panelSection('Ao lado do nome', [
+      panelRow({ title: chosen.length ? chosen.map(o => `${escapeHtml(o.i)} ${escapeHtml(o.n)}`).join(' · ') : 'Nenhuma',
+        sub: 'Toque nas insígnias abaixo para escolher até 3. A primeira dá a cor; tocar de novo tira.' }),
+      panelRow({ title: 'Não mostrar nenhuma', icon: CARD_ICONS.none, attrs: `data-selo="0"${shown.length ? '' : ' disabled'}`, end: '' }),
+    ], 'escolhidas') + groups.map(([title, list]) => panelSection(`${title} · ${list.length}`, list.map(row), panelSlug(title))).join(''),
+  });
 }
 
 /** Liga ou desliga uma insígnia na lista das que aparecem. */
@@ -326,10 +341,10 @@ function showNoticesWhenFree(list, tries = 0) {
 /** Atualiza as telas que mostram a conta, se estiverem abertas. */
 function renderAccountViews() {
   if (!isModalOpen()) return;
-  if ($('#md .badge-grid')) showBadgePicker();
+  if ($('#md [data-painel="insignias"]')) showBadgePicker();
   else if ($('#md [data-account-view]')) showAccount();
   else if ($('#md [data-account]')) showSettings();
-  else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
+  else if ($('#md [data-painel^="ranking-"]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
 }
 
 /** Escolher ou trocar o apelido do ranking. */
@@ -430,7 +445,7 @@ function rankingRows(kind, rows, friendsOnly) {
     const text = friendsOnly
       ? (kind === 'dia' ? 'Nenhum amigo seu acertou hoje ainda.' : 'Nada por aqui ainda.') + ' Adicione amigos em Configurações → Amigos.'
       : kind === 'dia' ? 'Ninguém acertou a Palavra do dia ainda. Que tal ser a primeira pessoa?' : 'Ainda não tem ninguém aqui.';
-    return `<p class="note loading">${text}</p>`;
+    return `<p class="pn-bloco note loading">${text}</p>`;
   }
   const detail = r => (kind === 'dia' ? `${r.tentativas}/6 · ${formatDuration(r.segundos)}`
     : kind === 'semana' || kind === 'mes' ? `${r.pontos} pts · ${r.dias} ${r.dias === 1 ? 'dia' : 'dias'}`
@@ -441,7 +456,7 @@ function rankingRows(kind, rows, friendsOnly) {
   const medal = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p);
   const flag = r => (signedIn() && !r.eu && r.id ? `<button class="rk-flag" data-report="${r.id}" data-name="${escapeHtml(r.nome)}" aria-label="Denunciar o apelido ${escapeHtml(r.nome)}" title="Denunciar apelido">⚑</button>` : '');
   const row = r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${medal(r.posicao)}</span><span class="nm">${r.id ? `<button class="rk-name" data-card="${r.id}" aria-label="Ver o cartão de ${escapeHtml(r.nome)}">${nameHtml(r.nome, r.selo)}</button>` : nameHtml(r.nome, r.selo)}${r.eu ? ' <em>(você)</em>' : ''}</span><span class="dt">${detail(r)}</span>${flag(r)}</li>`;
-  const you = mine ? `<p class="rk-you">Você está em <b>${mine.posicao}º</b></p>` : '';
+  const you = mine ? `<p class="pn-bloco rk-you">Você está em <b>${mine.posicao}º</b></p>` : '';
   return `${you}<ol class="rank">${top.map(row).join('')}${outside ? `<li class="gap" aria-hidden="true">⋯</li>${row(outside)}` : ''}</ol>`;
 }
 
@@ -524,24 +539,30 @@ const RANKING_NOTES = {
   seq: 'Quem está há mais dias seguidos acertando a Palavra do dia.',
 };
 
+/** Rótulo da lista de cada ranking. */
+const RANKING_TITLES = { dia: 'Palavra do dia · hoje', semana: 'Últimos 7 dias', mes: 'Este mês', seq: 'Dias seguidos acertando' };
+
 let rankingFriends = false;
 
-/** Janela de rankings (dia, semana, mês e sequências). */
+/**
+ * Ranking da Palavra do dia (painel): período (Hoje, Semana, Mês, Sequências) e, com conta, Todos ou
+ * Amigos no cabeçalho fixo; a lista rola embaixo. Tocar num nome abre o cartão (‹ Ranking volta).
+ */
 async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedIn()) {
   rankingFriends = friendsOnly;
-  const tabs = Object.entries(RANKINGS).map(([id, r]) => `<button data-rank="${id}" aria-pressed="${id === kind}">${r.label}</button>`).join('');
+  const periods = Object.entries(RANKINGS).map(([id, r]) => `<button data-rank="${id}" aria-pressed="${id === kind}">${r.label}</button>`).join('');
   const scope = signedIn()
-    ? `<div class="seg rk-scope"><button data-scope="todos" aria-pressed="${!friendsOnly}">Todos</button><button data-scope="amigos" aria-pressed="${friendsOnly}">Amigos</button></div>` : '';
-  const footer = serverEnabled() && !signedIn()
-    ? `<div class="tg"><div class="sub">Entre com Google para aparecer aqui.</div><button class="btn gbtn u-fixed" data-login>${GOOGLE_G}<span>Entrar</span></button></div>` : '';
-  const draw = body => {
-    openModal(`<h2>Ranking da Palavra do dia</h2>
-    <div class="seg">${tabs}</div>${scope}
-    <div id="rkBody">${body}</div>
-    <p class="note">${RANKING_NOTES[kind]}</p>${footer}`, true);
-    modalAd('ranking');
-  };
-  draw('<p class="note loading">Carregando…</p>');
+    ? `<div class="seg pn-seg rk-scope" role="group" aria-label="Quem aparece"><button data-scope="todos" aria-pressed="${!friendsOnly}">Todos</button><button data-scope="amigos" aria-pressed="${friendsOnly}">Amigos</button></div>` : '';
+  const login = serverEnabled() && !signedIn()
+    ? panelSection('Aparecer no ranking', panelRow({ title: 'Entre com Google para aparecer aqui', sub: 'Só o apelido aparece, nunca o seu nome ou e-mail',
+      end: `<button class="btn gbtn u-fixed" data-login>${GOOGLE_G}<span>Entrar</span></button>` }), 'entrar') : '';
+  openPanel({
+    id: `ranking-${kind}`, title: 'Ranking',
+    head: `<div class="seg pn-seg rk-periodo" role="group" aria-label="Período">${periods}</div>${scope}`,
+    body: panelSection(RANKING_TITLES[kind], '<div id="rkBody"><p class="pn-bloco note loading">Carregando…</p></div>', 'lista',
+      `<p class="note">${RANKING_NOTES[kind]}</p>`) + login,
+  });
+  modalAd('ranking');
   $('#md').onclick = event => {
     const button = event.target.closest('button[data-rank]');
     if (button) return showRanking(button.dataset.rank, friendsOnly);
@@ -556,7 +577,7 @@ async function showRanking(kind = 'dia', friendsOnly = rankingFriends && signedI
   try { rows = await loadRanking(kind, friendsOnly); } catch (e) { rows = null; }
   const body = $('#rkBody');
   if (!body || !$(`#md [data-rank="${kind}"][aria-pressed="true"]`) || rankingFriends !== friendsOnly) return;   // trocou de aba ou fechou
-  body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="note loading">Sem conexão com o ranking agora.</p>';
+  body.innerHTML = rows ? rankingRows(kind, rows, friendsOnly) : '<p class="pn-bloco note loading">Sem conexão com o ranking agora.</p>';
 }
 
 /* =====================================================================
