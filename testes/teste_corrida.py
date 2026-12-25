@@ -345,18 +345,67 @@ SOBREPOSICAO = """(() => {
 
 NATAL = "2026-12-25T15:50:00-03:00"
 
+# Coluna da direita como no site, no pior caso: anúncio pedido (de mentira, já "processado"),
+# sequência, ranking cheio com a linha da própria pessoa e o "Avisar".
+COLUNA_CHEIA = """(() => {
+  ADS.slot = '123'; adBlocked = false; adsChecked = true; adState.last = {}; store.set('adblockAviso', true);
+  window.adsbygoogle = { loaded: true, push() { document.querySelectorAll('ins.adsbygoogle').forEach(i => i.setAttribute('data-adsbygoogle-status', 'done')); } };
+  startSideAd();
+  currentStreak = () => 12;
+  sideRank.at = Date.now();
+  sideRank.rows = [1, 2, 3, 9].map(p => ({ posicao: p, nome: 'Nome bem comprido ' + p, tentativas: 4, segundos: 99, eu: p === 9 }));
+  document.querySelector('#bReport').hidden = false;
+  renderSide();
+})()"""
+
+# Três colunas: onde está cada coisa e o que está mesmo à vista (elementFromPoint no centro).
+COLUNAS = """(() => {
+  const R = s => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height }; };
+  const aVista = s => { const el = document.querySelector(s), r = el.getBoundingClientRect();
+    const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.right <= innerWidth + 0.5 && !!h && el.contains(h); };
+  const tips = document.querySelector('.tips');
+  return { painel: document.querySelector('#corrida').hidden ? null : R('#corrida'), modos: R('#modes .modo-btn'), board: R('#board'), kb: R('#kb'),
+    anuncio: R('#sideAd'), resumo: R('#side'), avisar: R('#bReport'),
+    vistos: { anuncio: aVista('#sideAd'), resumo: aVista('#side'), avisar: aVista('#bReport') },
+    rolaPagina: document.querySelector('.app').getBoundingClientRect().height > innerHeight + 0.5,
+    rolaColuna: tips.scrollHeight - tips.clientHeight };
+})()"""
+
+
+def _confere_colunas(t, pg, onde, classico):
+    """No computador, o painel à esquerda (abaixo do botão de modos) e a coluna da direita igual à
+    do Clássico, inteira na tela."""
+    m = pg.evaluate(COLUNAS)
+    t.confere(all(m["vistos"].values()), f"{onde}: anúncio, resumo do dia e Avisar à vista: {m['vistos']}")
+    t.confere(not m["rolaPagina"] and m["rolaColuna"] <= 0, f"{onde}: sem rolagem na página nem na coluna ({m['rolaColuna']})")
+    for parte in ("anuncio", "resumo", "avisar"):
+        t.igual(m[parte], classico[parte], f"{onde}: {parte} no mesmo lugar do Clássico")
+    painel = m["painel"]
+    if painel:
+        t.confere(painel["r"] <= m["board"]["l"] and painel["r"] <= m["kb"]["l"], f"{onde}: o painel fica à esquerda do jogo")
+        t.confere(painel["t"] >= m["modos"]["b"] and painel["b"] <= pg.viewport_size["height"], f"{onde}: o painel abaixo do botão de modos, dentro da tela")
+        if pg.evaluate("document.querySelector('#hAgain').hidden"):
+            t.confere(painel["t"] - m["modos"]["b"] <= 32, f"{onde}: o painel logo abaixo do botão ({painel['t'] - m['modos']['b']:.0f} px)")
+
 
 def teste_layout_sem_sobreposicao_em_varios_tamanhos(t):
     """Celular, celular deitado, tablet e computador, com 5 palavras (antes e com 2 feitas): nada do
-    tabuleiro sob o teclado ou o painel, nada fora da tela, o cronômetro à vista e, no computador, o
-    painel na coluna da direita, sem tirar altura do tabuleiro. Inclui o caso relatado: 1920×870 no
-    tema Natal, também com o zoom de 125% do Windows (1536×696 de área útil)."""
+    tabuleiro sob o teclado ou o painel, nada fora da tela, o cronômetro à vista. De 1280 px em
+    diante, o painel à esquerda e a coluna da direita (anúncio, resumo e Avisar) como no Clássico.
+    Inclui o caso relatado: tema Natal com o zoom de 125% do Windows (1536×696 de área útil)."""
     casos = ((360, 640, None, 1), (844, 390, None, 1), (768, 1024, None, 1), (1024, 768, NATAL, 1), (1280, 600, None, 1),
-             (1366, 768, None, 1), (1920, 870, NATAL, 1), (1536, 696, NATAL, 1.25))
+             (1280, 720, NATAL, 1), (1366, 768, None, 1), (1536, 696, NATAL, 1.25), (1536, 864, None, 1),
+             (1920, 870, NATAL, 1), (1920, 1080, None, 1), (2560, 1300, NATAL, 1))
     for largura, altura, data, escala in casos:
         onde = f"{largura}x{altura}" + (" Natal" if data else "") + (f" ({escala:g}x)" if escala != 1 else "")
         pg = t.pagina(largura=largura, altura=altura, data=data, device_scale_factor=escala, color_scheme="dark" if data else "light")
         pg.wait_for_function("fullDictionary", timeout=15000)
+        tres_colunas = largura >= 1280 and altura >= 700
+        if tres_colunas:
+            pg.evaluate(COLUNA_CHEIA)
+            pg.wait_for_timeout(300)
+            coluna = pg.evaluate(COLUNAS)
         classico = pg.evaluate(SOBREPOSICAO)["peca"]
         _corrida(t, pg)
         if data:
@@ -368,30 +417,55 @@ def teste_layout_sem_sobreposicao_em_varios_tamanhos(t):
         pg.keyboard.type("AB")
         durante = pg.evaluate(SOBREPOSICAO)
         t.confere(durante["problemas"] == [], f"{onde}, com 2 palavras feitas: {durante['problemas']}")
-        if largura >= 1280 and altura >= 600:
-            caixa = pg.evaluate("['#corrida', '#board', '#kb', '.tips'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; })")
-            cr, board, kb, tips = caixa
-            t.confere(cr["l"] >= board["r"] and cr["l"] >= kb["r"], f"{onde}: o painel fica na coluna da direita, ao lado do tabuleiro")
-            if tips["b"] > tips["t"]:          # em tela baixa (menos de 690 px), a coluna lateral sai
-                t.confere(cr["b"] <= tips["t"] + 1, f"{onde}: o resumo do dia fica abaixo do painel")
-            t.confere(antes["peca"] >= classico - 1, f"{onde}: o painel não tira altura do tabuleiro ({antes['peca']:.0f} contra {classico:.0f} px no Clássico)")
+        if tres_colunas:
+            _confere_colunas(t, pg, onde, coluna)
+        if largura >= 1280:
+            t.confere(durante["peca"] >= classico - 1, f"{onde}: peça não menor que no Clássico ({durante['peca']:.0f} contra {classico:.0f} px)")
         pg.context.close()
 
 
 def teste_uma_palavra_e_fim_sem_sobreposicao(t):
-    """1 palavra e o fim da corrida (janela fechada) no tamanho relatado, e a lista de 10 palavras,
-    que rola dentro do painel com a palavra da vez à vista."""
+    """1 palavra, 10 palavras e o fim da corrida (janela fechada) no tamanho relatado: a lista rola
+    dentro do painel com a palavra da vez à vista, os avisos curtos não caem sobre o painel e a
+    coluna da direita continua inteira."""
     pg = t.pagina(largura=1536, altura=696, data=NATAL, device_scale_factor=1.25, color_scheme="dark")
+    pg.evaluate(COLUNA_CHEIA)
+    pg.wait_for_timeout(300)
+    coluna = pg.evaluate(COLUNAS)
     _corrida(t, pg, cat="1")
     t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "1 palavra, antes de começar")
     _terminar(t, pg, 1)
     pg.evaluate("closeModal()")
     pg.wait_for_timeout(300)
     t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "1 palavra, no fim")
+    _confere_colunas(t, pg, "1 palavra, no fim", coluna)
     _corrida(t, pg, cat="10")
     for _ in range(7):
         _acertar(pg)
     t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "10 palavras, com 7 feitas")
+    _confere_colunas(t, pg, "10 palavras, com 7 feitas", coluna)
     vez = pg.evaluate("""(() => { const l = document.querySelector('#corrida .cr-toda'), v = l.querySelector('.cr-vez');
       const a = l.getBoundingClientRect(), b = v.getBoundingClientRect(); return { cabe: l.scrollHeight <= l.clientHeight, ok: b.top >= a.top - 1 && b.bottom <= a.bottom + 1 }; })()""")
     t.confere(vez["ok"], f"a palavra da vez fica à vista na lista: {vez}")
+    for _ in range(3):
+        _acertar(pg)
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=5000)
+    pg.evaluate("closeModal(); document.querySelector('#toasts').replaceChildren()")
+    pg.wait_for_timeout(300)
+    t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "10 palavras, no fim")
+    _confere_colunas(t, pg, "10 palavras, no fim", coluna)
+    pg.evaluate("toast('Resultado copiado', 60000)")
+    pg.wait_for_timeout(300)
+    folga = pg.evaluate("document.querySelector('#toasts .toast').getBoundingClientRect().top - document.querySelector('#corrida').getBoundingClientRect().bottom")
+    t.confere(folga >= 0, f"o aviso curto fica abaixo do painel ({folga:.0f} px)")
+
+
+def teste_aviso_de_bloqueador_nunca_no_meio_da_corrida(t):
+    """No Speedrun cada palavra começa sem palpites: o que vale é o cronômetro correndo."""
+    pg = t.pagina()
+    _corrida(t, pg)
+    _acertar(pg)
+    t.igual(pg.evaluate("[game.g.length, game.corrida.fase]"), [0, "correndo"], "palavra nova, corrida em andamento")
+    pg.evaluate("store.set('adblockAviso', false); showAdBlockNotice()")
+    pg.wait_for_timeout(300)
+    t.confere(not pg.evaluate("isModalOpen()"), "nenhuma janela por cima da corrida")
