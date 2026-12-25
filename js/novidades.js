@@ -15,6 +15,17 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-25 03',
+    titulo: 'Amigos e conta num lugar só',
+    itens: [
+      'Amigos e conta agora reúne tudo da sua conta, e as Configurações ficaram mais enxutas.',
+      'A lista de amigos ganhou uma tela própria, com busca e os pedidos enviados guardados embaixo.',
+      'Cada conta pode ter até 50 amigos.',
+      'O Speedrun ficou mais arrumado no computador: o cronômetro foi para a coluna da direita e o tabuleiro ganhou espaço.',
+      'Os sons ao digitar agora vêm ligados (dá para desligar em Aparência).',
+    ],
+  },
+  {
     data: '2026-12-25 02',
     titulo: 'Notificações',
     itens: [
