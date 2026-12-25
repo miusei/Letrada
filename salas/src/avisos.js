@@ -304,7 +304,7 @@ export class Avisos {
     const agora = this.agora(), chave = tipo === 'resposta' ? `resposta:${alvo}` : `${tipo}:${de}:${para}`;
     if (this.linhas('select 1 from avisos_feitos where chave = ? and em > ?', chave, agora - FEITO_MS).length) return { status: 'ok', motivo: 'repetido' };
     this.sql.exec('insert into avisos_feitos (chave, em) values (?, ?) on conflict (chave) do update set em = excluded.em', chave, agora);
-    const quando = this.enfileirar(para, tipo, tipo === 'resposta' ? '' : nomeLimpo(c.nome));
+    const quando = this.enfileirar(para, tipo, tipo === 'resposta' ? '' : nomeLimpo(c.nome), agora);
     if (quando > agora) return { status: 'ok', motivo: 'guardado', quando };
     await this.entregarDe(para);
     return { status: 'ok', motivo: 'enviado' };
@@ -351,9 +351,12 @@ export class Avisos {
     return resultados.includes('ok');
   }
 
-  /** Põe na fila e diz quando sai: agora, depois do agrupamento ou às 8h (silêncio). */
-  enfileirar(codigo, tipo, nome) {
-    const agora = this.agora();
+  /**
+   * Põe na fila e diz quando sai: agora, depois do agrupamento ou às 8h (silêncio). `agora` é o do
+   * pedido que chamou: com outra leitura do relógio, um aviso para já sairia "um instante depois",
+   * ficaria esperando o alarme e o pedido seguinte se juntaria a ele.
+   */
+  enfileirar(codigo, tipo, nome, agora) {
     let quando = agora;
     if (emSilencio(agora)) quando = fimDoSilencio(agora);
     else {

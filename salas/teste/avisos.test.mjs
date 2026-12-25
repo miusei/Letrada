@@ -183,6 +183,20 @@ const todos = { pedido: true, aceito: true, resposta: true };
 }
 
 {
+  // o relógio anda entre duas leituras do mesmo pedido (máquina lenta): o que é para sair na hora sai na
+  // resposta, sem ficar na fila esperando o alarme (e sem se juntar ao pedido seguinte)
+  const { avisos, relogio, enviados, respostas, sumidos } = montar();
+  await avisos.inscrever(inscricao(1, todos, 'sessao:BBB222:Bia'), 'ip');
+  let tique = relogio.agora;
+  avisos.agora = () => ++tique;
+  assert.equal((await avisos.avisar({ tipo: 'pedido', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'enviado');
+  assert.deepEqual(enviados.map(e => e.texto), ['Ana quer ser seu amigo.']);
+  respostas.set(inscricao(1).endpoint, 'sumiu');
+  assert.equal((await avisos.avisar({ tipo: 'aceito', alvo: 'BBB222', token: 'sessao:CCC333:Caio' }, 'ip')).motivo, 'enviado');
+  assert.deepEqual(sumidos, [inscricao(1).endpoint], 'o aparelho sumido é apagado já neste pedido');
+}
+
+{
   // silêncio: das 22h às 8h fica guardado e sai às 8h, numa notificação só (resumo dos tipos)
   const { avisos, relogio, enviados, supabase } = montar(brasilia('2026-12-25T22:30:00'));
   await avisos.inscrever(inscricao(1, todos, 'sessao:BBB222:Bia'), 'ip');

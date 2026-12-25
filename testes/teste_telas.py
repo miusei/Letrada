@@ -70,6 +70,8 @@ def teste_configuracoes_em_lista_unica(t):
     pg.click("#md [data-sw=cb]")
     t.confere(pg.evaluate("a11y.cb === true && document.documentElement.dataset.cb === '1'"), "Alto contraste liga")
     pg.click("#md [data-set=theme][data-v=dark]")
+    # a troca de tema passa pela View Transition: o navegador só muda a página num quadro seguinte
+    pg.wait_for_function("document.documentElement.dataset.mode === 'dark'", timeout=8000)
     t.igual(pg.evaluate("document.documentElement.dataset.mode"), "dark", "tema escuro")
     descricao = pg.evaluate("(() => { const s = document.querySelector('#md [data-sw=extra]'); return document.getElementById(s.getAttribute('aria-describedby')).textContent; })()")
     t.confere("sozinho ou em dupla" in descricao, "a linha de apoio descreve o interruptor")

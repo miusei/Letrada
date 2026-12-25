@@ -387,7 +387,8 @@ def teste_resposta_da_equipe_no_painel_avisa_quem_mandou(t):
     aparelho = _inscrever(base, codigo, {"resposta": True})
     pg.evaluate("sendFeedback('sugestao', 'Notificação de resposta, por favor')")
     pg.wait_for_timeout(300)
-    pg.evaluate(f"(() => {{ const s = __mockSrv.state; s.msgs.forEach(m => {{ m.codigo = '{codigo}'; }}); __mockSrv.save(); }})()")
+    # id único também na mensagem: o servidor local só avisa a mesma resposta (pelo id) uma vez por dia
+    pg.evaluate(f"(() => {{ const s = __mockSrv.state; s.msgs.forEach(m => {{ m.codigo = '{codigo}'; m.id = {random.randrange(10**6, 10**9)}; }}); __mockSrv.save(); }})()")
     painel = _abrir_painel(t, ctx)
     painel.evaluate("sb.auth.getSession = async () => ({ data: { session: { access_token: 'teste:Equipe:EQP234' } } })")
     _ir_para(painel, "mensagens")
