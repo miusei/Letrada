@@ -87,7 +87,7 @@ const SITE = {
 const ADS = {
   client: 'ca-pub-4063759559656648',
   slot: '6266841979',
-  slots: { lateral: '', artigo1: '', artigo2: '', celular: '', janelas: '' },
+  slots: { lateral: '2989701665', artigo1: '9644766042', artigo2: '1676619996', celular: '8050456650', janelas: '' },
   gapMs: 60000,
   modais: false,
   /* celular: espaço fixo abaixo do teclado, só com a partida acabada (js/publicidade.js).

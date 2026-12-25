@@ -76,8 +76,9 @@ PACOTE_JS = "pacote/letrada.js"
 
 
 def trocar_config(texto, salas=""):
-    """O código do pacote (ou do js/config.js) com ROOMS.url trocado por `salas` e sem a unidade de anúncio."""
+    """O código do pacote (ou do js/config.js) com ROOMS.url trocado por `salas` e sem os blocos de anúncio (ADS.slot e ADS.slots)."""
     texto = re.sub(r"""url:\s*(['"])wss://[^'"]*\1""", lambda m: f"url:'{salas}'", texto)
+    texto = re.sub(r"""(lateral|artigo1|artigo2|celular|janelas):\s*(['"])[0-9]*\2""", r"\1:''", texto)  # ADS.slots
     return re.sub(r"""slot:\s*(['"])[0-9]*\1""", "slot:''", texto)
 
 
