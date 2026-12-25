@@ -246,17 +246,19 @@ function useHintWithReward(kind, use) {
   rewardOffer = offer;
   const points = game.vs && game.vs.cfg.fmt === 'points';
   const cost = points ? `${Math.abs(VERSUS_POINTS.hint)} pontos` : '1 tentativa';
-  openModal(`<div class="recompensa" data-reward="${offer.id}">
-    <h2>Mais uma dica?</h2>
-    <p>Ver um anúncio curto para ${REWARD_ASK_TEXT[kind]}?</p>
-    <p class="note">A dica grátis de hoje já foi usada. Ela continua custando ${cost}.</p>
-    <p class="note recompensa-espera" role="status" hidden>Carregando o anúncio…</p>
-    <div class="btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-reward-yes>Ver anúncio</button></div>
-  </div>`);
+  // no cartão da confirmação curta (css/paineis.css), mas fica aberta enquanto o anúncio carrega e passa
+  openModal(`<div class="cf recompensa" data-reward="${offer.id}">
+    <i class="cf-ic" aria-hidden="true">${svgIcon(DIALOG_ICONS.bulb)}</i>
+    <h2 class="cf-titulo">Mais uma dica?</h2>
+    <p class="cf-tx" id="cfTexto">Ver um anúncio curto para ${REWARD_ASK_TEXT[kind]}?</p>
+    <div class="cf-extra"><p class="note">A dica grátis de hoje já foi usada. Ela continua custando ${cost}.</p>
+      <p class="note recompensa-espera" role="status" hidden>Carregando o anúncio…</p></div>
+    <div class="cf-btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-reward-yes autofocus>Ver anúncio</button></div>
+  </div>`, false, 'confirmar');
   $('#md').onclick = event => {
     if (!event.target.closest('[data-reward-yes]') || offer.clicked) return;
     offer.clicked = true;
-    for (const button of $('#md').querySelectorAll('.btns .btn')) button.disabled = true;
+    for (const button of $('#md').querySelectorAll('.cf-btns .btn')) button.disabled = true;
     $('#md .recompensa-espera').hidden = false;
     if (offer.unavailable) return rewardFallback(offer);
     if (offer.showAd) return showRewardAd(offer);

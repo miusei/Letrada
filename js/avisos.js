@@ -389,10 +389,11 @@ function showNickname(first) {
       return;
     }
     if (r.trocado) {
-      openModal(`<h2>Esse apelido não pode 🙈</h2>
-        <p>Apelidos com palavrões, ofensas ou nomes reservados não entram no ranking. Por enquanto, você ficou como <b>${escapeHtml(r.nome)}</b>.</p>
-        <p class="note">Dá para escolher outro quando quiser, em Amigos e conta → Mudar apelido.</p>
-        <div class="btns"><button class="btn pri" data-keep>Entendi</button></div>`);
+      messageDialog({
+        title: 'Esse apelido não pode 🙈', icon: PANEL_ICONS.warning, button: 'Entendi', attrs: 'data-keep',
+        text: `Apelidos com palavrões, ofensas ou nomes reservados não entram no ranking. Por enquanto, você ficou como <b>${escapeHtml(r.nome)}</b>.`,
+        body: '<p class="note">Dá para escolher outro quando quiser, em Amigos e conta → Mudar apelido.</p>',
+      });
       return;
     }
     toast('Apelido salvo');

@@ -618,10 +618,10 @@ function abandonOnlineGame(message, opponentLeft = false) {
   newGame('classic');
   if (!other) return toast(message, 2800);
   const title = opponentLeft ? `${escapeHtml(other)} saiu da sala` : escapeHtml(message);
-  openModal(`<h2>${title}</h2>
-    <p class="sub">${opponentLeft ? 'A partida terminou aqui.' : `A partida com ${escapeHtml(other)} terminou.`}</p>
-    ${summary}
-    <div class="btns"><button class="btn pri" data-keep>Voltar ao Clássico</button></div>`);
+  messageDialog({
+    title, button: 'Voltar ao Clássico', attrs: 'data-keep', body: summary ? `<div class="cf-extra">${summary}</div>` : '',
+    text: opponentLeft ? 'A partida terminou aqui.' : `A partida com ${escapeHtml(other)} terminou.`,
+  });
 }
 
 /* =====================================================================
