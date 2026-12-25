@@ -139,7 +139,7 @@ function showBackup() {
     else if ('bkCode' in data) useText($('#bkCode').value);
     else if ('bkBack' in data) { pending = null; draw(); }
     else if ('bkApply' in data && pending) applyBackup(pending);
-    else if ('bkSettings' in data) showSettings();
+    else if ('bkSettings' in data) showSettings('conta');
   };
 }
 
@@ -542,7 +542,7 @@ function showReplies(list, fresh) {
       <div class="sub">Resposta · ${shortDate(r.respondida_em)}</div>
       <p>${escapeHtml(r.resposta)}</p></div>`).join('')}
     <div class="btns">${fresh ? '' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-close>Fechar</button></div>`);
-  if (!fresh) $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings(); };
+  if (!fresh) $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings('sobre'); };
 }
 
 /** Espera nenhuma janela estar aberta para não atrapalhar (desiste depois de 2 minutos). */

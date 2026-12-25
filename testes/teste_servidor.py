@@ -73,7 +73,7 @@ def teste_sair_e_apagar_conta(t):
     t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
     pg.click("[data-delacct]")
-    pg.click("[data-delacct-yes]")
+    pg.click("[data-cf-ok]")
     pg.wait_for_timeout(600)
     t.confere(not pg.evaluate("signedIn()"), "saiu depois de apagar")
     t.igual(pg.evaluate("Object.keys(__mockSrv.state.players).length"), 0, "conta apagada no servidor")
@@ -373,7 +373,7 @@ def teste_sugestao_resposta_e_painel(t):
     ctx = t.contexto(data=DIA)
     pg = t.pagina(ctx)
     t.menu(pg, "Configurações")
-    pg.click("[data-stab=sobre]")
+    pg.click("#md [data-panel-go=sobre]")
     pg.click("[data-feedback]")
     pg.click("[data-fb-type=erro]")
     pg.fill("#fbText", "veja www.spam.com")
@@ -413,7 +413,7 @@ def teste_sugestao_resposta_e_painel(t):
     pg.wait_for_timeout(6000)
     t.confere("Você recebeu" not in pg.inner_text("body"), "não aparece de novo")
     t.menu(pg, "Configurações")
-    pg.click("[data-stab=sobre]")
+    pg.click("#md [data-panel-go=sobre]")
     pg.click("[data-replies]")
     t.confere("Já corrigi" in t.texto_modal(pg), "dá para reler nas Configurações")
 
@@ -578,7 +578,7 @@ def teste_conta_numa_janela_propria(t):
     pg.click("#md [data-settings-back]")
     t.confere("Sua conta" in t.texto_modal(pg), "voltar de Amigos leva a Sua conta")
     pg.click("#md [data-settings-back]")
-    t.confere(pg.query_selector("#md [data-stab]") is not None, "e de lá para as Configurações")
+    t.confere(pg.query_selector("#md [data-painel=config]") is not None, "e de lá para as Configurações")
 
 
 def teste_apoio_registrado_no_painel_tira_os_anuncios(t):

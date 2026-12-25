@@ -16,6 +16,7 @@
       "js/servidor.js",
       "js/tela.js",
       "js/janelas.js",
+      "js/paineis.js",
       "js/publicidade.js",
       "js/lateral.js",
       "js/aparencia.js",
@@ -48,6 +49,7 @@
       "css/datas.css",
       "css/promocao.css",
       "css/corrida.css",
+      "css/paineis.css",
       "css/celular.css",
       "css/computador.css",
       "css/acesso.css"

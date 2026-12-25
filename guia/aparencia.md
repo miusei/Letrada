@@ -111,6 +111,85 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   lado; abaixo de 440px os botões descem para baixo do nome.
 - No online, a tela fica no tema de quem está na vez; verde e amarelo das letras são sempre os de quem olha.
 
+### Painéis (janelas secundárias) e confirmação curta
+
+Configurações, Conquistas, Amigos e as outras janelas secundárias seguem o padrão da gaveta de modos
+e do menu ☰. A base fica em `js/paineis.js` e `css/paineis.css` (no pacote, logo depois de
+`janelas.js` e antes de `celular.css`). Tudo abre por `openModal`: foco preso, Esc fecha e o foco
+volta a quem abriu. Textos que vêm do jogador passam por `escapeHtml()` antes de entrar nas peças.
+
+- `openPanel({ title, body, nav, back, onBack, wide, id, start, keep })`: no celular, gaveta que
+  sobe de baixo, quase até o alto (`openModal(html, keep, 'painel')`, que também liga `ov-gaveta`);
+  no computador, centrada, com altura fixa (até 720 px) e 560 px de largura (`wide`: 680). O
+  cabeçalho é fixo: alça (celular), título em Fraunces, fechar de 40 px (44 de toque) e, com `back`,
+  o "‹ Voltar" (`onBack` decide para onde). `nav` é a fila de atalhos `[[id, rótulo], …]`: rola até
+  a seção, leva o foco ao título dela e marca a seção à vista (`aria-current`). Só o corpo
+  (`.pn-corpo`) rola. `id` dá nome ao painel (`data-painel`): o redesenho do mesmo painel mantém a
+  rolagem; `start` abre rolando até uma seção (sem animação); `keep` mantém o clique da janela,
+  para redesenhar a cada opção (como o `keepHandler` de `openModal`). Rolagem suave só sem
+  "Reduzir animações". Ajudantes: `panelScrollTo(id, suave)` e `markPanelSection()`.
+- Peças (devolvem HTML):
+  - `panelSection(título, conteúdo, id?, depois?)`: rótulo em maiúsculas pequenas e um cartão;
+    `conteúdo` é HTML ou uma lista; `id` (sem ele, sai do título) serve aos atalhos e ao `start`
+    (`#pn-<id>`, título `#pn-<id>-t`); `depois` é o que vem abaixo do cartão (uma `.note`).
+  - `panelRow({ title, sub, icon, tone, end, attrs, href, external, danger, subId })`: linha de
+    56 px ou mais. Com `attrs` (os `data-*` que a janela ou o `MODAL_ACTIONS` tratam), a linha toda é
+    um botão com seta (um `end` em HTML, como um contador, entra antes da seta). Com `href`, é um
+    link (`external`: outra aba, com ↗). Com um controle no fim (`end` com `.sw` ou `.btn`), a
+    linha é só texto. `icon` são os traços de 24×24; `tone`: `'ok'` ou `'perigo'`; `danger` pinta a
+    linha com `--perigo-tx`.
+  - `panelToggle({ title, on, attrs, sub, icon })`: linha com o interruptor `.sw` (`role="switch"`,
+    nome = título, descrição = linha de apoio). Ex.: `attrs: 'data-sw="hard"'` (`applyFormClick`).
+  - `panelSegment({ title, name, options, value, sub })`: escolha de uma entre poucas, embaixo do
+    título (`data-set`/`data-v`, `aria-pressed`, `role="group"`).
+  - `panelStat(valor, rótulo)` e `panelStats([[valor, rótulo], …])`: números em destaque.
+  - Livres: `.pn-bloco` (texto ou cartão antigo dentro do cartão), `.pn-links` com `.pn-link`
+    (links pequenos no pé da seção, cor da tinta com o sublinhado no verde) e
+    `<details class="pn-det">` com `<summary class="pn-linha pn-toque">` (recolhido).
+- `confirmDialog({ title, text, confirm, cancel, danger, icon, onConfirm, onCancel })`: pergunta
+  curta (`role="alertdialog"`, descrita pela frase): ícone, título, frase e dois botões. Perigosa:
+  confirmar em `.btn.perigo` (`--perigo`), ícone ⚠ e foco inicial em Cancelar; sem perigo, o foco
+  começa em confirmar. Confirmar fecha e chama `onConfirm`; Cancelar chama `onCancel` (para voltar
+  à janela de antes) ou só fecha; Esc e tocar fora fecham. Botões: `data-cf-ok` e `data-cf-cancel`.
+- Cores: só tokens. `--perigo` (fundo do botão, letra `--on-perigo`) e `--perigo-tx` (texto e
+  ícone sobre a página) ficam em `css/base.css`. O teste de contraste mede atalhos, rótulo, linha,
+  linha perigosa, ícones, links, números e a confirmação em todos os temas.
+- Testes: `teste_painel_cabecalho_fixo_atalhos_foco_e_esc` e
+  `teste_confirmacao_curta_com_foco_em_cancelar_quando_perigosa` (`testes/teste_janelas.py`); as
+  Configurações em `testes/teste_telas.py`. Nos testes, o atalho é `#md [data-panel-go=<id>]`.
+
+Exemplo:
+
+```js
+function showExemplo(section) {
+  const c = { hard: !!store.get('hard') };
+  const draw = (first = false) => openPanel({
+    id: 'exemplo', title: 'Exemplo', nav: [['jogo', 'Jogo'], ['dados', 'Dados']],
+    back: 'Configurações', onBack: () => showSettings(), start: first ? section : '', keep: !first,
+    body: panelSection('Jogo', [
+      panelToggle({ title: 'Modo difícil', on: c.hard, attrs: 'data-sw="hard"', sub: 'Letras descobertas entram nos próximos palpites' }),
+      panelSegment({ title: 'Tema', name: 'theme', value: 'auto', options: [['auto', 'Automático'], ['dark', 'Escuro']] }),
+    ], 'jogo') + panelSection('Dados', [
+      panelStats([[12, 'Partidas'], ['83%', 'Vitórias']]),
+      panelRow({ title: 'Apagar estatísticas', sub: 'Zera os números', icon: SETTINGS_ICONS.trash, attrs: 'data-exemplo-apagar', danger: true }),
+    ], 'dados'),
+  });
+  draw(true);
+  $('#md').onclick = event => {
+    const button = event.target.closest('button');
+    if (button && 'exemploApagar' in button.dataset) {
+      return confirmDialog({ title: 'Apagar as estatísticas?', text: 'Não dá para desfazer.', confirm: 'Apagar', danger: true,
+        onConfirm: () => toast('Apagadas'), onCancel: () => showExemplo('dados') });
+    }
+    if (button && applyFormClick(c, button.dataset)) { store.set('hard', c.hard); draw(); }
+  };
+}
+```
+
+As Configurações (`showSettings`, `js/aparencia.js`) são o exemplo completo: lista única com Jogo,
+Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dados')`, `('sobre')` e
+`('geral')` rolam até a seção (`SETTINGS_ALIASES`).
+
 ### Cabeçalho e linha de cima
 
 - Cabeçalho com três botões: Estatísticas, Apoiar (o coração, quando há como apoiar) e ☰ "Mais

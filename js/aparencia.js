@@ -377,7 +377,7 @@ function showAppearance() {
   $('#md').onclick = e => {
     const el = e.target.closest('[data-look-themes],[data-look-anim],[data-look-sound],[data-look-turn],[data-look-back]');
     if (!el) return;
-    if ('lookBack' in el.dataset) return showSettings();
+    if ('lookBack' in el.dataset) return showSettings('visual');
     if ('lookThemes' in el.dataset) return showThemes();
     if (el.dataset.lookAnim) { store.set('anim', el.dataset.lookAnim); applyAnim(el.dataset.lookAnim); }
     if ('lookSound' in el.dataset) { soundOn = !soundOn; store.set('sound', soundOn); }
@@ -597,69 +597,105 @@ function applyAccessibility() {
 
 const LOGO_SVG = '<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="104" fill="#2f7a4a"/><rect x="24" y="24" width="464" height="430" rx="104" fill="#3d8b56"/><path fill="#faf6ee" d="M150 118h138v34h-36v202h118l12-58h40l-8 98H150v-34h36V152h-36z"/><circle cx="372" cy="150" r="30" fill="#e3ad3c"/></svg>';
 
-const SETTINGS_TABS = [['geral', 'Geral'], ['acesso', 'Acessibilidade'], ['dados', 'Dados'], ['sobre', 'Sobre']];
-let settingsTab = 'geral';
+/** Seções das Configurações (lista única), na ordem: [id, rótulo do atalho]. */
+const SETTINGS_SECTIONS = [['jogo', 'Jogo'], ['visual', 'Visual'], ['acesso', 'Acessibilidade'], ['conta', 'Conta e dados'], ['sobre', 'Sobre']];
+/** Nomes antigos (das abas) que ainda chegam a showSettings: rolam até a seção nova. */
+const SETTINGS_ALIASES = { geral: 'conta', dados: 'conta', acessibilidade: 'acesso' };
 
-/** Configurações em abas. Sem argumento, volta para a última aba aberta. */
-function showSettings(tab) {
-  if (typeof tab === 'string' && SETTINGS_TABS.some(([id]) => id === tab)) settingsTab = tab;
-  const c = { ...a11y, cb: a11y.cb ? 1 : 0, theme: store.get('theme', 'auto'), skin: currentSkin() };
-  const colorHint = () => (c.cb ? 'Laranja: posição certa · Azul: outra posição' : 'Verde: posição certa · Amarelo: outra posição');
-  const row = (title, sub, button) => `<div class="tg"><div><b class="u-w6">${title}</b>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${button}</div>`;
+/** Ícones das linhas das Configurações (traços de 24×24). */
+const SETTINGS_ICONS = {
+  look: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="11" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>',
+  person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18zM12 15V10M9.5 12.5L12 10l2.5 2.5"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z"/>',
+};
+
+/** Linhas da seção "Conta e dados": a conta (ou o convite para entrar), guardar progresso e apagar. */
+function settingsAccountRows() {
+  const rows = [];
+  if (serverEnabled() && signedIn()) {
+    const name = profile ? nameHtml(profile.nome, profile.selo) : 'Carregando…';
+    const code = profile && profile.codigo ? `#${escapeHtml(profile.codigo)} · ` : '';
+    const badge = friendRequests
+      ? `<span class="badge" aria-label="${plural(friendRequests, 'pedido de amizade', 'pedidos de amizade')}">${friendRequests}</span>` : '';
+    rows.push(panelRow({ title: name, sub: `${code}Perfil, amigos, insígnias e conta`, icon: SETTINGS_ICONS.person, tone: 'ok', attrs: 'data-account-open data-account', end: badge }));
+  } else if (serverEnabled()) {
+    rows.push(panelRow({ title: 'Entrar com Google', sub: 'Ranking e progresso em qualquer aparelho. É opcional', icon: SETTINGS_ICONS.person, tone: 'ok', attrs: 'data-login data-account' }));
+    rows.push(panelRow({ title: 'Ver o ranking', sub: 'Quem foi melhor na Palavra do dia', icon: ICONS.trophy, attrs: 'data-ranking' }));
+  }
+  rows.push(panelRow({ title: 'Guardar progresso', sub: 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', icon: SETTINGS_ICONS.cloud, attrs: 'data-backup' }));
+  rows.push(panelRow({ title: 'Apagar estatísticas', sub: 'Zera os números de todos os modos', icon: SETTINGS_ICONS.trash, attrs: 'data-reset', danger: true }));
+  return rows;
+}
+
+/** Seção "Sobre", enxuta: versão, quem fez, Privacidade, créditos e links pequenos. */
+function settingsAboutSection() {
   const replies = store.get('fbReplies', []).length;
-  const tabs = {
-    geral: () => `${accountHtml() ? `<h3 class="first">Conta</h3>${accountCardHtml()}` : ''}
-      <h3>Jogo</h3>${toggle(c, 'hard', 'Modo difícil', 'Letras descobertas precisam entrar nos próximos palpites. No Modo Frase: a frase toda escondida e sem dicas')}
-      ${reminderSupported() ? row('Lembrete diário', escapeHtml(reminderSummary()), '<button class="btn btn-tight" data-reminder>Abrir</button>') : ''}
-      <h3>Tema</h3>${segmented(c, 'theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']])}${(SKINS.find(s => s.id === c.skin) || {}).dark ? `<p class="note">O tema ${escapeHtml(SKINS.find(s => s.id === c.skin).name)} é sempre escuro.</p>` : ''}
-      <h3>Aparência</h3>
-      <button class="menu-row" data-appearance><span><b>${escapeHtml((SKINS.find(s => s.id === c.skin) || SKINS[0]).name)}</b> · ${escapeHtml((ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name)}${soundOn ? ' · com som' : ''}</span>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`,
-    acesso: () => `<h3 class="first">Cores das letras</h3>${segmented(c, 'cb', [[0, 'Padrão'], [1, 'Alto contraste']])}
-      <div class="prev">${[['c', 'A'], ['p', 'B'], ['a', 'C']].map(([s, l]) => `<div class="tile ${s}">${l}</div>`).join('')}<span class="sub">${colorHint()}</span></div>
-      ${toggle(c, 'sym', 'Símbolos nas letras', '✓ na posição certa e ⇄ em outra posição, além da cor')}
-      <h3>Tamanho do texto</h3>${segmented(c, 'text', [['normal', 'Normal'], ['lg', 'Grande']])}
-      ${toggle(c, 'motion', 'Reduzir animações', 'Desliga giros, tremidas e transições')}
-      ${toggle(c, 'extra', 'Tempo extra', '+50% nos temporizadores do solo e do coop')}
-      ${toggle(c, 'vib', 'Vibração', 'Ao errar, acertar, quando o tempo está acabando e na sua vez')}
-      <p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>`,
-    dados: () => `${row('Guardar progresso', 'Leve estatísticas, sequências e preferências para outro aparelho, sem conta', '<button class="btn btn-tight" data-backup>Abrir</button>')}
-      ${row('Apagar estatísticas', 'Zera os números de todos os modos', '<button class="btn btn-tight" data-reset>Apagar</button>')}
-      <p class="note">${signedIn() ? 'Com a conta conectada, o progresso também é guardado na nuvem no fim de cada partida.' : 'Sem conta, tudo fica só neste aparelho. Entrando com Google (aba Geral), o progresso vai junto para qualquer aparelho.'}</p>`,
-    sobre: () => `<div class="about">${LOGO_SVG}<div class="u-grow"><b>Letrada</b>${appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : ''}<div class="sub">Desenvolvido por Raphael V. (Myusei) · <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a></div></div></div>
-      ${latestNews() ? row('Novidades', 'O que mudou nas últimas versões', '<button class="btn btn-tight" data-news>Ver</button>') : ''}
-      ${serverEnabled() ? `<h3>Fale com a gente</h3>
-      ${row('Enviar sugestão ou erro', 'Achou um problema ou tem uma ideia? Conte para a gente', '<button class="btn btn-tight" data-feedback>Escrever</button>')}
-      ${replies ? row('Respostas recebidas', `${replies === 1 ? '1 resposta' : replies + ' respostas'} às suas mensagens`, '<button class="btn btn-tight" data-replies>Ver</button>') : ''}` : ''}
-      <h3>Apoie o Letrada</h3>
-      ${hasDonationMethods()
-        ? row('Gostou do jogo?', donationSummary(), '<button class="btn pri btn-tight" data-donate>Apoiar</button>')
-        : '<p class="note">Em breve você poderá apoiar o desenvolvimento por aqui.</p>'}
-      <h3>Créditos</h3><p class="note credits">${credits()}</p>`,
-  };
-  const draw = () => openModal(`<h2>Configurações</h2>
-    <div class="stabs" role="tablist">${SETTINGS_TABS.map(([id, label]) =>
-      `<button role="tab" data-stab="${id}" aria-selected="${settingsTab === id}">${label}</button>`).join('')}</div>
-    <div class="stab-body" role="tabpanel">${tabs[settingsTab]()}</div>`, true);
-  draw();
+  const links = [
+    latestNews() ? '<button class="pn-link" data-news>Novidades</button>' : '',
+    serverEnabled() ? '<button class="pn-link" data-feedback>Enviar sugestão ou erro</button>' : '',
+    serverEnabled() && replies ? `<button class="pn-link" data-replies>${replies === 1 ? 'Ver 1 resposta recebida' : `Ver ${replies} respostas recebidas`}</button>` : '',
+    hasDonationMethods() ? `<button class="pn-link" data-donate>Apoiar pelo ${escapeHtml(donationSummary())}</button>` : '',
+  ].filter(Boolean);
+  const version = appVersion ? ` <span class="ver">v${escapeHtml(appVersion.versao)}</span>` : '';
+  return panelSection('Sobre', [
+    `<div class="pn-bloco pn-sobre">${LOGO_SVG}<span class="pn-tx"><b>Letrada${version}</b><small>Desenvolvido por Raphael V. (Myusei)</small></span></div>`,
+    panelRow({ title: 'Privacidade', sub: 'O que o jogo guarda e por quê', icon: SETTINGS_ICONS.shield, href: 'privacidade.html', external: true }),
+    `<details class="pn-det"><summary class="pn-linha pn-toque"><i class="pn-ic" aria-hidden="true">${svgIcon(ICONS.book)}</i>`
+      + `<span class="pn-tx"><b>Créditos e licenças</b><small>Palavras, verbetes e bibliotecas</small></span><span class="pn-fim">${svgIcon(CHEVRON_DOWN, 'pn-seta')}</span></summary>`
+      + `<p class="note credits">${credits()}</p></details>`,
+  ], 'sobre', links.length ? `<div class="pn-links">${links.join('')}</div>` : '');
+}
+
+/**
+ * Configurações: painel com uma lista única (Jogo, Visual, Acessibilidade, Conta e dados, Sobre) e
+ * atalhos no alto. Com `section` (ou um nome antigo de aba: 'geral', 'dados'), abre rolando até ela.
+ */
+function showSettings(section) {
+  const start = SETTINGS_ALIASES[section] || (SETTINGS_SECTIONS.some(([id]) => id === section) ? section : '');
+  const c = { ...a11y, cb: !!a11y.cb, textLg: a11y.text === 'lg', theme: store.get('theme', 'auto'), skin: currentSkin() };
+  const skinInfo = SKINS.find(s => s.id === c.skin) || SKINS[0];
+  const animName = (ANIMS.find(a => a.id === store.get('anim', 'padrao')) || ANIMS[0]).name;
+  const body = () => [
+    panelSection('Jogo', [
+      panelToggle({ title: 'Modo difícil', on: c.hard, attrs: 'data-sw="hard"', sub: 'Letras descobertas entram nos próximos palpites. No Modo Frase, a frase fica toda escondida e sem dicas' }),
+      reminderSupported() ? panelRow({ title: 'Lembrete diário', sub: escapeHtml(reminderSummary()), icon: SETTINGS_ICONS.bell, attrs: 'data-reminder' }) : '',
+      panelToggle({ title: 'Vibração', on: c.vib, attrs: 'data-sw="vib"', sub: 'Ao errar, ao acertar, quando o tempo está acabando e na sua vez' }),
+    ], 'jogo'),
+    panelSection('Visual', [
+      panelSegment({ title: 'Tema', name: 'theme', value: c.theme, options: [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']],
+        sub: skinInfo.dark ? `O tema ${escapeHtml(skinInfo.name)} é sempre escuro` : '' }),
+      panelRow({ title: 'Aparência', sub: `${escapeHtml(skinInfo.name)} · animação ${escapeHtml(animName)}${soundOn ? ' · com som' : ''}`, icon: SETTINGS_ICONS.look, attrs: 'data-appearance' }),
+    ], 'visual'),
+    panelSection('Acessibilidade', [
+      panelToggle({ title: 'Alto contraste', on: c.cb, attrs: 'data-sw="cb"',
+        sub: c.cb ? 'Laranja: posição certa. Azul: outra posição' : 'Laranja e azul no lugar do verde e do amarelo' }),
+      panelToggle({ title: 'Símbolos nas letras', on: c.sym, attrs: 'data-sw="sym"', sub: '✓ na posição certa e ⇄ em outra posição, além da cor' }),
+      panelToggle({ title: 'Texto grande', on: c.textLg, attrs: 'data-sw="textLg"', sub: 'Letras maiores nas janelas e nos textos' }),
+      panelToggle({ title: 'Reduzir animações', on: c.motion, attrs: 'data-sw="motion"', sub: 'Desliga giros, tremidas e transições' }),
+      panelToggle({ title: 'Tempo extra', on: c.extra, attrs: 'data-sw="extra"', sub: '+50% nos temporizadores, jogando sozinho ou em dupla' }),
+    ], 'acesso', '<p class="note">O jogo também funciona com leitor de tela: o resultado de cada palpite é lido em voz alta.</p>'),
+    panelSection('Conta e dados', settingsAccountRows(), 'conta',
+      `<p class="note">${signedIn() ? 'Com a conta conectada, o progresso também é guardado na nuvem no fim de cada partida.' : 'Sem conta, tudo fica só neste aparelho. Entrando com Google, o progresso vai junto para qualquer aparelho.'}</p>`),
+    settingsAboutSection(),
+  ].join('');
+  const draw = (first = false) => openPanel({ id: 'config', title: 'Configurações', nav: SETTINGS_SECTIONS, body: body(), start: first ? start : '', keep: !first });
+  draw(true);
   $('#md').onclick = event => {
     const button = event.target.closest('button');
     if (button && 'onlineSw' in button.dataset) return toggleOnlineStatus(button);   // convites.js
     if (button && 'reminder' in button.dataset) return showReminder();           // lembrete.js
-    if (button && button.dataset.stab) {
-      settingsTab = button.dataset.stab;
-      draw();
-      $('#md').scrollTop = 0;
-      return;
-    }
     if (!button || !applyFormClick(c, button.dataset)) return;
     const themeChanged = c.theme !== store.get('theme', 'auto');
     store.set('theme', c.theme);
 
     if (themeChanged) withThemeTransition(event, () => applyTheme(c.theme));
     else applyTheme(c.theme);
-    const { theme, skin, ...options } = c;
+    const { theme, skin, textLg, ...options } = c;
     const motionChanged = !!a11y.motion !== !!options.motion;
-    a11y = { ...options, cb: !!options.cb };
+    a11y = { ...options, cb: !!options.cb, text: textLg ? 'lg' : 'normal' };
     store.set('a11y', a11y);
     applyAccessibility();
     if (motionChanged) { const fx = document.querySelector('.skin-decor:not(.decor-out)'); if (fx) setSkinDecor(fx.dataset.kind, true); }   // efeitos: parado ↔ animado

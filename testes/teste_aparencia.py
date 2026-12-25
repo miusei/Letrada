@@ -484,6 +484,13 @@ MEDIR_CONTRASTE = r"""
     proxima: letra('#sondaNovas .end-next'), erroCampo: letra('#sondaNovas .field-err'),
     naoPerguntar: letra('#sondaNovas .ask-again'), sugestao: letra('#sondaNovas .sugere-modo .linkish'),
     seloPromo: razao(cor('var(--on-mid)'), cor('var(--mid)')),
+    // painéis (openPanel) e confirmação curta (confirmDialog), em js/paineis.js
+    pnAtalho: letra('#sondaNovas .pn-atalho:not([aria-current])'), pnAtalhoAtual: letra('#sondaNovas .pn-atalho[aria-current]'),
+    pnRotulo: letra('#sondaNovas .pn-rotulo'), pnTitulo: letra('#sondaNovas .pn-tx b'), pnSub: letra('#sondaNovas .pn-tx small'),
+    pnPerigo: letra('#sondaNovas .pn-perigo .pn-tx b'), pnPerigoIc: letra('#sondaNovas .pn-perigo .pn-ic'),
+    pnIconeOk: letra('#sondaNovas .pn-ic[data-tone="ok"]'), pnLink: letra('#sondaNovas .pn-link'),
+    pnNum: letra('#sondaNovas .pn-num span'), cfTexto: letra('#sondaNovas .cf-tx'), cfIcone: letra('#sondaNovas .cf-perigo .cf-ic'),
+    cfPerigo: letra('#sondaNovas .cf .btn.perigo'),
   };
   sonda.remove();
   return r;
@@ -501,6 +508,8 @@ MINIMOS = {
     "semNet": 4.5, "tour": 4.5, "tourPasso": 4.5, "tourPri": 4.5, "tourPular": 4.5, "novo": 4.5,
     "verbete": 4.5, "gavetaTom": 3, "gavetaSub": 4.5, "gavetaDia": 3, "gavetaPilula": 4.5, "menuSub": 4.5, "menuApoio": 4.5,
     "anteriores": 4.5, "proxima": 4.5, "erroCampo": 4.5, "naoPerguntar": 4.5, "sugestao": 4.5, "seloPromo": 4.5,
+    "pnAtalho": 4.5, "pnAtalhoAtual": 4.5, "pnRotulo": 4.5, "pnTitulo": 4.5, "pnSub": 4.5, "pnPerigo": 4.5, "pnPerigoIc": 3,
+    "pnIconeOk": 3, "pnLink": 4.5, "pnNum": 4.5, "cfTexto": 4.5, "cfIcone": 3, "cfPerigo": 4.5,
 }
 
 
@@ -531,7 +540,14 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
         <details class="news-old"><summary>Ver anteriores <small>(40)</small></summary></details>
         <p class="end-next">Próxima conquista: <b>Constância</b></p><p class="field-err">Escreva um nome para entrar</p>
         <label class="ask-again"><input type="checkbox"> Não perguntar de novo</label>
-        <p class="note sugere-modo">Hoje experimente: <button class="linkish">Modo Frase →</button></p>`;
+        <p class="note sugere-modo">Hoje experimente: <button class="linkish">Modo Frase →</button></p>
+        <div class="pn"><nav class="pn-atalhos"><button class="pn-atalho" aria-current="true">Jogo</button><button class="pn-atalho">Visual</button></nav>
+          <section class="pn-sec"><h3 class="pn-rotulo">Jogo</h3><div class="pn-cartao">
+            <div class="pn-linha"><i class="pn-ic" data-tone="ok">i</i><span class="pn-tx"><b>Modo difícil</b><small>Letras descobertas</small></span></div>
+            <button class="pn-linha pn-perigo"><i class="pn-ic">i</i><span class="pn-tx"><b>Apagar estatísticas</b></span></button>
+            <div class="pn-nums"><div class="pn-num"><b>3</b><span>Vitórias</span></div></div></div>
+            <div class="pn-links"><button class="pn-link">Novidades</button></div></section></div>
+        <div class="cf cf-perigo"><i class="cf-ic">!</i><p class="cf-tx">Conta como derrota</p><button class="btn perigo">Apagar</button></div>`;
       document.querySelector('.app').append(n);""")
     temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark, s.fx || ''])")
     pg.evaluate("Promise.all(SKINS.filter(s => s.fx).map(s => loadThemeFx(s.fx)))")
@@ -554,8 +570,8 @@ def teste_contraste_de_todos_os_temas(t):
     contraste: letra × casa ≥ 3:1, letra × tecla ≥ 4,5:1, texto secundário ≥ 4,5:1 (também na faixa de
     aviso e no cartão do Como jogar), peças novas (selo "Sem internet", tour, "Novo", linhas do fim, gaveta de
     modos, menu ☰, "Ver anteriores" das Novidades, próxima
-    conquista, erro de campo, confirmação da dica, sugestão de modo, selo da promoção) ≥ 4,5:1 e borda da
-    casa vazia ≥ 3:1. Um tema novo sem contraste falha aqui."""
+    conquista, erro de campo, confirmação da dica, sugestão de modo, selo da promoção, peças dos painéis e da
+    confirmação curta) ≥ 4,5:1 (ícones 3:1) e borda da casa vazia ≥ 3:1. Um tema novo sem contraste falha aqui."""
     medidas = medir_contraste_de_todos_os_temas(t)
     falhas = [f"{chave}: {nome} {m[nome]} < {minimo}"
               for chave, m in medidas.items() for nome, minimo in MINIMOS.items()
@@ -618,7 +634,8 @@ def teste_texto_grande_cresce_um_quarto_e_respeita_o_aparelho(t):
 
 def teste_tela_estreita_com_texto_grande_sem_nada_cortado(t):
     """320 px com texto grande: o botão de modo fica só com o nome (sem o "Modos"; o nome acessível
-    continua), nada passa da largura e as abas de Configurações rolam de lado, com sombra indicando que há mais."""
+    continua), nada passa da largura, as abas das Estatísticas rolam de lado, com sombra indicando que há mais,
+    e os atalhos das Configurações também rolam de lado sem alargar a janela."""
     pg = t.pagina(largura=320, altura=568)
     pg.evaluate("a11y.text = 'lg'; applyAccessibility(); fitBoard()")
     pg.wait_for_timeout(200)
@@ -628,11 +645,16 @@ def teste_tela_estreita_com_texto_grande_sem_nada_cortado(t):
       .filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim())""")
     t.igual(cortados, [], "rótulos cortados")
     t.confere(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), "nada passa da largura da tela")
-    pg.evaluate("showSettings()")
+    pg.evaluate("showStats()")
     pg.wait_for_timeout(300)
     abas = pg.evaluate("""(() => { const s = document.querySelector('.stabs'), cs = getComputedStyle(s);
       return { rola: s.scrollWidth > s.clientWidth, overflow: cs.overflowX, sombra: cs.backgroundImage.includes('radial-gradient') }; })()""")
     t.confere(abas["overflow"] == "auto" and abas["sombra"], f"abas com rolagem e sombra na borda: {abas}")
+    pg.evaluate("showSettings()")
+    pg.wait_for_timeout(300)
+    atalhos = pg.evaluate("""(() => { const n = document.querySelector('#md .pn-atalhos'), md = document.getElementById('md');
+      return { rola: n.scrollWidth > n.clientWidth, overflow: getComputedStyle(n).overflowX, larga: md.scrollWidth > md.clientWidth + 1 }; })()""")
+    t.confere(atalhos["rola"] and atalhos["overflow"] == "auto" and not atalhos["larga"], f"atalhos rolam de lado: {atalhos}")
     pg.set_viewport_size({"width": 390, "height": 844})
     pg.evaluate("closeModal(); a11y.text = 'md'; applyAccessibility()")
     pg.wait_for_timeout(200)

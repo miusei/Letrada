@@ -256,7 +256,7 @@ function unlockedLooksHtml() {
   return `<div class="look-unlock">
       <div class="look-unlock-sw">${skins.map(s => `<span style="--lkc:${safeColor(s.mark)}"></span>`).join('')}</div>
       <p>${skins.length > 1 ? `Os temas ${names} foram liberados` : `O tema ${names} foi liberado`} para você.</p>
-      <p class="note">Fica em <b>Configurações → Geral → Aparência → Temas</b>.</p>
+      <p class="note">Fica em <b>Mais opções (☰) → Aparência → Temas</b>.</p>
       <button class="btn btn-block" data-unlock-try="${escapeHtml(skins[0].id)}">Usar ${skins.length > 1 ? `o ${escapeHtml(skins[0].name)}` : 'agora'}</button>
     </div>`;
 }
@@ -379,38 +379,35 @@ function showNickname(first) {
   };
 }
 
-/** Confirmação antes de zerar as estatísticas (não dá para desfazer). */
+/** Confirmação antes de zerar as estatísticas (não dá para desfazer). Cancelar volta às Configurações. */
 function confirmResetStats() {
   const stats = store.get('stats', {});
   const played = Object.values(stats).reduce((sum, s) => sum + ((s && s.played) || 0), 0);
-  openModal(`<h2>Apagar as estatísticas?</h2>
-    <p class="note">Zera vitórias, sequências e gráficos de todos os modos${played ? ` (${plural(played, 'partida', 'partidas')} registradas)` : ''}${signedIn() ? ', aqui e na cópia da nuvem' : ''}. <b>Não dá para desfazer.</b></p>
-    <p class="note">O ranking da Palavra do dia, que fica no servidor, não muda.</p>
-    <div class="btns"><button class="btn" data-settings-back>Cancelar</button><button class="btn danger" data-reset-yes>Apagar tudo</button></div>`, true);
-  $('#md').onclick = event => {
-    const data = (event.target.closest('button') || {}).dataset;
-    if (!data) return;
-    if ('resetYes' in data) {
+  confirmDialog({
+    title: 'Apagar as estatísticas?',
+    text: `Zera vitórias, sequências e gráficos de todos os modos${played ? ` (${plural(played, 'partida', 'partidas')} registradas)` : ''}${signedIn() ? ', aqui e na cópia da nuvem' : ''}. Não dá para desfazer. O ranking da Palavra do dia não muda.`,
+    confirm: 'Apagar tudo',
+    danger: true,
+    onConfirm: () => {
       store.set('stats', {});
       if (signedIn()) syncProgress();              // sem isso a nuvem devolveria os números antigos
       toast('Estatísticas apagadas');
-      showSettings('dados');
-    } else if ('settingsBack' in data) showSettings('dados');
-  };
+      showSettings('conta');
+    },
+    onCancel: () => showSettings('conta'),
+  });
 }
 
-/** Confirmação antes de apagar a conta. */
+/** Confirmação antes de apagar a conta. Cancelar volta para "Sua conta". */
 function confirmDeleteAccount() {
-  openModal(`<h2>Apagar sua conta?</h2>
-    <p class="note">Isso apaga do servidor sua conta, seu apelido, suas partidas da Palavra do dia e o progresso salvo na nuvem. Não dá para desfazer.</p>
-    <p class="note">O progresso deste aparelho continua aqui.</p>
-    <div class="btns"><button class="btn" data-settings-back>Cancelar</button><button class="btn danger" data-delacct-yes>Apagar</button></div>`, true);
-  $('#md').onclick = event => {
-    const data = (event.target.closest('button') || {}).dataset;
-    if (!data) return;
-    if ('delacctYes' in data) deleteAccount();
-    else if ('settingsBack' in data) showAccountHome();
-  };
+  confirmDialog({
+    title: 'Apagar sua conta?',
+    text: 'Isso apaga do servidor sua conta, seu apelido, suas partidas da Palavra do dia e o progresso salvo na nuvem. Não dá para desfazer. O progresso deste aparelho continua aqui.',
+    confirm: 'Apagar',
+    danger: true,
+    onConfirm: () => deleteAccount(),
+    onCancel: () => showAccountHome(),
+  });
 }
 
 /** Segundos em "45s", "3min 05s" ou "1h02". */

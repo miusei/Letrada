@@ -1,0 +1,418 @@
+/* Letrada — estilos: painéis (openPanel, js/paineis.js), o padrão das janelas secundárias, e a
+   confirmação curta (confirmDialog). No celular o painel sobe de baixo (herda a gaveta, #ov.ov-gaveta)
+   e fica alto, com o cabeçalho fixo; no computador fica centrado, com altura fixa (nada pula ao rolar
+   até uma seção). Só tokens de css/base.css; o alto contraste (css/acesso.css) troca --ok sozinho.
+   Como usar: guia/aparencia.md ("Painéis"). */
+
+/* ---------- painel: a janela vira uma coluna (cabeçalho fixo + corpo que rola) ---------- */
+.ov-painel .md {
+  display: flex;
+  flex-direction: column;
+  height: min(720px, calc(100% - var(--s6)));
+  max-width: 560px;
+  padding: 0;
+  overflow: hidden;
+}
+.ov-painel .md:has(.pn-larga) {
+  max-width: 680px;
+}
+.ov-painel .md > .x {
+  display: none; /* o fechar fica no cabeçalho do painel (.pn-x) */
+}
+.pn {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.pn-topo {
+  flex: none;
+  padding: var(--s4) var(--s4) var(--s3);
+  border-bottom: 1px solid transparent;
+  background: var(--bg);
+  transition:
+    border-color var(--d-rapido),
+    box-shadow var(--d-rapido);
+}
+.pn-rolou .pn-topo {
+  border-bottom-color: var(--line);
+  box-shadow: 0 6px 12px -10px rgba(0, 0, 0, 0.35);
+}
+.pn-voltar {
+  margin: 0 0 var(--s1) calc(var(--s1) * -1);
+}
+.pn-linha-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.md h2.pn-titulo {
+  margin: 0;
+  padding: 0;
+  font: 700 var(--t-xl) / 1.15 var(--f-titulo);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+/* fechar: 40 px à vista, 44 px de toque (o ::before do .ib cresce só se faltar) */
+.pn-x {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: var(--surf);
+  color: var(--ink);
+}
+.pn-x::before {
+  inset: min(-2px, calc((100% - var(--alvo)) / 2));
+}
+.pn-x svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+.pn-x:focus-visible,
+.pn-atalho:focus-visible,
+.pn-toque:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* fila de atalhos: rola de lado quando não cabe; a marcada (aria-current) em tinta cheia */
+.pn-atalhos {
+  display: flex;
+  gap: var(--s2);
+  margin: var(--s3) calc(var(--s4) * -1) 0;
+  padding: 0 var(--s4) 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pn-atalhos::-webkit-scrollbar {
+  display: none;
+}
+.pn-atalho {
+  position: relative;
+  flex: none;
+  min-height: var(--alvo-min);
+  padding: 0 var(--s3);
+  border-radius: var(--r-full);
+  background: var(--surf);
+  color: var(--ink);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pn-atalho[aria-current="true"] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+/* corpo: a única parte que rola */
+.pn-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--s4) calc(var(--s5) + env(safe-area-inset-bottom));
+}
+.pn-corpo > :first-child {
+  margin-top: var(--s2);
+}
+
+/* ---------- seção: rótulo em maiúsculas pequenas + cartão ---------- */
+.pn-sec {
+  scroll-margin-top: var(--s2);
+}
+.pn-rotulo {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.md h3.pn-rotulo {
+  margin: var(--s5) var(--s1) var(--s2);
+  font-size: var(--t-xs);
+}
+.pn-rotulo:focus {
+  outline: none;
+}
+.pn-rotulo:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.pn-cartao {
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--face, var(--bg));
+  overflow: hidden;
+}
+.md .pn-sec > .note {
+  margin: var(--s2) var(--s1) 0;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+}
+
+/* ---------- linha: 56 px ou mais, ícone, texto e o controle no fim ---------- */
+.pn-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--s2) var(--s3) var(--s2) 14px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.pn-cartao > .pn-linha:first-child,
+.pn-cartao > :first-child > .pn-linha:first-child {
+  border-top: 0;
+}
+.pn-toque {
+  cursor: pointer;
+}
+.pn-toque:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.pn-ic {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--surf);
+  color: var(--ink);
+}
+.pn-ic[data-tone="ok"] {
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg));
+  color: color-mix(in srgb, var(--ok) 70%, var(--ink));
+}
+.pn-ic[data-tone="perigo"],
+.pn-perigo .pn-ic {
+  background: color-mix(in srgb, var(--perigo-tx) 12%, var(--bg));
+  color: var(--perigo-tx);
+}
+.pn-ic svg,
+.pn-seta {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pn-tx {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pn-tx b {
+  font-size: var(--t-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.pn-tx small {
+  font-size: var(--t-sm);
+  line-height: 1.35;
+  color: var(--mute);
+}
+.pn-perigo .pn-tx b {
+  color: var(--perigo-tx);
+}
+.pn-fim {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+  color: var(--mute);
+}
+/* interruptor desligado: contorno, para o trilho não sumir no cartão dos temas escuros */
+.pn-fim .sw[aria-checked="false"] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mute) 60%, transparent);
+}
+/* linha com a escolha embaixo do título (Tema: Automático, Claro, Escuro) */
+.pn-linha-seg {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  padding-bottom: var(--s3);
+}
+.pn-seg {
+  flex-wrap: nowrap;
+}
+.pn-seg button {
+  min-height: var(--alvo-min);
+  padding: 0 var(--s1);
+}
+/* bloco livre dentro do cartão (um texto, um cartão antigo) */
+.pn-bloco {
+  padding: var(--s3) 14px;
+}
+.pn-bloco + .pn-linha,
+.pn-linha + .pn-bloco {
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+/* "Sobre" enxuto: logotipo, versão e quem fez; créditos recolhidos; links pequenos no pé */
+.pn-sobre {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.pn-sobre svg {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.pn-sobre .ver {
+  font-weight: 400;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.pn-det > summary {
+  list-style: none;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.pn-det > summary::-webkit-details-marker {
+  display: none;
+}
+.pn-det[open] .pn-seta {
+  transform: rotate(180deg);
+}
+.md .pn-det > .note {
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  padding: 0 14px var(--s3);
+}
+.pn-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
+  margin: var(--s2) var(--s1) 0;
+}
+/* link pequeno: cor da tinta, com o sublinhado no verde do tema (o verde não serve de letra pequena) */
+.pn-link,
+.pn-sobre a {
+  min-height: var(--alvo-min);
+  color: var(--ink);
+  font-size: var(--t-sm);
+  font-weight: 500;
+  text-decoration: underline 1.5px var(--ok);
+  text-underline-offset: 3px;
+}
+.pn-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---------- números (panelStat / panelStats) ---------- */
+.pn-nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: var(--s2);
+  padding: var(--s3);
+}
+.pn-num {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.pn-num b {
+  font: 700 var(--t-2xl) / 1.1 var(--f-peca);
+  color: var(--ink);
+}
+.pn-num span {
+  font-size: var(--t-xs);
+  line-height: 1.3;
+  color: var(--mute);
+}
+
+/* celular em pé: o painel sobe quase até o alto (fica a margem para ver que é uma gaveta) */
+@media (max-width: 599px) {
+  .ov-painel .md {
+    height: calc(100% - 40px);
+    max-height: none;
+    padding: 0;
+  }
+  .ov-painel .pn-topo {
+    padding-top: var(--s5); /* a alça (::before da gaveta) fica acima do título */
+  }
+}
+
+/* ---------- confirmação curta (confirmDialog): alertdialog centrado ---------- */
+.ov-confirmar {
+  justify-content: center;
+  padding: var(--s5);
+}
+.ov-confirmar .md {
+  max-width: 360px;
+  padding: 22px;
+  border-radius: var(--r-lg);
+}
+.ov-confirmar .md > .x {
+  display: none; /* Cancelar, Esc ou tocar fora fecham */
+}
+.cf {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.cf-ic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ok) 14%, var(--bg));
+  color: color-mix(in srgb, var(--ok) 70%, var(--ink));
+}
+.cf-perigo .cf-ic {
+  background: color-mix(in srgb, var(--perigo-tx) 12%, var(--bg));
+  color: var(--perigo-tx);
+}
+.cf-ic svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.md h2.cf-titulo {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  font: 700 var(--t-xl) / 1.2 var(--f-titulo);
+  color: var(--ink);
+}
+.cf-tx {
+  color: var(--mute);
+}
+.md p.cf-tx {
+  margin: 0;
+  font-size: var(--t-md);
+  line-height: 1.45;
+}
+.cf-btns {
+  display: flex;
+  gap: var(--s2);
+  width: 100%;
+  margin-top: var(--s2);
+}
+.cf-btns .btn {
+  padding: 0 var(--s3);
+}
