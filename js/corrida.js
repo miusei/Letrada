@@ -379,7 +379,22 @@ function renderRace() {
     <ol class="cr-lista cr-toda" aria-label="Divisões">${full}</ol>
     <dl class="cr-soma">${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
       <div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, c.ref))}</dd></div></dl>`;
+  showCurrentSplit(el);
   if (c.fase === 'correndo') raceFrame = requestAnimationFrame(() => tickRace(c));
+}
+
+/**
+ * Lista inteira (computador): quando não cabe no painel, ela rola por dentro. A cada desenho, a
+ * palavra da vez (ou, no fim, a última divisão) fica à vista, com a anterior acima dela.
+ */
+function showCurrentSplit(el) {
+  const list = el.querySelector('.cr-toda');
+  if (!list || list.scrollHeight <= list.clientHeight) return;
+  const rows = list.querySelectorAll('.cr-div:not(.cr-falta)');
+  const row = list.querySelector('.cr-vez') || rows[rows.length - 1];
+  if (!row) return;
+  const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+  list.scrollTop = Math.max(0, top + row.offsetHeight * 2 - list.clientHeight);
 }
 
 /** Um quadro do cronômetro (só enquanto a corrida está rodando). */

@@ -270,6 +270,7 @@
   cursor: pointer;
 }
 .tip-report b {
+  flex: none; /* "Avisar" nunca encolhe (com letra larga, como a do Terminal, saía cortado) */
   color: var(--ok);
 }
 .tip-report:hover b {

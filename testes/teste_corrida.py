@@ -305,3 +305,93 @@ def teste_no_menu_de_modos_e_nos_temas(t):
     pg.evaluate("applySkin('realeza'); applyTheme('light')")
     pg.wait_for_timeout(300)
     pg.screenshot(path="/tmp/speedrun-pronto.png")
+
+
+# Sobreposição medida na página: cada quadrado e cada tecla inteiros na tela e por cima de tudo no
+# próprio centro (elementFromPoint), nenhum quadrado sob tecla ou sob o painel, o cronômetro à vista e
+# a lua e os pinheiros do tema longe do tabuleiro e das teclas.
+SOBREPOSICAO = """(() => {
+  const problemas = [], R = el => el.getBoundingClientRect();
+  const vis = el => { const r = R(el); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const cruza = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  const fora = r => r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5;
+  const noCentro = (el, r) => { const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h && el.contains(h); };
+  const casas = [...document.querySelectorAll('#board .tile')].filter(vis), teclas = [...document.querySelectorAll('#kb .k')].filter(vis);
+  const painel = document.querySelector('#corrida:not([hidden])');
+  for (const c of casas) {
+    const r = R(c);
+    if (fora(r)) { problemas.push('quadrado fora da tela'); break; }
+    if (teclas.some(k => cruza(r, R(k)))) { problemas.push('quadrado sob tecla'); break; }
+    if (painel && cruza(r, R(painel))) { problemas.push('quadrado sob o painel'); break; }
+    if (!noCentro(c, r)) { problemas.push('quadrado coberto'); break; }
+  }
+  for (const k of teclas) {
+    const r = R(k);
+    if (fora(r) || !noCentro(k, r)) { problemas.push('tecla fora da tela ou coberta'); break; }
+  }
+  if (painel) {
+    const p = R(painel), tempo = document.querySelector('#crTempo'), rt = R(tempo);
+    if (fora(p)) problemas.push('painel fora da tela');
+    if (teclas.some(k => cruza(p, R(k)))) problemas.push('painel sobre o teclado');
+    if (!vis(tempo) || fora(rt) || !tempo.contains(document.elementFromPoint(rt.left + 4, rt.top + rt.height / 2))) problemas.push('cronômetro escondido');
+  }
+  for (const d of [...document.querySelectorAll('.skin-decor .moon, .skin-decor .tree')].filter(vis)) {
+    if ([...casas, ...teclas].some(x => cruza(R(d), R(x)))) problemas.push('decoração atrás do tabuleiro: ' + d.className);
+  }
+  const decor = document.querySelector('.skin-decor');
+  if (decor && +getComputedStyle(decor).zIndex >= 0) problemas.push('decoração na frente do jogo');
+  return { problemas, peca: casas.length ? R(casas[0]).height : 0 };
+})()"""
+
+NATAL = "2026-12-25T15:50:00-03:00"
+
+
+def teste_layout_sem_sobreposicao_em_varios_tamanhos(t):
+    """Celular, celular deitado, tablet e computador, com 5 palavras (antes e com 2 feitas): nada do
+    tabuleiro sob o teclado ou o painel, nada fora da tela, o cronômetro à vista e, no computador, o
+    painel na coluna da direita, sem tirar altura do tabuleiro. Inclui o caso relatado: 1920×870 no
+    tema Natal, também com o zoom de 125% do Windows (1536×696 de área útil)."""
+    casos = ((360, 640, None, 1), (844, 390, None, 1), (768, 1024, None, 1), (1024, 768, NATAL, 1), (1280, 600, None, 1),
+             (1366, 768, None, 1), (1920, 870, NATAL, 1), (1536, 696, NATAL, 1.25))
+    for largura, altura, data, escala in casos:
+        onde = f"{largura}x{altura}" + (" Natal" if data else "") + (f" ({escala:g}x)" if escala != 1 else "")
+        pg = t.pagina(largura=largura, altura=altura, data=data, device_scale_factor=escala, color_scheme="dark" if data else "light")
+        pg.wait_for_function("fullDictionary", timeout=15000)
+        classico = pg.evaluate(SOBREPOSICAO)["peca"]
+        _corrida(t, pg)
+        if data:
+            t.igual(pg.evaluate("document.documentElement.dataset.skin"), "natal", f"{onde}: tema Natal")
+        antes = pg.evaluate(SOBREPOSICAO)
+        t.confere(antes["problemas"] == [], f"{onde}, antes de começar: {antes['problemas']}")
+        _acertar(pg)
+        _acertar(pg)
+        pg.keyboard.type("AB")
+        durante = pg.evaluate(SOBREPOSICAO)
+        t.confere(durante["problemas"] == [], f"{onde}, com 2 palavras feitas: {durante['problemas']}")
+        if largura >= 1280 and altura >= 600:
+            caixa = pg.evaluate("['#corrida', '#board', '#kb', '.tips'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; })")
+            cr, board, kb, tips = caixa
+            t.confere(cr["l"] >= board["r"] and cr["l"] >= kb["r"], f"{onde}: o painel fica na coluna da direita, ao lado do tabuleiro")
+            if tips["b"] > tips["t"]:          # em tela baixa (menos de 690 px), a coluna lateral sai
+                t.confere(cr["b"] <= tips["t"] + 1, f"{onde}: o resumo do dia fica abaixo do painel")
+            t.confere(antes["peca"] >= classico - 1, f"{onde}: o painel não tira altura do tabuleiro ({antes['peca']:.0f} contra {classico:.0f} px no Clássico)")
+        pg.context.close()
+
+
+def teste_uma_palavra_e_fim_sem_sobreposicao(t):
+    """1 palavra e o fim da corrida (janela fechada) no tamanho relatado, e a lista de 10 palavras,
+    que rola dentro do painel com a palavra da vez à vista."""
+    pg = t.pagina(largura=1536, altura=696, data=NATAL, device_scale_factor=1.25, color_scheme="dark")
+    _corrida(t, pg, cat="1")
+    t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "1 palavra, antes de começar")
+    _terminar(t, pg, 1)
+    pg.evaluate("closeModal()")
+    pg.wait_for_timeout(300)
+    t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "1 palavra, no fim")
+    _corrida(t, pg, cat="10")
+    for _ in range(7):
+        _acertar(pg)
+    t.confere(pg.evaluate(SOBREPOSICAO)["problemas"] == [], "10 palavras, com 7 feitas")
+    vez = pg.evaluate("""(() => { const l = document.querySelector('#corrida .cr-toda'), v = l.querySelector('.cr-vez');
+      const a = l.getBoundingClientRect(), b = v.getBoundingClientRect(); return { cabe: l.scrollHeight <= l.clientHeight, ok: b.top >= a.top - 1 && b.bottom <= a.bottom + 1 }; })()""")
+    t.confere(vez["ok"], f"a palavra da vez fica à vista na lista: {vez}")

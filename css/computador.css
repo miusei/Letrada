@@ -191,16 +191,34 @@
       "log   board tips"
       "log   kb    tips";
   }
-  /* Speedrun: o cronômetro em cima do tabuleiro, no centro */
+  /* Speedrun: o painel (cronômetro e divisões) no alto da coluna da direita, que no modo fica sem
+     anúncio; o resumo do dia desce para o lado do teclado. O centro continua só do tabuleiro e do
+     teclado, como nos outros modos: o painel nunca tira altura do tabuleiro.
+     O painel ocupa as linhas 1 a 4, e a 4 é a flexível: as linhas automáticas da esquerda (modos,
+     barra, dicas) não crescem com ele, e ele tem no máximo a altura que sobra acima do teclado
+     (a lista de divisões rola dentro dele). */
   .app.modo-corrida .main {
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "modes extra tips"
-      "bar   board tips"
-      "hints board tips"
-      "log   board tips"
-      "log   board tips"
+      "modes board extra"
+      "bar   board extra"
+      "hints board extra"
+      "log   board extra"
       "log   kb    tips";
+  }
+  .app.modo-corrida .linha-extra {
+    padding: var(--s5) 0 var(--s3); /* alinhado com os modos */
+  }
+  /* o resumo do dia ao lado do teclado, na altura dele (contain: o conteúdo não estica a linha
+     do teclado; se não couber, rola) */
+  .app.modo-corrida .tips {
+    contain: size;
+    padding-top: 0;
+    overflow-y: auto;
+  }
+  .app.modo-corrida .side-rank,
+  .app.modo-corrida .tips .kbhelp {
+    display: none;
   }
   .tips {
     align-self: stretch;
@@ -304,5 +322,6 @@
   .hints #hAgain,
   .hints .hint-note {
     align-self: stretch;
+    grid-column: 1 / -1; /* tela baixa (css/conta.css põe as dicas em duas colunas): a linha toda */
   }
 }

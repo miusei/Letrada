@@ -82,8 +82,24 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar, lembrete e notifi
   sair do modo ou fechar a página perde a corrida em andamento (nunca é guardada). Esc recomeça
   (depois de 1 minuto, pergunta antes).
 - O painel mora na linha extra entre a barra e o tabuleiro (`#linhaExtra`, que só existe com
-  `.modo-corrida` no `.app`); no computador, na coluna da direita. Fora do modo, nada reserva
-  altura. O botão de modos mostra "Speedrun", como os outros modos mostram o próprio nome.
+  `.modo-corrida` no `.app`). Fora do modo, nada reserva altura. O botão de modos mostra
+  "Speedrun", como os outros modos mostram o próprio nome.
+- Layout do painel por tamanho (nada nunca fica em cima do tabuleiro nem tira altura dele):
+  - celular em pé e tablet em pé: linha compacta acima do tabuleiro (cronômetro, últimas divisões e
+    botões; em tela baixa, uma divisão só);
+  - celular deitado: na coluna da direita, compacto, acima do teclado;
+  - de 900 px (com 600 px de altura) em diante: no alto da coluna da direita, com a lista inteira e
+    as somas. Nas duas colunas (900 a 1279 px), abaixo do botão de modo; nas três colunas
+    (1280 px ou mais, `css/computador.css`), ocupa o lugar do anúncio (que sai no modo) e o resumo
+    do dia desce para o lado do teclado (`contain: size`: não estica a linha do teclado). O centro
+    continua só do tabuleiro e do teclado, com as mesmas peças do Clássico.
+  - O painel tem no máximo a altura da coluna: a linha dele é `minmax(0, auto)` (nas três colunas,
+    ele ocupa as linhas 1 a 4, com a 4 flexível) e o painel é um item flexível que encolhe; quando
+    não cabe (10 palavras, 3 minutos, tela baixa ou zoom de 125%), a lista rola por dentro, com o
+    cabeçalho parado e a palavra da vez sempre à vista (`showCurrentSplit`).
+  - O teste `corrida › layout sem sobreposicao em varios tamanhos` mede, de 360×640 a 1920×870 no
+    Natal (também a 1536×696, o 1920×870 com o zoom de 125% do Windows), quadrado × tecla × painel
+    com retângulos e `elementFromPoint`. Mudou o layout do modo: rode-o.
   Avisos (conquista, "Era …") vão para a camada de avisos, nunca sobre o tabuleiro.
 - Painel com cabeçalho ("nº, palavra, tempo, total, dif.") e rótulos nas divisões; a categoria é um
   botão de verdade, com "Trocar" (no celular estreito, só o ícone; o nome do botão continua dizendo

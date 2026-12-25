@@ -5,7 +5,8 @@
    ouro (melhor divisão da história). Tudo preso a .cr e .modo-corrida: fora do
    modo, o painel fica [hidden] e nada aqui reserva altura.
    O painel mora na linha extra entre a barra e o tabuleiro (#linhaExtra, css/base.css),
-   que só existe com .modo-corrida no .app; no computador, essa linha é a coluna da direita.
+   que só existe com .modo-corrida no .app; no computador e no tablet deitado, ela fica no alto da
+   coluna da direita (css/janelas.css e css/computador.css), nunca em cima do tabuleiro.
    ===================================================================== */
 
 .cr {
@@ -316,10 +317,26 @@
   }
 }
 
-/* computador e tablet deitado: painel na coluna da direita, com a lista inteira */
+/* computador e tablet deitado: painel na coluna da direita, com a lista inteira.
+   O painel tem no máximo a altura que a coluna tiver: a linha dele vai de 0 ao tamanho do conteúdo
+   (minmax(0, auto)) e, se não couber (10 palavras, 3 minutos, tela baixa), a lista de divisões rola
+   por dentro. As três colunas (css/computador.css) trocam a grade, com o mesmo princípio. */
 @media (min-width: 900px) and (min-height: 600px) {
+  .app.modo-corrida .main {
+    grid-template-rows: auto auto minmax(0, auto) auto auto minmax(0, 1fr) auto;
+  }
   .app.modo-corrida .linha-extra {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     padding: 10px 0 16px;
+  }
+  /* item flexível que encolhe: a altura dele vale para a grade de dentro, e a lista (1fr) fica
+     com o que sobra do cronômetro e das somas */
+  .app.modo-corrida .cr {
+    flex: 0 1 auto;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   .cr {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -337,7 +354,8 @@
   }
   .cr-toda {
     display: block;
-    max-height: 40vh;
+    align-self: stretch; /* a altura da linha da grade, e não a da lista: o resto rola */
+    min-height: 0;
     overflow-y: auto;
     font-size: var(--t-sm);
     line-height: 1.5;
@@ -350,6 +368,12 @@
   .cr-toda .cr-s,
   .cr-toda .cr-t {
     min-width: 3.6em;
+  }
+  /* a lista rola por dentro quando não cabe (10 palavras, 3 minutos): o cabeçalho fica parado */
+  .cr-toda .cr-cab {
+    position: sticky;
+    top: 0;
+    background: color-mix(in srgb, rgb(12 14 19) 86%, var(--bg)); /* o fundo do painel sobre a página */
   }
   .cr-soma {
     display: block;
