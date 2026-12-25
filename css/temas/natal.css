@@ -106,12 +106,16 @@
   transform: scale(0.82);
   transform-origin: bottom right;
 }
-@media (min-width: 1000px) {
+/* só onde o canto está livre: a da esquerda a partir das três colunas (embaixo da coluna da
+   esquerda, que tem os controles no alto; nas duas colunas, ali fica o tabuleiro), e a da direita
+   só com margem livre à direita da coluna lateral (1320 px do jogo + 2 × 200 px), porque no
+   Speedrun o resumo do dia desce para o pé da coluna */
+@media (min-width: 1280px) and (min-height: 600px) {
   .decor-natal .tree-l {
     display: block;
   }
 }
-@media (min-width: 1500px) {
+@media (min-width: 1720px) {
   .decor-natal .tree-r {
     display: block;
   }
@@ -125,8 +129,9 @@
   --moon-size: 34px;
   --sleigh-w: 124px;
 }
-/* telas largas: lua grande na margem esquerda, que fica livre */
-@media (min-width: 1000px) {
+/* telas largas: lua grande na margem esquerda, que fica livre (nas duas colunas, de 1000 a 1279 px,
+   ali fica o tabuleiro: a lua continua pequena no cabeçalho, como no celular) */
+@media (min-width: 1280px) {
   .decor-natal {
     --moon-top: 104px;
     --moon-x: max(90px, 9vw);
@@ -262,4 +267,11 @@
     top: var(--y);
     transform: translateX(calc(var(--sw) / 2));
   }
+}
+
+/* o trenó cruza o céu atrás do jogo: as casas ainda vazias ganham o fundo da página, para ele
+   passar por trás do tabuleiro em vez de aparecer pelas casas (as coloridas já têm fundo próprio;
+   ":where" deixa a regra tão fraca quanto ".tile", e as cores dos palpites continuam valendo) */
+:where(:root[data-skin="natal"] #board) .tile {
+  background-color: var(--bg);
 }

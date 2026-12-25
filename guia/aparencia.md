@@ -333,7 +333,13 @@ Visual, Acessibilidade, Conta e dados e Sobre; `showSettings('acesso')`, `('dado
   o relógio divide a linha com a barra de tempo. Na Palavra do dia, a linha "5 letras · 6
   tentativas" sai.
 - Linha extra entre a barra e o tabuleiro (`#linhaExtra`): só existe com `.modo-corrida` no `.app`
-  (hoje, o painel do Speedrun mora nela); fora disso, nenhuma altura.
+  (hoje, o painel do Speedrun mora nela); fora disso, nenhuma altura. No computador ela fica no alto
+  da coluna da direita, nunca acima do tabuleiro (detalhes em `jogo.md`, Speedrun).
+- Cenários dos temas (`.skin-decor`, camada -1) ficam atrás do jogo e longe do tabuleiro e das
+  teclas: no Natal, a lua grande e o pinheiro da esquerda só nas três colunas (nas duas, de 1000 a
+  1279 px, ali fica o tabuleiro: a lua fica pequena no cabeçalho), o pinheiro da direita só com
+  margem livre (1720 px ou mais) e as casas vazias com o fundo da página, para o trenó passar por
+  trás delas, e não aparecer através delas.
 - Espaço de anúncio abaixo do teclado: em `anuncios.md`.
 
 ### Textos (glossário)
