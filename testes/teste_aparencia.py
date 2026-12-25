@@ -447,12 +447,14 @@ MEDIR_CONTRASTE = r"""
     return base;
   };
   const opacidade = el => { let o = 1; for (let e = el; e; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
-  const letra = sel => {
-    const el = document.querySelector(sel);
+  const letraDe = el => {
     if (!el) return null;
     const bg = fundo(el), fg = rgba(getComputedStyle(el).color);
     return razao(over([fg[0], fg[1], fg[2], fg[3] * opacidade(el)], bg), bg);
   };
+  const letra = sel => letraDe(document.querySelector(sel));
+  // o pior contraste entre todos os elementos do seletor (ex.: o nome de cada nível de conquista)
+  const pior = sel => { const l = [...document.querySelectorAll(sel)].map(letraDe); return l.length ? Math.min(...l) : null; };
   const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
   const tecla = '#kb .k:not(.c):not(.p):not(.a):not(.w)';
   const vazia = document.querySelector('#board .row:last-child .tile');
@@ -491,6 +493,12 @@ MEDIR_CONTRASTE = r"""
     pnIconeOk: letra('#sondaNovas .pn-ic[data-tone="ok"]'), pnLink: letra('#sondaNovas .pn-link'),
     pnNum: letra('#sondaNovas .pn-num span'), cfTexto: letra('#sondaNovas .cf-tx'), cfIcone: letra('#sondaNovas .cf-perigo .cf-ic'),
     cfPerigo: letra('#sondaNovas .cf .btn.perigo'),
+    // Conquistas, Estatísticas, Ranking e Insígnias nos painéis
+    achNivel: pior('#sondaNovas .ach-tier'), achN: letra('#sondaNovas .ach-n'), pnMudo: letra('#sondaNovas .pn-mudo .pn-tx small'),
+    pnMudoTitulo: letra('#sondaNovas .pn-mudo .pn-tx b'), seloSub: letra('#sondaNovas .selo-linha[aria-pressed="true"] .pn-tx small'),
+    seloPos: letra('#sondaNovas .selo-linha[aria-pressed="true"] .bpos'), rankDt: letra('#sondaNovas .rank li.me .dt'),
+    rkYou: letra('#sondaNovas .rk-you'), pnAba: letra('#sondaNovas .pn-abas button[aria-selected="false"]'),
+    achResumo: letra('#sondaNovas .ach-resumo .pn-num small'),
   };
   sonda.remove();
   return r;
@@ -510,6 +518,8 @@ MINIMOS = {
     "anteriores": 4.5, "proxima": 4.5, "erroCampo": 4.5, "naoPerguntar": 4.5, "sugestao": 4.5, "seloPromo": 4.5,
     "pnAtalho": 4.5, "pnAtalhoAtual": 4.5, "pnRotulo": 4.5, "pnTitulo": 4.5, "pnSub": 4.5, "pnPerigo": 4.5, "pnPerigoIc": 3,
     "pnIconeOk": 3, "pnLink": 4.5, "pnNum": 4.5, "cfTexto": 4.5, "cfIcone": 3, "cfPerigo": 4.5,
+    "achNivel": 4.5, "achN": 4.5, "pnMudo": 4.5, "pnMudoTitulo": 4.5, "seloSub": 4.5, "seloPos": 4.5, "rankDt": 4.5,
+    "rkYou": 4.5, "pnAba": 4.5, "achResumo": 4.5,
 }
 
 
@@ -547,7 +557,17 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
             <button class="pn-linha pn-perigo"><i class="pn-ic">i</i><span class="pn-tx"><b>Apagar estatísticas</b></span></button>
             <div class="pn-nums"><div class="pn-num"><b>3</b><span>Vitórias</span></div></div></div>
             <div class="pn-links"><button class="pn-link">Novidades</button></div></section></div>
-        <div class="cf cf-perigo"><i class="cf-ic">!</i><p class="cf-tx">Conta como derrota</p><button class="btn perigo">Apagar</button></div>`;
+        <div class="cf cf-perigo"><i class="cf-ic">!</i><p class="cf-tx">Conta como derrota</p><button class="btn perigo">Apagar</button></div>
+        <div class="pn"><div class="stabs pn-abas"><button aria-selected="false">Números</button><button aria-selected="true">Conquistas</button></div>
+          <div class="pn-cartao ach-resumo"><div class="pn-nums"><div class="pn-num"><b>3<small> de 27</small></b><span>conquistadas</span></div></div></div>
+          <div class="pn-cartao">
+            <div class="pn-linha pn-mudo"><i class="pn-ic pn-emoji">🌙</i><span class="pn-tx"><b>Coruja</b><small>Jogue de madrugada</small></span></div>
+            <div class="pn-linha"><span class="pn-tx"><b>Vencedor</b><small class="ach-n">10/50 · nível 2 de 6</small></span><span class="pn-fim">${
+              ACHIEVEMENT_TIERS.map(n => `<span class="ach-nivel" style="--tier:${n.color}"><small class="ach-tier">${n.name}</small></span>`).join('')}</span></div>
+            <button class="pn-linha selo-linha" aria-pressed="true" style="--bc:#2b6cb0"><span class="pn-tx"><b>Moderador</b><small>Cuida do ranking</small></span><span class="pn-fim"><i class="bpos">1</i></span></button>
+            <p class="pn-bloco rk-you">Você está em <b>4º</b></p>
+            <ol class="rank"><li class="me"><span class="pos">4</span><span class="nm">Raphael <em>(você)</em></span><span class="dt">3/6 · 40s</span></li></ol>
+          </div></div>`;
       document.querySelector('.app').append(n);""")
     temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark, s.fx || ''])")
     pg.evaluate("Promise.all(SKINS.filter(s => s.fx).map(s => loadThemeFx(s.fx)))")

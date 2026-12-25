@@ -390,100 +390,130 @@
   stroke-linejoin: round;
 }
 
-/* ---------- conquistas (aba das estatísticas) ---------- */
-.ach-h {
-  margin: 16px 0 8px;
-}
-.ach-list {
-  display: grid;
-  gap: 8px;
-}
-.ach {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1.5px solid var(--line);
-  border-radius: var(--r-md);
-}
-.ach.got {
-  border-color: color-mix(in srgb, var(--tier) 55%, var(--line));
-  background: color-mix(in srgb, var(--tier) 8%, var(--surf));
-}
-.ach.max {
-  border-width: 2px;
-}
-.ach > div {
-  flex: 1;
-  min-width: 0;
-}
-.ach b,
-.ach small {
-  display: block;
-}
-.ach small {
-  margin-top: 2px;
-  font-size: var(--t-sm);
+/* ---------- conquistas (aba das Estatísticas, no padrão dos painéis) ---------- */
+/* resumo no topo: "12 de 27 conquistadas" e os níveis */
+.ach-resumo .pn-num small {
+  font: 500 var(--t-sm) var(--f-texto);
   color: var(--mute);
 }
-.ach-ic {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--surf);
-  font-size: 1.3125rem;
+.md .ach-comeco {
+  margin: var(--s2) var(--s1) 0;
+  font-size: var(--t-sm);
 }
-.ach.got .ach-ic {
-  background: color-mix(in srgb, var(--tier) 22%, var(--surf));
-  box-shadow: 0 0 0 2px var(--tier);
+.md .ach-pe {
+  margin: var(--s4) var(--s1) 0;
+  font-size: var(--t-sm);
+  line-height: 1.45;
 }
-.ach-t {
+/* progresso rumo ao próximo nível ("10/50 · nível 2 de 6") */
+.pn-tx small.ach-n {
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+/* nível alcançado, no fim da linha: um ponto por nível e o nome do nível atual */
+.ach-nivel {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
 }
+.ach-pontos {
+  display: flex;
+  gap: 3px;
+}
+.ach-pontos b {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ponto, color-mix(in srgb, var(--mute) 30%, transparent));
+}
+/* nome do nível: a cor do nível puxada para a tinta, para ler bem em qualquer tema */
 .ach-tier {
-  padding: 1px 8px;
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--tier) 18%, transparent);
-  color: color-mix(in srgb, var(--tier) 70%, var(--ink));
+  color: color-mix(in srgb, var(--tier) 45%, var(--ink));
   font-size: var(--t-2xs);
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
-.ach.locked .ach-ic {
-  filter: grayscale(1);
-  opacity: 0.55;
+.ach-secreta .pn-ic {
+  border: 1.5px dashed var(--line);
 }
-.ach.locked b {
-  color: var(--mute);
+.ach-hint {
+  font-style: italic;
 }
-.ach.secret {
-  border-style: dashed;
+.ach-quip {
+  font-style: italic;
+  font-weight: 600;
 }
-.ach-bar {
-  display: block;
-  height: 6px;
-  margin-top: 6px;
-  border-radius: var(--r-full);
-  background: var(--line);
-  overflow: hidden;
+
+/* ---------- ranking, cartão do jogador e insígnias (painéis) ---------- */
+/* a lista do ranking dentro do cartão do painel: quem rola é o corpo do painel */
+.pn-cartao .rank {
+  margin: 0;
+  max-height: none;
+  overflow: visible;
 }
-.ach-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ok);
+.pn-cartao .rank li {
+  min-height: 48px;
+  padding: var(--s2) var(--s3) var(--s2) var(--s2);
+  border-bottom: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
-.ach small.ach-n {
-  margin-top: 3px;
-  font-size: var(--t-2xs);
-  font-variant-numeric: tabular-nums;
+.pn-cartao .rank li:first-child {
+  border-top: 0;
+}
+.pn-cartao .rank li.me {
+  border-radius: 0;
+}
+.pn-cartao .rk-you {
+  margin: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.pn-cartao .rk-you + .rank li:first-child {
+  border-top: 0;
+}
+.pn-topo .rk-periodo button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--s1);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+/* verbete da coleção: o cartão da seção já é a moldura */
+.pn-cartao > .verbete {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* nome do jogador no título do cartão: as insígnias na mesma linha */
+.pn-titulo .pc-nome {
+  overflow-wrap: anywhere;
+}
+/* emoji de insígnia no quadrado do ícone: do tamanho do quadrado, na cor dela quando é um símbolo */
+.pn-emoji .pc-i {
+  font-size: inherit;
+}
+/* escolha de insígnias: a ordem (1, 2, 3) no fim; a escolhida em destaque na cor dela */
+.selo-linha[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--bc) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--bc);
+}
+.bpos {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid color-mix(in srgb, var(--mute) 60%, transparent);
+  border-radius: 50%;
+  color: var(--ink);
+  font-size: var(--t-xs);
+  font-style: normal;
+  font-weight: 700;
+}
+.selo-linha[aria-pressed="true"] .bpos {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 /* ---------- efeitos secretos (efeitos.js) ---------- */
@@ -576,15 +606,6 @@
 :root[data-motion] #board .tile.glitch {
   animation: none;
 }
-.ach-hint {
-  font-style: italic;
-}
-.ach-quip {
-  display: block;
-  font-style: italic;
-  font-weight: 600;
-}
-
 /* ---------- temas secretos ---------- */
 :root[data-skin="neon"] {
   --bg: light-dark(#f7f2ff, #0e0a1c);

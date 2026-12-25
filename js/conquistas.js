@@ -182,27 +182,31 @@ function checkAchievements(quiet = false) {
 }
 
 /**
- * A conquista mais perto do próximo nível, para o fim da partida ("Próxima conquista: Constância,
- * 1/3"). As secretas e as ocultas ficam de fora: o fim nunca entrega um segredo. Só entram as que
- * já começaram (valor acima de zero). Devolve null quando não há nenhuma.
- * @returns {{icon: string, name: string, value: number, goal: number} | null}
+ * As conquistas mais perto do próximo nível, da mais perto para a mais longe (a fração já feita e,
+ * no empate, o que falta). As secretas e as ocultas ficam de fora: nunca entregam um segredo. Só
+ * entram as que já começaram (valor acima de zero).
+ * @param {number} [limit] quantas no máximo
+ * @returns {Array<{a: object, icon: string, name: string, level: number, value: number, goal: number, ratio: number}>}
  */
-function nextAchievement() {
-  const context = achievementContext(), saved = savedAchievements();
-  let best = null;
+function nearAchievements(limit = Infinity) {
+  const context = achievementContext(), saved = savedAchievements(), list = [];
   for (const a of ACHIEVEMENTS) {
     if (a.secret || a.hidden) continue;
     const level = savedLevel(saved, a.id);
     if (level >= a.goals.length) continue;
     const goal = a.goals[level], value = Math.min(a.value(context), goal);
     if (value <= 0 || value >= goal) continue;
-    const ratio = value / goal;
-    if (!best || ratio > best.ratio || (ratio === best.ratio && goal - value < best.goal - best.value)) {
-      best = { icon: a.icon, name: a.name, value, goal, ratio };
-    }
+    list.push({ a, icon: a.icon, name: a.name, level, value, goal, ratio: value / goal });
   }
-  return best;
+  return list.sort((x, y) => y.ratio - x.ratio || (x.goal - x.value) - (y.goal - y.value)).slice(0, limit);
 }
+
+/**
+ * A conquista mais perto do próximo nível, para o fim da partida e o menu ☰ ("Próxima conquista:
+ * Constância, 1/3"). Devolve null quando não há nenhuma.
+ * @returns {{icon: string, name: string, value: number, goal: number} | null}
+ */
+const nextAchievement = () => nearAchievements(1)[0] || null;
 
 /* ---------- no cartão do jogador (o que os outros veem) ---------- */
 
@@ -235,18 +239,19 @@ function syncPublicAchievements() {
   }, 1500);
 }
 
-/** Bloco "Conquistas" do cartão de outro jogador. */
+/** Seção "Conquistas" do cartão de outro jogador (painel): as 3 de nível mais alto, com o nível. */
 function cardAchievementsHtml(data) {
   if (!data || !Array.isArray(data.l) || !data.l.length) return '';
-  const items = data.l.map(([id, level]) => {
+  const rows = data.l.map(([id, level]) => {
     const a = ACHIEVEMENTS.find(x => x.id === id && !x.secret);
-    const tier = ACHIEVEMENT_TIERS[Math.min(Math.max(Number(level) || 1, 1), ACHIEVEMENT_TIERS.length) - 1];
     if (!a) return '';
-    return `<li class="pc-ach" style="--tier:${tier.color}"><span class="ach-ic" aria-hidden="true">${a.icon}</span>
-      <div><b>${escapeHtml(a.name)}</b><span class="ach-tier">${a.goals.length > 1 ? tier.name : 'Conquistada'}</span></div></li>`;
+    const reached = Math.min(Math.max(Number(level) || 1, 1), a.goals.length);
+    return panelRow({ emoji: a.icon, title: escapeHtml(a.name), sub: a.goals.length > 1 ? '' : 'Conquistada',
+      end: a.goals.length > 1 ? achievementLevelHtml(a, reached) : '' });
   }).join('');
-  if (!items) return '';
-  return `<h3>Conquistas <small class="sub">· ${Number(data.t) || 0} níveis</small></h3><ul class="pc-achs">${items}</ul>`;
+  if (!rows) return '';
+  const total = Number(data.t) || 0;
+  return panelSection(`Conquistas · ${total} ${total === 1 ? 'nível' : 'níveis'}`, rows, 'conquistas');
 }
 
 /** Junta as conquistas do aparelho e da nuvem: fica o nível maior (e a data dele). */
@@ -260,34 +265,73 @@ function mergeAchievements(a = {}, b = {}) {
   return merged;
 }
 
-/** Medalhinha do nível (cor do nível e o número). */
-const tierBadge = level => `<span class="ach-tier" style="--tier:${ACHIEVEMENT_TIERS[level - 1].color}">${ACHIEVEMENT_TIERS[level - 1].name}</span>`;
+/** Cor e nome de um nível (1 = Bronze). */
+const tierOf = level => ACHIEVEMENT_TIERS[Math.min(Math.max(level, 1), ACHIEVEMENT_TIERS.length) - 1];
 
-/** Corpo da aba Conquistas: agrupadas, com nível, próxima meta e barrinha. */
+/**
+ * Nível alcançado, no fim da linha: um ponto por nível (os alcançados na cor de cada um) e o nome
+ * do nível atual. Os pontos são enfeite; o nome e o rótulo dizem o nível ao leitor de tela.
+ */
+function achievementLevelHtml(a, level) {
+  const tier = tierOf(level);
+  const dots = a.goals.map((g, i) => (i < level ? `<b style="--ponto:${tierOf(i + 1).color}"></b>` : '<b></b>')).join('');
+  return `<span class="ach-nivel" style="--tier:${tier.color}"><span class="ach-pontos" aria-hidden="true">${dots}</span>`
+    + `<small class="ach-tier">${tier.name}<span class="u-sr-h">, nível ${level} de ${a.goals.length}</span></small></span>`;
+}
+
+/** Quantas conquistas aparecem em "Quase lá". */
+const NEAR_SHOWN = 3;
+
+/**
+ * Corpo da aba Conquistas: resumo, "Quase lá" (as mais perto do próximo nível, com barra),
+ * "Conquistadas" (com o nível) e "Ainda não". Cada conquista aparece uma vez só. As secretas
+ * aparecem como "???" até sair; as ocultas (Abre-alas) nem isso.
+ */
 function achievementsHtml() {
   const context = achievementContext(), saved = savedAchievements();
   const shown = ACHIEVEMENTS.filter(a => !a.hidden || savedLevel(saved, a.id));   // as ocultas só depois de conquistadas
+  const levelOf = a => savedLevel(saved, a.id);
   const levels = shown.reduce((t, a) => t + a.goals.length, 0);
-  const reached = shown.reduce((t, a) => t + savedLevel(saved, a.id), 0);
-  const card = a => {
-    const level = savedLevel(saved, a.id), maxed = level >= a.goals.length;
-    if (a.secret && !level) {
-      return `<div class="ach locked secret"><span class="ach-ic" aria-hidden="true">❔</span><div><b>???</b>
-        <small>${a.hint ? `<i class="ach-hint">“${escapeHtml(a.hint)}”</i>` : 'Conquista secreta'}</small></div></div>`;
-    }
-    const value = a.value(context), next = a.goals[level];
-    const when = level ? ` · ${shortDate(saved[a.id][1] + 'T12:00:00-03:00')}` : '';
-    const text = maxed ? `${a.desc(a.goals[a.goals.length - 1])}${when}` : a.desc(next);
-    const bar = maxed ? '' : `<span class="ach-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${next}" aria-valuenow="${Math.min(value, next)}" aria-label="${escapeHtml(a.name)}"><i style="width:${Math.round((Math.min(value, next) / next) * 100)}%"></i></span>
-      <small class="ach-n">${Math.min(value, next)}/${next}${a.goals.length > 1 ? ` · nível ${level + 1} de ${a.goals.length}` : ''}</small>`;
-    const color = level ? ACHIEVEMENT_TIERS[Math.min(level, ACHIEVEMENT_TIERS.length) - 1].color : '';
-    return `<div class="ach${level ? ' got' : ' locked'}${maxed ? ' max' : ''}"${color ? ` style="--tier:${color}"` : ''}>
-      <span class="ach-ic" aria-hidden="true">${a.icon}</span>
-      <div><div class="ach-t"><b>${escapeHtml(a.name)}</b>${level && a.goals.length > 1 ? tierBadge(level) : ''}</div>
-      ${a.quip && level ? `<small class="ach-quip">“${escapeHtml(a.quip)}”</small>` : ''}<small>${escapeHtml(text)}</small>${bar}</div></div>`;
+  const reached = shown.reduce((t, a) => t + levelOf(a), 0);
+  const got = shown.filter(levelOf);
+  const near = nearAchievements(NEAR_SHOWN), nearIds = near.map(n => n.a.id);
+  const progressText = a => {          // "10/50 · nível 2 de 6" rumo ao próximo nível
+    const level = levelOf(a), next = a.goals[level], value = Math.min(a.value(context), next);
+    return `${value}/${next}${a.goals.length > 1 ? ` · nível ${level + 1} de ${a.goals.length}` : ''}`;
   };
-  const groups = [...new Set(ACHIEVEMENTS.map(a => a.group))];
-  return `<p class="sub col-sum"><b>${reached}</b> de ${levels} níveis conquistados</p>
-    ${groups.map(g => `<h3 class="ach-h">${g}</h3><div class="ach-list">${shown.filter(a => a.group === g).map(card).join('')}</div>`).join('')}
-    <p class="note">Ficam guardadas junto do seu progresso, e um nível conquistado não se perde. Com conta, as 3 de nível mais alto aparecem no seu cartão no ranking (as secretas, não).</p>`;
+  const quip = a => (a.quip ? `<small class="ach-quip">“${escapeHtml(a.quip)}”</small>` : '');
+  const nearRow = ({ a, level, value, goal }) => panelRow({
+    emoji: a.icon, title: escapeHtml(a.name), sub: escapeHtml(a.desc(goal)), tone: 'ok',
+    extra: `${panelProgress(value, goal, escapeHtml(a.name))}<small class="ach-n">${progressText(a)}</small>`,
+    end: level && a.goals.length > 1 ? achievementLevelHtml(a, level) : '',
+  });
+  const gotRow = a => {
+    const level = levelOf(a), maxed = level >= a.goals.length;
+    const when = shortDate(saved[a.id][1] + 'T12:00:00-03:00');
+    return panelRow({
+      emoji: a.icon, title: escapeHtml(a.name), tone: 'ok', sub: `${escapeHtml(a.desc(a.goals[level - 1]))} · ${when}`,
+      extra: quip(a) + (maxed ? '' : `<small class="ach-n">${progressText(a)}</small>`),
+      end: a.goals.length > 1 ? achievementLevelHtml(a, level) : '',
+    });
+  };
+  const notYetRow = a => {
+    if (a.secret) {
+      return panelRow({ emoji: '❔', title: '???', cls: 'pn-mudo ach-secreta',
+        sub: a.hint ? `<i class="ach-hint">“${escapeHtml(a.hint)}”</i>` : 'Conquista secreta' });
+    }
+    const value = Math.min(a.value(context), a.goals[0]);
+    return panelRow({ emoji: a.icon, title: escapeHtml(a.name), sub: escapeHtml(a.desc(a.goals[0])), cls: 'pn-mudo',
+      extra: value > 0 ? `<small class="ach-n">${progressText(a)}</small>` : '' });
+  };
+  const gotList = got.filter(a => !nearIds.includes(a.id));
+  const notYet = shown.filter(a => !levelOf(a) && !nearIds.includes(a.id)).sort((x, y) => Number(!!x.secret) - Number(!!y.secret));
+  const summary = `<div class="pn-cartao ach-resumo">${panelStats([
+    [`${got.length}<small> de ${shown.length}</small>`, got.length === 1 ? 'conquistada' : 'conquistadas'],
+    [`${reached}<small> de ${levels}</small>`, 'níveis'],
+  ])}</div>${got.length ? '' : '<p class="note ach-comeco">Cada partida conta: a primeira conquista chega rápido.</p>'}`;
+  return summary
+    + (near.length ? panelSection('Quase lá', near.map(nearRow), 'quase') : '')
+    + (gotList.length ? panelSection('Conquistadas', gotList.map(gotRow), 'conquistadas') : '')
+    + (notYet.length ? panelSection('Ainda não', notYet.map(notYetRow), 'ainda') : '')
+    + '<p class="note ach-pe">Ficam guardadas junto do seu progresso, e um nível conquistado não se perde. Com conta, as 3 de nível mais alto aparecem no seu cartão no ranking (as secretas, não).</p>';
 }

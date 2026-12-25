@@ -4,7 +4,8 @@
  *
  * - openPanel: gaveta que sobe de baixo no celular e fica centrada no computador, com o
  *   cabeçalho fixo (alça, título, fechar e, se houver, "‹ Voltar" e a fila de atalhos).
- * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat e panelStats.
+ * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat, panelStats, panelTabs
+ *   e panelProgress.
  * - confirmDialog: pergunta curta antes de uma ação (alertdialog).
  *
  * Tudo abre por openModal (js/janelas.js): foco preso, Esc fecha e o foco volta a quem abriu.
@@ -45,6 +46,8 @@ const panelSlug = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]
  * @param {string} options.body conteúdo (HTML), em geral panelSection(...) em sequência
  * @param {Array<[string, string]>} [options.nav] atalhos [id da seção, rótulo]: rolam até a seção e
  *   marcam a que está à vista
+ * @param {string} [options.head] HTML fixo no cabeçalho, embaixo do título (abas com panelTabs, um filtro):
+ *   com abas, o corpo vira o painel delas (role="tabpanel", ligado à aba marcada)
  * @param {string} [options.back] rótulo do "‹ Voltar" (sem ele, não há voltar)
  * @param {Function} [options.onBack] o que o "‹ Voltar" faz
  * @param {boolean} [options.wide] mais largo no computador
@@ -52,7 +55,7 @@ const panelSlug = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]
  * @param {string} [options.start] id da seção onde o painel abre (rola até ela, sem animação)
  * @param {boolean} [options.keep] redesenho: mantém o clique da janela (como o keepHandler de openModal)
  */
-function openPanel({ title, body, nav = [], back = '', onBack = null, wide = false, id = '', start = '', keep = false }) {
+function openPanel({ title, body, nav = [], head = '', back = '', onBack = null, wide = false, id = '', start = '', keep = false }) {
   const old = $('#md .pn');
   const sameId = old && id && old.dataset.painel === id;
   const scroll = sameId ? old.querySelector('.pn-corpo').scrollTop : 0;
@@ -65,14 +68,29 @@ function openPanel({ title, body, nav = [], back = '', onBack = null, wide = fal
       `<button class="pn-atalho" data-panel-go="${sec}">${label}</button>`).join('')}</nav>` : '';
   openModal(`<div class="pn${wide ? ' pn-larga' : ''}"${id ? ` data-painel="${id}"` : ''}>
     <header class="pn-topo">${backHtml}<div class="pn-linha-titulo"><h2 class="pn-titulo">${title}</h2>
-      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}</header>
+      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}${head}</header>
     <div class="pn-corpo">${body}</div></div>`, keep, 'painel');
   const panel = $('#md .pn'), area = panel.querySelector('.pn-corpo');
+  linkPanelTabs(panel, area);
   if (start) panelScrollTo(start, false);
   else if (sameId) area.scrollTop = scroll;
   area.addEventListener('scroll', () => requestAnimationFrame(markPanelSection), { passive: true });
   panel.addEventListener('click', onPanelClick);
   markPanelSection();
+}
+
+/**
+ * Abas no cabeçalho (panelTabs): o corpo que rola é o painel delas. As setas, o Tab só na marcada e
+ * os ids das abas já vêm de openModal (enhanceModalTabs); aqui se liga cada aba ao corpo.
+ */
+function linkPanelTabs(panel, area) {
+  const tabs = [...panel.querySelectorAll('.pn-topo [role="tab"]')];
+  if (!tabs.length) return;
+  area.id = 'pnAbaCorpo';
+  area.setAttribute('role', 'tabpanel');
+  tabs.forEach(tab => tab.setAttribute('aria-controls', area.id));
+  const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
+  area.setAttribute('aria-labelledby', selected.id);
 }
 
 /** Cliques do cabeçalho do painel: atalho para a seção e "‹ Voltar". */
@@ -165,13 +183,14 @@ function panelRowEnd(end) {
 /**
  * Linha do painel (56 px ou mais): ícone, título, linha de apoio e, no fim, seta, interruptor ou botão.
  * - Com `attrs` (data-*), a linha toda é um botão, com seta no fim; `end` em HTML (um selo, um
- *   contador) entra antes da seta.
+ *   contador) entra antes da seta. Botão de ligar e desligar (`aria-pressed` em `attrs`) não tem seta.
  * - Com `href`, a linha é um link (`external`: abre em outra aba, com ↗).
  * - Com um controle no fim (`end` com um .sw ou um .btn), a linha é só o texto e o controle.
  * @param {object} row
  * @param {string} row.title título (texto já escapado)
  * @param {string} [row.sub] linha de apoio (texto já escapado)
  * @param {string} [row.icon] traços do ícone (24×24), como em MORE_ICONS
+ * @param {string} [row.emoji] no lugar do ícone, um emoji (texto já escapado), num quadrado maior
  * @param {''|'ok'|'perigo'} [row.tone] cor do fundo do ícone
  * @param {string} [row.end] 'seta', 'externo', '' (nada) ou HTML
  * @param {string} [row.attrs] atributos da linha clicável (ex.: 'data-backup')
@@ -179,20 +198,24 @@ function panelRowEnd(end) {
  * @param {boolean} [row.external] o link abre em outra aba
  * @param {boolean} [row.danger] ação perigosa (título e ícone em --perigo-tx)
  * @param {string} [row.subId] id da linha de apoio (para aria-describedby do controle do fim)
+ * @param {string} [row.extra] HTML embaixo da linha de apoio (uma barra de progresso, outra linha)
+ * @param {string} [row.cls] classes a mais na linha ('pn-mudo': ainda não alcançada, ícone apagado)
  */
-function panelRow({ title, sub = '', icon = '', tone = '', end, attrs = '', href = '', external = false, danger = false, subId = '' }) {
-  const iconHtml = icon ? `<i class="pn-ic"${tone ? ` data-tone="${tone}"` : ''} aria-hidden="true">${svgIcon(icon)}</i>` : '';
-  const text = `<span class="pn-tx"><b>${title}</b>${sub ? `<small${subId ? ` id="${subId}"` : ''}>${sub}</small>` : ''}</span>`;
-  const cls = `pn-linha${danger ? ' pn-perigo' : ''}`;
+function panelRow({ title, sub = '', icon = '', emoji = '', tone = '', end, attrs = '', href = '', external = false, danger = false, subId = '', extra = '', cls: more = '' }) {
+  const toneAttr = tone ? ` data-tone="${tone}"` : '';
+  const iconHtml = emoji ? `<i class="pn-ic pn-emoji"${toneAttr} aria-hidden="true">${emoji}</i>`
+    : icon ? `<i class="pn-ic"${toneAttr} aria-hidden="true">${svgIcon(icon)}</i>` : '';
+  const text = `<span class="pn-tx"><b>${title}</b>${sub ? `<small${subId ? ` id="${subId}"` : ''}>${sub}</small>` : ''}${extra}</span>`;
+  const cls = `pn-linha${danger ? ' pn-perigo' : ''}${more ? ` ${more}` : ''}`;
   const control = typeof end === 'string' && /<(button|a|input|select)\b/.test(end);
   if (href) {
     const target = external ? ' target="_blank" rel="noopener"' : '';
     return `<a class="${cls} pn-toque" href="${href}"${target}${attrs ? ` ${attrs}` : ''}>${iconHtml}${text}${panelRowEnd(end === undefined ? (external ? 'externo' : 'seta') : end)}</a>`;
   }
   if (attrs && !control) {
-    const extra = end && end !== 'seta' ? end : '';
-    const arrow = end === '' ? '' : svgIcon(PANEL_ICONS.chevron, 'pn-seta');
-    return `<button class="${cls} pn-toque" ${attrs}>${iconHtml}${text}${extra || arrow ? `<span class="pn-fim">${extra}${arrow}</span>` : ''}</button>`;
+    const endHtml = end && end !== 'seta' ? end : '';
+    const arrow = end === '' || /\baria-pressed=/.test(attrs) ? '' : svgIcon(PANEL_ICONS.chevron, 'pn-seta');
+    return `<button class="${cls} pn-toque" ${attrs}>${iconHtml}${text}${endHtml || arrow ? `<span class="pn-fim">${endHtml}${arrow}</span>` : ''}</button>`;
   }
   return `<div class="${cls}">${iconHtml}${text}${panelRowEnd(end || '')}</div>`;
 }
@@ -240,6 +263,28 @@ const panelStat = (value, label) => `<div class="pn-num"><b>${value}</b><span>${
 
 /** Fileira de números (panelStat), dentro de uma seção ou solta no corpo. */
 const panelStats = items => `<div class="pn-nums">${items.map(([value, label]) => panelStat(value, label)).join('')}</div>`;
+
+/**
+ * Abas para o cabeçalho do painel (openPanel({ head })): role="tablist", só a marcada no Tab e as
+ * setas ←/→ trocam (openModal). Quem abre o painel trata o clique (o atributo `attr` leva o id).
+ * @param {Array<[string, string]>} items [id, rótulo (texto já escapado)]
+ * @param {string} current id da aba marcada
+ * @param {string} attr atributo de cada aba (ex.: 'data-stats-tab')
+ * @param {string} [label] nome do grupo de abas para o leitor de tela
+ */
+const panelTabs = (items, current, attr, label = '') => `<div class="stabs pn-abas" role="tablist"${label ? ` aria-label="${label}"` : ''}>${items
+  .map(([id, text]) => `<button role="tab" ${attr}="${id}" aria-selected="${id === current}">${text}</button>`).join('')}</div>`;
+
+/**
+ * Barra de progresso fina (conquistas, metas), com o valor para o leitor de tela.
+ * @param {number} value quanto já tem
+ * @param {number} max meta
+ * @param {string} label nome da barra (texto já escapado)
+ */
+function panelProgress(value, max, label) {
+  const now = Math.max(0, Math.min(value, max));
+  return `<span class="pn-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${now}" aria-label="${label}"><i style="width:${max ? Math.round((now / max) * 100) : 0}%"></i></span>`;
+}
 
 /* =====================================================================
    CONFIRMAÇÃO CURTA

@@ -359,3 +359,62 @@ def teste_confirmacao_curta_com_foco_em_cancelar_quando_perigosa(t):
     pg.click("#bStats")
     t.igual(pg.get_attribute("#md", "role"), "dialog", "a próxima janela volta a ser dialog")
     t.confere(pg.get_attribute("#md", "aria-describedby") is None, "sem descrição sobrando")
+
+
+def teste_estatisticas_em_painel_com_abas_e_conquistas_no_desenho(t):
+    """Estatísticas no padrão de painel: abas no cabeçalho fixo (ligadas ao corpo), Conquistas com o
+    resumo, "Quase lá" com barra, "Conquistadas" com o nível e "Ainda não"; cada conquista aparece uma
+    vez, as secretas ficam escondidas e a oculta (Abre-alas) nem aparece; a coleção abre a palavra num
+    painel com "‹ Coleção"."""
+    pg = t.pagina(largura=360, altura=640)
+    pg.evaluate("""closeModal();
+      store.set('stats', {classic: {played: 30, wins: 25, streak: 3, best: 6, dist: {'3': 12, '4': 13}},
+        daily: {played: 9, wins: 8, streak: 2, best: 4, dist: {'1': 1, '3': 7}}});
+      store.set('colecao', '3+sábio 2-praia 1+tigre'); store.set('abreAlas', {seq: 9, best: 9}); checkAchievements(true);""")
+    pg.click("#bStats")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("document.getElementById('ov').classList.contains('ov-painel')"), "abre como painel")
+    t.igual(pg.locator("#md .pn-topo [role=tab]").all_inner_texts(), ["Números", "Coleção (2)", "Conquistas"], "abas no cabeçalho")
+    ligacao = pg.evaluate("""(() => { const c = document.querySelector('#md .pn-corpo'), a = document.querySelector('#md [role=tab][aria-selected=true]');
+      return [c.getAttribute('role'), a.getAttribute('aria-controls') === c.id, c.getAttribute('aria-labelledby') === a.id]; })()""")
+    t.igual(ligacao, ["tabpanel", True, True], "o corpo é o painel da aba marcada")
+    t.igual(pg.locator("#md [data-stats-tab=numeros][aria-selected=true]").count(), 1, "começa em Números")
+    t.confere(pg.locator("#md #stSel").count() == 1 and pg.locator("#md .pn-num").count() == 4, "modo e os quatro números")
+    if pg.evaluate("serverEnabled()"):
+        t.igual(pg.locator("#md .pn-linha[data-ranking]").count(), 1, "linha para o ranking")
+    pg.click("#md [data-stats-tab=conquistas]")
+    pg.wait_for_timeout(200)
+    t.igual([s.strip().lower() for s in pg.locator("#md .pn-rotulo").all_inner_texts()], ["quase lá", "conquistadas", "ainda não"],
+            "seções na ordem do desenho")
+    resumo = pg.inner_text("#md .ach-resumo")
+    conta = pg.evaluate("""(() => { const s = savedAchievements(), v = ACHIEVEMENTS.filter(a => !a.hidden || (s[a.id] || [0])[0]);
+      return [v.filter(a => (s[a.id] || [0])[0]).length, v.length]; })()""")
+    t.confere(f"{conta[0]} de {conta[1]}" in resumo.replace("\n", " "), f"resumo com quantas conquistadas: {resumo!r} {conta}")
+    linhas = pg.locator("#md #pn-quase .pn-linha, #md #pn-conquistadas .pn-linha, #md #pn-ainda .pn-linha").count()
+    t.igual(linhas, conta[1], "cada conquista aparece uma vez só")
+    t.confere(1 <= pg.locator("#md #pn-quase .pn-linha").count() <= 3, "no máximo 3 em Quase lá")
+    barras = pg.evaluate("""[...document.querySelectorAll('#md #pn-quase [role=progressbar]')].map(b =>
+      [+b.getAttribute('aria-valuenow'), +b.getAttribute('aria-valuemax'), !!b.getAttribute('aria-label')])""")
+    t.confere(barras and all(0 < v < m and nome for v, m, nome in barras), f"barras com valor, meta e nome: {barras}")
+    t.igual(pg.evaluate("nearAchievements(3).map(n => n.name)"), pg.locator("#md #pn-quase .pn-tx > b").all_inner_texts(),
+            "Quase lá: as mais perto do próximo nível (as mesmas da próxima conquista)")
+    nivel = pg.locator("#md #pn-conquistadas .ach-tier").first.inner_text()
+    t.confere("nível 1 de" in nivel.lower(), f"o nível também para o leitor de tela: {nivel!r}")
+    texto = t.texto_modal(pg)
+    t.confere("Abre-alas" not in texto and "👀" not in texto, "a oculta não aparece, nem perto do fim")
+    t.igual(pg.locator("#md #pn-ainda .ach-secreta").count(), pg.evaluate("ACHIEVEMENTS.filter(a => a.secret && !a.hidden).length"),
+            "as secretas ficam como ???")
+    t.confere(all(h >= 56 for h in pg.evaluate("[...document.querySelectorAll('#md .pn-cartao .pn-linha')].map(e => e.getBoundingClientRect().height)")),
+              "linhas com 56 px ou mais")
+    t.confere(pg.evaluate("(() => { const md = document.getElementById('md'); return md.scrollWidth <= md.clientWidth + 1; })()"),
+              "nada passa da largura em 360 px")
+    # coleção: a palavra abre num painel e "‹ Coleção" volta
+    pg.click("#md [data-stats-tab=colecao]")
+    pg.click("#md [data-col-day='3']")
+    pg.wait_for_timeout(200)
+    t.confere(pg.locator("#md [data-painel=palavra] [data-panel-back]").count() == 1 and "Você acertou" in t.texto_modal(pg), "palavra num painel")
+    pg.click("#md [data-panel-back]")
+    t.igual(pg.get_attribute("#md [data-stats-tab=colecao]", "aria-selected"), "true", "‹ Coleção volta à coleção")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere(not pg.evaluate("isModalOpen()"), "Esc fecha")

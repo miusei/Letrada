@@ -597,7 +597,7 @@ function showHelp(full = false) {
 /* ---------- estatísticas ---------- */
 
 /** Gráfico de acertos por tentativa de um modo (a tentativa da partida que acabou em destaque). */
-function distHtml(modeId, highlightRow) {
+function distChartHtml(modeId, highlightRow) {
   const s = store.get('stats', {})[modeId] || emptyStats();
   const maxRow = Math.max(...Object.keys(s.dist).map(Number), modeRows(modeId)), top = Math.max(1, ...Object.values(s.dist));
   let bars = '';
@@ -605,18 +605,13 @@ function distHtml(modeId, highlightRow) {
     const count = s.dist[i] || 0;
     bars += `<span>${i}</span><i class="${highlightRow === i ? 'me' : count ? '' : 'z'}" style="width:${Math.max(8, (count / top) * 100)}%">${count}</i>`;
   }
-  const chart = s.wins ? `<div class="dist">${bars}</div>`
+  return s.wins ? `<div class="dist">${bars}</div>`
     : '<p class="note dist-empty">Seus acertos aparecem aqui, por tentativa, depois da primeira vitória.</p>';
-  return `<h3>Acertos por tentativa</h3>${chart}`;
 }
 
-/** Números e gráfico de tentativas de um modo. */
-function statsHtml(modeId, highlightRow) {
-  const s = store.get('stats', {})[modeId] || emptyStats();
-  const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
-  return `<div class="stats"><div><b>${s.played}</b><span>Partidas</span></div><div><b>${winRate}%</b><span>Vitórias</span></div>`
-    + `<div><b>${s.streak}</b><span>Sequência</span></div><div><b>${s.best}</b><span>Melhor</span></div></div>`
-    + distHtml(modeId, highlightRow);
+/** Título e gráfico de acertos por tentativa (fim de partida). */
+function distHtml(modeId, highlightRow) {
+  return `<h3>Acertos por tentativa</h3>${distChartHtml(modeId, highlightRow)}`;
 }
 
 /** "1 tentativa" ou "N tentativas". */
@@ -646,9 +641,9 @@ const STATS_GROUPS = [
 
 const COLLECTION_REMINDER_AT = 20;   // a partir daqui, quem não tem conta é lembrado de guardar
 
-/** Abas da janela de estatísticas. */
-const statsTabs = current => `<div class="stabs" role="tablist">${[['numeros', 'Números'], ['colecao', `Coleção (${parseCollection().filter(e => e.won).length})`], ['conquistas', 'Conquistas']]
-  .map(([id, label]) => `<button role="tab" data-stats-tab="${id}" aria-selected="${current === id}">${label}</button>`).join('')}</div>`;
+/** Abas da janela de estatísticas (no cabeçalho do painel). */
+const statsTabs = current => panelTabs([['numeros', 'Números'], ['colecao', `Coleção (${parseCollection().filter(e => e.won).length})`],
+  ['conquistas', 'Conquistas']], current, 'data-stats-tab', 'Estatísticas');
 
 /** Lembrete para quem não tem conta: a coleção mora só neste aparelho. */
 function collectionSafetyNote(count) {
@@ -660,53 +655,44 @@ function collectionSafetyNote(count) {
 function collectionHtml() {
   const list = parseCollection();
   if (!list.length) {
-    return '<p class="note dist-empty">Cada Palavra do dia que você terminar entra aqui, com o significado. Acertou, fica sua; se escapar, aparece apagadinha.</p>';
+    return panelSection('Sua coleção', '<p class="pn-bloco note">Cada Palavra do dia que você terminar entra aqui, com o significado. Acertou, fica sua; se escapar, aparece apagadinha.</p>', 'colecao');
   }
-  const won = list.filter(e => e.won).length;
-  return `<p class="sub col-sum"><b>${won}</b> ${won === 1 ? 'palavra conquistada' : 'palavras conquistadas'}${list.length > won ? ` · ${list.length - won} ${list.length - won === 1 ? 'escapou' : 'escaparam'}` : ''}</p>
+  const won = list.filter(e => e.won).length, missed = list.length - won;
+  return panelSection('Sua coleção', `<div class="pn-bloco">
+    <p class="sub col-sum"><b>${won}</b> ${won === 1 ? 'palavra conquistada' : 'palavras conquistadas'}${missed ? ` · ${missed} ${missed === 1 ? 'escapou' : 'escaparam'}` : ''}</p>
     <div class="col-grid">${list.map(e => `<button class="col-w${e.won ? '' : ' miss'}" data-col-day="${e.day}">
-      <b>${escapeHtml(wordDisplay(e))}</b><small>${dailyLabel(e.day)} · ${dayDate(e.day).slice(0, 5)}</small></button>`).join('')}</div>
-    ${collectionSafetyNote(list.length)}`;
+      <b>${escapeHtml(wordDisplay(e))}</b><small>${dailyLabel(e.day)} · ${dayDate(e.day).slice(0, 5)}</small></button>`).join('')}</div></div>`,
+  'colecao', collectionSafetyNote(list.length));
 }
 
-/** Uma palavra da coleção: o verbete e quando foi. */
+/** Ícones das linhas da coleção (traços de 24×24). */
+const COLLECTION_ICONS = { won: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', missed: '<path d="M7 7l10 10M17 7L7 17"/>' };
+
+/** Uma palavra da coleção: o verbete e quando foi. "‹ Coleção" volta à lista. */
 function showCollectionWord(day) {
   const e = parseCollection().find(x => x.day === day);
   if (!e) return showStats('colecao');
   const answer = { w: e.w, n: normalizeWord(e.w) };
-  openModal(`<div class="sub">Palavra do dia ${dailyLabel(e.day)} · ${dayDate(e.day)}</div>
-    <h2 class="col-title">${escapeHtml(wordDisplay(answer))}</h2>
-    <p class="col-res ${e.won ? 'ok' : 'miss'}">${e.won ? '✓ Você acertou' : 'Essa escapou'}</p>
-    ${verbeteHtml(answer) || '<p class="note">Sem verbete para esta palavra.</p>'}
-    <div class="btns"><button class="btn" data-stats-tab="colecao">Voltar</button><button class="btn pri" data-close>Fechar</button></div>`);
-  $('#md').onclick = event => {
-    const tab = event.target.closest('[data-stats-tab]');
-    if (tab) showStats(tab.dataset.statsTab);
-  };
+  openPanel({
+    id: 'palavra', title: escapeHtml(wordDisplay(answer)), back: 'Coleção', onBack: () => showStats('colecao'),
+    body: panelSection('Palavra do dia', panelRow({
+      title: e.won ? 'Você acertou' : 'Essa escapou', sub: `Palavra do dia ${dailyLabel(e.day)} · ${dayDate(e.day)}`,
+      icon: e.won ? COLLECTION_ICONS.won : COLLECTION_ICONS.missed, tone: e.won ? 'ok' : '',
+    }), 'dia') + panelSection('Significado', verbeteHtml(answer) || '<p class="pn-bloco note">Sem verbete para esta palavra.</p>', 'significado'),
+  });
 }
 
-/** Janela de estatísticas: números por modo e a coleção de palavras. */
-function showStats(tab) {
-  if (tab === 'conquistas') {
-    openModal(`<h2>Estatísticas</h2>${statsTabs('conquistas')}<div class="stab-body">${achievementsHtml()}</div>`);
-    modalAd('estatisticas');
-    $('#md').onclick = event => {
-      const t = event.target.closest('[data-stats-tab]');
-      if (t) showStats(t.dataset.statsTab);
-    };
-    return;
-  }
-  if (tab === 'colecao') {
-    openModal(`<h2>Estatísticas</h2>${statsTabs('colecao')}<div class="stab-body">${collectionHtml()}</div>`);
-    modalAd('estatisticas');
-    $('#md').onclick = event => {
-      const t = event.target.closest('[data-stats-tab]');
-      if (t) return showStats(t.dataset.statsTab);
-      const word = event.target.closest('[data-col-day]');
-      if (word) showCollectionWord(Number(word.dataset.colDay));
-    };
-    return;
-  }
+/** Os números e o gráfico de um modo (seções do painel de estatísticas). */
+function statsSectionsHtml(modeId) {
+  const s = store.get('stats', {})[modeId] || emptyStats();
+  const winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
+  return panelSection('Números', panelStats([[s.played, 'Partidas'], [`${winRate}%`, 'Vitórias'], [s.streak, 'Sequência'], [s.best, 'Melhor']]), 'numeros')
+    + panelSection('Acertos por tentativa', `<div class="pn-bloco">${distChartHtml(modeId)}</div>`, 'acertos',
+      '<p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>');
+}
+
+/** Corpo da aba Números: o modo, os números, o gráfico e o ranking. */
+function statsNumbersHtml() {
   const visible = MODES.filter(m => !m.lock && !m.hidden && !m.off);
   const selected = visible.some(m => m.id === mode) ? mode : 'classic';
   const played = id => ((store.get('stats', {})[id] || {}).played || 0);
@@ -715,16 +701,31 @@ function showStats(tab) {
     const items = visible.filter(test);
     return items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
   }).join('');
-  openModal(`<h2>Estatísticas</h2>${statsTabs('numeros')}
-    <label class="pick"><span>Modo</span><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></label>
-    <div class="u-mt16" id="stBody">${statsHtml(selected)}</div>
-    ${serverEnabled() ? `<button class="btn btn-block u-mt16" data-ranking>${svgIcon(ICONS.trophy)}Ranking da Palavra do dia</button>` : ''}
-    <p class="note">Partidas personalizadas, coop e versus não entram aqui.</p>`);
+  return panelSection('Modo', `<div class="pn-bloco pick"><select id="stSel" aria-label="Modo das estatísticas">${groups}</select></div>`, 'modo')
+    + `<div id="stBody">${statsSectionsHtml(selected)}</div>`
+    + (serverEnabled() ? panelSection('Ranking', panelRow({ title: 'Ranking da Palavra do dia', sub: 'Hoje, na semana, no mês e as sequências',
+      icon: ICONS.trophy, attrs: 'data-ranking' }), 'ranking') : '');
+}
+
+/** Corpo de cada aba das estatísticas. */
+const STATS_BODIES = { numeros: statsNumbersHtml, colecao: collectionHtml, conquistas: () => achievementsHtml() };
+
+/**
+ * Estatísticas: painel com três abas no cabeçalho (Números, Coleção e Conquistas). Cada aba tem a
+ * própria rolagem; trocar de aba mantém o foco na aba (openModal) e o anúncio que já estava.
+ * @param {'numeros'|'colecao'|'conquistas'} [tab]
+ */
+function showStats(tab) {
+  const current = STATS_BODIES[tab] ? tab : 'numeros';
+  openPanel({ id: `estatisticas-${current}`, title: 'Estatísticas', head: statsTabs(current), body: STATS_BODIES[current]() });
   modalAd('estatisticas');
-  $('#stSel').addEventListener('change', e => { $('#stBody').innerHTML = statsHtml(e.target.value); });
+  const select = $('#stSel');
+  if (select) select.addEventListener('change', event => { $('#stBody').innerHTML = statsSectionsHtml(event.target.value); });
   $('#md').onclick = event => {
     const t = event.target.closest('[data-stats-tab]');
-    if (t) showStats(t.dataset.statsTab);
+    if (t) return showStats(t.dataset.statsTab);
+    const word = event.target.closest('[data-col-day]');
+    if (word) showCollectionWord(Number(word.dataset.colDay));
   };
 }
 

@@ -16,6 +16,10 @@
 .ov-painel .md:has(.pn-larga) {
   max-width: 680px;
 }
+/* com abas no cabeçalho, a altura continua a do painel (a regra das janelas com abas não vale aqui) */
+.ov-painel .md:has(.pn-abas) {
+  height: min(720px, calc(100% - var(--s6)));
+}
 .ov-painel .md > .x {
   display: none; /* o fechar fica no cabeçalho do painel (.pn-x) */
 }
@@ -105,6 +109,33 @@
   background: var(--ink);
   color: var(--bg);
   font-weight: 600;
+}
+
+/* abas no cabeçalho (panelTabs): encostadas no pé do cabeçalho, com a linha embaixo; rolam de lado
+   quando não cabem (a sombra da borda vem de .stabs) */
+.pn-topo .pn-abas {
+  margin: var(--s3) calc(var(--s4) * -1) calc(var(--s3) * -1);
+  padding: 0 var(--s4);
+}
+.pn-abas button {
+  min-height: var(--alvo);
+}
+.pn-abas button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.pn-rolou .pn-topo:has(.pn-abas) {
+  border-bottom-color: transparent; /* a linha das abas já separa */
+}
+/* filtros no cabeçalho (head): uma escolha de poucas, sem rolar junto com a lista */
+.pn-topo > .pn-seg {
+  margin-top: var(--s3);
+}
+.pn-topo > .pn-seg + .pn-seg {
+  margin-top: var(--s2);
+}
+.pn-topo > .pn-seg button {
+  min-height: var(--alvo);
 }
 
 /* corpo: a única parte que rola */
@@ -197,6 +228,20 @@
 .pn-perigo .pn-ic {
   background: color-mix(in srgb, var(--perigo-tx) 12%, var(--bg));
   color: var(--perigo-tx);
+}
+/* emoji no lugar do ícone (conquistas, insígnias): quadrado maior */
+.pn-ic.pn-emoji {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  font-size: var(--t-xl);
+  font-style: normal;
+  line-height: 1;
+}
+/* ainda não alcançada: só o ícone apaga (o texto fica com o contraste de sempre) */
+.pn-mudo .pn-ic {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 .pn-ic svg,
 .pn-seta {
@@ -316,6 +361,22 @@
   outline-offset: 2px;
 }
 
+/* ---------- barra de progresso (panelProgress) ---------- */
+.pn-barra {
+  display: block;
+  height: 6px;
+  margin: var(--s1) 0 2px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--mute) 28%, transparent);
+  overflow: hidden;
+}
+.pn-barra i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+
 /* ---------- números (panelStat / panelStats) ---------- */
 .pn-nums {
   display: grid;
@@ -342,7 +403,8 @@
 
 /* celular em pé: o painel sobe quase até o alto (fica a margem para ver que é uma gaveta) */
 @media (max-width: 599px) {
-  .ov-painel .md {
+  .ov-painel .md,
+  .ov-painel .md:has(.pn-abas) {
     height: calc(100% - 40px);
     max-height: none;
     padding: 0;

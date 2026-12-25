@@ -290,6 +290,38 @@ def teste_regras_do_apelido(t):
               f"depois da correção, mostra o prazo: {texto[:160]!r}")
 
 
+def teste_ranking_em_painel_com_filtros_fixos_e_nome_com_reticencias(t):
+    """Ranking no padrão de painel: período e Todos/Amigos no cabeçalho fixo (alvos de 44 px, as quatro
+    abas cabem em 360 px), a lista rola embaixo, nome comprido com reticências e o cartão do jogador
+    num painel com "‹ Ranking"."""
+    pg = t.pagina(data=DIA, largura=360, altura=640)
+    _outro_jogador(pg, 61, "EST345", "Estranho com um nome bem comprido mesmo")
+    for i in range(12):
+        _outro_jogador(pg, 70 + i, f"BOT{i:03d}", f"Jogador {i}")
+    entrar(t, pg)
+    pg.evaluate("closeModal(); showRanking('dia', false)")
+    pg.wait_for_selector("#md .rank li")
+    t.igual(pg.locator("#md .pn-topo [data-rank]").count(), 4, "período no cabeçalho fixo")
+    t.igual(pg.locator("#md .pn-topo [data-scope]").count(), 2, "Todos e Amigos no cabeçalho (com conta)")
+    medidas = pg.evaluate("""[...document.querySelectorAll('#md .pn-topo [data-rank], #md .pn-topo [data-scope]')].map(b =>
+      [b.textContent, Math.round(b.getBoundingClientRect().height), b.scrollWidth <= b.clientWidth + 1])""")
+    t.confere(all(h >= 44 and cabe for _, h, cabe in medidas), f"alvos de 44 px e rótulos inteiros: {medidas}")
+    t.confere(pg.evaluate("(() => { const md = document.getElementById('md'); return md.scrollWidth <= md.clientWidth + 1; })()"),
+              "nada passa da largura")
+    nome = pg.evaluate("""(() => { const b = [...document.querySelectorAll('#md .rk-name')].find(e => e.textContent.includes('comprido'));
+      return [b.scrollWidth > b.clientWidth, getComputedStyle(b).textOverflow]; })()""")
+    t.igual(nome, [True, "ellipsis"], "nome comprido cortado com reticências")
+    topo = pg.evaluate("document.querySelector('#md [data-rank=dia]').getBoundingClientRect().top")
+    pg.evaluate("document.querySelector('#md .pn-corpo').scrollTop = 400")
+    pg.wait_for_timeout(100)
+    t.igual(pg.evaluate("document.querySelector('#md [data-rank=dia]').getBoundingClientRect().top"), topo, "o filtro não rola com a lista")
+    pg.click("#md [data-card]:has-text('Jogador 3')")
+    pg.wait_for_selector("#md [data-painel=cartao] .pn-num")
+    t.confere("Partidas" in t.texto_modal(pg) and pg.inner_text("#md [data-panel-back]").strip() == "Ranking", "cartão num painel com ‹ Ranking")
+    pg.click("#md [data-panel-back]")
+    pg.wait_for_selector("#md [data-painel^=ranking-]")
+
+
 def teste_amigos(t):
     """Pedido recebido e aceito, pedido enviado e ranking só de amigos."""
     pg = t.pagina(data=DIA)
@@ -489,11 +521,12 @@ def teste_equipe_insignias_e_avisos(t):
     t.menu(pg, "Configurações")
     t.confere("🏆" in t.texto_modal(pg), "insígnia ao lado do nome nas Configurações")
     t.confere(pg.query_selector("#md .staff-link") is None, "quem não é da equipe não vê o atalho do painel")
-    t.confere(pg.query_selector("#md .badge-card") is None, "as insígnias ficam numa janela própria")
+    t.confere(pg.query_selector("#md [data-selo]") is None, "as insígnias ficam numa janela própria")
     pg.click("#md [data-account-open]")
     pg.click("#md [data-badge-picker]")
-    pg.wait_for_selector("#md .badge-grid")
-    t.confere(pg.locator("#md .badge-card.on .bpos").first.inner_text() == "1", "a escolhida mostra a ordem")
+    pg.wait_for_selector("#md [data-painel=insignias]")
+    t.confere(pg.locator("#md [data-selo][aria-pressed=true] .bpos").first.inner_text() == "1", "a escolhida mostra a ordem")
+    t.igual(pg.locator("#md [data-selo][aria-pressed] .pn-seta").count(), 0, "ligar e desligar: sem a seta de abrir")
     pg.click("#md [data-selo]:has-text('Testador')")      # liga a segunda insígnia
     pg.wait_for_timeout(400)
     t.igual(pg.evaluate("[profile.selo.n, ...profile.selo.mais.map(b => b.n)]"), ["Campeão", "Testador"], "duas insígnias, na ordem")
@@ -514,9 +547,9 @@ def teste_equipe_insignias_e_avisos(t):
     pg.wait_for_timeout(500)
     texto = t.texto_modal(pg)
     t.confere("Moderador" in texto and "#AMG234" in texto and "Partidas" in texto, f"cartão da Amiga com insígnia e números: {texto[:160]!r}")
-    pg.click("#md [data-card-back]")
+    pg.click("#md [data-panel-back]")
     pg.wait_for_timeout(400)
-    t.confere("Ranking da Palavra do dia" in t.texto_modal(pg), "volta ao ranking")
+    t.confere(pg.query_selector("#md [data-painel^=ranking-]") is not None and "Ranking" in t.texto_modal(pg), "‹ Ranking volta ao ranking")
     pg.reload()
     pg.wait_for_timeout(3500)
     t.confere("Aviso da moderação" not in pg.inner_text("body"), "o aviso não aparece de novo")
