@@ -91,7 +91,7 @@ const HINT_NO_ASK_KEY = 'dicaSemPerguntar';
  * @param {'letter'|'elim'|'ctx'} kind
  */
 function askHint(kind) {
-  if (!game || animating || store.get(HINT_NO_ASK_KEY, false) || hintBlockReason()) return useHint(kind);
+  if (!game || animating || store.get(HINT_NO_ASK_KEY, false) || hintBlockReason()) return spendHint(kind);
   const points = game.vs && game.vs.cfg.fmt === 'points';
   const cost = points ? `${Math.abs(VERSUS_POINTS.hint)} pontos` : '1 tentativa';
   openModal(`<h2>Usar a dica?</h2><p>${HINT_ASK_NAMES[kind]} custa ${cost}.</p>
@@ -101,13 +101,19 @@ function askHint(kind) {
     if (!event.target.closest('[data-hint-yes]')) return;
     if ($('#hintNoAsk').checked) store.set(HINT_NO_ASK_KEY, true);
     closeModal();
-    useHint(kind);
+    spendHint(kind);
   };
 }
 
-$('#hLetter').addEventListener('click', () => askHint('letter'));
-$('#hElim').addEventListener('click', () => askHint('elim'));
-$('#hCtx').addEventListener('click', () => askHint('ctx'));
+/** Usa a dica; com o anúncio com recompensa ligado, conta o uso grátis do dia (recompensa.js). */
+const spendHint = kind => countHintUse(kind, () => useHint(kind));
+
+/** Toque numa dica: com o anúncio com recompensa ligado e o grátis de hoje gasto, oferece o anúncio. */
+const hintClick = kind => useHintWithReward(kind, () => spendHint(kind)) || askHint(kind);
+
+$('#hLetter').addEventListener('click', () => hintClick('letter'));
+$('#hElim').addEventListener('click', () => hintClick('elim'));
+$('#hCtx').addEventListener('click', () => hintClick('ctx'));
 
 $('#hAgain').addEventListener('click', () => { const next = nextStepAction(); if (next) next.run(); });
 

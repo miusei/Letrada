@@ -93,6 +93,14 @@ const ADS = {
   /* celular: espaço fixo abaixo do teclado, só com a partida acabada (js/publicidade.js).
      false tira o espaço inteiro (o tabuleiro e o teclado ficam com a altura toda). */
   celular: true,
+  /* recompensa: anúncio com recompensa nas dicas (H5 Games Ads do AdSense, js/recompensa.js).
+     DESLIGADO até o Google aprovar o site no beta do H5 Games Ads: ligar sem aprovação pode dar
+     problema de política na conta (passo a passo em guia/anuncios.md). Ligado, cada dica tem 1 uso
+     grátis por dia (horário de Brasília) e os usos seguintes pedem um anúncio curto, um por vez.
+     recompensaTeste: modo de teste do Google (data-adbreak-test="on"), para conferir antes de ligar
+     de verdade. Tire antes de publicar para os jogadores. */
+  recompensa: false,
+  recompensaTeste: false,
 };
 
 /* =====================================================================

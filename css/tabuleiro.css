@@ -278,6 +278,34 @@
   font-weight: 600;
   color: var(--mute);
 }
+/* anúncio com recompensa (js/recompensa.js, só com ADS.recompensa): selo no canto da pílula,
+   "grátis hoje" ou "▶ anúncio". Fica por cima da borda, então a pílula não muda de largura e a
+   linha das dicas nunca quebra nem empurra o tabuleiro. */
+.pilula:has(.premio) {
+  position: relative;
+}
+.pilula .premio {
+  position: absolute;
+  top: -9px;
+  right: 10px;
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mute) 45%, var(--line));
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  pointer-events: none;
+}
+.pilula .premio[data-estado="free"] {
+  background: var(--ok);
+  box-shadow: none;
+  color: var(--on-ok);
+}
+.pilula .premio-curto {
+  display: none;
+}
 .pilula:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--ok) 10%, var(--bg));
 }
@@ -321,6 +349,15 @@
   .hints:not(.two) .nova-link svg {
     width: 20px;
     height: 20px;
+  }
+}
+/* marca do anúncio com recompensa curta onde a linha não tem folga (o nome acessível continua inteiro) */
+@media (max-width: 440px) {
+  .hints:not(.two) .premio-longo {
+    display: none;
+  }
+  .hints:not(.two) .premio-curto {
+    display: inline;
   }
 }
 /* fim de partida: o botão grande ocupa a linha das dicas com a mesma altura (o tabuleiro não pula) */

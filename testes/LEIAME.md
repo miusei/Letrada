@@ -116,6 +116,7 @@ A cada envio para o repositório, o GitHub roda todos os testes sozinho (aba **A
 | `teste_zz_auditoria.py` | Só tira fotos das telas para revisão (fica fora do `tudo.sh`) |
 | `teste_extras.py` | Modo Frase, compartilhar como imagem, lembrete diário (com o servidor de salas local), erros automáticos e limites grátis no painel |
 | `teste_dicas_e_versus.py` | Efeito das dicas e pontuação do versus |
+| `teste_recompensa.py` | Anúncio com recompensa nas dicas (desligado = jogo de sempre; grátis do dia, anúncio visto, fechado ou indisponível; cronômetro parado) |
 | `teste_segredos_e_novidades.py` | Palavras com efeito escondido e o aviso de novidades |
 | `teste_telas.py` | O tabuleiro cabe na tela em celular, tablet e PC; gaveta Modos de jogo em grupos (submenus, voltar, celular e computador), menu ☰ (setas, Esc, bolinha), Novidades curtas |
 | `teste_computador.py` | Computador (1024 a 1920 px): três colunas sem esticar o celular, botão de modo inteiro, chip e dicas na coluna da esquerda, peças de 104 px em tela grande, fim ao lado do tabuleiro, anúncio da coluna com altura reservada, parado e pedido só à vista, um bloco por espaço, conta sem anúncios, ranking de hoje resumido e o celular sem anúncio durante a partida |
