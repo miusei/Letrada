@@ -88,22 +88,31 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar, lembrete e notifi
   - celular em pé e tablet em pé: linha compacta acima do tabuleiro (cronômetro, últimas divisões e
     botões; em tela baixa, uma divisão só);
   - celular deitado: na coluna da direita, compacto, acima do teclado;
-  - de 900 px (com 600 px de altura) em diante: no alto da coluna da direita, com a lista inteira e
-    as somas. Nas duas colunas (900 a 1279 px), abaixo do botão de modo; nas três colunas
-    (1280 px ou mais, `css/computador.css`), ocupa o lugar do anúncio (que sai no modo) e o resumo
-    do dia desce para o lado do teclado (`contain: size`: não estica a linha do teclado). O centro
-    continua só do tabuleiro e do teclado, com as mesmas peças do Clássico.
+  - de 900 px (com 600 px de altura) em diante: painel ao lado do jogo, com a lista inteira e as
+    somas. Nas duas colunas (900 a 1279 px), na coluna da direita, abaixo do botão de modo (sem o
+    anúncio lateral). Nas três colunas (1280 px ou mais, `css/computador.css`), na coluna da
+    **esquerda**, logo abaixo do botão de modo ("Correr de novo", no fim, fica entre os dois), e
+    vai até o lado do teclado. A coluna da direita é a mesma do Clássico: resumo do dia, anúncio
+    lateral (fora da área de jogo, com o espaço reservado, `anuncios.md`), ranking e "Avisar". O
+    centro continua só do tabuleiro e do teclado, com as mesmas peças do Clássico. A janela do fim
+    abre sobre a coluna da esquerda, como nos outros modos.
+  - Na coluna da direita, em qualquer modo, só o ranking encolhe (e rola por dentro): o "Avisar"
+    fica na tela sem rolar, mesmo com a lista cheia e o anúncio de 600 px.
   - O painel tem no máximo a altura da coluna: a linha dele é `minmax(0, auto)` (nas três colunas,
-    ele ocupa as linhas 1 a 4, com a 4 flexível) e o painel é um item flexível que encolhe; quando
+    ele ocupa a linha flexível e a do teclado) e o painel é um item flexível que encolhe; quando
     não cabe (10 palavras, 3 minutos, tela baixa ou zoom de 125%), a lista rola por dentro, com o
     cabeçalho parado e a palavra da vez sempre à vista (`showCurrentSplit`).
-  - O teste `corrida › layout sem sobreposicao em varios tamanhos` mede, de 360×640 a 1920×870 no
-    Natal (também a 1536×696, o 1920×870 com o zoom de 125% do Windows), quadrado × tecla × painel
-    com retângulos e `elementFromPoint`. Mudou o layout do modo: rode-o.
-  Avisos (conquista, "Era …") vão para a camada de avisos, nunca sobre o tabuleiro.
+  - O teste `corrida › layout sem sobreposicao em varios tamanhos` mede, de 360×640 a 2560×1300,
+    com e sem o Natal (também a 1536×696, o 1920×870 com o zoom de 125% do Windows), quadrado ×
+    tecla × painel com retângulos e `elementFromPoint` e, nas três colunas, o painel à esquerda e o
+    anúncio, o resumo e o "Avisar" à vista, no mesmo lugar do Clássico. Mudou o layout do modo:
+    rode-o.
+  Avisos (conquista, "Era …") vão para a camada de avisos, nunca sobre o tabuleiro. Nas três
+  colunas, o respiro abaixo do painel é o lugar deles.
 - Painel com cabeçalho ("nº, palavra, tempo, total, dif.") e rótulos nas divisões; a categoria é um
   botão de verdade, com "Trocar" (no celular estreito, só o ícone; o nome do botão continua dizendo
-  "Trocar"). Os avisos ficam abaixo do painel, nunca sobre ele nem sobre o tabuleiro.
+  "Trocar"). Os avisos ficam abaixo do painel, nunca sobre ele nem sobre o tabuleiro. O aviso de bloqueador de
+  anúncios não abre com o cronômetro correndo.
 - As peças viram mais rápido no modo (`raceRevealMs`, que respeita `animationMs` dos testes).
   Conquistas Corredor e Relâmpago (grupo "Speedrun").
 

@@ -5,8 +5,9 @@
    ouro (melhor divisão da história). Tudo preso a .cr e .modo-corrida: fora do
    modo, o painel fica [hidden] e nada aqui reserva altura.
    O painel mora na linha extra entre a barra e o tabuleiro (#linhaExtra, css/base.css),
-   que só existe com .modo-corrida no .app; no computador e no tablet deitado, ela fica no alto da
-   coluna da direita (css/janelas.css e css/computador.css), nunca em cima do tabuleiro.
+   que só existe com .modo-corrida no .app; no computador e no tablet deitado, ela vira uma coluna
+   ao lado do jogo (à direita de 900 a 1279 px, css/janelas.css; à esquerda, abaixo do botão de
+   modos, de 1280 px em diante, css/computador.css), nunca em cima do tabuleiro.
    ===================================================================== */
 
 .cr {
@@ -43,10 +44,16 @@
 .app.modo-corrida .linha-extra {
   padding: 4px 0 6px;
 }
-/* sem faixa de promoção nem anúncio lateral enquanto se está no modo */
-.app.modo-corrida #promo,
-.app.modo-corrida #sideAd {
+/* sem faixa de promoção enquanto se está no modo */
+.app.modo-corrida #promo {
   display: none !important;
+}
+/* o anúncio lateral só continua no modo nas três colunas (css/computador.css), onde a coluna da
+   direita é só dele, do resumo do dia e do "Avisar"; nos tamanhos menores ela é do painel */
+@media (max-width: 1279.98px), (max-height: 599.98px) {
+  .app.modo-corrida #sideAd {
+    display: none !important;
+  }
 }
 
 /* ---------- cronômetro ---------- */

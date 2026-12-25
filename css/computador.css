@@ -7,6 +7,7 @@
      dicas e, embaixo, a coluna lateral (.tips): resumo do dia, anúncio e, se couber, o ranking.
    - 1280 px ou mais: três colunas.
        esquerda: modos, tamanho, dicas e mensagens (o que se escolhe antes e durante a partida);
+                 no Speedrun, o painel do cronômetro;
        centro: tabuleiro e teclado, com a altura toda;
        direita (.tips): resumo da Palavra do dia, anúncio fixo, ranking de hoje resumido e,
        se sobrar altura, a ajuda do teclado.
@@ -191,34 +192,31 @@
       "log   board tips"
       "log   kb    tips";
   }
-  /* Speedrun: o painel (cronômetro e divisões) no alto da coluna da direita, que no modo fica sem
-     anúncio; o resumo do dia desce para o lado do teclado. O centro continua só do tabuleiro e do
-     teclado, como nos outros modos: o painel nunca tira altura do tabuleiro.
-     O painel ocupa as linhas 1 a 4, e a 4 é a flexível: as linhas automáticas da esquerda (modos,
-     barra, dicas) não crescem com ele, e ele tem no máximo a altura que sobra acima do teclado
-     (a lista de divisões rola dentro dele). */
+  /* Speedrun: o painel (cronômetro e divisões) na coluna da esquerda, logo abaixo do botão de
+     modos (no modo ela quase não tem mais nada). O centro continua só do tabuleiro e do teclado, e
+     a coluna da direita é a mesma dos outros modos (resumo do dia, anúncio e "Avisar").
+     O painel vai até o lado do teclado: ocupa a linha flexível e a do teclado (sem esticar nenhuma),
+     e a lista de divisões rola dentro dele quando não cabe. "Correr de novo" (.hints), no fim,
+     fica entre o botão de modos e o painel. */
   .app.modo-corrida .main {
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "modes board extra"
-      "bar   board extra"
-      "hints board extra"
-      "log   board extra"
-      "log   kb    tips";
+      "modes board tips"
+      "bar   board tips"
+      "hints board tips"
+      "extra board tips"
+      "extra kb    tips";
   }
-  .app.modo-corrida .linha-extra {
-    padding: var(--s5) 0 var(--s3); /* alinhado com os modos */
+  .app.modo-corrida .hints {
+    padding-top: var(--s2); /* "Correr de novo" sem colar no botão de modos */
   }
-  /* o resumo do dia ao lado do teclado, na altura dele (contain: o conteúdo não estica a linha
-     do teclado; se não couber, rola) */
-  .app.modo-corrida .tips {
-    contain: size;
-    padding-top: 0;
-    overflow-y: auto;
-  }
-  .app.modo-corrida .side-rank,
-  .app.modo-corrida .tips .kbhelp {
+  /* no Speedrun não há dicas nem resposta para contar embaixo delas */
+  .app.modo-corrida .log {
     display: none;
+  }
+  /* o respiro de baixo é o lugar dos avisos curtos: eles nunca ficam sobre o painel */
+  .app.modo-corrida .linha-extra {
+    padding: var(--s3) 0 6rem;
   }
   .tips {
     align-self: stretch;
@@ -233,9 +231,16 @@
   .kb {
     max-width: 35rem;
   }
-  /* ranking resumido: só com altura para ele e o anúncio juntos */
+  /* ranking resumido: só com altura para ele e o anúncio juntos. É o único que encolhe (e rola
+     por dentro): o "Avisar", logo abaixo, fica na tela sem rolar a coluna, mesmo com a lista
+     cheia e o anúncio alto */
   .side-rank:not([hidden]) {
     display: block;
+  }
+  .tips > .side-rank {
+    flex: 0 1 auto;
+    min-height: 7.5rem;
+    overflow-y: auto;
   }
   /* avisos curtos no pé da coluna da esquerda, longe do tabuleiro e do anúncio
      (":root" para vencer a regra de css/janelas.css) */

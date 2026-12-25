@@ -227,7 +227,8 @@ function checkAdProcessed(box) {
 /** Aviso amigável, uma única vez, quando não atrapalha (fora de janela e fora de partida em andamento). */
 function showAdBlockNotice(tries = 0) {
   if (store.get('adblockAviso', false)) return;
-  const playing = game && !game.over && game.g.length > 0;
+  // no Speedrun, cada palavra começa sem palpites: vale o cronômetro correndo
+  const playing = game && !game.over && (game.g.length > 0 || (game.corrida && game.corrida.fase === 'correndo'));
   if (isModalOpen() || playing) {
     if (tries < AD_NOTICE_TRIES) setTimeout(() => showAdBlockNotice(tries + 1), AD_NOTICE_RETRY_MS);
     return;
