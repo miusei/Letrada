@@ -8,6 +8,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 - Todo tema animado tem versão parada e bonita para "Reduzir animações".
 - Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo) é sempre escuro.
 - Animação contínua só com `transform` e `opacity` (o teste de qualidade confere).
+- Sons ao digitar (`soundOn`, `store` `sound`, Aparência → Sons) vêm **ligados** por padrão; são gerados pelo próprio jogo (Web Audio) e só tocam depois de um toque ou tecla, como o navegador exige.
 - Letras (fontes): Fraunces, Lexend e Inter ficam no próprio site (`fontes/` + `css/fontes.css`; veja
   `desempenho.md`). Pesos só os carregados: Inter 400 a 600, Lexend 500 a 700, Fraunces 600 a 700 (o
   teste "pesos de letra só os carregados" confere). Letra usada só por um tema ou estilo entra em

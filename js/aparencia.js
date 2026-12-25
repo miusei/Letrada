@@ -213,7 +213,7 @@ const ANIMS = [
   { id: 'mecanico', name: 'Teclado mecânico', desc: 'As casas afundam como teclas' },
   { id: 'caligrafia', name: 'Caligrafia', desc: 'Escrita à mão e marca-texto', fonts: ['Caveat'] },
 ];
-let soundOn = store.get('sound', false);
+let soundOn = store.get('sound', true);
 /**
  * Efeitos dos temas animados. Cada um mora em js/temas/<id>.js e css/temas/<id>.css
  * e só é baixado quando alguém usa o tema: tema novo (eventos do ano, insígnias)

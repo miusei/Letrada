@@ -13,10 +13,11 @@ def teste_menu_troca_tema_animacao_e_som(t):
     pg.wait_for_timeout(900)
     pg.click("#md [data-panel-back]")                 # "‹ Aparência" no cabeçalho do painel de temas
     pg.click("[data-look-anim=maquina]")
+    t.confere(pg.evaluate("soundOn"), "som vem ligado por padrão")
     pg.click("[data-look-sound]")
     pg.wait_for_timeout(300)
-    t.igual(pg.evaluate("[document.documentElement.dataset.skin, document.documentElement.dataset.anim, soundOn]"),
-            ["terminal", "maquina", True], "escolhas aplicadas")
+    t.igual(pg.evaluate("[document.documentElement.dataset.skin, document.documentElement.dataset.anim, soundOn, localStorage.length > 0]"),
+            ["terminal", "maquina", False, True], "escolhas aplicadas (som desligado no toque)")
     pg.wait_for_selector("canvas.coderain", state="attached")
     t.confere(pg.locator("canvas.coderain").count() == 1, "o tema Terminal deveria ter a chuva de letras")
     pg.reload()
