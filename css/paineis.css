@@ -456,7 +456,7 @@
 /* ---------- números (panelStat / panelStats) ---------- */
 .pn-nums {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
   gap: var(--s2);
   padding: var(--s3);
 }
@@ -657,7 +657,7 @@
   padding: var(--s5);
 }
 .ov-confirmar .md {
-  max-width: 360px;
+  max-width: 380px;
   padding: 22px;
   border-radius: var(--r-lg);
 }
@@ -708,12 +708,15 @@
 }
 .cf-btns {
   display: flex;
+  flex-wrap: wrap; /* rótulo comprido ("Continuar jogando"): os botões ficam um embaixo do outro */
   gap: var(--s2);
   width: 100%;
   margin-top: var(--s2);
 }
 .cf-btns .btn {
+  flex: 1 1 0; /* do mesmo tamanho lado a lado; sem caber, cada um numa linha (flex-wrap) */
   padding: 0 var(--s3);
+  white-space: nowrap;
 }
 /* conteúdo entre a frase e os botões (extra do confirmDialog): resumo, caixa de marcar */
 .cf-extra {
@@ -741,15 +744,9 @@
 }
 
 /* ---------- recado curto (messageDialog): o mesmo cartão, com o botão principal ---------- */
-.ov-recado .md {
-  max-width: 380px;
-}
 .cf-recado {
   align-items: center;
   text-align: center;
-}
-.cf-recado .cf-btns {
-  flex-wrap: wrap;
 }
 .cf-recado > :not(.cf-ic, .cf-titulo, .cf-tx, .cf-btns) {
   width: 100%;

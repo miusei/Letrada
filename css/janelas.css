@@ -327,6 +327,26 @@ kbd {
   top: 12px;
   right: 10px;
 }
+/* o fechar de todas as janelas (fim de partida, gaveta de modos, janelas antigas) igual ao dos painéis
+   (.pn-x, css/paineis.css): 40 px à vista (44 de toque), fundo --surf e traço de 18 px */
+.md > .x {
+  width: 40px;
+  height: 40px;
+  background: var(--surf);
+  color: var(--ink);
+}
+.md > .x::before {
+  inset: min(-2px, calc((100% - var(--alvo)) / 2));
+}
+.md > .x:hover,
+.pn-x:hover {
+  background: color-mix(in srgb, var(--ink) 10%, var(--surf));
+}
+.md > .x svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
 .ex {
   display: flex;
   gap: 4px;
