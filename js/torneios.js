@@ -11,53 +11,100 @@
 
 const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 
-/** Bloco "Conta" do topo das Configurações. */
-function accountHtml() {
-  if (!serverEnabled()) return '';
-  if (!signedIn()) {
-    return `<div class="acct" data-account>
-      <div><b>Ranking e progresso na nuvem</b><div class="sub">Entre com Google para aparecer no ranking da Palavra do dia e levar seu progresso para qualquer aparelho. É opcional.</div></div>
-      <div class="acct-btns"><button class="btn gbtn" data-login>${GOOGLE_G}<span>Entrar com Google</span></button><button class="btn" data-ranking>Ver ranking</button></div>
-    </div>`;
-  }
-  const name = profile ? profile.nome : 'Carregando…';
-  const id = profile && profile.codigo ? `<button class="acct-id" data-copy-id title="Copiar seu ID">#${escapeHtml(profile.codigo)} <span aria-hidden="true">⧉</span></button>` : '';
-  return `<div class="acct" data-account>
-    <div><b>${profile ? nameHtml(name, profile.selo) : escapeHtml(name)}</b>${id}<div class="sub">Conectado com Google${account.email ? ' · ' + escapeHtml(account.email) : ''}. Seu progresso é guardado na nuvem no fim de cada partida.</div></div>
-    <div class="acct-btns"><button class="btn" data-ranking>Ranking</button><button class="btn" data-friends>Amigos${friendRequests ? ` <span class="badge">${friendRequests}</span>` : ''}</button><button class="btn" data-nick>Mudar apelido</button><button class="btn" data-logout>Sair</button></div>
-    ${profile && profile.equipe ? '<a class="btn staff-link" href="painel.html" target="_blank" rel="noopener">🛡️ Painel da equipe</a>' : ''}
-    ${badgeChooserHtml()}
-    ${profile ? `<div class="tg u-mt10"><div><b class="u-w6">Mostrar quando estou online</b><div class="sub">Seus amigos veem a bolinha verde e podem te chamar para jogar. Desligando, você também não vê a deles.</div></div>
-      <button class="sw" role="switch" aria-checked="${profile.mostrar_online !== false}" aria-label="Mostrar quando estou online" data-online-sw></button></div>` : ''}
-    <button class="linkish" data-delacct>Apagar minha conta</button>
-  </div>`;
+/** Ícones da janela Amigos e conta (traços de 24×24). */
+const ACCOUNT_ICONS = {
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+  badge: '<circle cx="12" cy="9" r="5"/><path d="M8.5 13.2L7 21l5-2.5 5 2.5-1.5-7.8"/>',
+  online: '<circle cx="12" cy="12" r="4"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z"/>',
+  exit: '<path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 8l-4 4 4 4M6 12h10"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
+};
+
+/** Última lista de amigos e pedidos (redesenhar a janela não pede de novo ao servidor). */
+let accountFriends = null;
+
+/** Cartão do perfil no cabeçalho fixo: inicial, apelido com as insígnias, ID e "Copiar ID". */
+function accountProfileHtml() {
+  const name = profile ? nameHtml(profile.nome, profile.selo) : 'Carregando…';
+  const code = profile && profile.codigo
+    ? `<small>Seu ID: <b>#${escapeHtml(profile.codigo)}</b></small>` : '';
+  const copy = profile && profile.codigo ? '<button class="btn" data-copy-id aria-label="Copiar seu ID">Copiar ID</button>' : '';
+  return `<div class="pn-perfil">${panelAvatar(profile ? profile.nome : '', true)}<span class="pn-tx"><b>${name}</b>${code}</span>`
+    + `${copy ? `<span class="pn-fim">${copy}</span>` : ''}</div>`;
+}
+
+/** Seção "Conta": apelido, insígnias, online, ranking, painel da equipe, sair e apagar. */
+function accountSectionHtml() {
+  const online = profile ? panelToggle({ title: 'Mostrar quando estou online', on: profile.mostrar_online !== false, attrs: 'data-online-sw',
+    icon: ACCOUNT_ICONS.online, sub: 'Seus amigos veem a bolinha verde e podem te chamar para jogar. Desligando, você também não vê a deles' }) : '';
+  return panelSection('Conta', [
+    panelRow({ title: 'Mudar apelido', sub: 'O nome que aparece no ranking', icon: ACCOUNT_ICONS.pencil, attrs: 'data-nick' }),
+    badgeChooserHtml(),
+    online,
+    panelRow({ title: 'Ver o ranking', sub: 'Quem foi melhor na Palavra do dia', icon: ICONS.trophy, attrs: 'data-ranking' }),
+    profile && profile.equipe
+      ? panelRow({ title: 'Painel da equipe', sub: 'Moderação, mensagens e finanças', icon: ACCOUNT_ICONS.shield, href: 'painel.html', external: true, attrs: 'data-staff-link' }) : '',
+    panelRow({ title: 'Sair da conta', sub: 'O progresso deste aparelho continua aqui', icon: ACCOUNT_ICONS.exit, attrs: 'data-logout', danger: true, end: '' }),
+    panelRow({ title: 'Apagar minha conta', sub: 'Tira do servidor a conta, o apelido e o progresso salvo', icon: ACCOUNT_ICONS.trash, attrs: 'data-delacct', danger: true }),
+  ], 'conta', `<p class="note">Conectado com Google${account.email ? ` · ${escapeHtml(account.email)}` : ''}. O progresso é guardado na nuvem no fim de cada partida.</p>`);
 }
 
 /**
- * Cartão curto da conta no alto das Configurações (com conta). Tudo o que é da conta (perfil,
- * amigos, insígnias, apelido, sair) fica na janela "Sua conta", para a aba Geral não crescer.
+ * Desenha a janela Amigos e conta com o que já se sabe (os amigos vêm de accountFriends).
+ * @param {object} [options]
+ * @param {boolean} [options.first] primeira vez (sem manter o clique da janela)
+ * @param {string} [options.start] seção onde abrir ('amigos', 'conta')
+ * @param {string} [options.error] erro do campo "ID do amigo"
  */
-function accountCardHtml() {
-  if (!serverEnabled() || !signedIn()) return accountHtml();
-  const name = profile ? nameHtml(profile.nome, profile.selo) : 'Carregando…';
-  const id = profile && profile.codigo ? `#${escapeHtml(profile.codigo)} · ` : '';
-  return `<button class="acct-card" data-account-open data-account>
-    <span class="acct-card-txt"><b>${name}</b><small>${id}Perfil, amigos, insígnias e conta</small></span>
-    ${friendRequests ? `<span class="badge" aria-label="${plural(friendRequests, 'pedido de amizade', 'pedidos de amizade')}">${friendRequests}</span>` : ''}${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`;
+function drawAccount({ first = false, start = '', error = '' } = {}) {
+  const typed = $('#fid') ? $('#fid').value : '';     // o que já foi digitado continua no redesenho
+  openPanel({
+    id: 'conta', title: 'Amigos e conta', back: 'Configurações', onBack: () => showSettings('conta'),
+    start, keep: !first, head: accountProfileHtml(),
+    body: `<div data-account-view>${friendSectionsHtml(accountFriends, error)}${accountSectionHtml()}</div>`,
+  });
+  const input = $('#fid');
+  if (typed) input.value = typed;
+  input.addEventListener('keydown', event => {           // Enter no campo adiciona o amigo
+    if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); addFriendFromField(); }
+  });
 }
 
-/** Janela "Sua conta": tudo o que é da conta, num lugar só. */
-function showAccount() {
-  if (!signedIn()) return showSettings('geral');
-  openModal(`${settingsBackLink()}<h2>Sua conta</h2><div data-account-view>${accountHtml()}</div>`, true);
-  $('#md').onclick = event => {
-    const button = event.target.closest('button');
-    if (button && 'onlineSw' in button.dataset) toggleOnlineStatus(button);   // convites.js
-    else if (button && 'settingsBack' in button.dataset) showSettings('geral');
-  };
+/** Pede a lista de amigos ao servidor e redesenha a janela, se ela ainda estiver aberta. */
+async function refreshAccountFriends({ start = '', error = '' } = {}) {
+  try { accountFriends = await loadFriends(); } catch (e) { accountFriends = { semRede: true }; }
+  if ($('#md [data-painel="conta"]')) drawAccount({ start, error });
 }
 
-/** Volta das telas da conta (amigos, insígnias, apelido): para "Sua conta" ou, sem conta, Configurações. */
+/**
+ * Janela "Amigos e conta" (o desenho aprovado): o perfil com o ID no cabeçalho fixo; pedidos,
+ * amigos, adicionar pelo ID e, no fim, o que é da conta. Sem conta, vai para as Configurações.
+ * @param {string} [section] 'amigos' abre na lista de amigos; 'conta', nas opções da conta
+ */
+function showAccount(section = '') {
+  if (!signedIn()) return showSettings('conta');
+  accountFriends = null;
+  drawAccount({ first: true, start: section });
+  $('#md').onclick = onAccountClick;
+  refreshAccountFriends({ start: section });
+}
+
+/** Redesenha a janela aberta (o perfil mudou) sem pedir os amigos de novo. */
+const redrawAccount = () => drawAccount();
+
+/** Cliques da janela Amigos e conta (os comuns, como data-nick e data-logout, ficam em MODAL_ACTIONS). */
+async function onAccountClick(event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if ('onlineSw' in button.dataset) {                   // convites.js; depois a lista mostra (ou não) quem está online
+    await toggleOnlineStatus(button);
+    return refreshAccountFriends();
+  }
+  onFriendClick(button.dataset);                        // avisos.js
+}
+
+/** Volta das telas da conta (insígnias, apelido): para "Amigos e conta" ou, sem conta, Configurações. */
 const showAccountHome = () => (signedIn() ? showAccount() : showSettings());
 
 /** Insígnias que aparecem agora (ids, na ordem). */
@@ -112,11 +159,10 @@ const progressHtml = (done, total, caption) => `<div class="tprog">
 function showTournaments(tab) {
   const before = tourTab;
   if (TOUR_TABS.some(([id]) => id === tab)) tourTab = tab;
-  const tabs = `<div class="stabs" role="tablist" aria-label="Tipo de torneio">${TOUR_TABS.map(([id, label]) =>
-    `<button role="tab" id="tourTab-${id}" data-ttab="${id}" aria-controls="tourBody" aria-selected="${tourTab === id}">${label}</button>`).join('')}</div>`;
   openPanel({
-    id: 'torneios', title: 'Torneios', back: MODES_TITLE, onBack: () => showModesMenu('root'), head: tabs, keep: true,
-    body: `<div class="stab-body tour-body" role="tabpanel" id="tourBody" aria-labelledby="tourTab-${tourTab}">${tourLoading}</div>`,
+    id: 'torneios', title: 'Torneios', back: MODES_TITLE, onBack: () => showModesMenu('root'), keep: true,
+    head: panelTabs(TOUR_TABS, tourTab, 'data-ttab', 'Tipo de torneio'),
+    body: `<div class="stab-body tour-body" role="tabpanel" id="tourBody">${tourLoading}</div>`,
   });
   if (before !== tourTab) $('#md .pn-corpo').scrollTop = 0;   // outra aba começa no alto
   $('#md').onclick = onTournamentClick;

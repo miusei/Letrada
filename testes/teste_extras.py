@@ -306,16 +306,16 @@ def teste_avisos_de_amizade_e_lista_sem_nome_cortado(t):
     t.confere("Amigos" in t.texto_modal(pg), "janela de aviso de amizade")
     pg.click("#md [data-friends]")
     pg.wait_for_timeout(600)
-    t.confere("Pedidos para você" in t.texto_modal(pg), "\"Ver pedidos\" abre os pedidos")
+    t.confere("Pedidos para você" in pg.text_content("#md"), "\"Ver pedidos\" abre os pedidos")
     pg.click("[data-faccept='AMG234']")
     pg.wait_for_timeout(600)
     avisos = pg.evaluate("__mockSrv.state.players.p60.avisos")
     t.confere(any(a["texto"].endswith("aceitou seu pedido de amizade.") for a in avisos), "quem pediu é avisado que foi aceito")
     pg.set_viewport_size({"width": 360, "height": 740})
     pg.wait_for_timeout(300)
-    cortado = pg.evaluate("(() => { const n = document.querySelector('#md .friends .nm'); return n.scrollWidth > n.clientWidth + 1; })()")
+    cortado = pg.evaluate("(() => { const n = document.querySelector('#md .pn-amigos .pn-tx b'); return n.scrollWidth > n.clientWidth + 1; })()")
     t.confere(not cortado, "no celular, o nome do amigo aparece inteiro")
-    t.confere(pg.is_visible("#md .friends .fi .dt"), "a situação fica embaixo do nome")
+    t.confere(pg.is_visible("#md .pn-amigos .pn-tx small"), "a situação fica embaixo do nome")
 
 
 def teste_lancamento_volta_ao_numero_1_e_zera_a_sequencia(t):

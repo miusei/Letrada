@@ -495,7 +495,7 @@ def teste_amigos_online(t):
     t.confere(pg.evaluate("Object.values(__mockSrv.state.players).find(p => p.codigo === profile.codigo).online_em") is not None, "o próprio jogo avisa que está online")
     pg.evaluate("closeModal(); showFriends()")
     pg.wait_for_timeout(600)
-    linhas = pg.eval_on_selector_all("#md ul.friends li", "els => els.map(e => e.innerText)")
+    linhas = pg.eval_on_selector_all("#md ul.pn-amigos li", "els => els.map(e => e.innerText)")
     t.confere("Amiga" in linhas[0] and "online" in linhas[0], f"quem está online aparece primeiro: {linhas}")
     t.confere("visto há 2 h" in linhas[1], f"o outro mostra quando foi visto: {linhas}")
     pg.evaluate("closeModal(); showAccount()")
@@ -504,7 +504,7 @@ def teste_amigos_online(t):
     t.igual(pg.evaluate("profile.mostrar_online"), False, "desligou o online")
     pg.evaluate("closeModal(); showFriends()")
     pg.wait_for_timeout(600)
-    t.confere("online" not in pg.inner_text("#md ul.friends"), "desligado: também não vê os amigos")
+    t.confere("online" not in pg.inner_text("#md ul.pn-amigos"), "desligado: também não vê os amigos")
 
 
 def teste_insignia_de_data_entregue_sozinha(t):

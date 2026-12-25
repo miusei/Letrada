@@ -415,8 +415,10 @@ def teste_janelas_secundarias_no_padrao_de_painel(t):
     pg.evaluate("closeModal(); showTournaments('oficiais')")
     t.confere(pg.locator("#md .pn-topo [role=tab]").count() == 3, "Torneios: as três abas no cabeçalho fixo")
     pg.click("#md .pn-topo [data-ttab=aparelho]")
-    t.confere(pg.locator("#md [data-local-start]").count() == 1 and pg.get_attribute("#md #tourBody", "aria-labelledby") == "tourTab-aparelho",
-              "a aba troca o conteúdo e o rótulo do painel da aba")
+    rotulo = pg.evaluate("""(() => { const b = document.getElementById('tourBody'), a = document.querySelector('#md [data-ttab=aparelho]');
+      return [a.getAttribute('aria-selected'), b.getAttribute('aria-labelledby') === a.id, a.getAttribute('aria-controls')]; })()""")
+    t.confere(pg.locator("#md [data-local-start]").count() == 1 and rotulo == ["true", True, "tourBody"],
+              f"a aba troca o conteúdo e o rótulo do painel da aba: {rotulo}")
     pg.click("#md [data-panel-back]")
     t.confere("Modos de jogo" in t.texto_modal(pg), "o voltar dos Torneios leva aos Modos de jogo")
 

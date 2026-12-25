@@ -4,8 +4,8 @@
  *
  * - openPanel: gaveta que sobe de baixo no celular e fica centrada no computador, com o
  *   cabeçalho fixo (alça, título, fechar e, se houver, "‹ Voltar" e a fila de atalhos).
- * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat, panelStats, panelTabs
- *   e panelProgress.
+ * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat, panelStats, panelTabs,
+ *   panelProgress e panelAvatar.
  * - confirmDialog: pergunta curta antes de uma ação (alertdialog).
  * - messageDialog: recado curto no mesmo cartão (comemorações: Tema novo, Um recado, Mensagem enviada).
  *
@@ -47,18 +47,18 @@ const panelSlug = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]
  * @param {string} options.body conteúdo (HTML), em geral panelSection(...) em sequência
  * @param {Array<[string, string]>} [options.nav] atalhos [id da seção, rótulo]: rolam até a seção e
  *   marcam a que está à vista
- * @param {string} [options.head] HTML fixo no cabeçalho, embaixo do título (abas com panelTabs, um filtro):
- *   com abas, o corpo vira o painel delas (role="tabpanel", ligado à aba marcada)
  * @param {string} [options.back] rótulo do "‹ Voltar" (sem ele, não há voltar)
  * @param {Function} [options.onBack] o que o "‹ Voltar" faz
  * @param {boolean} [options.wide] mais largo no computador
  * @param {string} [options.id] nome do painel (data-painel): o redesenho do mesmo painel mantém a rolagem
  * @param {string} [options.start] id da seção onde o painel abre (rola até ela, sem animação)
  * @param {boolean} [options.keep] redesenho: mantém o clique da janela (como o keepHandler de openModal)
- * @param {string} [options.head] HTML fixo no cabeçalho, abaixo do título (abas, por exemplo)
+ * @param {string} [options.head] HTML fixo no cabeçalho, embaixo do título e dos atalhos, que fica à vista
+ *   enquanto o corpo rola: abas (panelTabs), filtros (panelSegment sem a linha), o cartão do perfil ou a
+ *   prévia do tema. Com abas, o corpo (ou o [role="tabpanel"] que ele tiver) fica ligado à aba marcada
  * @param {string} [options.foot] HTML fixo no pé do painel (o botão principal de um formulário: Jogar, Pronto, Enviar)
  */
-function openPanel({ title, body, nav = [], back = '', onBack = null, wide = false, id = '', start = '', keep = false, head = '', foot = '' }) {
+function openPanel({ title, body, nav = [], head = '', foot = '', back = '', onBack = null, wide = false, id = '', start = '', keep = false }) {
   const old = $('#md .pn');
   const sameId = old && id && old.dataset.painel === id;
   const scroll = sameId ? old.querySelector('.pn-corpo').scrollTop : 0;
@@ -71,7 +71,7 @@ function openPanel({ title, body, nav = [], back = '', onBack = null, wide = fal
       `<button class="pn-atalho" data-panel-go="${sec}">${label}</button>`).join('')}</nav>` : '';
   openModal(`<div class="pn${wide ? ' pn-larga' : ''}"${id ? ` data-painel="${id}"` : ''}>
     <header class="pn-topo">${backHtml}<div class="pn-linha-titulo"><h2 class="pn-titulo">${title}</h2>
-      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}${head}</header>
+      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}${head ? `<div class="pn-cabeca">${head}</div>` : ''}</header>
     <div class="pn-corpo">${body}</div>${foot ? `<footer class="pn-pe">${foot}</footer>` : ''}</div>`, keep, 'painel');
   const panel = $('#md .pn'), area = panel.querySelector('.pn-corpo');
   linkPanelTabs(panel, area);
@@ -83,17 +83,25 @@ function openPanel({ title, body, nav = [], back = '', onBack = null, wide = fal
 }
 
 /**
- * Abas no cabeçalho (panelTabs): o corpo que rola é o painel delas. As setas, o Tab só na marcada e
- * os ids das abas já vêm de openModal (enhanceModalTabs); aqui se liga cada aba ao corpo.
+ * Abas no cabeçalho (panelTabs no `head`): liga cada aba ao painel delas. O painel é o
+ * [role="tabpanel"] que o corpo já tiver (Torneios: a aba se desenha depois, quando o servidor
+ * responde) ou, sem ele, o próprio corpo que rola (Estatísticas). As setas, o Tab só na marcada e os
+ * ids das abas vêm de openModal (enhanceModalTabs).
+ * @param {HTMLElement} panel o .pn aberto
+ * @param {HTMLElement} area o corpo que rola (.pn-corpo)
  */
 function linkPanelTabs(panel, area) {
-  const tabs = [...panel.querySelectorAll('.pn-topo [role="tab"]')];
+  const tabs = [...panel.querySelectorAll('.pn-cabeca [role="tab"]')];
   if (!tabs.length) return;
-  area.id = 'pnAbaCorpo';
-  area.setAttribute('role', 'tabpanel');
-  tabs.forEach(tab => tab.setAttribute('aria-controls', area.id));
+  let target = area.querySelector('[role="tabpanel"]');
+  if (!target) {
+    target = area;
+    area.setAttribute('role', 'tabpanel');
+  }
+  if (!target.id) target.id = 'pnAbaCorpo';
+  tabs.forEach(tab => tab.setAttribute('aria-controls', target.id));
   const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || tabs[0];
-  area.setAttribute('aria-labelledby', selected.id);
+  target.setAttribute('aria-labelledby', selected.id);
 }
 
 /** Cliques do cabeçalho do painel: atalho para a seção e "‹ Voltar". */
@@ -212,7 +220,7 @@ function panelRow({ title, sub = '', icon = '', emoji = '', tone = '', end, attr
   const cls = `pn-linha${danger ? ' pn-perigo' : ''}${more ? ` ${more}` : ''}`;
   const control = typeof end === 'string' && /<(button|a|input|select)\b/.test(end);
   if (href) {
-    const target = external ? ' target="_blank" rel="noopener"' : '';
+    const target = external ? ' target="_blank" rel="noopener noreferrer"' : '';
     return `<a class="${cls} pn-toque" href="${href}"${target}${attrs ? ` ${attrs}` : ''}>${iconHtml}${text}${panelRowEnd(end === undefined ? (external ? 'externo' : 'seta') : end)}</a>`;
   }
   if (attrs && !control) {
@@ -288,6 +296,16 @@ function panelProgress(value, max, label) {
   const now = Math.max(0, Math.min(value, max));
   return `<span class="pn-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${now}" aria-label="${label}"><i style="width:${max ? Math.round((now / max) * 100) : 0}%"></i></span>`;
 }
+
+/**
+ * Bolinha com a inicial de uma pessoa (amigos, perfil). Só enfeite: o nome vem escrito ao lado.
+ * @param {string} name nome (texto puro: a inicial é escapada aqui)
+ * @param {boolean} [mine] a da própria pessoa (no verde do tema)
+ */
+const panelAvatar = (name, mine = false) => {
+  const letter = [...String(name || '').trim()][0] || '?';
+  return `<span class="pn-av"${mine ? ' data-tone="ok"' : ''} aria-hidden="true">${escapeHtml(letter.toUpperCase())}</span>`;
+};
 
 /* =====================================================================
    CONFIRMAÇÃO CURTA

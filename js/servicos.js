@@ -620,47 +620,60 @@ function renderSupportButton() {
 const supportNudge = () => (hasDonationMethods()
   ? `<button class="nudge" data-donate>${svgIcon(ICONS.heart)}Curtiu? Apoie o Letrada</button>` : '');
 
+/** Ícone de "já sem anúncios" na janela de apoio (traços de 24×24). */
+const DONATION_OK_ICON = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+
 /**
  * Como ganhar a insígnia de Apoiador: o ID do jogador no comentário do Pix (só o ID,
- * sem nome). A insígnia é dada à mão, pela ficha do jogador no painel.
+ * sem nome). A insígnia é dada à mão, pela ficha do jogador no painel. Texto honesto: o apoio
+ * a partir do preço do momento deixa a conta sem anúncios (sem prometer prazo).
  */
 function supporterBadgeNote() {
   const code = profile && profile.codigo;
   const price = priceHtml(adFreePrice());
-  return `<div class="pixbadge">
-    <p>${code ? 'Escreva seu ID no comentário do Pix'
-    : serverEnabled() ? `<button class="linkish pix-login" data-login>Entre com Google</button> e escreva seu ID no comentário do Pix`
-    : '<b>Entre com sua conta</b> e escreva seu ID no comentário do Pix'}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, fica <b>sem anúncios para sempre</b> (em até 1 dia).</p>
-    ${code ? `<div class="pixkey"><span class="sub">Seu ID</span><b>#${escapeHtml(code)}</b><button class="btn btn-sm" data-copy-player-id aria-label="Copiar seu ID">${svgIcon(ICONS.copy)}Copiar</button></div>` : ''}
-  </div>`;
+  const ask = code ? 'Escreva seu ID no comentário do Pix'
+    : serverEnabled() ? 'Entre com Google e escreva seu ID no comentário do Pix'
+      : '<b>Entre com sua conta</b> e escreva seu ID no comentário do Pix';
+  const row = code
+    ? panelRow({ title: `Seu ID: #${escapeHtml(code)}`, sub: 'Cole no comentário do Pix', icon: ICONS.copy,
+      end: '<button class="btn" data-copy-player-id aria-label="Copiar seu ID">Copiar</button>' })
+    : serverEnabled()
+      ? `<button class="pn-linha pn-toque pix-login" data-login><i class="pn-ic" aria-hidden="true">${GOOGLE_G}</i>`
+        + `<span class="pn-tx"><b>Entrar com Google</b><small>Para o apoio chegar na sua conta</small></span>`
+        + `<span class="pn-fim">${svgIcon(PANEL_ICONS.chevron, 'pn-seta')}</span></button>` : '';
+  return `<div class="pixbadge"><div class="pn-bloco"><p>${ask}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, sua conta fica <b>sem anúncios</b> (liberado em até 1 dia).</p></div>${row}</div>`;
 }
 
 /**
- * Janela de apoio ao jogo (Pix e links). Cabe numa tela só, até em celular pequeno: o aviso da
- * insígnia vem logo no começo e o QR Code encolhe conforme a altura da tela (css/apoio.css).
+ * Janela de apoio ao jogo (painel): Pix e links. O aviso da insígnia vem logo no começo e o
+ * QR Code encolhe conforme a altura da tela (css/apoio.css), para tudo caber sem rolar.
  */
 function showDonation(choice = donationChoice) {
   if (!hasDonationMethods()) return toast('Em breve');
   const price = adFreePrice(), offer = serverEnabled() && hasPix() && !accountAdFree();
   donationChoice = offer ? choice : 'livre';
   const pixCode = hasPix() ? buildPixCode(DONATION.pix, donationChoice === 'sem' ? price.vale : 0) : '';
-  const links = donationLinks().map(link =>
-    `<a class="btn link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}${svgIcon(ICONS.external)}</a>`).join('');
-  openModal(`<h2>Apoie o Letrada</h2>
-    <p class="donate-msg">${escapeHtml(DONATION.message)}</p>
-    ${pixCode && accountAdFree() ? '<p class="adfree-ok">✓ Sua conta já está sem anúncios. Obrigado pelo apoio!</p>' : ''}
-    ${pixCode ? supporterBadgeNote() : ''}
-    ${pixCode ? `<div class="pix">
-      ${offer ? `<div class="seg pix-choice" role="group" aria-label="Valor do Pix">
+  const links = donationLinks().map(link => panelRow({ title: escapeHtml(link.label), href: escapeHtml(link.url), external: true }));
+  const adFree = pixCode && accountAdFree()
+    ? panelRow({ title: 'Sua conta já está sem anúncios', sub: 'Obrigado pelo apoio!', icon: DONATION_OK_ICON, tone: 'ok' }) : '';
+  const choiceRow = offer ? `<div class="pn-linha pn-linha-seg"><div class="seg pn-seg pix-choice" role="group" aria-label="Valor do Pix">
         <button data-pix-choice="sem" aria-pressed="${donationChoice === 'sem'}">Sem anúncios · <b>${formatPrice(price.vale)}</b></button>
-        <button data-pix-choice="livre" aria-pressed="${donationChoice === 'livre'}">Valor livre</button></div>` : ''}
-      <div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
-      <p class="sub pix-how">Aponte a câmera do app do banco ou copie o código.</p>
-      <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button>
-      <div class="pixkey"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b><button class="ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div>
-    </div>` : ''}
-    ${links ? `<h3>${pixCode ? 'Outras formas' : 'Formas de apoio'}</h3><div class="links">${links}</div>` : ''}
-    <p class="foot donate-foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>`);
+        <button data-pix-choice="livre" aria-pressed="${donationChoice === 'livre'}">Valor livre</button></div></div>` : '';
+  const pix = pixCode ? panelSection('Pix', [
+    choiceRow,
+    `<div class="pn-bloco pix pix-lado"><div class="qr" id="pixQr" aria-label="QR Code do Pix"></div>
+      <div class="pix-acoes"><p class="sub pix-how">Aponte a câmera do app do banco ou copie o código.</p>
+        <button class="btn pri copy" data-copy-pix>${svgIcon(ICONS.copy)}Copiar Pix copia e cola</button></div>
+      <div class="pixkey"><span class="pix-chave"><span class="sub">Chave</span><b>${escapeHtml(DONATION.pix.key)}</b></span><button class="pn-ib" data-copy-key aria-label="Copiar chave">${svgIcon(ICONS.copy)}</button></div></div>`,
+  ], 'pix') : '';
+  openPanel({
+    id: 'apoio', title: 'Apoie o Letrada', keep: false,
+    body: `<p class="pn-intro donate-msg">${escapeHtml(DONATION.message)}</p>`
+      + (pixCode ? panelSection('Insígnia e sem anúncios', [adFree, supporterBadgeNote()], 'insignia') : '')
+      + pix
+      + (links.length ? panelSection(pixCode ? 'Outras formas' : 'Formas de apoio', links, 'links') : '')
+      + '<p class="note donate-foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>',
+  });
   $('#md').onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
