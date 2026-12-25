@@ -71,7 +71,7 @@
 }
 .qr svg {
   display: block;
-  --qr: clamp(96px, calc(100dvh - 600px), 180px);
+  --qr: clamp(96px, calc(100dvh - 660px), 150px);
   width: var(--qr);
   height: var(--qr);
 }
@@ -553,9 +553,112 @@
   opacity: 0.6;
 }
 
-.adfree-ok {
-  margin: 8px 0 0;
+/* janela de apoio no padrão dos painéis (openPanel): o aviso da insígnia e o Pix são cartões de seção */
+.pn-cartao > .pixbadge {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.pn-cartao > .pixbadge:not(:first-child),
+.pixbadge > .pn-linha {
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.pixbadge .pn-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.pn-cartao > .pix {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 0;
+}
+.pn-cartao > .pix:first-child {
+  border-top: 0;
+}
+.pix .pixkey .pn-ib {
+  background: var(--bg);
+}
+/* QR Code ao lado do copia e cola; a chave na linha de baixo, inteira: tudo cabe sem rolar */
+.pix.pix-lado {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  text-align: left;
+}
+.pix-lado .qr {
+  margin: 0;
+}
+.pix-acoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+.pix-lado .pixkey {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.pix-lado .btn.copy {
+  margin: 0;
+  padding: var(--s1) var(--s3);
   font-size: var(--t-ui);
-  font-weight: 600;
-  color: var(--ok);
+}
+.pix-chave {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.pix-chave .sub {
+  font-size: var(--t-xs);
+}
+.pix-chave b {
+  font-size: var(--t-sm);
+  overflow-wrap: anywhere;
+}
+.pix-choice b {
+  font-weight: 700;
+}
+.md .pn-corpo > .donate-foot {
+  margin: var(--s4) var(--s1) 0;
+  text-align: center;
+}
+@media (max-height: 900px) {
+  .md .pn-corpo > .donate-foot {
+    display: none;
+  }
+}
+/* telas baixas: os rótulos das seções ficam só para o leitor de tela e o respiro diminui, para o
+   aviso da insígnia, o QR Code e o copia e cola caberem sem rolar */
+@media (max-height: 760px) {
+  [data-painel="apoio"] .pn-rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  [data-painel="apoio"] .pn-sec {
+    margin-top: var(--s2);
+  }
+  [data-painel="apoio"] .pn-corpo {
+    padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom));
+  }
+  .md [data-painel="apoio"] .donate-msg {
+    font-size: var(--t-sm);
+  }
+  [data-painel="apoio"] .pn-linha-seg {
+    padding-top: var(--s2);
+    padding-bottom: var(--s2);
+  }
+  [data-painel="apoio"] .pn-linha {
+    min-height: 48px;
+  }
+  [data-painel="apoio"] .pix {
+    padding: var(--s2) var(--s3);
+  }
 }

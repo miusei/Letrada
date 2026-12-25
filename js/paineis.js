@@ -4,7 +4,7 @@
  *
  * - openPanel: gaveta que sobe de baixo no celular e fica centrada no computador, com o
  *   cabeçalho fixo (alça, título, fechar e, se houver, "‹ Voltar" e a fila de atalhos).
- * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat e panelStats.
+ * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat, panelStats e panelAvatar.
  * - confirmDialog: pergunta curta antes de uma ação (alertdialog).
  *
  * Tudo abre por openModal (js/janelas.js): foco preso, Esc fecha e o foco volta a quem abriu.
@@ -51,8 +51,10 @@ const panelSlug = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]
  * @param {string} [options.id] nome do painel (data-painel): o redesenho do mesmo painel mantém a rolagem
  * @param {string} [options.start] id da seção onde o painel abre (rola até ela, sem animação)
  * @param {boolean} [options.keep] redesenho: mantém o clique da janela (como o keepHandler de openModal)
+ * @param {string} [options.head] HTML fixo no cabeçalho, abaixo do título (o cartão do perfil, a prévia
+ *   do tema): fica à vista enquanto o corpo rola
  */
-function openPanel({ title, body, nav = [], back = '', onBack = null, wide = false, id = '', start = '', keep = false }) {
+function openPanel({ title, body, nav = [], back = '', onBack = null, wide = false, id = '', start = '', keep = false, head = '' }) {
   const old = $('#md .pn');
   const sameId = old && id && old.dataset.painel === id;
   const scroll = sameId ? old.querySelector('.pn-corpo').scrollTop : 0;
@@ -65,7 +67,7 @@ function openPanel({ title, body, nav = [], back = '', onBack = null, wide = fal
       `<button class="pn-atalho" data-panel-go="${sec}">${label}</button>`).join('')}</nav>` : '';
   openModal(`<div class="pn${wide ? ' pn-larga' : ''}"${id ? ` data-painel="${id}"` : ''}>
     <header class="pn-topo">${backHtml}<div class="pn-linha-titulo"><h2 class="pn-titulo">${title}</h2>
-      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}</header>
+      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${head ? `<div class="pn-cabeca">${head}</div>` : ''}${navHtml}</header>
     <div class="pn-corpo">${body}</div></div>`, keep, 'painel');
   const panel = $('#md .pn'), area = panel.querySelector('.pn-corpo');
   if (start) panelScrollTo(start, false);
@@ -186,7 +188,7 @@ function panelRow({ title, sub = '', icon = '', tone = '', end, attrs = '', href
   const cls = `pn-linha${danger ? ' pn-perigo' : ''}`;
   const control = typeof end === 'string' && /<(button|a|input|select)\b/.test(end);
   if (href) {
-    const target = external ? ' target="_blank" rel="noopener"' : '';
+    const target = external ? ' target="_blank" rel="noopener noreferrer"' : '';
     return `<a class="${cls} pn-toque" href="${href}"${target}${attrs ? ` ${attrs}` : ''}>${iconHtml}${text}${panelRowEnd(end === undefined ? (external ? 'externo' : 'seta') : end)}</a>`;
   }
   if (attrs && !control) {
@@ -240,6 +242,16 @@ const panelStat = (value, label) => `<div class="pn-num"><b>${value}</b><span>${
 
 /** Fileira de números (panelStat), dentro de uma seção ou solta no corpo. */
 const panelStats = items => `<div class="pn-nums">${items.map(([value, label]) => panelStat(value, label)).join('')}</div>`;
+
+/**
+ * Bolinha com a inicial de uma pessoa (amigos, perfil). Só enfeite: o nome vem escrito ao lado.
+ * @param {string} name nome (texto puro: a inicial é escapada aqui)
+ * @param {boolean} [mine] a da própria pessoa (no verde do tema)
+ */
+const panelAvatar = (name, mine = false) => {
+  const letter = [...String(name || '').trim()][0] || '?';
+  return `<span class="pn-av"${mine ? ' data-tone="ok"' : ''} aria-hidden="true">${escapeHtml(letter.toUpperCase())}</span>`;
+};
 
 /* =====================================================================
    CONFIRMAÇÃO CURTA

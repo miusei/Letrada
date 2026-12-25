@@ -340,6 +340,170 @@
   color: var(--mute);
 }
 
+/* ---------- cabeçalho com conteúdo fixo (openPanel({ head })): perfil, prévia do tema ---------- */
+.pn-cabeca {
+  margin-top: var(--s3);
+}
+/* cartão do perfil: bolinha, nome, ID e o botão de copiar */
+.pn-perfil {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--face, var(--bg));
+}
+.pn-perfil .pn-av {
+  width: 44px;
+  height: 44px;
+  font-size: var(--t-lg);
+}
+.pn-perfil .pn-tx b {
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+.pn-perfil .pn-tx small b {
+  font: 600 var(--t-sm) / 1.35 var(--f-peca);
+  color: var(--ink);
+}
+
+/* bolinha com a inicial (panelAvatar) */
+.pn-av {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surf);
+  color: var(--ink);
+  font: 600 var(--t-md) / 1 var(--f-peca);
+}
+.pn-av[data-tone="ok"] {
+  background: var(--ok);
+  color: var(--on-ok);
+}
+
+/* botões no fim da linha: 40 px à vista, 44 px de toque */
+.pn-fim .btn {
+  --btn-h: 40px;
+  position: relative;
+  flex: none;
+  padding: 0 var(--s3);
+  font-size: var(--t-sm);
+}
+.pn-fim .btn::before,
+.pn-ib::before {
+  content: "";
+  position: absolute;
+  inset: min(-2px, calc((100% - var(--alvo)) / 2));
+}
+/* botão só com ícone no fim da linha (recusar, remover): 40 px, 44 de toque */
+.pn-ib {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink);
+}
+.pn-ib:hover {
+  background: color-mix(in srgb, var(--ink) 10%, var(--surf));
+}
+.pn-ib:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.pn-ib svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* linha de pessoa (amigos): o nome nunca fica espremido; sem espaço, os botões descem */
+.pn-pessoa {
+  flex-wrap: wrap;
+  row-gap: var(--s2);
+}
+.pn-pessoa .pn-tx {
+  flex-basis: 9rem;
+}
+.pn-pessoa .pn-tx b em {
+  font-style: normal;
+  font-weight: 400;
+  font-size: var(--t-sm);
+  color: var(--mute);
+}
+.pn-lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pn-cartao > .pn-lista:first-child > .pn-linha:first-child {
+  border-top: 0;
+}
+
+/* campo com rótulo, entrada e botão (adicionar amigo, apelido) */
+.pn-campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.pn-campo label {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.pn-campo-linha {
+  display: flex;
+  gap: var(--s2);
+}
+.md .pn-campo .inp {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  min-height: var(--alvo);
+}
+.pn-campo-linha .btn {
+  flex: none;
+  --btn-h: var(--alvo);
+}
+.md .pn-campo .note {
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+}
+.md .pn-campo .pn-erro {
+  color: var(--perigo-tx);
+  font-weight: 500;
+}
+
+/* grade de cartões solta (temas, animações): sem o cartão em volta */
+.pn-cartao:has(> .pn-grade:only-child) {
+  border: 0;
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}
+/* texto de abertura do corpo e fila de botões no fim */
+.md .pn-intro {
+  margin: var(--s2) var(--s1) 0;
+  font-size: var(--t-md);
+  line-height: 1.45;
+}
+.pn-acoes {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
 /* celular em pé: o painel sobe quase até o alto (fica a margem para ver que é uma gaveta) */
 @media (max-width: 599px) {
   .ov-painel .md {

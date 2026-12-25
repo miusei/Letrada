@@ -477,27 +477,6 @@
 /* =====================================================================
    MENU DE APARÊNCIA
    ===================================================================== */
-.menu-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surf);
-  color: var(--ink);
-  font-size: var(--t-ui);
-  text-align: left;
-}
-.menu-row svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--mute);
-  stroke-width: 2.2;
-}
 .demo {
   display: grid;
   place-items: center;
@@ -689,58 +668,55 @@
   }
 }
 
-/* Aparência: o tema atual abre a janela de temas */
-.theme-open {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 2px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surf);
-  color: var(--ink);
-  text-align: left;
-  transition: border-color 0.15s;
+/* Aparência e Temas no padrão dos painéis: prévia fixa no cabeçalho, linha do tema com a amostra */
+.pn-cabeca .demo {
+  padding: var(--s1) 0 0;
+  --t: 40px;
 }
-.theme-open:hover {
-  border-color: var(--mute);
-}
-.theme-open .swatch {
+.pn-tema .swatch {
   display: flex;
+  flex: none;
   gap: 4px;
   padding: 6px;
-  border-radius: var(--r-sm);
   border: 1px solid var(--line);
-  flex: none;
+  border-radius: var(--r-sm);
 }
-.theme-open .swatch i {
+.pn-tema .swatch i {
+  display: block;
   width: 14px;
   height: 14px;
   border-radius: var(--r-xs);
-  display: block;
 }
-.theme-open span:not(.swatch) {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
+.pn-qtd {
+  margin-left: var(--s1);
+  padding: 0 7px;
+  border-radius: var(--r-full);
+  background: var(--surf);
+  color: var(--ink);
+  letter-spacing: 0;
 }
-.theme-open b {
-  font-size: var(--t-ui);
+.pn-grade.looks {
+  padding: 1px; /* a borda dos cartões não encosta no corte da seção */
 }
-.theme-open small {
-  font-size: var(--t-xs);
-  color: var(--mute);
+.pn-grade .look {
+  min-height: var(--alvo);
 }
-.theme-open > svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  color: var(--mute);
+.md .pn-corpo > .season-note,
+.md .pn-sec > .season-note {
+  margin: var(--s2) 0 0;
+  color: var(--ink);
+}
+.pn-bloco.supporter-look {
+  border-radius: 0;
+  background: none;
+}
+.pn-bloco.supporter-look + .pn-bloco {
+  padding-top: 0;
+}
+.md .pn-texto,
+.md .pn-espera {
+  margin: 0;
+  line-height: 1.45;
 }
 
 /* temas de apoiador trancados: dá para espiar, tocar explica como ganhar */
@@ -780,4 +756,9 @@
 }
 .supporter-look + p {
   margin-top: 12px;
+}
+@media (min-width: 600px) {
+  .pn-grade.looks:not(.two) {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }

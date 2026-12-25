@@ -300,18 +300,17 @@ def teste_amigos(t):
     t.menu(pg, "Configurações")
     t.igual(pg.inner_text("#md [data-account-open] .badge"), "1", "contador de pedidos no cartão da conta")
     pg.click("#md [data-account-open]")
-    t.confere("Amigos 1" in t.texto_modal(pg).replace("\n", " "), "contador de pedidos no botão Amigos")
-    pg.click("[data-friends]")
-    pg.wait_for_timeout(400)
+    pg.wait_for_selector("#md [data-faccept='AMG234']")
+    # os rótulos das seções aparecem em maiúsculas (CSS): o texto confere pelo textContent
+    t.confere("Pedidos para você (1)" in pg.text_content("#md"), "Amigos e conta mostra o pedido logo no começo, com o contador")
     pg.click("[data-faccept='AMG234']")
     pg.wait_for_timeout(500)
-    t.confere("Seus amigos (1)" in t.texto_modal(pg), "pedido aceito")
+    t.confere("Seus amigos (1)" in pg.text_content("#md"), "pedido aceito")
     pg.fill("#fid", "#est345")
     pg.click("[data-fadd]")
     pg.wait_for_timeout(500)
-    t.confere("Pedidos enviados" in t.texto_modal(pg), "pedido aparece como enviado")
-    pg.click("[data-settings-back]")
-    pg.click("[data-ranking]")
+    t.confere("Pedidos enviados" in pg.text_content("#md"), "pedido aparece como enviado")
+    pg.click("#md [data-ranking]")
     pg.wait_for_timeout(500)
     pg.click("[data-scope=amigos]")
     pg.wait_for_timeout(500)
@@ -488,7 +487,7 @@ def teste_equipe_insignias_e_avisos(t):
     t.confere(not pg.evaluate("isModalOpen()"), "e fecha o aviso")
     t.menu(pg, "Configurações")
     t.confere("🏆" in t.texto_modal(pg), "insígnia ao lado do nome nas Configurações")
-    t.confere(pg.query_selector("#md .staff-link") is None, "quem não é da equipe não vê o atalho do painel")
+    t.confere(pg.query_selector("#md [data-staff-link]") is None, "quem não é da equipe não vê o atalho do painel")
     t.confere(pg.query_selector("#md .badge-card") is None, "as insígnias ficam numa janela própria")
     pg.click("#md [data-account-open]")
     pg.click("#md [data-badge-picker]")
@@ -529,7 +528,7 @@ def teste_atalho_do_painel_para_a_equipe(t):
     pg.evaluate("closeModal()")
     t.menu(pg, "Configurações")
     pg.click("#md [data-account-open]")
-    link = pg.query_selector("#md .staff-link")
+    link = pg.query_selector("#md [data-staff-link]")
     t.confere(link is not None and link.get_attribute("href") == "painel.html", "atalho para o painel nas Configurações")
 
 
@@ -564,21 +563,61 @@ XSS = '<img src=x onerror="window.__xss=1"><b>X</b>'
 
 
 def teste_conta_numa_janela_propria(t):
-    """Com conta, a aba Geral mostra um cartão curto; perfil, amigos, insígnias e sair ficam em "Sua conta"."""
+    """Com conta, as Configurações mostram uma linha curta; perfil, amigos, insígnias e sair ficam no
+    painel "Amigos e conta" (o mesmo do ☰), com o ID e "Copiar ID" fixos no cabeçalho."""
     pg = t.pagina(data=DIA)
     entrar(t, pg)
     t.menu(pg, "Configurações")
     t.confere(pg.query_selector("#md [data-account-open]") is not None and pg.query_selector("#md [data-logout]") is None,
-              "Geral mostra só o cartão da conta")
+              "Configurações mostra só a linha da conta")
     pg.click("#md [data-account-open]")
-    texto = t.texto_modal(pg)
-    t.confere("Sua conta" in texto and "Amigos" in texto and "Sair" in texto, f"a janela tem tudo da conta: {texto[:160]!r}")
-    pg.click("#md [data-friends]")
-    pg.wait_for_timeout(400)
-    pg.click("#md [data-settings-back]")
-    t.confere("Sua conta" in t.texto_modal(pg), "voltar de Amigos leva a Sua conta")
-    pg.click("#md [data-settings-back]")
-    t.confere(pg.query_selector("#md [data-painel=config]") is not None, "e de lá para as Configurações")
+    pg.wait_for_selector("#md [data-painel=conta] #pn-amigos")
+    texto = pg.text_content("#md")
+    t.confere("Amigos e conta" in texto and "Seus amigos" in texto and "Sair da conta" in texto, f"o painel tem tudo da conta: {texto[:160]!r}")
+    t.confere(pg.locator("#md .pn-topo [data-copy-id]").count() == 1, "o ID e o Copiar ID ficam no cabeçalho fixo")
+    pg.click("#md [data-panel-back]")
+    t.confere(pg.query_selector("#md [data-painel=config]") is not None, "voltar leva às Configurações")
+    pg.evaluate("closeModal()")
+    t.menu(pg, "Amigos e conta")
+    t.confere(pg.query_selector("#md [data-painel=conta]") is not None, "o ☰ abre o mesmo painel")
+    pg.click("#md [data-nick]")
+    t.confere(pg.query_selector("#md [data-painel=apelido] #nick") is not None, "Mudar apelido abre o painel do apelido")
+    pg.click("#md [data-panel-back]")
+    t.confere(pg.query_selector("#md [data-painel=conta]") is not None, "e volta para Amigos e conta")
+
+
+def teste_amigos_remover_pede_confirmacao_e_enter_adiciona(t):
+    """Remover um amigo pergunta antes (Cancelar mantém); o Enter no campo do ID adiciona; showFriends()
+    abre Amigos e conta já na lista de amigos."""
+    pg = t.pagina(t.contexto(largura=390, altura=640, data=DIA))
+    _outro_jogador(pg)
+    _outro_jogador(pg, 61, "EST345", "Estranho")
+    entrar(t, pg)
+    pg.evaluate("""(() => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
+      s.friends = [[me.id, 60]]; localStorage.setItem('__mockSrv', JSON.stringify(s)); })()""")
+    pg.evaluate("closeModal(); showFriends()")
+    pg.wait_for_selector("#md [data-fremove='AMG234']")
+    pos = pg.evaluate("""(() => { const c = document.querySelector('#md .pn-corpo').getBoundingClientRect();
+      return Math.round(document.querySelector('#md #pn-amigos').getBoundingClientRect().top - c.top); })()""")
+    t.confere(0 <= pos <= 24, f"abre na lista de amigos ({pos} px do alto)")
+    pg.click("#md [data-fremove='AMG234']")
+    t.confere("Remover Amiga?" in t.texto_modal(pg), "pergunta antes de remover")
+    t.igual(pg.evaluate("document.activeElement.hasAttribute('data-cf-cancel')"), True, "perigosa: o foco começa em Cancelar")
+    pg.click("#md [data-cf-cancel]")
+    pg.wait_for_selector("#md [data-fremove='AMG234']")
+    t.igual(pg.evaluate("__mockSrv.state.friends.length"), 1, "Cancelar mantém o amigo")
+    pg.fill("#fid", "#est345")
+    pg.press("#fid", "Enter")
+    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').textContent.includes('Pedidos enviados')")
+    t.igual(pg.input_value("#fid"), "", "Enter adiciona e limpa o campo")
+    pg.click("#md [data-fremove='AMG234']")
+    pg.click("#md [data-cf-ok]")
+    pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').textContent.includes('Seus amigos (0)')")
+    t.igual(pg.evaluate("__mockSrv.state.friends.length"), 0, "confirmar remove")
+    alvos = pg.evaluate("""[...document.querySelectorAll('#md .pn-fim .btn, #md .pn-ib, #md .pn-x')].map(e => {
+      const r = e.getBoundingClientRect(), a = getComputedStyle(e, '::before');
+      return [e.textContent.trim() || e.getAttribute('aria-label'), Math.round(Math.max(r.width, parseFloat(a.width) || 0)), Math.round(Math.max(r.height, parseFloat(a.height) || 0))]; })""")
+    t.confere(alvos and all(w >= 44 and h >= 44 for _, w, h in alvos), f"toque de 44 px nos botões das linhas: {alvos}")
 
 
 def teste_apoio_registrado_no_painel_tira_os_anuncios(t):

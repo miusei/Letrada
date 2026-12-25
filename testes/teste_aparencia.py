@@ -11,7 +11,7 @@ def teste_menu_troca_tema_animacao_e_som(t):
     pg.click("[data-look-themes]")
     pg.click("[data-look-skin=terminal]")
     pg.wait_for_timeout(900)
-    pg.click("#md [data-look-back]")
+    pg.click("#md [data-panel-back]")                 # "‹ Aparência" no cabeçalho do painel de temas
     pg.click("[data-look-anim=maquina]")
     pg.click("[data-look-sound]")
     pg.wait_for_timeout(300)
@@ -160,7 +160,7 @@ def teste_tema_fim_da_6x1_liberado_para_todos(t):
     """O tema comemorativo da 5x2 vem liberado para todo mundo, em Datas comemorativas, com cenário e versão parada."""
     pg = t.pagina()
     pg.evaluate("closeModal(); showThemes()")
-    grupo = pg.evaluate("[...document.querySelectorAll('#md .look-group')].find(g => g.querySelector('[data-look-skin=\"fim-6x1\"]'))?.querySelector('h4').textContent")
+    grupo = pg.evaluate("[...document.querySelectorAll('#md .pn-sec')].find(g => g.querySelector('[data-look-skin=\"fim-6x1\"]'))?.querySelector('.pn-rotulo').textContent")
     t.confere(grupo and grupo.startswith("Datas comemorativas"), f"aparece em Datas comemorativas ({grupo!r})")
     pg.click('#md [data-look-skin="fim-6x1"]')
     pg.wait_for_timeout(900)                       # a troca de tema abre num círculo
@@ -207,15 +207,47 @@ def teste_tema_de_apoiador_trancado_leva_ao_apoio(t):
     t.confere("Apoie o Letrada" in t.texto_modal(pg), "Quero apoiar abre a janela de apoio")
 
 
+def teste_aparencia_e_temas_no_padrao_dos_paineis(t):
+    """Aparência, Temas e o tema de apoiador são painéis: a prévia fica fixa no cabeçalho enquanto a lista
+    rola, os grupos de temas são seções e o "‹ Voltar" de cada um leva ao painel de antes."""
+    pg = t.pagina(largura=360, altura=640)
+    pg.evaluate("closeModal(); showAppearance()")
+    t.confere(pg.locator("#md [data-painel=aparencia] .pn-topo #demo").count() == 1, "prévia no cabeçalho fixo da Aparência")
+    t.igual(pg.evaluate("[...document.querySelectorAll('#md [data-look-sound], #md [data-look-turn]')].map(b => b.getAttribute('role'))"),
+            ["switch", "switch"], "sons e online são interruptores")
+    pg.click("#md [data-look-themes]")
+    t.confere(pg.locator("#md [data-painel=temas] .pn-topo #demo").count() == 1, "prévia no cabeçalho fixo dos Temas")
+    grupos = pg.evaluate("[...document.querySelectorAll('#md .pn-sec')].map(s => s.id)")
+    t.confere("pn-basicos" in grupos and "pn-apoiadores" in grupos, f"grupos de temas viram seções: {grupos}")
+    pg.evaluate("const a = document.querySelector('#md .pn-corpo'); a.scrollTop = a.scrollHeight")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("(() => { const d = document.querySelector('#demo').getBoundingClientRect(); return d.top >= 0 && d.bottom <= innerHeight; })()"),
+              "rolando a lista, a prévia continua à vista")
+    pg.click("#md [data-look-locked=dourado]")
+    t.confere(pg.query_selector("#md [data-painel=tema-apoio]") is not None, "o tema trancado abre um painel")
+    pg.click("#md [data-panel-back]")
+    t.confere(pg.query_selector("#md [data-painel=temas]") is not None, "‹ Temas volta aos temas")
+    pg.click("#md [data-panel-back]")
+    t.confere(pg.query_selector("#md [data-painel=aparencia]") is not None, "‹ Aparência volta à Aparência")
+    pg.click("#md [data-panel-back]")
+    t.confere(pg.query_selector("#md [data-painel=config]") is not None, "‹ Configurações volta às Configurações")
+    t.igual(t.erros, [], "sem erros")
+
+
 def teste_janela_de_apoio_cabe_na_tela(t):
-    """O aviso da insígnia fica à vista e a janela de apoio cabe sem rolar, até em celular pequeno."""
-    for largura, altura in ((360, 640), (390, 844), (1280, 720)):
+    """A janela de apoio é um painel: o aviso da insígnia fica à vista e tudo (QR Code, copia e cola e
+    chave) cabe sem rolar, até em celular pequeno, e o texto é honesto (sem "para sempre")."""
+    for largura, altura in ((360, 640), (390, 844), (1280, 720), (1366, 768)):
         pg = t.pagina(t.contexto(largura=largura, altura=altura))
         pg.evaluate("closeModal(); showDonation()")
         pg.wait_for_timeout(500)
-        medidas = pg.evaluate("""(() => { const m = document.querySelector('#md'), b = document.querySelector('.pixbadge').getBoundingClientRect();
-          return {rola: m.scrollHeight > m.clientHeight + 1, aviso: b.bottom <= innerHeight}; })()""")
-        t.igual(medidas, {"rola": False, "aviso": True}, f"cabe na tela {largura}x{altura}")
+        medidas = pg.evaluate("""(() => { const c = document.querySelector('#md .pn-corpo'), b = document.querySelector('.pixbadge').getBoundingClientRect();
+          const k = document.querySelector('#md .pixkey').getBoundingClientRect();
+          return {painel: !!document.querySelector('#md [data-painel=apoio]'), rola: c.scrollHeight > c.clientHeight + 1,
+                  aviso: b.bottom <= innerHeight, chave: k.bottom <= c.getBoundingClientRect().bottom}; })()""")
+        t.igual(medidas, {"painel": True, "rola": False, "aviso": True, "chave": True}, f"cabe na tela {largura}x{altura}")
+    texto = t.texto_modal(pg)
+    t.confere("sem anúncios" in texto and "para sempre" not in texto, f"\"sem anúncios\" sem prometer para sempre: {texto[:200]!r}")
 
 
 def teste_coracao_de_apoio_aparece_no_topo_do_celular(t):
@@ -491,6 +523,13 @@ MEDIR_CONTRASTE = r"""
     pnIconeOk: letra('#sondaNovas .pn-ic[data-tone="ok"]'), pnLink: letra('#sondaNovas .pn-link'),
     pnNum: letra('#sondaNovas .pn-num span'), cfTexto: letra('#sondaNovas .cf-tx'), cfIcone: letra('#sondaNovas .cf-perigo .cf-ic'),
     cfPerigo: letra('#sondaNovas .cf .btn.perigo'),
+    // Amigos e conta, Apoie e Temas (painéis): inicial, ID do perfil, rótulo do campo, botão de ícone,
+    // ID ao lado do nome, contador do grupo de temas e a chave do Pix
+    pnAv: letra('#sondaNovas .pn-av:not([data-tone])'), pnAvOk: letra('#sondaNovas .pn-av[data-tone="ok"]'),
+    pnPerfilId: letra('#sondaNovas .pn-perfil small b'), pnCampo: letra('#sondaNovas .pn-campo label'),
+    pnErro: letra('#sondaNovas .pn-campo .pn-erro'), pnIb: letra('#sondaNovas .pn-ib'),
+    pnPessoaId: letra('#sondaNovas .pn-pessoa .pn-tx b em'), pnQtd: letra('#sondaNovas .pn-qtd'),
+    pixChave: letra('#sondaNovas .pix-chave .sub'),
   };
   sonda.remove();
   return r;
@@ -510,6 +549,8 @@ MINIMOS = {
     "anteriores": 4.5, "proxima": 4.5, "erroCampo": 4.5, "naoPerguntar": 4.5, "sugestao": 4.5, "seloPromo": 4.5,
     "pnAtalho": 4.5, "pnAtalhoAtual": 4.5, "pnRotulo": 4.5, "pnTitulo": 4.5, "pnSub": 4.5, "pnPerigo": 4.5, "pnPerigoIc": 3,
     "pnIconeOk": 3, "pnLink": 4.5, "pnNum": 4.5, "cfTexto": 4.5, "cfIcone": 3, "cfPerigo": 4.5,
+    "pnAv": 4.5, "pnAvOk": 3, "pnPerfilId": 4.5, "pnCampo": 4.5, "pnErro": 4.5, "pnIb": 4.5, "pnPessoaId": 4.5,
+    "pnQtd": 4.5, "pixChave": 4.5,
 }
 
 
@@ -547,6 +588,12 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
             <button class="pn-linha pn-perigo"><i class="pn-ic">i</i><span class="pn-tx"><b>Apagar estatísticas</b></span></button>
             <div class="pn-nums"><div class="pn-num"><b>3</b><span>Vitórias</span></div></div></div>
             <div class="pn-links"><button class="pn-link">Novidades</button></div></section></div>
+        <div class="md"><div class="pn"><div class="pn-perfil"><span class="pn-av" data-tone="ok">R</span><span class="pn-tx"><b>Raphael</b><small>Seu ID: <b>#K7Q102</b></small></span></div>
+          <div class="pn-cartao"><ul class="pn-lista"><li class="pn-linha pn-pessoa"><span class="pn-av">A</span><span class="pn-tx"><b>Ana <em>#AMG234</em></b></span>
+            <span class="pn-fim"><button class="pn-ib">x</button></span></li></ul>
+            <div class="pn-bloco pn-campo"><label>ID do amigo</label><p class="note pn-erro">Nenhum jogador com esse ID.</p></div>
+            <div class="pn-bloco pix"><div class="pixkey"><span class="pix-chave"><span class="sub">Chave</span><b>chave</b></span></div></div></div>
+          <h3 class="pn-rotulo">Básicos <span class="pn-qtd">3</span></h3></div></div>
         <div class="cf cf-perigo"><i class="cf-ic">!</i><p class="cf-tx">Conta como derrota</p><button class="btn perigo">Apagar</button></div>`;
       document.querySelector('.app').append(n);""")
     temas = pg.evaluate("SKINS.filter(s => !s.custom).map(s => [s.id, !!s.dark, s.fx || ''])")

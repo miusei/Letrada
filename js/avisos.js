@@ -186,16 +186,18 @@ function friendActionHtml(c) {
 }
 
 /**
- * Na conta: as insígnias que aparecem ao lado do nome e o botão para escolher. A escolha em si
- * fica numa janela própria (showBadgePicker), que aguenta muitas insígnias sem virar bagunça.
+ * Na conta: a linha das insígnias que aparecem ao lado do nome. A escolha em si fica numa janela
+ * própria (showBadgePicker), que aguenta muitas insígnias sem virar bagunça.
  */
 function badgeChooserHtml() {
   const options = (profile && profile.insignias) || [];
   if (!options.length) return '';
   const shown = shownBadgeIds().map(id => options.find(o => o.id === id)).filter(Boolean);
-  return `<button class="menu-row selo-row" data-badge-picker><span><b>Insígnias ao lado do nome</b>
-    <small>${shown.length ? shown.map(o => `${escapeHtml(o.i)} ${escapeHtml(o.n)}`).join(' · ') : 'Nenhuma'}</small></span>
-    <em>${options.length}</em>${svgIcon('<path d="M9 6l6 6-6 6"/>')}</button>`;
+  return panelRow({
+    title: 'Insígnias ao lado do nome', icon: ACCOUNT_ICONS.badge, attrs: 'data-badge-picker',
+    sub: shown.length ? shown.map(o => `${escapeHtml(o.i)} ${escapeHtml(o.n)}`).join(' · ') : 'Nenhuma',
+    end: `<span>${options.length}<span class="u-sr-h"> ${options.length === 1 ? 'insígnia' : 'insígnias'} ao todo</span></span>`,
+  });
 }
 
 /** Janela das insígnias: todas as que a pessoa tem, em grupos; até 3 aparecem (a 1ª dá a cor). */
@@ -327,21 +329,26 @@ function showNoticesWhenFree(list, tries = 0) {
 function renderAccountViews() {
   if (!isModalOpen()) return;
   if ($('#md .badge-grid')) showBadgePicker();
-  else if ($('#md [data-account-view]')) showAccount();
+  else if ($('#md [data-account-view]')) redrawAccount();
   else if ($('#md [data-account]')) showSettings();
   else if ($('#md [data-rank]')) showRanking($('#md [data-rank][aria-pressed="true"]')?.dataset.rank || 'dia');
 }
 
-/** Escolher ou trocar o apelido do ranking. */
+/**
+ * Escolher ou trocar o apelido do ranking (painel). Na primeira vez (logo depois de entrar), sem
+ * voltar e com "Depois"; trocando, com "‹ Amigos e conta".
+ * @param {boolean} first primeira escolha, logo depois de entrar
+ */
 function showNickname(first) {
   const current = profile && profile.nome_escolhido ? profile.nome : '';
+  const back = first ? {} : { back: 'Amigos e conta', onBack: () => showAccountHome() };
   // ainda no prazo entre trocas: explica em vez de abrir o campo
   if (!first && profile && profile.troca_em && new Date(profile.troca_em) > Date.now()) {
-    openModal(`<h2>Mudar apelido</h2>
-      <p>${escapeHtml(nicknameWaitText(profile.troca_em))}</p>
-      <p class="note">Para o ranking ficar fácil de acompanhar, cada um troca o apelido no máximo uma vez a cada 30 dias.</p>
-      <div class="btns"><button class="btn pri" data-settings-back>Voltar</button></div>`, true);
-    $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showAccountHome(); };
+    openPanel({
+      id: 'apelido', title: 'Mudar apelido', ...back,
+      body: panelSection('Apelido', `<div class="pn-bloco"><p class="pn-espera">${escapeHtml(nicknameWaitText(profile.troca_em))}</p></div>`, 'apelido',
+        '<p class="note">Para o ranking ficar fácil de acompanhar, cada um troca o apelido no máximo uma vez a cada 30 dias.</p>'),
+    });
     return;
   }
   const rule = first
@@ -349,21 +356,27 @@ function showNickname(first) {
     : profile && profile.correcao_ate && new Date(profile.correcao_ate) > Date.now()
       ? 'Esta é a sua correção grátis. Depois dela, o apelido só muda a cada 30 dias.'
       : 'Depois de trocar, a próxima troca só daqui a 30 dias.';
-  openModal(`<h2>${first ? 'Boas-vindas ao ranking!' : 'Mudar apelido'}</h2>
-    <p class="note">${first ? 'Escolha como você vai aparecer no ranking. ' : ''}Seu nome e seu e-mail do Google nunca aparecem: só o apelido.</p>
-    <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Seu apelido" aria-label="Apelido" aria-describedby="nickErr" value="${escapeHtml(current)}">
-    <p class="note">${rule}</p>
-    <p class="note" id="nickErr" role="alert"></p>
-    <div class="btns">${first ? '<button class="btn" data-keep>Depois</button>' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-nick-save>Salvar</button></div>`, true);
+  openPanel({
+    id: 'apelido', title: first ? 'Boas-vindas ao ranking!' : 'Mudar apelido', ...back,
+    body: `<p class="note pn-intro">${first ? 'Escolha como você vai aparecer no ranking. ' : ''}Seu nome e seu e-mail do Google nunca aparecem: só o apelido.</p>`
+      + panelSection('Apelido', `<div class="pn-bloco pn-campo"><label for="nick">Seu apelido</label>
+        <input id="nick" class="inp" maxlength="20" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="Seu apelido" aria-describedby="nickRegra nickErr" value="${escapeHtml(current)}">
+        <p class="note" id="nickRegra">${rule}</p><p class="note pn-erro" id="nickErr" role="alert"></p></div>`, 'apelido')
+      + `<div class="pn-acoes">${first ? '<button class="btn" data-keep>Depois</button>' : ''}<button class="btn pri" data-nick-save>Salvar</button></div>`,
+  });
   const input = $('#nick');
   setTimeout(() => input.focus(), 50);
   const save = async () => {
     const r = await setNickname(input.value);
-    if (r.erro) { $('#nickErr').textContent = r.erro; return; }
+    if (r.erro) {
+      $('#nickErr').textContent = r.erro;
+      input.setAttribute('aria-invalid', 'true');
+      return;
+    }
     if (r.trocado) {
       openModal(`<h2>Esse apelido não pode 🙈</h2>
         <p>Apelidos com palavrões, ofensas ou nomes reservados não entram no ranking. Por enquanto, você ficou como <b>${escapeHtml(r.nome)}</b>.</p>
-        <p class="note">Dá para escolher outro quando quiser, em Configurações → Sua conta → Mudar apelido.</p>
+        <p class="note">Dá para escolher outro quando quiser, em Amigos e conta → Mudar apelido.</p>
         <div class="btns"><button class="btn pri" data-keep>Entendi</button></div>`);
       return;
     }
@@ -372,10 +385,7 @@ function showNickname(first) {
   };
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.stopPropagation(); save(); } });
   $('#md').onclick = event => {
-    const data = (event.target.closest('button') || {}).dataset;
-    if (!data) return;
-    if ('nickSave' in data) save();
-    else if ('settingsBack' in data) showAccountHome();
+    if (event.target.closest('[data-nick-save]')) save();
   };
 }
 
@@ -459,64 +469,97 @@ function confirmReport(id, name, kind) {
   };
 }
 
-/** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */
-async function showFriends() {
-  const id = profile && profile.codigo ? profile.codigo : '';
-  const draw = (body, error = '') => {
-    const typed = $('#fid') ? $('#fid').value : '';     // o que já foi digitado continua no redesenho
-    openModal(`${settingsBackLink('data-settings-back', 'Sua conta')}<h2>Amigos</h2>
-    <p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>
-    ${id ? `<button class="acct-id big" data-copy-id>Seu ID: #${escapeHtml(id)} <span aria-hidden="true">⧉</span></button>` : ''}
-    <label class="field-label" for="fid">ID do amigo</label>
-    <div class="row-add"><input id="fid" class="inp" placeholder="#ABC123" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"
+/** Ícones das linhas de amigos (traços de 24×24). */
+const FRIEND_ICONS = {
+  decline: '<path d="M6 6l12 12M18 6L6 18"/>',
+  remove: '<path d="M16 19c-.8-2.6-2.7-4-5-4s-4.2 1.4-5 4M11 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM16 9h5"/>',
+};
+
+/**
+ * Linha de uma pessoa (pedido, amigo, pedido enviado): inicial, nome com o ID, situação embaixo e
+ * os botões no fim (sem espaço, eles descem; o nome nunca fica espremido).
+ */
+const friendRowHtml = (p, buttons, meta = '') => `<li class="pn-linha pn-pessoa"${highlightAttrs(p.selo)}>${panelAvatar(p.nome)}`
+  + `<span class="pn-tx"><b>${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></b>${meta ? `<small>${meta}</small>` : ''}</span>`
+  + `<span class="pn-fim">${buttons}</span></li>`;
+
+/** O amigo está com o jogo aberto agora? (o "Jogar" dele fica em destaque) */
+const friendOnline = p => Boolean(p.visto && Date.now() - new Date(p.visto).getTime() < ONLINE_WINDOW_MS);
+
+/** Lista de linhas de pessoas dentro do cartão da seção. */
+const friendListHtml = rows => `<ul class="pn-lista pn-amigos">${rows.join('')}</ul>`;
+
+/**
+ * Seções de amigos da janela Amigos e conta: pedidos para você, seus amigos, pedidos enviados e
+ * adicionar pelo ID. `r` é a resposta de loadFriends (null enquanto carrega).
+ * @param {object|null} r lista do servidor ({ recebidos, amigos, enviados } ou { semRede })
+ * @param {string} [error] erro do campo "ID do amigo"
+ */
+function friendSectionsHtml(r, error = '') {
+  const code = c => escapeHtml(c.codigo), name = c => escapeHtml(c.nome);
+  let sections = '';
+  if (!r || r.semRede) {
+    sections = panelSection('Seus amigos', `<div class="pn-bloco note">${r ? 'Sem conexão agora.' : 'Carregando…'}</div>`, 'amigos');
+  } else {
+    if (r.recebidos.length) {
+      sections += panelSection(`Pedidos para você (${r.recebidos.length})`, friendListHtml(r.recebidos.map(p => friendRowHtml(p,
+        `<button class="btn pri" data-faccept="${code(p)}" aria-label="Aceitar o pedido de ${name(p)}">Aceitar</button>`
+        + `<button class="pn-ib" data-fdecline="${code(p)}" aria-label="Recusar o pedido de ${name(p)}">${svgIcon(FRIEND_ICONS.decline)}</button>`,
+        'Pedido de amizade'))), 'pedidos');
+    }
+    sections += panelSection(`Seus amigos (${r.amigos.length})`, r.amigos.length
+      ? friendListHtml(sortByOnline(r.amigos).map(p => friendRowHtml(p,
+        `<button class="btn${friendOnline(p) ? ' pri' : ''}" data-finvite="${code(p)}" data-fname="${name(p)}" aria-label="Chamar ${name(p)} para jogar">Jogar</button>`
+        + `<button class="pn-ib" data-fremove="${code(p)}" data-fname="${name(p)}" aria-label="Remover ${name(p)} dos amigos">${svgIcon(FRIEND_ICONS.remove)}</button>`,
+        [friendStatusHtml(p.visto).replace(/\s*·\s*$/, ''), p.jogou_hoje ? '✓ jogou hoje' : '', p.sequencia ? `🔥 ${p.sequencia}` : ''].filter(Boolean).join(' · '))))
+      : '<div class="pn-bloco note">Nenhum ainda. Passe o seu ID e adicione o dos amigos aqui embaixo.</div>', 'amigos');
+    if (r.enviados.length) {
+      sections += panelSection('Pedidos enviados', friendListHtml(r.enviados.map(p => friendRowHtml(p,
+        `<button class="btn" data-fcancel="${code(p)}" aria-label="Cancelar o pedido para ${name(p)}">Cancelar</button>`, 'Esperando a resposta'))), 'enviados');
+    }
+  }
+  const field = `<div class="pn-bloco pn-campo"><label for="fid">ID do amigo</label>
+    <div class="pn-campo-linha"><input id="fid" class="inp" placeholder="#ABC123" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters"
       inputmode="text" enterkeyhint="go" aria-describedby="fErr" aria-invalid="${error ? 'true' : 'false'}"><button class="btn pri" data-fadd>Adicionar</button></div>
-    <p class="note" id="fErr" role="alert">${escapeHtml(error)}</p>
-    <div id="fBody">${body}</div>`, true);
-    const input = $('#fid');
-    if (typed) input.value = typed;
-    // Enter no campo adiciona o amigo
-    input.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); add(); }
+    <p class="note pn-erro" id="fErr" role="alert">${escapeHtml(error)}</p></div>`;
+  return sections + panelSection('Adicionar amigo', field, 'adicionar',
+    '<p class="note">Passe o seu ID para os amigos e adicione o deles. Amigos aparecem juntos na aba <b>Amigos</b> do ranking.</p>');
+}
+
+/** Adiciona o amigo pelo ID digitado no campo da janela Amigos e conta. */
+async function addFriendFromField() {
+  const input = $('#fid');
+  const code = input ? input.value.trim() : '';
+  if (!code) return;
+  const r = await addFriend(code);
+  if (r.erro) return refreshAccountFriends({ error: r.erro });
+  if ($('#fid')) $('#fid').value = '';
+  toast(r.amigos ? 'Agora vocês são amigos' : 'Pedido enviado', 2200);
+  refreshAccountFriends();
+}
+
+/** Botões das linhas de amigos e do campo "ID do amigo" (data-* do botão tocado). */
+async function onFriendClick(data) {
+  if ('fadd' in data) return addFriendFromField();
+  if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos'); return refreshAccountFriends(); }
+  if (data.fdecline) { await answerFriend(data.fdecline, false); return refreshAccountFriends(); }
+  if (data.fcancel) { await removeFriend(data.fcancel); return refreshAccountFriends(); }
+  if (data.fremove) {
+    const name = data.fname || 'essa pessoa';
+    return confirmDialog({
+      title: `Remover ${escapeHtml(name)}?`,
+      text: 'Vocês deixam de aparecer juntos no ranking dos amigos. Para voltar, é preciso um pedido novo.',
+      confirm: 'Remover', danger: true,
+      onConfirm: async () => { await removeFriend(data.fremove); showAccount('amigos'); },
+      onCancel: () => showAccount('amigos'),
     });
-  };
-  const refresh = async (error = '') => {
-    let r;
-    try { r = await loadFriends(); } catch (e) { return draw('<p class="note">Sem conexão agora.</p>', error); }
-    // nome em cima, situação embaixo e os botões ao lado: o nome nunca fica espremido
-    const person = (p, buttons, meta = '') => `<li${highlightAttrs(p.selo)}><div class="fi"><span class="nm">${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></span>${meta ? `<span class="dt">${meta}</span>` : ''}</div><span class="fb">${buttons}</span></li>`;
-    const received = r.recebidos.length ? `<h3>Pedidos para você</h3><ul class="friends">${r.recebidos.map(p => person(p,
-      `<button class="btn sm pri" data-faccept="${escapeHtml(p.codigo)}">Aceitar</button><button class="btn sm" data-fdecline="${escapeHtml(p.codigo)}">Recusar</button>`)).join('')}</ul>` : '';
-    const friends = `<h3>Seus amigos (${r.amigos.length})</h3>` + (r.amigos.length
-      ? `<ul class="friends">${sortByOnline(r.amigos).map(p => person(p,
-        `<button class="btn sm pri" data-finvite="${escapeHtml(p.codigo)}" data-fname="${escapeHtml(p.nome)}" aria-label="Chamar ${escapeHtml(p.nome)} para jogar">Jogar</button>`
-        + `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}" aria-label="Remover ${escapeHtml(p.nome)}">Remover</button>`,
-        [friendStatusHtml(p.visto), p.jogou_hoje ? '✓ jogou hoje' : '', p.sequencia ? `🔥 ${p.sequencia}` : ''].filter(Boolean).join(' · '))).join('')}</ul>`
-      : '<p class="note">Nenhum ainda.</p>');
-    const sent = r.enviados.length ? `<h3>Pedidos enviados</h3><ul class="friends">${r.enviados.map(p => person(p,
-      `<button class="btn sm" data-fremove="${escapeHtml(p.codigo)}">Cancelar</button>`)).join('')}</ul>` : '';
-    draw(received + friends + sent, error);
-  };
-  const add = async () => {
-    const code = $('#fid').value.trim();
-    if (!code) return;
-    const r = await addFriend(code);
-    if (r.erro) return refresh(r.erro);
-    if ($('#fid')) $('#fid').value = '';
-    toast(r.amigos ? 'Agora vocês são amigos' : 'Pedido enviado', 2200);
-    refresh();
-  };
-  draw('<p class="note">Carregando…</p>');
-  $('#md').onclick = async event => {
-    const data = (event.target.closest('button') || {}).dataset;
-    if (!data) return;
-    if ('fadd' in data) add();
-    else if (data.faccept) { await answerFriend(data.faccept, true); toast('Agora vocês são amigos'); refresh(); }
-    else if (data.fdecline) { await answerFriend(data.fdecline, false); refresh(); }
-    else if (data.fremove) { await removeFriend(data.fremove); refresh(); }
-    else if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js
-    else if ('settingsBack' in data) showAccountHome();
-  };
-  refresh();
+  }
+  if (data.finvite) showInviteChooser(data.finvite, data.fname || 'seu amigo');   // convites.js
+}
+
+/** Amigos: abre a janela Amigos e conta na lista de amigos (pedidos, amigos e adicionar pelo ID). */
+function showFriends() {
+  showAccount('amigos');
 }
 
 const RANKING_NOTES = {
