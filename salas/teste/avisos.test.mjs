@@ -5,8 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import {
-  Avisos, cifrar, entregar, textoDoAviso, nomeLimpo, codigoValido, inscricaoValida, emSilencio, fimDoSilencio,
-  GRUPO_MS, MAX_POR_DIA, MAX_APARELHOS, NOME_MAX,
+  Avisos, cifrar, entregar, textoDoAviso, textoDoConvite, nomeLimpo, codigoValido, inscricaoValida, emSilencio, fimDoSilencio,
+  GRUPO_MS, MAX_POR_DIA, MAX_APARELHOS, NOME_MAX, CONVITE_VIDA_S, CONVITE_REPETE_MS,
 } from '../src/avisos.js';
 import { criarChaves } from '../src/lembretes.js';
 import { bancoNaMemoria } from './sqlite.mjs';
@@ -77,6 +77,10 @@ const chaves = await criarChaves();
   assert.equal(await entregar(chaves, conta, { tag: 'pedido' }, async () => ({ ok: false, status: 404 })), 'sumiu');
   assert.equal(await entregar(chaves, conta, { tag: 'pedido' }, async () => ({ ok: false, status: 500 })), 'falhou');
   assert.equal(await entregar(chaves, conta, { tag: 'pedido' }, async () => { throw new Error('rede'); }), 'falhou');
+  assert.deepEqual([pedido.headers.TTL, pedido.headers.Urgency], ['43200', 'normal'], 'amizade: espera até 12 horas no serviço de avisos');
+  await entregar(chaves, conta, textoDoConvite('Ana'), async (url, opcoes) => { pedido = { url, ...opcoes }; return { ok: true, status: 201 }; });
+  assert.deepEqual([pedido.headers.TTL, pedido.headers.Urgency, pedido.headers.Topic], [String(CONVITE_VIDA_S), 'high', 'convite'],
+    'convite: urgente e só enquanto vale (celular desligado não recebe convite velho)');
 }
 
 // ----- regras puras -----
@@ -146,7 +150,7 @@ const todos = { pedido: true, aceito: true, resposta: true };
   assert.equal((await avisos.avisar({ tipo: 'resposta', alvo: '7', para: 'BBB222', token: 'sessao:EQP111:Equipe' }, 'ip')).motivo, 'nao_confirmado', 'resposta de outra pessoa');
   assert.equal(enviados.length, 0);
   assert.equal((await avisos.avisar({ tipo: 'pedido', alvo: 'BBB222' }, 'ip')).status, 'invalido', 'sem sessão');
-  assert.equal((await avisos.avisar({ tipo: 'ranking', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).status, 'invalido', 'só os três tipos');
+  assert.equal((await avisos.avisar({ tipo: 'ranking', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).status, 'invalido', 'só os tipos conhecidos');
 
   // pedido de verdade: sai na hora, com o apelido limpo e cortado
   assert.equal((await avisos.avisar({ tipo: 'pedido', alvo: '#bbb222', token: 'sessao:AAA111:<i>Ana</i>' }, 'ip')).motivo, 'enviado');
@@ -221,6 +225,52 @@ const todos = { pedido: true, aceito: true, resposta: true };
   for (let i = 10; i < 10 + MAX_APARELHOS + 2; i++) await avisos.inscrever(inscricao(i, todos, 'sessao:HHH888:Hugo'), 'ip');
   assert.equal(avisos.linhas('select count(*) as n from avisos_contas where codigo = ?', 'HHH888')[0].n, MAX_APARELHOS);
   assert.equal(avisos.linhas('select 1 from avisos_contas where endpoint = ?', inscricao(10).endpoint).length, 0, 'o mais antigo saiu');
+}
+
+{
+  // convite para jogar: o mesmo interruptor dos pedidos, sai na hora (fora do agrupamento e da fila),
+  // tag própria, descartado no silêncio e contado no limite por dia
+  assert.deepEqual(textoDoConvite('<b>Ana</b>'), { titulo: 'Convite para jogar', texto: 'bAna/b te chamou para jogar.', tag: 'convite', abrir: 'convite' });
+  const { avisos, relogio, enviados, conferidos, supabase } = montar(brasilia('2026-12-25T15:00:00'));
+  await avisos.inscrever(inscricao(1, { pedido: true }, 'sessao:BBB222:Bia'), 'ip');
+  await avisos.inscrever(inscricao(2, { aceito: true, resposta: true }, 'sessao:BBB222:Bia'), 'ip');
+  await avisos.inscrever(inscricao(3, { aceito: true }, 'sessao:CCC333:Caio'), 'ip');
+  conferidos.length = 0;
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'CCC333', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'sem_inscricao', 'sem "Amigos: pedidos e convites" ligado, nada');
+  assert.equal(conferidos.length, 0, 'e nem pergunta ao Supabase');
+  supabase.aceita = false;
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'nao_confirmado', 'sem convite pendente, nada');
+  supabase.aceita = true;
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'enviado');
+  assert.deepEqual(conferidos.at(-1), { token: 'sessao:AAA111:Ana', tipo: 'convite', alvo: 'BBB222' }, 'confere no Supabase com o tipo convite');
+  assert.deepEqual(enviados.map(e => [e.endpoint, e.titulo, e.texto, e.tag, e.abrir]),
+    [[inscricao(1).endpoint, 'Convite para jogar', 'Ana te chamou para jogar.', 'convite', 'convite']], 'só o aparelho com pedidos (e convites) ligados');
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'repetido', 'o mesmo convite não toca de novo em seguida');
+  // um pedido de amizade logo depois não espera o convite (o agrupamento é por tipo) e o convite não espera nada
+  relogio.agora += 10000;
+  assert.equal((await avisos.avisar({ tipo: 'pedido', alvo: 'BBB222', token: 'sessao:DDD444:Duda' }, 'ip')).motivo, 'enviado');
+  relogio.agora += 10000;
+  const r = await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:EEE555:Edu' }, 'ip');
+  assert.equal(r.motivo, 'enviado', 'convite de outra pessoa sai na hora, sem agrupar');
+  assert.equal(r.quando, undefined, 'nada guardado para depois');
+  assert.deepEqual(enviados.map(e => e.tag), ['convite', 'pedido', 'convite']);
+  assert.equal(avisos.linhas('select count(*) as n from avisos_fila')[0].n, 0, 'convite nunca vai para a fila');
+  // limite por dia: 3 já saíram
+  relogio.agora += CONVITE_REPETE_MS + 1;
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'limite_dia', `no máximo ${MAX_POR_DIA} por dia, convites incluídos`);
+  assert.equal(enviados.length, MAX_POR_DIA);
+}
+
+{
+  // convite no silêncio (22h às 8h): descartado, não guardado para as 8h
+  const { avisos, relogio, enviados } = montar(brasilia('2026-12-25T23:30:00'));
+  await avisos.inscrever(inscricao(1, todos, 'sessao:BBB222:Bia'), 'ip');
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'silencio');
+  assert.equal(avisos.linhas('select count(*) as n from avisos_fila')[0].n, 0, 'nada na fila');
+  relogio.agora = brasilia('2026-12-26T08:00:00');
+  assert.equal(await avisos.processar(), null);
+  assert.equal(enviados.length, 0, 'às 8h não sai convite velho');
+  assert.equal((await avisos.avisar({ tipo: 'convite', alvo: 'BBB222', token: 'sessao:AAA111:Ana' }, 'ip')).motivo, 'enviado', 'fora do silêncio, sai');
 }
 
 {

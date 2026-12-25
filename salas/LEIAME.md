@@ -109,7 +109,8 @@ nesta pasta é publicada sozinha pelo GitHub.
   pede e a chave pública (`SUPABASE_URL` e `SUPABASE_CHAVE`): nenhum segredo novo.
 - Conteúdo criptografado (RFC 8291, aes128gcm, só WebCrypto); horário de silêncio (22h às 8h,
   sai às 8h num resumo), no máximo 3 por pessoa por dia, agrupamento de 3 minutos, limites por
-  endereço de rede e por conta.
+  endereço de rede e por conta. O convite para jogar ('convite', no interruptor dos pedidos) sai na
+  hora, sem agrupar, vale 3 minutos no serviço de avisos e é descartado no silêncio.
 - `node --disable-warning=ExperimentalWarning salas/teste/avisos.test.mjs`: criptografia (o
   exemplo da RFC 8291 byte a byte), regras, fila, silêncio, limite e o Durable Object com um
   armazenamento de mentira. A Action testa antes de publicar.

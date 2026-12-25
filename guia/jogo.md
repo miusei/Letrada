@@ -139,8 +139,9 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
 ### Notificações (1.57.0)
 
 - Bloco "Notificações" nas Configurações, logo depois de Jogo (`notificationsSection` em
-  `js/notificacoes.js`): "Nova Palavra do dia", "Lembrete diário" e, só com conta, "Pedidos de
-  amizade", "Pedidos aceitos" e "Respostas da equipe". Sem conta, no lugar dos três, uma linha
+  `js/notificacoes.js`): "Nova Palavra do dia", "Lembrete diário" e, só com conta, "Amigos: pedidos
+  e convites" (era "Pedidos de amizade"; a chave guardada continua `pedido`), "Pedidos aceitos" e
+  "Respostas da equipe". Sem conta, no lugar dos três, uma linha
   discreta "Entre para receber avisos de amigos" (`data-login`). Tudo desligado no começo, cada um
   liga e desliga à parte; ao ligar o primeiro, o navegador pede a permissão. Erro (bloqueado,
   sessão vencida, sem internet) aparece no `#pushMsg`, embaixo do bloco.
@@ -159,9 +160,15 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
   numa notificação só ("Você tem 2 pedidos de amizade e 1 resposta da equipe."); no máximo 3 por
   pessoa por dia; vários do mesmo tipo em 3 minutos viram um ("3 pedidos de amizade"); o mesmo
   aviso entre as mesmas pessoas só uma vez por dia; a nova substitui a anterior do mesmo tipo (tag).
+- Convite para jogar (1.57.1): quem chama um amigo (`sendPendingInvite`, depois do `convidar`) pede
+  o aviso 'convite'; "Fulano te chamou para jogar." chega na hora, fora do agrupamento, com tag
+  própria (o novo substitui o anterior). Das 22h às 8h é descartado (convite velho não serve) e conta
+  no limite de 3 por dia. Com o jogo aberto, o `sw.js` avisa a janela assim que chega
+  (`{ convite: true }`) e o convite aparece sem esperar a busca (`checkInvitesNow`).
 - Tocar: "pedidos" abre Amigos e conta nos pedidos; "resposta" abre a resposta da equipe
-  (`openLatestReplies`); "dia" abre a Palavra do dia. Com o jogo fechado, o `sw.js` abre
-  `./?abrir=…`; com ele aberto, manda uma mensagem à janela (`initPushAlerts`).
+  (`openLatestReplies`); "dia" abre a Palavra do dia; "convite" confere os convites na hora e mostra
+  a janela do convite. Com o jogo fechado, o `sw.js` abre `./?abrir=…`; com ele aberto, manda uma
+  mensagem à janela (`initPushAlerts`).
 - A inscrição do navegador é uma só para o lembrete e as notificações: só é cancelada quando nada
   mais usa (`pushSubscriptionInUse`). Sair da conta ou apagar a conta desliga os três da conta e
   tira a ligação no servidor (`unlinkPushAlerts`; sem internet, tenta de novo ao abrir:

@@ -461,9 +461,13 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a3
 select set_config('t.conv', public.meus_convites() -> 0 ->> 'id', false);
 select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 1 and public.meus_convites() -> 0 ->> 'sala' = 'EF3GH', 'amigo recebe um convite só, o mais novo');
 reset role;
-update privado.convites set criado = now() - interval '3 minutes';
+update privado.convites set criado = now() - interval '150 seconds';
 set role authenticated;
-select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 0, 'convite vence em 2 minutos');
+select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 1, 'convite ainda vale com 2 min e meio (o jogo procura de minuto em minuto)');
+reset role;
+update privado.convites set criado = now() - interval '181 seconds';
+set role authenticated;
+select pg_temp.ok(jsonb_array_length(public.meus_convites()) = 0, 'convite vence em 3 minutos');
 reset role;
 update privado.convites set criado = now();
 set role authenticated;

@@ -1,7 +1,7 @@
 // Letrada: guarda o jogo no aparelho para funcionar offline.
 // Ao publicar uma versão nova, troque o número aqui E no versao.json (os dois iguais):
 // é isso que faz os jogadores receberem a atualização e verem o aviso de versão nova.
-const VERSAO = 'letrada-1.57.0';
+const VERSAO = 'letrada-1.57.1';
 const ARQUIVOS = ['./', 'index.html', 'privacidade.html', 'versao.json', 'palavras.json', 'manifest.webmanifest', 'pacote/letrada.css', 'css/privacidade.css',
   'pacote/letrada.js', 'js/imagem.js', 'js/vendor/qrcode.js',
   'fontes/inter.woff2', 'fontes/lexend.woff2', 'fontes/fraunces.woff2',
@@ -21,11 +21,12 @@ self.addEventListener('install', e => {
 
 // Avisos. Vazio: o lembrete diário (js/lembrete.js), com o texto montado aqui. Com conteúdo
 // (criptografado pelo servidor de salas e aberto pelo navegador): a "Nova Palavra do dia"
-// ({ tipo: 'nova', dia }) ou as notificações de amizade e de respostas ({ titulo, texto, tag, abrir };
-// js/notificacoes.js). Tocar abre o jogo no lugar certo (ou avisa a janela já aberta).
+// ({ tipo: 'nova', dia }) ou as notificações de amizade, de respostas e de convites
+// ({ titulo, texto, tag, abrir }; js/notificacoes.js). Tocar abre o jogo no lugar certo (ou avisa a janela já aberta). O convite, com
+// o jogo aberto, avisa a janela assim que chega ({ convite: true }), para ela mostrar sem esperar a busca.
 const DIA_1 = Date.UTC(2026, 11, 9);         // primeiro dia (DAILY.start em js/config.js)
 const LANCAMENTO = Date.UTC(2027, 0, 1);     // volta a ser nº 1 (DAILY.launch)
-const LUGARES = { pedidos: './?abrir=pedidos', resposta: './?abrir=resposta', dia: './?abrir=dia' };
+const LUGARES = { pedidos: './?abrir=pedidos', resposta: './?abrir=resposta', dia: './?abrir=dia', convite: './?abrir=convite' };
 const ICONES = { icon: 'icones/letrada-192.png', badge: 'icones/letrada-maskable-192.png' };
 /** Dia interno da Palavra do dia (1 = DIA_1) pela data de Brasília. */
 const diaDeHoje = () => Math.floor((Date.now() - 3 * 3600000 - DIA_1) / 86400000) + 1;   // Brasília: UTC−3
@@ -51,7 +52,11 @@ self.addEventListener('push', e => {
   } else {
     opcoes = { body: `A Palavra do dia nº ${numeroVisto(diaDeHoje())} está esperando por você.`, tag: 'palavra-do-dia', data: { url: './' } };
   }
-  e.waitUntil(self.registration.showNotification(titulo, { ...ICONES, ...opcoes }));
+  const mostrar = self.registration.showNotification(titulo, { ...ICONES, ...opcoes });
+  const avisarJanelas = opcoes.data && opcoes.data.abrir === 'convite'
+    ? self.clients.matchAll({ type: 'window' }).then(janelas => janelas.forEach(j => j.postMessage({ convite: true })))
+    : null;
+  e.waitUntil(Promise.all([mostrar, avisarJanelas]));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

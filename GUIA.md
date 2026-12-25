@@ -66,7 +66,7 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Fontes do jogo | `fontes/*.woff2` + `css/fontes.css` |
 | Alto contraste por cima de qualquer tema | `css/acesso.css` (carregado por último) |
 | Lembrete diário (notificação) | `js/lembrete.js` + `salas/src/lembretes.js` + `push` no `sw.js` |
-| Notificações (Nova Palavra do dia, pedidos de amizade, pedidos aceitos, respostas da equipe; bloco "Notificações" das Configurações) | `js/notificacoes.js` + `salas/src/avisos.js` + `push` e `notificationclick` no `sw.js` + `confirmar_aviso` (veja `guia/jogo.md`) |
+| Notificações (Nova Palavra do dia, pedidos de amizade e convites para jogar, pedidos aceitos, respostas da equipe; bloco "Notificações" das Configurações) | `js/notificacoes.js` + `salas/src/avisos.js` + `push` e `notificationclick` no `sw.js` + `confirmar_aviso` (veja `guia/jogo.md`) |
 | Conexão com o servidor de salas (WebSocket, com a cara de Peer/DataConnection) | `js/salas.js` |
 | Servidor de salas na Cloudflare (regras, Worker, publicação) | `salas/` (veja `salas/LEIAME.md`) |
 | Chamadas ao servidor | `js/servidor.js` |

@@ -34,7 +34,7 @@ Desenvolvido por **Raphael V. (Myusei)**.
 | `js/animacoes.js` | Animações de entrada (abrir, nova partida, trocar letras), erro, acerto e troca de tema |
 | `js/efeitos.js` | Efeitos das palavras secretas: modos temporários e temas escondidos (a lista fica só no código) |
 | `js/conquistas.js` | Conquistas: metas pessoais calculadas no aparelho (inclui as secretas) |
-| `js/convites.js` | Chamar amigos para jogar online: link da sala e convite pela lista de amigos (vale 2 minutos) |
+| `js/convites.js` | Chamar amigos para jogar online: link da sala e convite pela lista de amigos (vale 3 minutos; busca leve e aviso por notificação) |
 | `js/main.js` | Liga os eventos e inicia o jogo |
 | `js/temas/`, `css/temas/` | Efeitos dos temas (todos menos o Clássico), um arquivo por tema, baixados só por quem usa o tema |
 | `js/painel/` | Painel de administração, um arquivo por seção (`base.js` tem o menu e as funções comuns) |

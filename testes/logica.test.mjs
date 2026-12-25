@@ -1,4 +1,5 @@
-/* Regras puras do jogo, sem navegador (rápido): cores do palpite e pontos do versus.
+/* Regras puras do jogo, sem navegador (rápido): cores do palpite, pontos do versus e o espaçamento
+   da busca de convites.
    Carrega os scripts do jogo num contexto do node, como o navegador faria (mesmo escopo global),
    com o mínimo de "navegador" de mentira para eles carregarem.
    Uso: node testes/logica.test.mjs   (também roda em teste_qualidade.py) */
@@ -37,7 +38,7 @@ function carregarJogo() {
   janela.window = janela;
   janela.self = janela;
   vm.createContext(janela);
-  for (const arquivo of ['js/util.js', 'js/config.js', 'js/dados.js', 'js/jogo.js']) {
+  for (const arquivo of ['js/util.js', 'js/config.js', 'js/dados.js', 'js/jogo.js', 'js/convites.js']) {
     vm.runInContext(fs.readFileSync(path.join(RAIZ, arquivo), 'utf8'), janela, { filename: arquivo });
   }
   // passa por JSON: listas criadas lá dentro são de outro "mundo" e não comparam com as daqui
@@ -72,4 +73,16 @@ test('versus: um palpite não rende mais de 6 pontos de descoberta', () => {
 test('versus: letra já vista não pontua de novo', () => {
   versus('TERMO', ['MOTEL']);
   assert.equal(jogo("versusPoints('LEMOS', evaluate('LEMOS', 'TERMO'))"), 2, 'só o E verde novo; M e O já eram conhecidos');
+});
+
+test('convites: um minuto com a pessoa ativa; parada há 3 min, o intervalo dobra até 5 min', () => {
+  const passo = (anterior, parado) => jogo(`nextInvitePollDelay(${anterior}, ${parado})`);
+  const min = 60000;
+  assert.equal(passo(min, 0), min, 'ativa: 60 s');
+  assert.equal(passo(4 * min, 2 * min), min, 'mexeu há menos de 3 min: volta aos 60 s');
+  assert.equal(passo(min, 3 * min), 2 * min, 'parada: 2 min');
+  assert.equal(passo(2 * min, 5 * min), 4 * min, 'depois 4 min');
+  assert.equal(passo(4 * min, 9 * min), 5 * min, 'até 5 min');
+  assert.equal(passo(5 * min, 60 * min), 5 * min, 'nunca passa de 5 min');
+  assert.equal(passo(3000, 3 * min), 2 * min, 'a primeira busca (3 s) não encurta o intervalo');
 });

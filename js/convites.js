@@ -5,15 +5,28 @@
  *   1. Link: ao criar a sala, "Enviar link" abre o compartilhar do aparelho
  *      com …/?sala=CODIGO&modo=versus. Quem toca no link entra direto.
  *   2. No jogo: chamando um amigo da lista, o convite fica no servidor por
- *      2 minutos. Se ele estiver com o jogo aberto, aparece uma janela para
- *      entrar. O jogo procura convites a cada 30 s, só com conta, com
- *      amigos na lista, com a aba visível e fora de uma sala.
+ *      3 minutos. Se ele estiver com o jogo aberto, aparece uma janela para
+ *      entrar. Quem ligou "Amigos: pedidos e convites" recebe também a
+ *      notificação (notificacoes.js), que, com o jogo aberto, mostra o
+ *      convite na hora.
  *
- * Depende de: util.js, online.js (joinRoom, hostingMode), servidor.js (rpc, signedIn), janelas.js
+ * Busca leve (cada busca é uma chamada ao Supabase): só com conta, com amigos
+ * na lista, com a aba visível e fora de uma sala; de minuto em minuto com a
+ * pessoa ativa e, parada (sem tecla, toque ou clique há 3 min), cada vez mais
+ * espaçada, até 5 min. Voltar à aba ou mexer depois de parada confere na hora
+ * (no máximo uma vez a cada 15 s) e volta ao minuto.
+ *
+ * Depende de: util.js, online.js (joinRoom, hostingMode), servidor.js (rpc, signedIn), janelas.js,
+ * notificacoes.js (pushAlertNotify)
  */
 
-const INVITE_POLL_MS = 30000;
-const INVITE_LIFE_MS = 2 * 60 * 1000;      // igual ao servidor
+const INVITE_POLL_MS = 60 * 1000;          // com a pessoa ativa
+const INVITE_IDLE_MS = 3 * 60 * 1000;      // sem tecla, toque ou clique há mais que isso: parada
+const INVITE_POLL_MAX_MS = 5 * 60 * 1000;  // parada: o intervalo dobra a cada busca até aqui
+const INVITE_MIN_GAP_MS = 15 * 1000;       // conferir na hora (volta à aba, interação): no máximo uma vez nesse tempo
+const INVITE_FIRST_MS = 3000;              // primeira busca depois de entrar na conta
+const INVITE_LIFE_MS = 3 * 60 * 1000;      // igual ao servidor (privado.convites)
+const ONLINE_TICK_MS = 30 * 1000;          // de quanto em quanto tempo vê se já é hora do "online agora" (sem rede)
 const INVITE_KINDS = { coop: 'Jogar junto', versus: 'Versus' };
 const ONLINE_PING_MS = 2 * 60 * 1000;      // "online agora": avisa o servidor no máximo a cada 2 minutos
 const ONLINE_WINDOW_MS = 3 * 60 * 1000;    // visto há menos que isso = online
@@ -27,7 +40,8 @@ function currentInviteTarget() {
   if (inviteTarget && Date.now() - inviteTarget.at > INVITE_TARGET_MS) inviteTarget = null;
   return inviteTarget;
 }
-let invitePollTimer = null;
+/** Estado da busca de convites: o próximo passo, o intervalo atual, a última busca e a última interação. */
+const invitePoll = { on: false, timer: null, onlineTimer: null, delay: INVITE_POLL_MS, lastCheck: 0, lastActivity: Date.now() };
 const seenInvites = new Set();
 
 /** Link que abre o jogo já entrando na sala. */
@@ -37,7 +51,7 @@ const roomLink = (code, kind) => `${location.origin}${location.pathname.replace(
 function showInviteChooser(codigo, nome) {
   openModal(`<button class="backb" data-inv-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')} Amigos</button>
     <h2>Chamar ${escapeHtml(nome)}</h2>
-    <p class="note">Você cria a sala e ${escapeHtml(nome)} recebe o convite no jogo, se estiver com ele aberto (vale 2 minutos). Dá para mandar o link também.</p>
+    <p class="note">Você cria a sala e ${escapeHtml(nome)} recebe o convite no jogo (vale 3 minutos). Dá para mandar o link também.</p>
     <div class="inv-kinds">
       <button class="inv-kind" data-inv-kind="coop"><span aria-hidden="true">🤝</span><b>Jogar junto</b><small>Os dois tentam a mesma palavra</small></button>
       <button class="inv-kind" data-inv-kind="versus"><span aria-hidden="true">⚔️</span><b>Versus</b><small>Um contra o outro, por pontos</small></button>
@@ -65,6 +79,7 @@ async function sendPendingInvite(code) {
     : 'Não deu para chamar no jogo agora. Mande o link.';
   if (status) status.textContent = text;
   else toast(text, 3000);
+  if (r && r.ok) pushAlertNotify('convite', target.codigo);   // a notificação, para quem ligou (o servidor confere o convite)
 }
 
 /** Abre o compartilhar do aparelho com o link da sala (ou copia, onde não houver). */
@@ -144,26 +159,105 @@ function showLinkJoinName(code, kind) {
 
 /* ---------- convites dentro do jogo ---------- */
 
+/**
+ * Próximo intervalo da busca: um minuto com a pessoa ativa; parada, o dobro do anterior, até 5 min.
+ * @param {number} previous intervalo atual (ms)
+ * @param {number} idleMs há quanto tempo não há tecla, toque ou clique
+ */
+function nextInvitePollDelay(previous, idleMs) {
+  if (idleMs < INVITE_IDLE_MS) return INVITE_POLL_MS;
+  return Math.min(INVITE_POLL_MAX_MS, Math.max(INVITE_POLL_MS, previous) * 2);
+}
+
+/** Marca a próxima busca daqui a `wait` ms; `delay` é o intervalo que conta para espaçar a seguinte. */
+function scheduleInvitePoll(wait, delay = wait) {
+  clearTimeout(invitePoll.timer);
+  invitePoll.delay = delay;
+  invitePoll.timer = setTimeout(runInvitePoll, wait);
+}
+
+/** Para a busca (saiu da conta). */
+function stopInvitePolling() {
+  invitePoll.on = false;
+  clearTimeout(invitePoll.timer);
+  clearInterval(invitePoll.onlineTimer);
+  invitePoll.timer = invitePoll.onlineTimer = null;
+}
+
+/** Um passo da busca: procura e marca o próximo. Com a aba escondida, para até ela voltar. */
+function runInvitePoll() {
+  invitePoll.timer = null;
+  if (!signedIn()) return stopInvitePolling();
+  if (document.hidden) return;
+  checkInvites();
+  scheduleInvitePoll(nextInvitePollDelay(invitePoll.delay, Date.now() - invitePoll.lastActivity));
+}
+
 /** Começa a procurar convites (com conta). Para sozinho ao sair da conta. */
 function startInvitePolling() {
-  clearInterval(invitePollTimer);
-  invitePollTimer = setInterval(checkInvites, INVITE_POLL_MS);
-  setTimeout(checkInvites, 3000);
+  invitePoll.on = true;
+  invitePoll.lastActivity = Date.now();
+  scheduleInvitePoll(INVITE_FIRST_MS, INVITE_POLL_MS);
+  // o "online agora" segue a regra de sempre (no máximo a cada 2 min, com a aba visível), mesmo com a busca espaçada
+  clearInterval(invitePoll.onlineTimer);
+  invitePoll.onlineTimer = setInterval(() => { if (signedIn() && !document.hidden) pingOnline(); }, ONLINE_TICK_MS);
 }
-// voltou para a aba do jogo: confere na hora (convites e "online")
-document.addEventListener('visibilitychange', () => { if (!document.hidden && invitePollTimer) checkInvites(); });
+
+/**
+ * Confere agora, se a última busca não foi há menos de 15 s (senão, só garante a próxima em até um
+ * minuto), e volta ao intervalo de um minuto. `force` ignora os 15 s (chegou a notificação de convite).
+ */
+function wakeInvitePoll(force = false) {
+  if (!invitePoll.on || document.hidden) return;
+  const since = Date.now() - invitePoll.lastCheck;
+  if (force || since >= INVITE_MIN_GAP_MS) {
+    checkInvites();
+    scheduleInvitePoll(INVITE_POLL_MS);
+  } else {
+    scheduleInvitePoll(Math.max(0, INVITE_POLL_MS - since), INVITE_POLL_MS);
+  }
+}
+
+/** Tecla, toque ou clique. Só confere na hora quem estava parado (quem joga não gera busca a cada tecla). */
+function noteInviteActivity() {
+  const now = Date.now();
+  const wasIdle = now - invitePoll.lastActivity >= INVITE_IDLE_MS || invitePoll.delay > INVITE_POLL_MS;
+  invitePoll.lastActivity = now;
+  if (wasIdle) wakeInvitePoll();
+}
+['keydown', 'pointerdown'].forEach(type => document.addEventListener(type, noteInviteActivity, { capture: true, passive: true }));
+
+// voltou para a aba do jogo: confere na hora (convites e "online"); escondida, a busca para
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearTimeout(invitePoll.timer);
+    invitePoll.timer = null;
+    return;
+  }
+  invitePoll.lastActivity = Date.now();
+  wakeInvitePoll();
+});
+
+/** Chegou a notificação de convite (ou tocaram nela) com o jogo aberto: mostra o convite já. */
+function checkInvitesNow() {
+  invitePoll.lastActivity = Date.now();
+  wakeInvitePoll(true);
+}
 
 /** Procura convites e avisa que está online, só quando faz sentido (economiza o servidor). */
 async function checkInvites() {
-  if (!signedIn()) { clearInterval(invitePollTimer); return; }
+  if (!signedIn()) { stopInvitePolling(); return; }
   if (document.hidden) return;
   pingOnline();
   if (!friendCount || isOnline()) return;
+  invitePoll.lastCheck = Date.now();
   let list;
   try { list = await rpc('meus_convites'); } catch (e) { return; }
   if (!Array.isArray(list)) return;
-  const fresh = list.find(c => !seenInvites.has(c.id) && Date.now() - new Date(c.criado).getTime() < INVITE_LIFE_MS);
-  if (fresh) { seenInvites.add(fresh.id); showInviteWhenFree(fresh); }
+  // chamar de novo atualiza o mesmo convite no servidor (mesmo id, hora nova): conta como outro
+  const key = c => `${c.id}:${c.criado}`;
+  const fresh = list.find(c => !seenInvites.has(key(c)) && Date.now() - new Date(c.criado).getTime() < INVITE_LIFE_MS);
+  if (fresh) { seenInvites.add(key(fresh)); showInviteWhenFree(fresh); }
 }
 
 /* ---------- online agora ---------- */
@@ -219,7 +313,7 @@ function showInviteWhenFree(invite) {
   openModal(`<div class="inv-card"><span class="inv-ic" aria-hidden="true">${invite.modo === 'versus' ? '⚔️' : '🤝'}</span>
       <h2>${escapeHtml(invite.nome)} te chamou!</h2>
       <p>Para uma partida de <b>${INVITE_KINDS[invite.modo] || 'Jogar junto'}</b> online.</p>
-      <p class="sub">Sala ${escapeHtml(invite.sala)} · o convite vale 2 minutos</p></div>
+      <p class="sub">Sala ${escapeHtml(invite.sala)} · o convite vale 3 minutos</p></div>
     <div class="btns"><button class="btn" data-inv-no>Agora não</button><button class="btn pri" data-inv-yes>Entrar</button></div>`);
   $('#md').onclick = event => {
     const button = event.target.closest('button');

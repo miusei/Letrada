@@ -121,14 +121,22 @@ Hoje são 3 partes; rode todas, em ordem.
 - Sem segredo novo: o Worker confere tudo chamando `public.confirmar_aviso(tipo, alvo)` com a sessão
   de quem pede e a chave publicável. 'conta' devolve o ID de quem chama; 'pedido', 'aceito' e
   'resposta' só confirmam um pedido, uma amizade (com o aviso "aceitou" do próprio servidor) ou uma
-  resposta da equipe de até 10 minutos entre os dois. Sem `service_role`.
+  resposta da equipe de até 10 minutos entre os dois; 'convite' (1.57.1), um convite para jogar de
+  quem pede para o alvo que ainda vale (3 minutos). Sem `service_role`.
+- Convite (`avisarConvite`): vai para quem ligou "Amigos: pedidos e convites" (o bit dos pedidos;
+  nenhum tipo novo na inscrição). Urgente: sai na hora, fora da fila e do agrupamento de 3 min, com
+  tag própria (`convite`), TTL de 180 s e `Urgency: high` no serviço de avisos. No silêncio é
+  descartado, nunca guardado para as 8h; conta no limite de 3 por dia; o mesmo par (de, para) no
+  máximo uma vez a cada 2 min.
 - O texto vai criptografado (RFC 8291, aes128gcm, WebCrypto); o aviso vazio continua sendo o
   lembrete. A resposta ao jogo é sempre igual (não conta se a outra pessoa tem notificações).
   Limites: 30 pedidos por minuto por endereço de rede e 20 avisos por hora por conta; 5 aparelhos
   por conta. Aviso devolvido como cancelado (404/410) apaga a inscrição em todo lugar.
 - `confirmar_aviso` está em `estrutura.sql` e, para colar no SQL Editor enquanto a Action estiver
-  sem `SUPABASE_DB_URL`, em `supabase/notificacoes.sql` (só a mudança da 1.57.0). Jogo novo com
-  servidor velho: sem a função, o Worker não confirma e nada sai (o jogo segue igual).
+  sem `SUPABASE_DB_URL`, em `supabase/notificacoes.sql` (as mudanças da 1.57.0 e da 1.57.1:
+  `confirmar_aviso` com 'convite', `convidar` e `meus_convites` com 3 minutos; idempotente, e o
+  `rodar.sh` aplica de novo por cima da estrutura). Jogo novo com servidor velho: sem a função (ou
+  sem o tipo 'convite'), o Worker não confirma e nada sai (o jogo segue igual).
 
 ### Amizade
 
@@ -136,3 +144,19 @@ Hoje são 3 partes; rode todas, em ordem.
   um pedido é avisado ("X (#ID) quer ser seu amigo.") e quem pediu é avisado quando aceitam (pelo
   botão Aceitar ou quando os dois pedem). Aviso igual ainda não visto não se repete; responder ao
   pedido marca o aviso dele como visto. No jogo, a janela "Amigos 👋" tem "Ver pedidos"/"Ver amigos".
+
+### Convites para jogar (busca leve)
+
+- O convite (`privado.convites`) vale **3 minutos** (1.57.1; antes, 2): com a busca de minuto em
+  minuto, aparece com pelo menos 2 minutos de folga, e quem toca na notificação tem tempo de abrir o
+  jogo. `INVITE_LIFE_MS` em `js/convites.js` acompanha `convidar`, `meus_convites` e a limpeza.
+  Servidor velho (2 min) com jogo novo, ou o contrário, só encurta o convite.
+- `meus_convites` (`checkInvites`, `js/convites.js`): só com conta, amigos na lista, aba visível e
+  fora de uma sala. A cada **60 s** com a pessoa ativa; parada (sem tecla, toque ou clique há 3 min),
+  o intervalo dobra a cada busca até **5 min** (`nextInvitePollDelay`). Voltar à aba, ou mexer depois
+  de parada, confere na hora (no máximo uma vez a cada 15 s, `INVITE_MIN_GAP_MS`) e volta aos 60 s;
+  quem está jogando não gera busca por tecla. Com a aba escondida, nada é marcado.
+- O `estou_online` segue a regra de sempre: no máximo a cada 2 min com a aba visível (um relógio de
+  30 s só olha a hora, sem rede), mesmo com a busca de convites em 5 min.
+- A notificação de convite, com o jogo aberto, faz a janela buscar na hora (`checkInvitesNow`, sem
+  os 15 s): o convite não espera a próxima busca.

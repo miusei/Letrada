@@ -134,7 +134,7 @@ create table if not exists privado.amizades (
   check (a < b)
 );
 create index if not exists amizades_b on privado.amizades (b);
--- convite para jogar online: vale 2 minutos e some (um por par de amigos; convidar de novo troca)
+-- convite para jogar online: vale 3 minutos e some (um por par de amigos; convidar de novo troca)
 create table if not exists privado.convites (
   id bigint generated always as identity primary key,
   de int not null references privado.jogadores (id) on delete cascade,
@@ -1113,7 +1113,8 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- Convidar um amigo para a sala online que acabou de ser criada. O convite vale 2 minutos.
+-- Convidar um amigo para a sala online que acabou de ser criada. O convite vale 3 minutos
+-- (o jogo procura de minuto em minuto; a notificação 'convite' chega na hora).
 create or replace function public.convidar(codigo text, sala text, modo text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1131,20 +1132,20 @@ begin
   if (select count(*) from privado.convites c where c.de = v_eu and c.criado > now() - interval '1 minute') >= 10 then
     return jsonb_build_object('erro', 'limite');
   end if;
-  delete from privado.convites c where c.criado < now() - interval '2 minutes';      -- os vencidos saem na hora
+  delete from privado.convites c where c.criado < now() - interval '3 minutes';      -- os vencidos saem na hora
   insert into privado.convites (de, para, sala, modo) values (v_eu, v_amigo, convidar.sala, convidar.modo)
   on conflict (de, para) do update set sala = excluded.sala, modo = excluded.modo, criado = now();
   return jsonb_build_object('ok', true);
 end $$;
 
--- Convites para mim que ainda valem (dos últimos 2 minutos).
+-- Convites para mim que ainda valem (dos últimos 3 minutos).
 create or replace function public.meus_convites() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nome', coalesce(j.nome, 'Jogador ' || j.id), 'sala', c.sala, 'modo', c.modo,
                                                'criado', c.criado) order by c.criado desc), '[]')
     from privado.convites c join privado.jogadores j on j.id = c.de
    where c.para = (select x.id from privado.jogadores x where x.usuario = auth.uid())   -- leitura simples: sem escrita a cada consulta
-     and c.criado > now() - interval '2 minutes'
+     and c.criado > now() - interval '3 minutes'
 $$;
 
 -- Aceitei ou recusei: o convite sai.

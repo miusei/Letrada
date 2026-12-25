@@ -3,6 +3,43 @@
 -- (cada uma numa query nova do SQL Editor). Pode rodar de novo: nada é apagado.
 
 /* ---------------------------------------------------------------------
+   LIMPEZA AUTOMÁTICA (todo dia às 04:15 de Brasília)
+   --------------------------------------------------------------------- */
+
+create or replace function privado.limpeza() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- partidas com mais de 30 dias (as estatísticas de cada jogador continuam)
+  delete from privado.partidas_dia where dia < privado.hoje() - 30;
+  -- visitas anônimas com mais de 90 dias
+  delete from privado.visitas where dia < privado.hoje() - 90;
+  -- sugestões e erros: resolvidas somem depois de 6 meses; as outras depois de 1 ano
+  delete from privado.mensagens where (resolvida and criado < now() - interval '6 months') or criado < now() - interval '1 year';
+  -- prêmios dos torneios que acabaram; torneios com mais de 1 ano somem (com as partidas)
+  perform privado.premiar_torneios();
+  delete from privado.torneios where fim < now() - interval '1 year';
+  delete from privado.anuncios where fim < now() - interval '90 days';
+  delete from privado.convites where criado < now() - interval '3 minutes';
+  perform privado.marcar('ultima_limpeza', to_jsonb(now()));
+  -- chaveamentos: os que não lotaram em 7 dias e os que começaram há mais de 60 dias
+  delete from privado.chaves where (comecou is null and criado < now() - interval '7 days') or comecou < now() - interval '60 days';
+  -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
+  delete from privado.registro_equipe where quando < now() - interval '1 year';
+  delete from privado.avisos where visto and criado < now() - interval '90 days';
+  -- erros do jogo 30 dias depois da última vez
+  delete from privado.erros_jogo where ultimo < now() - interval '30 days';
+  -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
+  delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
+end $$;
+
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('letrada-limpeza', '15 7 * * *', 'select privado.limpeza()');
+exception when others then
+  raise notice 'Limpeza automática não agendada (%). No Supabase: Integrations → Cron → Enable, e rode este arquivo de novo.', sqlerrm;
+end $$;
+
+/* ---------------------------------------------------------------------
    APOIOS: quem apoiou, quanto e por onde (Pix com o ID no comentário,
    registrado pelo dono no painel; no futuro, a Play Store). Quem apoiou
    com pelo menos o preço do momento fica "sem anúncios" para sempre e

@@ -1,5 +1,5 @@
-"""Notificações com o jogo fechado: Nova Palavra do dia (sem conta), pedidos de amizade, pedidos
-aceitos e respostas da equipe (com conta), com o serviço de avisos do navegador e o servidor de
+"""Notificações com o jogo fechado: Nova Palavra do dia (sem conta), pedidos de amizade e convites
+para jogar, pedidos aceitos e respostas da equipe (com conta), com o serviço de avisos do navegador e o servidor de
 salas simulados (o servidor local usa a mesma classe do de verdade, salas/src/avisos.js)."""
 import json
 import random
@@ -121,6 +121,8 @@ def teste_bloco_notificacoes_tudo_desligado_no_comeco(t):
     for tipo in ("nova", "pedido", "aceito", "resposta"):
         t.confere(not _ligado(pg, tipo), f"{tipo}: desligado no começo")
     t.igual(pg.locator("#md #pn-notificacoes [data-login]").count(), 0, "com conta, a linha de entrar some")
+    t.confere("Amigos: pedidos e convites" in pg.inner_text("#md #pn-notificacoes"), "os convites para jogar vão no interruptor dos pedidos")
+    t.igual(pg.locator('#md [data-push="convite"]').count(), 0, "sem interruptor novo")
     t.igual(pg.evaluate("__push.perguntas"), 0, "o navegador ainda não perguntou nada")
     t.igual(pg.evaluate("[store.get('avisosPush', null), store.get('novaPalavra', null)]"), [None, None], "nada guardado")
 
@@ -290,10 +292,12 @@ _SW = """async ([codigo, janelaAberta]) => {
     nova: await empurrar({ tipo: 'nova', dia: 7 }),
     lancamento: await empurrar({ tipo: 'nova', dia: 24 }),
     amizade: await empurrar({ titulo: 'Pedido de amizade', texto: 'Ana quer ser seu amigo.', tag: 'pedido', abrir: 'pedidos' }),
+    convite: await empurrar({ titulo: 'Convite para jogar', texto: 'Ana te chamou para jogar.', tag: 'convite', abrir: 'convite' }),
     estranho: await empurrar({ titulo: 'x', texto: 'y', tag: '<b>', abrir: 'https://outro.site' }),
   };
   await tocar({ abrir: 'pedidos' });
   await tocar({ url: './' });
+  await tocar({ abrir: 'convite' });
   return { ...r, abertas, mensagens };
 }"""
 
@@ -310,9 +314,13 @@ def teste_sw_mostra_cada_aviso_e_o_lembrete_continua_igual(t):
     t.igual((r["amizade"][0], r["amizade"][1]["body"], r["amizade"][1]["tag"], r["amizade"][1]["renotify"], r["amizade"][1]["data"]),
             ("Pedido de amizade", "Ana quer ser seu amigo.", "pedido", True, {"abrir": "pedidos"}), "amizade: título, texto, tag que substitui e lugar")
     t.igual((r["estranho"][1]["tag"], r["estranho"][1]["data"]), ("letrada", {"abrir": ""}), "tag e lugar só da lista")
-    t.igual(r["abertas"], ["./?abrir=pedidos", "./"], "jogo fechado: abre no lugar certo; o lembrete abre o jogo")
+    t.igual((r["convite"][0], r["convite"][1]["body"], r["convite"][1]["tag"], r["convite"][1]["data"]),
+            ("Convite para jogar", "Ana te chamou para jogar.", "convite", {"abrir": "convite"}), "convite: tag própria (o novo substitui o anterior)")
+    t.igual(r["abertas"], ["./?abrir=pedidos", "./", "./?abrir=convite"], "jogo fechado: abre no lugar certo; o lembrete abre o jogo")
+    t.igual(r["mensagens"], [], "sem janela aberta, nenhuma mensagem")
     aberta = pg.evaluate(_SW, [codigo, True])
-    t.igual(aberta["mensagens"], [{"abrir": "pedidos"}], "jogo aberto: avisa a janela em vez de abrir outra")
+    t.igual(aberta["mensagens"], [{"convite": True}, {"abrir": "pedidos"}, {"abrir": "convite"}],
+            "jogo aberto: o convite avisa a janela assim que chega; tocar avisa a janela em vez de abrir outra")
     t.igual(aberta["abertas"], [], "nenhuma janela nova")
 
 
@@ -390,3 +398,83 @@ def teste_resposta_da_equipe_no_painel_avisa_quem_mandou(t):
     _esperar(base, aparelho)
     t.igual([(a["titulo"], a["abrir"]) for a in _para(base, aparelho)], [("Resposta da equipe", "resposta")], "quem mandou recebe a notificação, que abre a resposta")
     _estado(base, desvio=0)
+
+
+def teste_convite_para_jogar_avisa_o_amigo_e_descarta_no_silencio(t):
+    """Quem chama um amigo pede a notificação 'convite'; ele recebe se ligou "Amigos: pedidos e convites".
+    Sai na hora, mesmo logo depois de outro aviso; das 22h às 8h é descartado (não espera as 8h)."""
+    ctx = t.contexto(online=True, data=DIA)
+    pg = t.pagina(ctx)
+    eu, amiga = _codigo(), _codigo()
+    _com_conta(t, pg, eu)
+    base = _base(pg)
+    try:
+        _hora_de_brasilia(base, 12)
+        aparelho = _inscrever(base, amiga, {"pedido": True})
+        _outro_jogador(pg, codigo=amiga)
+        pg.evaluate("""(async () => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.nome === 'Raphael');
+          s.friends = [[me.id, 60]]; __mockSrv.save(); await loadFriends(); })()""")
+        # um pedido de amizade acabou de sair: o convite não espera o agrupamento
+        _post(base, "/aviso/avisar", {"tipo": "pedido", "alvo": amiga, "token": f"teste:Ana:{_codigo()}"})
+        _esperar(base, aparelho)
+        pg.evaluate("closeModal(); showFriends()")
+        pg.wait_for_selector(f"#md [data-finvite='{amiga}']")
+        pg.click(f"#md [data-finvite='{amiga}']")
+        pg.click("#md [data-inv-kind=versus]")
+        pg.click("#md [data-host]")
+        avisos = _esperar(base, aparelho, 2)
+        t.igual([(a["titulo"], a["texto"], a["tag"], a["abrir"]) for a in avisos][1:],
+                [("Convite para jogar", "Raphael te chamou para jogar.", "convite", "convite")], "a amiga recebe o convite na hora, com tag própria")
+        t.confere("foi chamado" in pg.inner_text("#cst"), "e quem chamou vê o aviso de sempre")
+        # de madrugada: descartado (convite velho não serve), nem às 8h
+        pg.evaluate("leaveOnline(true); closeModal()")
+        _hora_de_brasilia(base, 23)
+        t.igual(_post(base, "/aviso/avisar", {"tipo": "convite", "alvo": amiga, "token": f"teste:Bia:{_codigo()}"}), 200, "a resposta ao jogo é a de sempre")
+        t.igual([f for f in _estado(base)["fila"] if f["codigo"] == amiga], [], "nada guardado na fila")
+        _hora_de_brasilia(base, 8, amanha=True)
+        pg.wait_for_timeout(400)
+        t.igual(len(_para(base, aparelho)), 2, "às 8h não sai convite velho")
+        # quem não ligou "Amigos: pedidos e convites" não recebe
+        outra = _codigo()
+        so_aceitos = _inscrever(base, outra, {"aceito": True})
+        _hora_de_brasilia(base, 12, amanha=True)
+        _post(base, "/aviso/avisar", {"tipo": "convite", "alvo": outra, "token": f"teste:Caio:{_codigo()}"})
+        pg.wait_for_timeout(300)
+        t.igual(_para(base, so_aceitos), [], "só com o interruptor dos pedidos ligado")
+    finally:
+        _estado(base, desvio=0)
+
+
+def teste_convite_com_o_jogo_aberto_aparece_na_hora(t):
+    """Com o jogo aberto, a mensagem do sw.js (o convite chegou, ou tocaram nele) confere os convites na hora,
+    sem esperar a próxima busca nem os 15 s; com o jogo fechado, tocar abre o jogo e mostra o convite."""
+    ctx = t.contexto(data=DIA)
+    pg = t.pagina(ctx)
+    _outro_jogador(pg)
+    entrar(t, pg)
+    pg.evaluate("""(async () => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.nome === 'Raphael');
+      s.friends = [[me.id, 60]]; __mockSrv.save(); await loadFriends(); })()""")
+    pg.evaluate("closeModal(); startInvitePolling()")
+    pg.wait_for_timeout(3500)                       # a primeira busca (3 s) já foi, sem convite
+    convidar = lambda id_, sala: pg.evaluate(f"""(() => {{ const s = __mockSrv.state, me = Object.values(s.players).find(p => p.nome === 'Raphael');
+      s.convites = [{{ id: {id_}, de: 60, para: me.id, sala: '{sala}', modo: 'versus', criado: new Date().toISOString() }}]; __mockSrv.save(); }})()""")
+    convidar(8, "QW3ER")
+    pg.evaluate("invitePoll.lastCheck = Date.now(); invitePoll.delay = 300000")   # acabou de buscar e está espaçada
+    pg.evaluate("navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { convite: true } }))")
+    pg.wait_for_function("isModalOpen() && document.querySelector('#md').innerText.includes('te chamou')", timeout=4000)
+    t.confere("Amiga te chamou!" in t.texto_modal(pg) and "Versus" in t.texto_modal(pg), "o convite aparece assim que a notificação chega")
+    t.igual(pg.evaluate("invitePoll.delay"), 60000, "e a busca volta ao minuto")
+    pg.click("#md [data-inv-no]")
+    # tocar na notificação com o jogo aberto: a mesma coisa
+    convidar(9, "TY4UI")
+    pg.evaluate("invitePoll.lastCheck = Date.now()")
+    pg.evaluate("navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { abrir: 'convite' } }))")
+    pg.wait_for_function("isModalOpen() && document.querySelector('#md').innerText.includes('TY4UI')", timeout=4000)
+    pg.click("#md [data-inv-no]")
+    # jogo fechado: tocar abre ./?abrir=convite e o convite aparece
+    convidar(10, "OP5AS")
+    pg.close()
+    nova = ctx.new_page()
+    nova.goto(t.url + "?abrir=convite")
+    nova.wait_for_function("typeof isModalOpen === 'function' && isModalOpen() && document.querySelector('#md').innerText.includes('OP5AS')", timeout=15000)
+    t.confere("abrir=" not in nova.url, "o endereço fica limpo")

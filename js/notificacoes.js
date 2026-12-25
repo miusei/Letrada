@@ -5,34 +5,38 @@
  * das Configurações (logo depois de Jogo). Ao ligar a primeira, o navegador pede a permissão.
  * - "Nova Palavra do dia" (sem conta): à 00:00 de Brasília, quando a palavra nova sai. Inscrição
  *   anônima no servidor de salas, como o lembrete (`/lembrete/nova`).
- * - Pedido de amizade recebido, pedido aceito e resposta da equipe no "Fale com a gente" (só com
- *   conta): a inscrição vai ao servidor de salas com a sessão da conta (salas/src/avisos.js), que
+ * - Pedido de amizade recebido (e convite para jogar, no mesmo interruptor "Amigos: pedidos e
+ *   convites"), pedido aceito e resposta da equipe no "Fale com a gente" (só com conta): a
+ *   inscrição vai ao servidor de salas com a sessão da conta (salas/src/avisos.js), que
  *   pergunta ao Supabase quem é. Quando alguém manda um pedido, aceita ou a equipe responde, o
  *   aparelho de quem fez pede o aviso (`pushAlertNotify`), e o servidor só manda se o Supabase
  *   confirmar que aquilo aconteceu agora mesmo entre os dois.
  * A inscrição do navegador é uma só para tudo (a mesma do lembrete). O texto chega criptografado e o
- * sw.js mostra; tocar abre o jogo no lugar certo (`?abrir=pedidos|resposta|dia`, ou uma mensagem do
- * sw.js com o jogo já aberto).
+ * sw.js mostra; tocar abre o jogo no lugar certo (`?abrir=pedidos|resposta|dia|convite`, ou uma
+ * mensagem do sw.js com o jogo já aberto). O convite, com o jogo aberto, aparece na hora em que a
+ * notificação chega (o sw.js avisa a janela, que confere os convites: `checkInvitesNow`).
  *
  * Guardado: 'avisosPush' = { tipos: { pedido, aceito, resposta }, endpoint, conta } enquanto algum
- * estiver ligado; 'novaPalavra' = { endpoint }; 'avisosSair' = endpoint que ainda precisa ser
- * desligado no servidor (ficou sem internet na hora).
+ * estiver ligado ('pedido' vale também para os convites; a chave não mudou); 'novaPalavra' =
+ * { endpoint }; 'avisosSair' = endpoint que ainda precisa ser desligado no servidor (ficou sem
+ * internet na hora).
  * Depende de: util.js, config.js, salas.js (roomServerOn, roomServerHttp), servidor.js (accessToken,
  * signedIn, profile, hasSavedSession, waitForSavedSession, openLatestReplies), jogo.js (setMode),
  * lembrete.js (reminderSupported, reminderNeedsInstall, reminderCall, reminderKeyBytes, reminderSummary),
- * paineis.js (panelSection, panelToggle, panelRow), aparencia.js (SETTINGS_ICONS), torneios.js (showAccount)
+ * paineis.js (panelSection, panelToggle, panelRow), aparencia.js (SETTINGS_ICONS), torneios.js (showAccount),
+ * convites.js (checkInvitesNow)
  */
 
 /** [tipo, título do interruptor, linha de apoio] das notificações da conta. */
 const PUSH_TYPES = [
-  ['pedido', 'Pedidos de amizade', 'Quando alguém quiser ser seu amigo'],
+  ['pedido', 'Amigos: pedidos e convites', 'Quando alguém quiser ser seu amigo ou te chamar para jogar'],
   ['aceito', 'Pedidos aceitos', 'Quando aceitarem um pedido seu'],
   ['resposta', 'Respostas da equipe', 'Quando responderem a sua mensagem no Fale com a gente'],
 ];
 const PUSH_KEY = 'avisosPush';
 const PUSH_UNLINK_KEY = 'avisosSair';
 const NEW_WORD_KEY = 'novaPalavra';
-const PUSH_PLACES = ['pedidos', 'resposta', 'dia'];
+const PUSH_PLACES = ['pedidos', 'resposta', 'dia', 'convite'];
 
 const pushAlertsSaved = () => store.get(PUSH_KEY, null);
 /** Este tipo da conta está ligado neste aparelho? */
@@ -158,7 +162,7 @@ async function unlinkPushAlerts() {
 /**
  * Pede ao servidor que avise a outra pessoa (ela só recebe se ligou aquele tipo, e o servidor só
  * manda se o Supabase confirmar). Não espera nem mostra nada: a notificação é um extra.
- * @param {'pedido'|'aceito'} type
+ * @param {'pedido'|'aceito'|'convite'} type
  * @param {string} target ID público de quem recebe
  */
 async function pushAlertNotify(type, target) {
@@ -183,7 +187,7 @@ function notificationsSection() {
   const account = serverEnabled() && signedIn();
   if (account) PUSH_TYPES.forEach(([type, title, sub]) => rows.push(panelToggle({ title, on: pushAlertOn(type), attrs: `data-push="${type}"`, sub })));
   const iphone = reminderNeedsInstall() ? '<p class="note">No iPhone, as notificações só chegam com o Letrada na tela de início.</p>' : '';
-  const rules = account ? '<p class="note">Chegam com o jogo fechado. Os avisos de amigos e da equipe que chegam das 22h às 8h esperam até as 8h; no máximo 3 por dia.</p>'
+  const rules = account ? '<p class="note">Chegam com o jogo fechado. Das 22h às 8h, os avisos de amigos e da equipe esperam até as 8h e os convites para jogar não chegam; no máximo 3 por dia.</p>'
     : serverEnabled() ? '<div class="pn-links"><button class="pn-link" data-login>Entre para receber avisos de amigos</button></div>' : '';
   return panelSection('Notificações', rows, 'notificacoes', `${rules}${iphone}<p class="note pn-erro" id="pushMsg" role="status" hidden></p>`);
 }
@@ -214,7 +218,8 @@ async function refreshPushAlerts() {
 
 /**
  * Tocou na notificação: abre o jogo no lugar certo.
- * @param {string} place 'pedidos' (Amigos e conta), 'resposta' (a resposta da equipe) ou 'dia' (Palavra do dia)
+ * @param {string} place 'pedidos' (Amigos e conta), 'resposta' (a resposta da equipe), 'dia' (Palavra do dia)
+ *   ou 'convite' (confere os convites na hora e mostra a janela do convite)
  */
 async function openFromPush(place) {
   if (!PUSH_PLACES.includes(place)) return;
@@ -224,6 +229,7 @@ async function openFromPush(place) {
     return;
   }
   await waitForSavedSession();
+  if (place === 'convite') return signedIn() ? checkInvitesNow() : showSettings('conta');
   if (place === 'pedidos') return signedIn() ? showAccount('pedidos') : showSettings('conta');
   return openLatestReplies();
 }
@@ -241,7 +247,9 @@ function initPushAlerts() {
   if (store.get(PUSH_UNLINK_KEY, '') || (pushAlertsSaved() && !hasSavedSession())) unlinkPushAlerts();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', event => {
-      if (event.data && PUSH_PLACES.includes(event.data.abrir)) openFromPush(event.data.abrir);
+      if (!event.data) return;
+      if (event.data.convite === true && signedIn()) checkInvitesNow();     // chegou a notificação de convite
+      if (PUSH_PLACES.includes(event.data.abrir)) openFromPush(event.data.abrir);
     });
   }
 }

@@ -1394,7 +1394,8 @@ end $$;
    aviso que ela quer mandar é de verdade e recente (10 minutos):
    'pedido'   alvo = ID de quem recebeu o pedido que eu mandei;
    'aceito'   alvo = ID de quem tinha me pedido e eu aceitei (ou pedimos os dois);
-   'resposta' alvo = id da mensagem que eu (equipe) acabei de responder.
+   'resposta' alvo = id da mensagem que eu (equipe) acabei de responder;
+   'convite'  alvo = ID do amigo que eu acabei de chamar para jogar (convite que ainda vale).
    Devolve { de, para, nome } (IDs públicos e o meu apelido) ou { erro }.
    --------------------------------------------------------------------- */
 
@@ -1436,42 +1437,15 @@ begin
     if v_para is null or v_para = v_de then return jsonb_build_object('erro', 'sem_resposta'); end if;
     return jsonb_build_object('de', v_de, 'para', v_para, 'nome', 'Equipe');
   end if;
+  -- convite: um convite meu para essa pessoa, que ainda vale (3 minutos, como o próprio convite)
+  if tipo = 'convite' then
+    v_outro := privado.por_codigo(alvo);
+    if v_outro is null or v_outro = v_eu then return jsonb_build_object('erro', 'nao_encontrado'); end if;
+    if not exists (select 1 from privado.convites c where c.de = v_eu and c.para = v_outro and c.criado > now() - interval '3 minutes') then
+      return jsonb_build_object('erro', 'sem_convite');
+    end if;
+    select j.codigo into v_para from privado.jogadores j where j.id = v_outro;
+    return jsonb_build_object('de', v_de, 'para', v_para, 'nome', v_nome);
+  end if;
   return jsonb_build_object('erro', 'tipo');
-end $$;
-
-/* ---------------------------------------------------------------------
-   LIMPEZA AUTOMÁTICA (todo dia às 04:15 de Brasília)
-   --------------------------------------------------------------------- */
-
-create or replace function privado.limpeza() returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  -- partidas com mais de 30 dias (as estatísticas de cada jogador continuam)
-  delete from privado.partidas_dia where dia < privado.hoje() - 30;
-  -- visitas anônimas com mais de 90 dias
-  delete from privado.visitas where dia < privado.hoje() - 90;
-  -- sugestões e erros: resolvidas somem depois de 6 meses; as outras depois de 1 ano
-  delete from privado.mensagens where (resolvida and criado < now() - interval '6 months') or criado < now() - interval '1 year';
-  -- prêmios dos torneios que acabaram; torneios com mais de 1 ano somem (com as partidas)
-  perform privado.premiar_torneios();
-  delete from privado.torneios where fim < now() - interval '1 year';
-  delete from privado.anuncios where fim < now() - interval '90 days';
-  delete from privado.convites where criado < now() - interval '2 minutes';
-  perform privado.marcar('ultima_limpeza', to_jsonb(now()));
-  -- chaveamentos: os que não lotaram em 7 dias e os que começaram há mais de 60 dias
-  delete from privado.chaves where (comecou is null and criado < now() - interval '7 days') or comecou < now() - interval '60 days';
-  -- histórico da equipe com mais de 1 ano e avisos já vistos com mais de 90 dias
-  delete from privado.registro_equipe where quando < now() - interval '1 year';
-  delete from privado.avisos where visto and criado < now() - interval '90 days';
-  -- erros do jogo 30 dias depois da última vez
-  delete from privado.erros_jogo where ultimo < now() - interval '30 days';
-  -- contas anônimas paradas (o jogo não usa, mas se alguém ligar por engano não acumulam)
-  delete from auth.users where is_anonymous and created_at < now() - interval '30 days';
-end $$;
-
-do $$ begin
-  create extension if not exists pg_cron;
-  perform cron.schedule('letrada-limpeza', '15 7 * * *', 'select privado.limpeza()');
-exception when others then
-  raise notice 'Limpeza automática não agendada (%). No Supabase: Integrations → Cron → Enable, e rode este arquivo de novo.', sqlerrm;
 end $$;

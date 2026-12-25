@@ -479,6 +479,90 @@ def teste_chamar_amigo_para_jogar(t):
     t.igual(pg.evaluate("__mockSrv.state.convites.length"), 0, "o convite respondido sai do servidor")
 
 
+# Relógio controlado: Date.now() anda quanto o teste mandar (o resto continua no relógio do navegador).
+_RELOGIO = """(() => { const real = Date.now.bind(Date); window.__relogio = { d: 0 }; Date.now = () => real() + __relogio.d; })()"""
+# Conta as buscas de convites (meus_convites) e as marcações de "online agora" (estou_online).
+_CONTA_RPC = """(() => { window.__rpcs = []; const real = window.rpc;
+  window.rpc = (nome, ...resto) => { __rpcs.push(nome); return real(nome, ...resto); }; })()"""
+
+
+def _com_amiga_e_busca(t, pg):
+    """Conta com uma amiga, a busca de convites ligada e o relógio e as chamadas sob controle."""
+    _outro_jogador(pg)
+    entrar(t, pg)
+    pg.evaluate("""(async () => { const s = __mockSrv.state, me = Object.values(s.players).find(p => p.codigo === profile.codigo);
+      s.friends = [[me.id, 60]]; __mockSrv.save(); await loadFriends(); })()""")
+    pg.evaluate("closeModal()")
+    pg.evaluate(_RELOGIO)
+    pg.evaluate(_CONTA_RPC)
+    pg.evaluate("startInvitePolling(); invitePoll.lastCheck = 0; __rpcs.length = 0")
+
+
+def _buscas(pg):
+    return pg.evaluate("__rpcs.filter(n => n === 'meus_convites').length")
+
+
+def teste_busca_de_convites_espaca_quando_parado_e_confere_na_volta(t):
+    """De minuto em minuto com a pessoa ativa; parada há mais de 3 min, 2, 4 e 5 min; mexer ou voltar à aba
+    confere na hora (no máximo uma vez a cada 15 s) e volta ao minuto; quem está jogando não gera busca a cada tecla."""
+    pg = t.pagina(data=DIA)
+    _com_amiga_e_busca(t, pg)
+    minuto = 60000
+    # o passo da busca (o que o temporizador chamaria), com o relógio adiantado à mão
+    passo = lambda adianta: pg.evaluate(f"__relogio.d += {adianta}; runInvitePoll(); invitePoll.delay")
+    t.igual(passo(0), minuto, "ativa: a próxima busca em 60 s")
+    t.igual(_buscas(pg), 1, "uma busca")
+    t.igual(passo(minuto), minuto, "parada há 1 min: continua em 60 s")
+    t.igual(passo(minuto), minuto, "parada há 2 min: continua em 60 s")
+    t.igual(passo(minuto), 2 * minuto, "parada há 3 min: espaça para 2 min")
+    t.igual(passo(2 * minuto), 4 * minuto, "depois 4 min")
+    t.igual(passo(4 * minuto), 5 * minuto, "depois 5 min")
+    t.igual(passo(5 * minuto), 5 * minuto, "e para nos 5 min")
+    t.igual(_buscas(pg), 7, "uma chamada por passo, nada a mais")
+    # mexeu depois de parada: confere na hora, mas não antes de 15 s da última busca
+    pg.evaluate("__relogio.d += 5000")
+    pg.keyboard.press("Shift")
+    t.igual(_buscas(pg), 7, "tecla 5 s depois da última busca: não metralha o servidor")
+    t.igual(pg.evaluate("invitePoll.delay"), minuto, "mas já volta ao minuto")
+    pg.evaluate(f"__relogio.d += {5 * minuto}; invitePoll.delay = {5 * minuto}")
+    pg.mouse.click(5, 300)
+    t.igual(_buscas(pg), 8, "toque depois de parada: confere na hora")
+    t.igual(pg.evaluate("invitePoll.delay"), minuto, "e volta ao minuto")
+    # jogando (ativa): tecla nenhuma gera busca
+    for _ in range(3):
+        pg.evaluate("__relogio.d += 20000")
+        pg.keyboard.press("Shift")
+    t.igual(_buscas(pg), 8, "quem está jogando não gera busca a cada tecla")
+    # escondeu a aba: a busca para; voltou: confere na hora (respeitando os 15 s)
+    esconder = """h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange')); }"""
+    pg.evaluate(esconder, True)
+    t.igual(pg.evaluate("invitePoll.timer"), None, "aba escondida: nenhuma busca marcada")
+    pg.evaluate("runInvitePoll()")
+    t.igual(_buscas(pg), 8, "escondida, nada vai ao servidor")
+    pg.evaluate(f"__relogio.d += {10 * minuto}")
+    pg.evaluate(esconder, False)
+    t.igual(_buscas(pg), 9, "voltou à aba: confere na hora")
+    t.igual(pg.evaluate("invitePoll.delay"), minuto, "e volta ao minuto")
+    t.confere(pg.evaluate("invitePoll.timer !== null"), "com a próxima busca marcada")
+    pg.evaluate(esconder, True)
+    pg.evaluate("__relogio.d += 3000")
+    pg.evaluate(esconder, False)
+    t.igual(_buscas(pg), 9, "voltar de novo 3 s depois não busca outra vez")
+
+
+def teste_online_agora_segue_a_regra_de_sempre_com_a_busca_espacada(t):
+    """O "online agora" continua indo no máximo a cada 2 min com a aba visível, mesmo com a busca de convites em 5 min."""
+    pg = t.pagina(data=DIA)
+    _com_amiga_e_busca(t, pg)
+    t.confere(pg.evaluate("invitePoll.onlineTimer !== null"), "o relógio do online roda junto com a busca")
+    pg.evaluate("lastOnlinePing = 0; __rpcs.length = 0; invitePoll.delay = 300000; invitePoll.lastActivity -= 3600000")
+    for _ in range(9):                         # 9 passos de 30 s (o ONLINE_TICK_MS), sem busca de convites no meio
+        pg.evaluate("__relogio.d += 30000; pingOnline()")
+    t.igual(pg.evaluate("__rpcs.filter(n => n === 'estou_online').length"), 3, "em 4 min e meio: 0, 2 e 4 min")
+    t.igual(_buscas(pg), 0, "o online não chama a busca de convites")
+
+
 def teste_amigos_online(t):
     """Amigo com o jogo aberto aparece online (primeiro da lista); quem desliga a opção some e não vê os outros."""
     pg = t.pagina(data=DIA)

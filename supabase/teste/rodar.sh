@@ -13,6 +13,7 @@ done
 # ordem da Action (estrutura em transação única, depois palavras.sql, que tem a própria).
 for vez in 1 2; do
   PGOPTIONS='-c client_min_messages=warning' psql -q -X -v ON_ERROR_STOP=1 --single-transaction -f estrutura.sql >/dev/null
+  PGOPTIONS='-c client_min_messages=warning' psql -q -X -v ON_ERROR_STOP=1 --single-transaction -f notificacoes.sql >/dev/null   # o arquivo de colar à mão
   PGOPTIONS='-c client_min_messages=warning' psql -q -X -v ON_ERROR_STOP=1 -f palavras.sql >/dev/null
 done
-echo "Estrutura e palavras reaplicadas duas vezes sem erro."
+echo "Estrutura, notificacoes.sql e palavras reaplicadas duas vezes sem erro."

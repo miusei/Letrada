@@ -20,6 +20,7 @@ const NOVIDADES = [
     itens: [
       'Novo em Configurações, no bloco Notificações: um aviso à meia-noite quando sai a Palavra do dia nova.',
       'Com conta, dá para receber também os pedidos de amizade, os pedidos aceitos e as respostas da equipe, mesmo com o jogo fechado.',
+      'Quando um amigo te chamar para jogar, a notificação chega na hora (é o mesmo botão dos pedidos de amizade).',
       'Cada uma liga e desliga à parte, e todas começam desligadas.',
     ],
   },

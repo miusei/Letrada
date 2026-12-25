@@ -82,6 +82,24 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000f0a3', false);
 select pg_temp.ok(public.confirmar_aviso('resposta', current_setting('t.m')) ->> 'erro' = 'sem_resposta', 'resposta: só as recentes');
 
+-- convite: só se eu chamei mesmo essa pessoa para jogar e o convite ainda vale (N1 e N2 são amigos)
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000f0a1', false);
+select pg_temp.ok(public.confirmar_aviso('convite', current_setting('t.n2')) ->> 'erro' = 'sem_convite', 'convite: sem convite, sem aviso');
+select pg_temp.ok(public.confirmar_aviso('convite', current_setting('t.n1')) ->> 'erro' = 'nao_encontrado', 'convite: nunca para si mesmo');
+select pg_temp.ok(public.confirmar_aviso('convite', 'ZZZZZZ') ->> 'erro' = 'nao_encontrado', 'convite: ID inexistente');
+select pg_temp.ok(public.convidar(current_setting('t.n2'), 'NT2CV', 'versus') ->> 'ok' = 'true', 'convite: N1 chama N2');
+select pg_temp.ok(public.confirmar_aviso('convite', '#' || lower(current_setting('t.n2'))) = jsonb_build_object('de', current_setting('t.n1'), 'para', current_setting('t.n2'), 'nome', 'Nina Notifica'),
+                  'convite: confirmado, com o apelido de quem chamou (do servidor)');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000f0a2', false);
+select pg_temp.ok(public.confirmar_aviso('convite', current_setting('t.n1')) ->> 'erro' = 'sem_convite', 'convite: quem foi chamado não avisa no lugar de quem chamou');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000f0a3', false);
+select pg_temp.ok(public.confirmar_aviso('convite', current_setting('t.n2')) ->> 'erro' = 'sem_convite', 'convite: outra pessoa não usa o convite dos outros');
+reset role;
+update privado.convites set criado = now() - interval '181 seconds';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000f0a1', false);
+select pg_temp.ok(public.confirmar_aviso('convite', current_setting('t.n2')) ->> 'erro' = 'sem_convite', 'convite: vencido (3 minutos), sem aviso');
+
 -- sem cair na conta errada: quem apagou a conta não é mais encontrado
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000f0a2', false);
 select public.apagar_minha_conta();
