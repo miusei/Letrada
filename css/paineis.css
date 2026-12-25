@@ -714,8 +714,8 @@
   margin-top: var(--s2);
 }
 .cf-btns .btn {
-  flex: 1 1 0; /* do mesmo tamanho lado a lado; sem caber, cada um numa linha (flex-wrap) */
-  padding: 0 var(--s3);
+  flex: 1 1 max-content; /* lado a lado, crescendo por igual; sem caber, cada um numa linha (flex-wrap) */
+  padding: 0 var(--s4);
   white-space: nowrap;
 }
 /* conteúdo entre a frase e os botões (extra do confirmDialog): resumo, caixa de marcar */
