@@ -64,6 +64,10 @@ chega a jogadores): o jogo encurta as animações e as esperas que as acompanham
 abertura, troca de palavra no Modo Frase, janela do fim; `animationMs()` em `js/util.js`) e as
 animações e transições do CSS ficam com duração zero (o nome da animação continua o mesmo).
 
+Os testes bloqueiam todo endereço de fora (`FORA` em `testes/apoio.py`): o script do AdSense não
+carrega em máquina nenhuma, como com bloqueador, e a Action vê a mesma página que a máquina local.
+Teste que precise de um endereço de fora faz `ctx.route` depois de `t.contexto()`.
+
 As esperas também mudam:
 
 - `pg.wait_for_timeout(ms)` espera a página **assentar**, no máximo `ms`: os `setTimeout` que

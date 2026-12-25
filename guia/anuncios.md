@@ -12,6 +12,9 @@ registro de apoios no painel: `painel.md`.
   que encolhe com a altura da tela, copia e cola e a chave) e as outras formas. O "sem anúncios" é
   para sempre: `sem_anuncios` é um booleano permanente na conta (`supabase/estrutura.sql`); nunca
   escreva que é por um ano ou por um tempo. O item do ☰ diz "Sem anúncios para sempre". O coração de apoio fica no topo também no celular (ícones encolhem em `css/apoio.css`).
+  Em 360×640 precisa sobrar folga (16 px), não só caber: em tela baixa a "Chave" fica na linha da
+  chave, os textos ficam mais justos e no Terminal (letra mais larga) um tamanho menor; o QR Code usa
+  `100dvh - 42.5rem` para ceder com letra maior. Teste: `janela de apoio tem folga com outras letras`.
 - Anúncios: Google AdSense, editor `ca-pub-4063759559656648` (script no `<head>` do index.html e
   `ads.txt` na raiz). Regra do Raphael: nada intrusivo (sem pop-up, sem anúncio que cubra o jogo ou
   redirecione), então os "anúncios automáticos" de tela cheia e âncora ficam desligados no AdSense
