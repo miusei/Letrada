@@ -269,8 +269,8 @@ def teste_como_jogar_curto_termina_no_botao_de_jogar(t):
     pg.evaluate("showHelp()")
     texto = t.texto_modal(pg)
     t.confere("licenças" not in texto and pg.locator("#md [data-feedback]").count() == 0, "sem créditos nem Avisar")
-    t.igual(pg.inner_text("#md .btns .btn.pri"), "Jogar a Palavra do dia", "botão principal no fim")
-    pg.click("#md .btns .btn.pri")
+    t.igual(pg.inner_text("#md .pn-pe .btn.pri"), "Jogar a Palavra do dia", "botão principal no fim")
+    pg.click("#md .pn-pe .btn.pri")
     t.confere(not pg.evaluate("isModalOpen()"), "o botão fecha e deixa jogar")
     pg.evaluate("showHelp(true)")
     t.confere("licenças" in t.texto_modal(pg), "a versão completa continua com os créditos")
@@ -359,3 +359,79 @@ def teste_confirmacao_curta_com_foco_em_cancelar_quando_perigosa(t):
     pg.click("#bStats")
     t.igual(pg.get_attribute("#md", "role"), "dialog", "a próxima janela volta a ser dialog")
     t.confere(pg.get_attribute("#md", "aria-describedby") is None, "sem descrição sobrando")
+
+
+def teste_todas_as_perguntas_usam_a_confirmacao_curta(t):
+    """Abandonar, trocar o tamanho, usar a dica, sair do versus, recomeçar e zerar o Speedrun, importar o
+    progresso, encerrar o torneio e sair da chave: todas abrem o confirmDialog (alertdialog, descrito pela
+    frase); as perigosas com o foco em Cancelar e o botão vermelho."""
+    pg = t.pagina()
+    t.palpitar(pg, t.outra_palavra(pg))
+    casos = [
+        ("startNewFromHeader()", "Abandonar esta partida?", True),
+        ("store.del('dicaSemPerguntar'); askHint('letter')", "Usar a dica?", False),
+        ("confirmLeaveMatch(() => {})", "Sair da partida?", True),
+        ("confirmRaceReset('5-5', '5 palavras · 5 letras', closeModal)", "Zerar recordes?", True),
+        ("confirmImportBackup(parseBackup(backupCode()))", "Importar progresso?", True),
+        ("store.set('localTour', { players: ['Ana', 'Bia'], rounds: 3, round: 1, turn: 0, scores: [8, 5], done: false }); confirmEndLocalTournament()", "Encerrar o torneio?", True),
+        ("confirmLeaveBracket({ nome: 'Turma', codigo: 'K7Q2PX', dono: false }, 'K7Q2PX')", "Sair da chave?", True),
+    ]
+    for js, titulo, perigosa in casos:
+        pg.evaluate(f"closeModal(); {js}")
+        pg.wait_for_timeout(150)
+        estado = pg.evaluate("""(() => { const md = document.getElementById('md');
+          return [document.getElementById('ov').classList.contains('ov-confirmar'), md.getAttribute('role'),
+            !!md.getAttribute('aria-describedby'), md.querySelector('.cf-titulo') && md.querySelector('.cf-titulo').textContent,
+            document.activeElement.hasAttribute('data-cf-cancel'), !!md.querySelector('[data-cf-ok].perigo')]; })()""")
+        t.igual(estado[:4], [True, "alertdialog", True, titulo], f"{titulo}: confirmação curta")
+        t.igual(estado[4:], [perigosa, perigosa], f"{titulo}: foco em Cancelar e botão vermelho só se for perigosa")
+    pg.evaluate("closeModal(); store.set('localTour', { players: ['Ana', 'Bia'], rounds: 3, round: 1, turn: 0, scores: [8, 5], done: false }); confirmEndLocalTournament()")
+    pg.click("#md [data-cf-cancel]")
+    t.confere(pg.locator("#md [data-local-end]").count() == 1, "Cancelar volta para o torneio")
+
+
+def teste_janelas_secundarias_no_padrao_de_painel(t):
+    """Speedrun, Recordes, Personalizar, Lembrete, Sugestão ou erro, Respostas, Guardar progresso, Torneios e
+    Como jogar abrem como painel (cabeçalho fixo); os formulários têm o botão principal fixo no pé, à vista
+    sem rolar, e os Torneios têm as abas no cabeçalho."""
+    pg = t.pagina()
+    telas = [
+        ("showRaceSetup()", "Speedrun", "[data-cr-ok]"), ("showRaceRecords()", "Recordes", ""),
+        ("showSoloRules()", "Personalizar", "[data-go]"), ("showReminder()", "Lembrete diário", "[data-rm-on]"),
+        ("showFeedback(null, closeModal, '')", "Sugestão ou erro", "[data-fb-send]"),
+        ("showReplies([{ id: 1, tipo: 'erro', texto: 'a', resposta: 'b', criado: '2026-12-10', respondida_em: '2026-12-11' }], true)", "Você recebeu uma resposta", "[data-close]"),
+        ("showBackup()", "Guardar progresso", ""), ("showTournaments('aparelho')", "Torneios", ""),
+        ("showHelp()", "Como jogar", "[data-close]"),
+    ]
+    for js, titulo, pe in telas:
+        pg.evaluate(f"closeModal(); {js}")
+        pg.wait_for_timeout(150)
+        t.confere(pg.evaluate("document.getElementById('ov').classList.contains('ov-painel')"), f"{titulo}: abre como painel")
+        t.igual(pg.inner_text("#md .pn-titulo"), titulo, f"{titulo}: título no cabeçalho")
+        if pe:
+            visivel = pg.evaluate(f"""(() => {{ const b = document.querySelector('#md .pn-pe {pe}'); if (!b) return false;
+              const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && r.height >= 44; }})()""")
+            t.confere(visivel, f"{titulo}: botão principal fixo no pé, à vista e com 44 px")
+    pg.evaluate("closeModal(); showTournaments('oficiais')")
+    t.confere(pg.locator("#md .pn-topo [role=tab]").count() == 3, "Torneios: as três abas no cabeçalho fixo")
+    pg.click("#md .pn-topo [data-ttab=aparelho]")
+    t.confere(pg.locator("#md [data-local-start]").count() == 1 and pg.get_attribute("#md #tourBody", "aria-labelledby") == "tourTab-aparelho",
+              "a aba troca o conteúdo e o rótulo do painel da aba")
+    pg.click("#md [data-panel-back]")
+    t.confere("Modos de jogo" in t.texto_modal(pg), "o voltar dos Torneios leva aos Modos de jogo")
+
+
+def teste_comemoracoes_no_cartao_da_base(t):
+    """Tema novo, Um recado e Mensagem enviada: o cartão da confirmação (dialog comum, não alertdialog), com
+    ícone, título em Fraunces e o botão principal com o foco, que fecha."""
+    pg = t.pagina()
+    for js, titulo in (("showDevMessage()", "Um recado"),
+                       ("messageDialog({ title: 'Mensagem enviada', text: 'Obrigado!', icon: DIALOG_ICONS.check })", "Mensagem enviada")):
+        pg.evaluate(f"closeModal(); {js}")
+        estado = pg.evaluate("""(() => { const md = document.getElementById('md'), h = md.querySelector('.cf-titulo');
+          return [document.getElementById('ov').classList.contains('ov-recado'), md.getAttribute('role'), h.textContent,
+            getComputedStyle(h).fontFamily.includes('Fraunces'), !!md.querySelector('.cf-ic'),
+            document.activeElement.matches('.btn.pri[data-close]')]; })()""")
+        t.igual(estado, [True, "dialog", titulo, True, True, True], f"{titulo}: recado no cartão da base")
+        pg.click("#md .cf-btns .btn.pri")
+        t.confere(not pg.evaluate("isModalOpen()"), f"{titulo}: o botão principal fecha")

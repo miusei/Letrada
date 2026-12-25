@@ -273,7 +273,7 @@ function showUnlockedLooksWhenFree(tries = 0, freeBefore = false) {
   }
   const body = unlockedLooksHtml();
   if (!body) return;
-  openModal(`<h2>Tema novo! 🎨</h2>${body}<div class="btns"><button class="btn pri" data-close>Depois</button></div>`);
+  messageDialog({ title: 'Tema novo!', icon: DIALOG_ICONS.palette, body, button: 'Depois' });
 }
 
 /** "Usar agora": troca para o tema liberado. */
@@ -447,16 +447,14 @@ function rankingRows(kind, rows, friendsOnly) {
 
 /** Confirmação antes de denunciar um apelido. */
 function confirmReport(id, name, kind) {
-  openModal(`<h2>Denunciar apelido?</h2>
-    <p>O apelido <b>${escapeHtml(name)}</b> é ofensivo ou impróprio?</p>
-    <p class="note">Quando várias pessoas denunciam o mesmo apelido, ele é trocado na hora por um apelido neutro. Denúncias falsas não adiantam: uma pessoa sozinha não troca nada.</p>
-    <div class="btns"><button class="btn" data-rk-back>Cancelar</button><button class="btn danger" data-rk-yes>Denunciar</button></div>`, true);
-  $('#md').onclick = async event => {
-    const data = (event.target.closest('button') || {}).dataset;
-    if (!data) return;
-    if ('rkYes' in data) { await reportNickname(id); showRanking(kind); }
-    else if ('rkBack' in data) showRanking(kind);
-  };
+  confirmDialog({
+    title: 'Denunciar apelido?',
+    text: `O apelido <b>${escapeHtml(name)}</b> é ofensivo ou impróprio?`,
+    extra: '<p class="note">Quando várias pessoas denunciam o mesmo apelido, ele é trocado na hora por um apelido neutro. Denúncias falsas não adiantam: uma pessoa sozinha não troca nada.</p>',
+    icon: ICONS.flag, confirm: 'Denunciar', danger: true,
+    onConfirm: async () => { await reportNickname(id); showRanking(kind); },
+    onCancel: () => showRanking(kind),
+  });
 }
 
 /** Amigos: seu ID, adicionar pelo ID, pedidos recebidos e enviados, lista de amigos. */

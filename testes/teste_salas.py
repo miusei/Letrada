@@ -205,8 +205,8 @@ def teste_sair_da_sala_pelo_botao(t):
     t.palpitar(a, t.outra_palavra(a, exceto=[resposta(a)]))
     b.wait_for_function("game.g.length === 1", timeout=4000)
     b.click("#info [data-leave-room]")
-    b.wait_for_selector("#md [data-leave-yes]")              # partida em andamento: confirma antes
-    b.click("#md [data-leave-yes]")
+    b.wait_for_selector("#md [data-cf-ok]")              # partida em andamento: confirma antes
+    b.click("#md [data-cf-ok]")
     b.wait_for_function("!isOnline() && mode === 'classic'", timeout=4000)
     a.wait_for_function("!isOnline()", timeout=6000)
 

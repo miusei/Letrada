@@ -151,7 +151,7 @@ def teste_recomecar(t):
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(200)
     t.confere("Recomeçar a corrida?" in t.texto_modal(pg), f"depois de 1 minuto, Esc pede confirmação: {pg.evaluate('[game.corrida.fase, raceNow(game.corrida), isModalOpen()]')}")
-    pg.click("#md [data-cr-restart-yes]")
+    pg.click("#md [data-cf-ok]")
     pg.wait_for_timeout(200)
     t.igual(pg.evaluate("game.corrida.fase"), "pronto", "confirmado, recomeça")
     pg.keyboard.type("A")
@@ -187,7 +187,7 @@ def teste_recordes_e_zerar(t):
     t.confere("25.00" in texto and "20.00" in texto and "3 · 2 terminadas" in texto, f"recorde, melhor possível e contagem: {texto[:300]!r}")
     pg.click("#md [data-cr-zerar]")
     t.confere("Zerar recordes?" in t.texto_modal(pg), "pede confirmação")
-    pg.click("#md [data-cr-sim]")
+    pg.click("#md [data-cf-ok]")
     pg.wait_for_timeout(200)
     t.confere("5-5" not in pg.evaluate("store.get('corrida')"), "a categoria foi zerada")
 

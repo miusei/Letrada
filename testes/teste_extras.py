@@ -233,7 +233,7 @@ def teste_tema_liberado_por_insignia_avisa_uma_vez(t):
     pg.wait_for_function("document.querySelector('#md') && document.querySelector('#md').innerText.includes('Tema novo')", timeout=8000)
     texto = t.texto_modal(pg)
     t.confere("O tema Aurora foi liberado" in texto and "Mais opções (☰) → Aparência → Temas" in texto, texto[:200])
-    pg.click("#md [data-close]")
+    pg.click("#md .cf-btns [data-close]")
     pg.evaluate("applyBadgePerks()")
     pg.wait_for_timeout(3500)
     t.confere(not pg.evaluate("isModalOpen()"), "avisa uma vez só")

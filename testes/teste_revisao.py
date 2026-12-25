@@ -104,7 +104,7 @@ def teste_acabamento(t):
     pg.evaluate("setMode('classic')")
     t.confere("Abandonar a disputa?" in t.texto_modal(pg), "sair do versus no meio pede confirmação")
     t.igual(pg.evaluate("mode"), "versus", "continua no versus até confirmar")
-    pg.click("#md [data-leave-yes]")
+    pg.click("#md [data-cf-ok]")
     t.igual(pg.evaluate("mode"), "classic", "confirmando, sai")
 
 
@@ -164,7 +164,7 @@ def teste_encerrar_torneio_local_pede_confirmacao_e_mostra_resultado(t):
     pg.click("#md [data-local-end]")
     t.confere("Encerrar o torneio?" in t.texto_modal(pg), "pede confirmação")
     t.igual(pg.evaluate("store.get('localTour').done"), False, "nada muda antes de confirmar")
-    pg.click("#md [data-local-end-yes]")
+    pg.click("#md [data-cf-ok]")
     texto = t.texto_modal(pg)
     t.confere("Ana venceu" in texto and "encerrado antes do fim" in texto, f"mostra o resultado final: {texto[:120]!r}")
 

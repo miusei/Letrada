@@ -560,12 +560,13 @@ async function confirmDailyWithoutAccount() {
   await waitForSavedSession();
   if (signedIn()) return true;
   if (!game || game.mode !== 'daily') return false;   // saiu da Palavra do dia enquanto esperava
-  openModal(`<h2>Você não está na sua conta</h2>
-    <p class="sub">A sessão terminou neste aparelho. Entre de novo para esta Palavra do dia contar no ranking e na sequência da sua conta.</p>
-    <div class="row"><button class="btn pri" data-login>Entrar</button><button class="btn" data-guest-daily>Jogar sem contar</button></div>`);
-  $('#md').onclick = event => {
-    if (event.target.closest('[data-guest-daily]')) { game.semConta = true; closeModal(); submitDailyGuess(); }
-  };
+  confirmDialog({
+    title: 'Você não está na sua conta',
+    text: 'A sessão terminou neste aparelho. Entre de novo para esta Palavra do dia contar no ranking e na sequência da sua conta.',
+    icon: DIALOG_ICONS.login, confirm: 'Entrar', cancel: 'Jogar sem contar',
+    onConfirm: () => signInWithGoogle(),
+    onCancel: () => { game.semConta = true; closeModal(); submitDailyGuess(); },
+  });
   return false;
 }
 

@@ -13,6 +13,10 @@
   padding: 0;
   overflow: hidden;
 }
+/* abas no cabeçalho (Torneios) não mudam a altura do painel (a regra das janelas com abas é de janelas.css) */
+.ov-painel .md:has(.pn) {
+  height: min(720px, calc(100% - var(--s6)));
+}
 .ov-painel .md:has(.pn-larga) {
   max-width: 680px;
 }
@@ -107,6 +111,18 @@
   font-weight: 600;
 }
 
+/* abas fixas no cabeçalho (head do openPanel): a linha delas encosta na borda de baixo do cabeçalho */
+.pn-topo .stabs {
+  margin: var(--s3) calc(var(--s4) * -1) calc(var(--s3) * -1);
+  padding: 0 var(--s2);
+}
+.pn-topo .stabs button {
+  min-height: var(--alvo);
+}
+.pn .stab-body {
+  min-height: 0;
+}
+
 /* corpo: a única parte que rola */
 .pn-corpo {
   flex: 1;
@@ -117,6 +133,70 @@
 }
 .pn-corpo > :first-child {
   margin-top: var(--s2);
+}
+
+/* pé fixo (foot do openPanel): o botão principal de um formulário fica sempre à vista */
+.pn-pe {
+  flex: none;
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.pn-pe .btn {
+  min-width: 0;
+}
+/* texto, campo ou botão solto dentro do cartão (sem ser uma linha) */
+.pn-bloco > .note:first-child,
+.pn-bloco > p:first-child {
+  margin-top: 0;
+}
+.pn-bloco > :last-child {
+  margin-bottom: 0;
+}
+.pn-bloco textarea,
+.pn-bloco .in {
+  width: 100%;
+  margin: 0;
+}
+.pn-bloco .btn + .btn,
+.pn-bloco textarea + .btn {
+  margin-top: var(--s2);
+}
+/* texto corrido dentro do cartão (Como jogar): parágrafos e subtítulos curtos */
+.pn-texto {
+  line-height: 1.5;
+}
+.md .pn-texto p {
+  margin: 0 0 var(--s2);
+}
+.md .pn-texto h4 {
+  margin: var(--s4) 0 var(--s1);
+  font-size: var(--t-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+.md .pn-texto > h4:first-child {
+  margin-top: 0;
+}
+.md .pn-texto .foot {
+  margin: 0;
+  line-height: 1.5;
+}
+/* controle à direita da linha (contador −/+, lista de horas) */
+.pn-fim .step {
+  margin: 0;
+}
+.pn-fim select {
+  min-height: var(--alvo);
+  padding: 0 var(--s2);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surf);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-md);
 }
 
 /* ---------- seção: rótulo em maiúsculas pequenas + cartão ---------- */
@@ -235,6 +315,13 @@
   flex: none;
   color: var(--mute);
 }
+/* valor no fim da linha (Recorde pessoal · 25.00): em tinta, com números alinhados */
+.pn-valor {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
 /* interruptor desligado: contorno, para o trilho não sumir no cartão dos temas escuros */
 .pn-fim .sw[aria-checked="false"] {
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mute) 60%, transparent);
@@ -342,7 +429,8 @@
 
 /* celular em pé: o painel sobe quase até o alto (fica a margem para ver que é uma gaveta) */
 @media (max-width: 599px) {
-  .ov-painel .md {
+  .ov-painel .md,
+  .ov-painel .md:has(.pn) {
     height: calc(100% - 40px);
     max-height: none;
     padding: 0;
@@ -415,4 +503,44 @@
 }
 .cf-btns .btn {
   padding: 0 var(--s3);
+}
+/* conteúdo entre a frase e os botões (extra do confirmDialog): resumo, caixa de marcar */
+.cf-extra {
+  width: 100%;
+  font-size: var(--t-md);
+  color: var(--ink);
+}
+.cf-extra > :first-child {
+  margin-top: 0;
+}
+.cf-extra > :last-child {
+  margin-bottom: 0;
+}
+.cf-extra .ask-again {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--alvo);
+  font-size: var(--t-md);
+}
+.cf-extra .ask-again input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ok);
+}
+
+/* ---------- recado curto (messageDialog): o mesmo cartão, com o botão principal ---------- */
+.ov-recado .md {
+  max-width: 380px;
+}
+.cf-recado {
+  align-items: center;
+  text-align: center;
+}
+.cf-recado .cf-btns {
+  flex-wrap: wrap;
+}
+.cf-recado > :not(.cf-ic, .cf-titulo, .cf-tx, .cf-btns) {
+  width: 100%;
+  text-align: left;
 }
