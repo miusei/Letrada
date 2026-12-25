@@ -589,6 +589,7 @@ function renderHints() {
   else if (!game.vs && game.maxH && game.hints) note = `${game.hints} de ${game.maxH} dicas usadas`;
   $('#hintNote').textContent = note;
   $('#hintNote').hidden = !note;
+  syncRewardPills();                       // anúncio com recompensa: "grátis hoje" ou "▶ anúncio" (recompensa.js)
 }
 
 /* '>' = enviar, '<' = apagar */

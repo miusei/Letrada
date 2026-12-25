@@ -53,6 +53,7 @@ for f in $ARQUIVOS; do
     js/servidor.js|js/torneios.js|js/conquistas.js) junta servidor servidor_b extras palavra_do_dia progresso mudanca ;;
     js/promocao.js|js/faixa-promocao.js|css/promocao.css) junta extras servidor servidor_b aparencia celular ;;
     # anúncios e o layout do computador
+    js/recompensa.js) junta recompensa dicas_e_versus controles basico ;;
     js/publicidade.js|js/lateral.js) junta computador extras servidor servidor_b aparencia celular carregamento ;;
     css/computador.css) junta computador aparencia qualidade revisao telas basico janelas carregamento ;;
     # Speedrun e o layout do celular
