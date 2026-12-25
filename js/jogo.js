@@ -1230,10 +1230,12 @@ function matchInProgress() {
 /** Pergunta antes de abandonar o coop ou o versus no meio. */
 function confirmLeaveMatch(leave) {
   const versus = game.mode === 'versus';
-  openModal(`<h2>${versus ? 'Abandonar a disputa?' : 'Sair da partida?'}</h2>
-    <p>${versus ? 'O placar atual será perdido.' : 'A partida em andamento será perdida.'}${isOnline() ? ' A sala online também fecha para o outro jogador.' : ''}</p>
-    <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn danger" data-leave-yes>Sair</button></div>`);
-  $('#md').onclick = event => { if (event.target.closest('[data-leave-yes]')) { closeModal(); leave(); } };
+  confirmDialog({
+    title: versus ? 'Abandonar a disputa?' : 'Sair da partida?',
+    text: `${versus ? 'O placar atual será perdido.' : 'A partida em andamento será perdida.'}${isOnline() ? ' A sala online também fecha para a outra pessoa.' : ''}`,
+    confirm: 'Sair', cancel: 'Continuar jogando', danger: true,
+    onConfirm: leave,
+  });
 }
 
 /** Troca de modo (guarda a partida solo em andamento para continuar depois). */

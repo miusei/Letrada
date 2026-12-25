@@ -89,42 +89,55 @@ function applyBackup(data) {
   location.reload();
 }
 
-/** Janela de exportar e importar o progresso. */
+/** Ícones da janela Guardar progresso (traços de 24×24). */
+const BACKUP_ICONS = {
+  download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>',
+  upload: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19h14"/>',
+};
+
+/** Confirmação antes de importar: o resumo do progresso e o aviso de que ele substitui o deste aparelho. */
+function confirmImportBackup(data) {
+  const sum = backupSummary(data);
+  confirmDialog({
+    title: 'Importar progresso?',
+    text: `Progresso salvo em <b>${escapeHtml(sum.when)}</b>: ${escapeHtml(sum.text)}.`,
+    extra: '<p class="note">Isso <b>substitui</b> as estatísticas e os ajustes deste aparelho. A partida em andamento é encerrada.</p>',
+    confirm: 'Importar', danger: true,
+    onConfirm: () => applyBackup(data),
+    onCancel: () => showBackup(),
+  });
+}
+
+/** Janela de exportar e importar o progresso (painel: Exportar e Importar). */
 function showBackup() {
-  let pending = null;
-  const draw = () => {
-    if (pending) {
-      const sum = backupSummary(pending);
-      openModal(`<h2>Importar progresso?</h2>
-        <p class="note">Progresso salvo em <b>${escapeHtml(sum.when)}</b>: ${escapeHtml(sum.text)}.</p>
-        <p class="note">Isso <b>substitui</b> as estatísticas e os ajustes deste aparelho. A partida em andamento é encerrada.</p>
-        <div class="row u-row u-mt16"><button class="btn" data-bk-back>Cancelar</button><button class="btn pri" data-bk-apply>Importar</button></div>`, true);
-      return;
-    }
-    openModal(`${settingsBackLink('data-bk-settings')}<h2>Guardar progresso</h2>
-      <p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
-      <h3>Exportar deste aparelho</h3>
-      <div class="u-row u-mt8"><button class="btn" data-bk-file>Baixar arquivo</button><button class="btn" data-bk-copy>Copiar código</button></div>
-      <h3>Importar em outro aparelho</h3>
-      <button class="btn btn-block u-mt8" data-bk-pick>Escolher arquivo</button>
-      <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>
-      <textarea id="bkCode" rows="3" placeholder="…ou cole aqui o código (começa com LETRADA1.)" spellcheck="false" autocomplete="off"></textarea>
-      <button class="btn pri btn-block u-mt10" data-bk-code>Importar código</button>`, true);
-    $('#bkFile').onchange = event => {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      if (file.size > 2e6) return toast('Esse arquivo não é de progresso do Letrada');
-      file.text().then(useText);
-    };
-  };
+  const row = (title, sub, icon, attrs) => panelRow({ title, sub, icon, attrs, end: '' });
+  openPanel({
+    id: 'backup', title: 'Guardar progresso', back: 'Configurações', onBack: () => showSettings('conta'),
+    body: `<p class="note">Leva suas estatísticas, sequências e aparência para outro aparelho. Fica tudo com você: nada passa por servidor.</p>
+      ${panelSection('Exportar deste aparelho', [
+        row('Baixar arquivo', 'Um arquivo pequeno para guardar ou mandar para o outro aparelho', BACKUP_ICONS.download, 'data-bk-file'),
+        row('Copiar código', 'Um texto que começa com LETRADA1.', ICONS.copy, 'data-bk-copy'),
+      ], 'exportar')}
+      ${panelSection('Importar em outro aparelho', [
+        row('Escolher arquivo', 'O arquivo baixado no outro aparelho', BACKUP_ICONS.upload, 'data-bk-pick'),
+        `<div class="pn-bloco"><label class="field-label" for="bkCode">…ou cole aqui o código</label>
+          <textarea id="bkCode" rows="3" placeholder="LETRADA1.…" spellcheck="false" autocomplete="off"></textarea>
+          <button class="btn pri btn-block" data-bk-code>Importar código</button></div>`,
+      ], 'importar')}
+      <input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden>`,
+  });
   const useText = text => {
     const data = parseBackup(text);
     if (!data) return toast('Esse não é um progresso válido do Letrada', 2600);
     if (data.tooNew) return toast('Esse progresso é de uma versão mais nova. Atualize o jogo primeiro', 3000);
-    pending = data;
-    draw();
+    confirmImportBackup(data);
   };
-  draw();
+  $('#bkFile').onchange = event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (file.size > 2e6) return toast('Esse arquivo não é de progresso do Letrada');
+    file.text().then(useText);
+  };
   $('#md').onclick = event => {
     const data = (event.target.closest('button') || {}).dataset;
     if (!data) return;
@@ -137,9 +150,6 @@ function showBackup() {
     }
     else if ('bkPick' in data) $('#bkFile').click();
     else if ('bkCode' in data) useText($('#bkCode').value);
-    else if ('bkBack' in data) { pending = null; draw(); }
-    else if ('bkApply' in data && pending) applyBackup(pending);
-    else if ('bkSettings' in data) showSettings('conta');
   };
 }
 
@@ -290,20 +300,17 @@ function afterMove() {
   const here = gamesPlayed(store.get('stats', {}));
   const there = gamesInPack(pendingMove);
   const count = n => `${n} ${n === 1 ? 'partida' : 'partidas'}`;
-  openModal(`<h2>Qual progresso manter?</h2>
-    <p>O Letrada mudou de endereço. Este aparelho tem progresso nos dois:</p>
-    <p class="u-mt10"><b>Endereço antigo:</b> ${count(there)}<br><b>Este endereço:</b> ${count(here)}</p>
-    <p class="u-mt10">O que você não escolher será substituído.</p>
-    <div class="row u-row u-mt16"><button class="btn" data-move-keep>Manter o daqui</button><button class="btn pri" data-move-bring>Trazer o antigo</button></div>`);
-  $('#md').onclick = event => {
-    if (event.target.closest('[data-move-bring]')) {
+  confirmDialog({
+    title: 'Qual progresso manter?',
+    text: 'O Letrada mudou de endereço e este aparelho tem progresso nos dois. O que você não escolher será substituído.',
+    extra: `<p><b>Endereço antigo:</b> ${count(there)}<br><b>Este endereço:</b> ${count(here)}</p>`,
+    icon: DIALOG_ICONS.swap, confirm: 'Trazer o antigo', cancel: 'Manter o daqui',
+    onConfirm: () => {
       try { writeMovedProgress(pendingMove); } catch (e) { toast('Não deu para trazer o progresso'); return; }
       location.reload();
-    } else if (event.target.closest('[data-move-keep]')) {
-      pendingMove = null;
-      closeModal();
-    }
-  };
+    },
+    onCancel: () => { pendingMove = null; closeModal(); },
+  });
 }
 
 /* =====================================================================
@@ -473,10 +480,11 @@ function letterRain(symbol, color) {
 
 /** Mensagem de quem faz o jogo. */
 function showDevMessage() {
-  openModal(`<h2>Um recado 💌</h2>
-    <div class="about u-my8">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
-    <p>${escapeHtml(DEV_MESSAGE)}</p>
-    <div class="btns"><button class="btn pri" data-keep>Valeu!</button></div>`);
+  messageDialog({
+    title: 'Um recado', icon: ICONS.heart, button: 'Valeu!',
+    body: `<div class="about">${LOGO_SVG}<div><b>Raphael V.</b><div class="sub">Myusei · desenvolvedor do Letrada</div></div></div>
+      <p class="cf-tx">${escapeHtml(DEV_MESSAGE)}</p>`,
+  });
 }
 
 /* =====================================================================
@@ -484,25 +492,39 @@ function showDevMessage() {
    ===================================================================== */
 
 let feedbackDraft = { tipo: 'sugestao', texto: '' };
-let feedbackBack = showSettings;   // para onde o "Voltar" leva (Configurações, Como jogar, resultado da partida…)
+let feedbackBack = () => showSettings('sobre');   // para onde o "‹ Voltar" leva (Configurações, Como jogar, resultado da partida…)
+let feedbackBackLabel = 'Configurações';          // rótulo do "‹ Voltar" (vazio: sem voltar, só o fechar)
 
 /**
- * Janela "Enviar sugestão ou erro".
- * prefill: {tipo, texto} para começar preenchido (só se não houver rascunho); back: janela do "Voltar".
+ * Janela "Sugestão ou erro" (painel, com "Enviar" fixo no pé).
+ * @param {{tipo: string, texto: string}|null} [prefill] começa preenchido (só se não houver rascunho)
+ * @param {Function} [back] janela do "‹ Voltar"
+ * @param {string} [backLabel] rótulo do voltar ('' = sem voltar); vale junto com `back`
  */
-function showFeedback(prefill, back) {
-  if (back) feedbackBack = back;
+function showFeedback(prefill, back, backLabel = '') {
+  if (back) { feedbackBack = back; feedbackBackLabel = backLabel; }
   if (prefill && !feedbackDraft.texto.trim()) feedbackDraft = { tipo: prefill.tipo, texto: prefill.texto };
   const f = feedbackDraft;
   const types = [['sugestao', 'Sugestão'], ['erro', 'Erro'], ['outro', 'Outro']];
   const hint = { sugestao: 'Qual é a sua ideia?', erro: 'O que aconteceu? Se puder, conte o que você fez antes.', outro: 'Escreva sua mensagem' };
-  openModal(`<h2>Sugestão ou erro</h2>
-    <div class="seg" role="radiogroup" aria-label="Tipo">${types.map(([v, l]) =>
-      `<button data-fb-type="${v}" aria-pressed="${f.tipo === v}">${l}</button>`).join('')}</div>
-    <textarea id="fbText" rows="6" maxlength="1000" placeholder="${hint[f.tipo]}" aria-label="Mensagem">${escapeHtml(f.texto)}</textarea>
-    <div class="fb-count sub" id="fbCount">${f.texto.length}/1000</div>
-    <p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Se houver resposta, ela aparece aqui no jogo${signedIn() ? '' : ', neste aparelho'}.</p>
-    <div class="btns"><button class="btn" data-fb-back>Voltar</button><button class="btn pri" data-fb-send>Enviar</button></div>`, true);
+  const typeRow = `<div class="pn-linha pn-linha-seg"><span class="pn-tx"><b>Tipo</b></span>
+    <div class="seg pn-seg" role="group" aria-label="Tipo">${types.map(([v, l]) =>
+      `<button data-fb-type="${v}" aria-pressed="${f.tipo === v}">${l}</button>`).join('')}</div></div>`;
+  const textBlock = `<div class="pn-bloco"><label class="field-label" for="fbText">Mensagem</label>
+    <textarea id="fbText" rows="6" maxlength="1000" placeholder="${hint[f.tipo]}" aria-describedby="fbCount">${escapeHtml(f.texto)}</textarea>
+    <div class="fb-count sub" id="fbCount">${f.texto.length}/1000</div></div>`;
+  const replies = store.get('fbReplies', []), unread = unreadReplies();
+  const repliesSection = replies.length ? panelSection('Respostas', panelRow({
+    title: replies.length === 1 ? 'Ver 1 resposta recebida' : `Ver ${replies.length} respostas recebidas`,
+    sub: unread ? (unread === 1 ? '1 ainda não lida' : `${unread} ainda não lidas`) : 'Tudo lido', icon: ICONS.megaphone, tone: unread ? 'ok' : '',
+    attrs: 'data-fb-replies' }), 'respostas') : '';
+  openPanel({
+    id: 'sugestao', title: 'Sugestão ou erro', back: feedbackBackLabel, keep: true,
+    onBack: () => { f.texto = $('#fbText').value; feedbackBack(); },
+    body: panelSection('Sua mensagem', [typeRow, textBlock], 'mensagem',
+      `<p class="note">Junto vão a versão do jogo, o tipo de aparelho e navegador e o tamanho da tela, para ajudar a achar erros. Nada pessoal${signedIn() ? '; como você está com conta, seu apelido e ID aparecem para quem lê' : ''}. Se houver resposta, ela aparece aqui no jogo${signedIn() ? '' : ', neste aparelho'}.</p>`) + repliesSection,
+    foot: '<button class="btn pri" data-fb-send>Enviar</button>',
+  });
   const area = $('#fbText');
   if (prefill) { area.focus(); area.setSelectionRange(area.value.length, area.value.length); }
   area.oninput = () => { f.texto = area.value; $('#fbCount').textContent = `${area.value.length}/1000`; };
@@ -510,7 +532,7 @@ function showFeedback(prefill, back) {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.fbType) { f.texto = area.value; f.tipo = button.dataset.fbType; return showFeedback(); }
-    if ('fbBack' in button.dataset) { f.texto = area.value; return feedbackBack(); }
+    if ('fbReplies' in button.dataset) { f.texto = area.value; return showReplies(replies, false, () => showFeedback(), 'Sugestão ou erro'); }
     if (!('fbSend' in button.dataset)) return;
     const text = area.value.trim();
     if (text.length < 3) { toast('Escreva um pouco mais', 2200); return area.focus(); }
@@ -519,8 +541,7 @@ function showFeedback(prefill, back) {
     const r = await sendFeedback(f.tipo, text);
     if (r.ok) {
       feedbackDraft = { tipo: 'sugestao', texto: '' };
-      openModal(`<h2>Mensagem enviada</h2><p>Obrigado! Toda mensagem é lida.</p>
-        <div class="btns"><button class="btn pri" data-close>Fechar</button></div>`, true);
+      messageDialog({ title: 'Mensagem enviada', text: 'Obrigado! Toda mensagem é lida.', icon: DIALOG_ICONS.check });
       return;
     }
     button.disabled = false;
@@ -533,16 +554,32 @@ const FB_TYPES = { sugestao: 'Sua sugestão', erro: 'O erro que você avisou', o
 /** Data curta (dd/mm) no horário de Brasília. */
 const shortDate = d => new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 
-/** Mostra respostas; "fresh" = acabaram de chegar (senão é a releitura das Configurações). */
-function showReplies(list, fresh) {
-  openModal(`<h2>${fresh ? (list.length === 1 ? 'Você recebeu uma resposta' : 'Você recebeu respostas') : 'Respostas recebidas'}</h2>
-    ${list.map(r => `<div class="reply">
-      <div class="sub">${FB_TYPES[r.tipo] || 'Sua mensagem'} · ${shortDate(r.criado)}</div>
-      <blockquote>${escapeHtml(r.texto)}</blockquote>
-      <div class="sub">Resposta · ${shortDate(r.respondida_em)}</div>
-      <p>${escapeHtml(r.resposta)}</p></div>`).join('')}
-    <div class="btns">${fresh ? '' : '<button class="btn" data-settings-back>Voltar</button>'}<button class="btn pri" data-close>Fechar</button></div>`);
-  if (!fresh) $('#md').onclick = event => { if (event.target.closest('[data-settings-back]')) showSettings('sobre'); };
+const REPLIES_READ_KEY = 'fbLidas';   // ids das respostas já mostradas neste aparelho
+
+/** Quantas respostas guardadas ainda não foram lidas (a bolinha de "Fale com a gente", no menu ☰). */
+function unreadReplies() {
+  const read = store.get(REPLIES_READ_KEY, []);
+  return store.get('fbReplies', []).filter(r => !read.includes(r.id)).length;
+}
+
+/**
+ * Mostra respostas (painel) e as marca como lidas.
+ * @param {Array} list respostas
+ * @param {boolean} fresh acabaram de chegar (senão é a releitura, com voltar)
+ * @param {Function} [back] para onde o voltar leva (o padrão é Configurações → Sobre)
+ * @param {string} [backLabel] rótulo do voltar
+ */
+function showReplies(list, fresh, back = () => showSettings('sobre'), backLabel = 'Configurações') {
+  store.set(REPLIES_READ_KEY, [...new Set([...store.get(REPLIES_READ_KEY, []), ...list.map(r => r.id)])].slice(-20));
+  const sections = list.map((r, i) => panelSection(`${FB_TYPES[r.tipo] || 'Sua mensagem'} · ${shortDate(r.criado)}`,
+    `<div class="pn-bloco reply"><blockquote>${escapeHtml(r.texto)}</blockquote>
+      <div class="sub">Resposta · ${shortDate(r.respondida_em)}</div><p>${escapeHtml(r.resposta)}</p></div>`, `resposta-${i}`));
+  openPanel({
+    id: 'respostas', title: fresh ? (list.length === 1 ? 'Você recebeu uma resposta' : 'Você recebeu respostas') : 'Respostas recebidas',
+    back: fresh ? '' : backLabel, onBack: back,
+    body: sections.join(''),
+    foot: fresh ? '<button class="btn pri" data-close>Fechar</button>' : '',
+  });
 }
 
 /** Espera nenhuma janela estar aberta para não atrapalhar (desiste depois de 2 minutos). */

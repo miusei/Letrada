@@ -58,11 +58,11 @@ def teste_nova_partida_pede_confirmacao(t):
     pg.click("#bNew")
     pg.wait_for_timeout(300)
     t.confere("Abandonar" in t.texto_modal(pg), "deveria perguntar antes de abandonar a partida")
-    pg.click("[data-keep]")
+    pg.click("[data-cf-cancel]")
     t.igual(t.resposta(pg), resposta, "continuar jogando manteve a palavra")
     pg.click("#bNew")
     pg.wait_for_timeout(300)
-    pg.click("[data-restart]")
+    pg.click("[data-cf-ok]")
     pg.wait_for_timeout(300)
     t.igual(pg.evaluate("game.g.length"), 0, "a partida nova começa sem palpites")
 

@@ -279,10 +279,12 @@ function restartRace() {
   const c = game && game.corrida;
   if (!c) return;
   if (c.fase === 'correndo' && raceNow(c) > RACE_CONFIRM_MS) {
-    openModal(`<h2>Recomeçar a corrida?</h2><p>Esta corrida já passou de 1 minuto e será perdida.</p>
-      <div class="btns"><button class="btn" data-keep>Continuar correndo</button><button class="btn pri" data-cr-restart-yes>Recomeçar</button></div>`);
-    $('#md').onclick = event => { if (event.target.closest('[data-cr-restart-yes]')) { closeModal(); newGame('corrida'); } };
-    return;
+    return confirmDialog({
+      title: 'Recomeçar a corrida?',
+      text: 'Esta corrida já passou de 1 minuto e será perdida.',
+      confirm: 'Recomeçar', cancel: 'Continuar correndo', danger: true,
+      onConfirm: () => newGame('corrida'),
+    });
   }
   closeModal();
   newGame('corrida');
@@ -407,20 +409,30 @@ const RACE_CAT_OPTIONS = () => Object.entries(RACE_CATS).map(([id, x]) => [id, x
 const raceRuleText = cat => (cat === '3m' ? 'Quantas palavras você acerta em 3 minutos. Errar uma só passa para a próxima.'
   : cat === '1' ? 'Uma palavra só, no menor tempo.' : `Acerte ${RACE_CATS[cat].palavras} palavras seguidas no menor tempo.`);
 
-/** Escolha da categoria, do número de letras e da opção de pular. */
+/** Segmentos de categoria e de letras (e o pulo), comuns à escolha da corrida e aos recordes. */
+function raceCategoryRows(c, pularTitle, pularSub, withRule) {
+  return [
+    panelSegment({ title: 'Palavras', name: 'cat', options: RACE_CAT_OPTIONS(), value: c.cat, sub: withRule ? raceRuleText(c.cat) : '' }),
+    panelSegment({ title: 'Letras', name: 'len', options: RACE_LENGTHS.map(n => [n, String(n)]), value: c.len }),
+    c.cat === '3m' ? '' : panelToggle({ title: pularTitle, on: c.pular, attrs: 'data-sw="pular"', sub: pularSub }),
+  ];
+}
+
+/** Escolha da categoria, do número de letras e da opção de pular (painel, com "Pronto" fixo no pé). */
 function showRaceSetup() {
   const c = { cat: raceCfg.cat, len: raceCfg.len, pular: raceCfg.pular };
   const draw = keep => {
-    openModal(`<h2>Speedrun</h2><p class="sub u-mb14">Contra o relógio, neste aparelho. O tempo começa na primeira letra; não há dicas nem pausa.</p>
-      <h3>Palavras</h3>${segmented(c, 'cat', RACE_CAT_OPTIONS())}
-      <p class="note">${raceRuleText(c.cat)}</p>
-      <h3>Letras</h3>${segmented(c, 'len', RACE_LENGTHS.map(n => [n, String(n)]))}
-      ${c.cat === '3m' ? '' : toggle(c, 'pular', 'Pular com +30 s', 'Errar a palavra soma 30 segundos em vez de perder a corrida (recordes à parte)')}
-      <div class="btns"><button class="btn" data-cr-rec>Recordes</button><button class="btn pri" data-cr-ok>Pronto</button></div>`, keep);
+    openPanel({
+      id: 'speedrun', title: 'Speedrun', keep,
+      body: `<p class="note">Contra o relógio, neste aparelho. O tempo começa na primeira letra; não há dicas nem pausa.</p>
+        ${panelSection('Categoria', raceCategoryRows(c, 'Pular com +30 s', 'Errar a palavra soma 30 segundos em vez de perder a corrida (recordes à parte)', true), 'categoria')}
+        ${panelSection('Seus tempos', panelRow({ title: 'Recordes', sub: 'Recorde pessoal, divisões e últimas corridas', icon: ICONS.trophy, attrs: 'data-cr-rec' }), 'tempos')}`,
+      foot: '<button class="btn pri" data-cr-ok>Pronto</button>',
+    });
     $('#md').onclick = event => {
       const button = event.target.closest('button');
       if (!button) return;
-      if ('crRec' in button.dataset) return showRaceRecords(() => draw(false));
+      if ('crRec' in button.dataset) return showRaceRecords(() => draw(false), 'Speedrun');
       if (applyFormClick(c, button.dataset)) {
         c.cat = String(c.cat);
         return draw(true);
@@ -466,7 +478,7 @@ function showRaceEnd() {
     if (!button) return;
     if ('crAgain' in button.dataset) { closeModal(); newGame('corrida'); }
     else if ('crShare' in button.dataset) shareRace();
-    else if ('crRec' in button.dataset) showRaceRecords(showRaceEnd);
+    else if ('crRec' in button.dataset) showRaceRecords(showRaceEnd, 'Resultado');
   };
   if (c.novoRecorde && !motionReduced()) celebrateWin();
 }
@@ -502,9 +514,14 @@ async function shareRace() {
 /** Data guardada ('AAAA-MM-DD') como dd/mm. */
 const raceShortDate = iso => String(iso || '').split('-').reverse().slice(0, 2).join('/');
 
-/** Tela "Recordes" de uma categoria, com o botão de zerar. */
-function showRaceRecords(back) {
+/**
+ * Tela "Recordes" de uma categoria (painel), com o botão de zerar.
+ * @param {Function} [back] para onde o "‹ Voltar" leva (sem ele, não há voltar)
+ * @param {string} [backLabel] rótulo do voltar
+ */
+function showRaceRecords(back, backLabel = 'Voltar') {
   const c = { cat: raceCfg.cat, len: raceCfg.len, pular: raceCfg.pular };
+  const value = text => `<b class="pn-valor">${text}</b>`;
   const draw = keep => {
     const pular = Boolean(c.pular) && c.cat !== '3m';
     const key = raceKey(c.cat, c.len, pular), record = raceRecord(key), pb = record.pb;
@@ -516,20 +533,22 @@ function showRaceRecords(back) {
         + `<span class="cr-d cr-ouro">${gold != null && gold < split ? `ouro ${raceTime(gold)}` : ''}</span></li>`;
     }).join('') : '';
     const recent = record.ultimos.map(r => `<li><span>${RACE_CATS[c.cat].limite ? `${plural(r.n, 'palavra', 'palavras')} · ` : ''}${raceTime(r.ms)}</span><small>${escapeHtml(raceShortDate(r.d))}</small></li>`).join('');
-    openModal(`${back ? `<button class="backb" data-cr-back>${svgIcon('<path d="M15 6l-6 6 6 6"/>')}Voltar</button>` : ''}<h2>Recordes</h2>
-      <h3>Palavras</h3>${segmented(c, 'cat', RACE_CAT_OPTIONS())}
-      <h3>Letras</h3>${segmented(c, 'len', RACE_LENGTHS.map(n => [n, String(n)]))}
-      ${c.cat === '3m' ? '' : toggle(c, 'pular', 'Com pulos (+30 s)', 'Os recordes com pulos ficam à parte')}
-      <dl class="cr-soma cr-soma-rec"><div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, pb))}</dd></div>
-        ${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
-        <div><dt>Corridas</dt><dd>${record.corridas} · ${plural(record.terminadas, 'terminada', 'terminadas')}</dd></div></dl>
-      ${pb ? `<h3>Divisões do recorde <small class="sub">· ${escapeHtml(String(pb.d).split('-').reverse().join('/'))}</small></h3><ol class="cr-tabela">${rows}</ol>` : '<p class="note">Ainda sem recorde nesta categoria. Termine uma corrida para marcar o primeiro.</p>'}
-      ${recent ? `<h3>Últimas corridas</h3><ol class="cr-ultimos">${recent}</ol>` : ''}
-      ${record.corridas || pb ? '<button class="btn btn-block danger u-mt16" data-cr-zerar>Zerar recordes desta categoria</button>' : ''}`, keep);
+    const summary = [
+      panelRow({ title: 'Recorde pessoal', end: value(escapeHtml(racePbText(c.cat, pb))) }),
+      raceHasBestPossible(c.cat) ? panelRow({ title: 'Melhor possível', sub: 'Somando as suas divisões de ouro', end: value(best != null ? raceTime(best) : '—') }) : '',
+      panelRow({ title: 'Corridas', end: value(`${record.corridas} · ${plural(record.terminadas, 'terminada', 'terminadas')}`) }),
+    ];
+    openPanel({
+      id: 'recordes', title: 'Recordes', keep, back: back ? backLabel : '', onBack: back,
+      body: panelSection('Categoria', raceCategoryRows(c, 'Com pulos (+30 s)', 'Os recordes com pulos ficam à parte', false), 'categoria')
+        + panelSection('Resumo', summary, 'resumo', pb ? '' : '<p class="note">Ainda sem recorde nesta categoria. Termine uma corrida para marcar o primeiro.</p>')
+        + (pb ? panelSection(`Divisões do recorde · ${escapeHtml(String(pb.d).split('-').reverse().join('/'))}`, `<div class="pn-bloco"><ol class="cr-tabela">${rows}</ol></div>`, 'divisoes') : '')
+        + (recent ? panelSection('Últimas corridas', `<div class="pn-bloco"><ol class="cr-ultimos">${recent}</ol></div>`, 'ultimas') : '')
+        + (record.corridas || pb ? panelSection('Apagar', panelRow({ title: 'Zerar recordes desta categoria', sub: 'Recorde, divisões de ouro, contagem e últimas corridas', icon: SETTINGS_ICONS.trash, attrs: 'data-cr-zerar', danger: true, end: '' }), 'apagar') : ''),
+    });
     $('#md').onclick = event => {
       const button = event.target.closest('button');
       if (!button) return;
-      if ('crBack' in button.dataset) return back();
       if (applyFormClick(c, button.dataset)) {
         c.cat = String(c.cat);
         return draw(true);
@@ -542,23 +561,28 @@ function showRaceRecords(back) {
 
 /** Pergunta antes de apagar os recordes de uma categoria. */
 function confirmRaceReset(key, name, back) {
-  openModal(`<h2>Zerar recordes?</h2><p>O recorde, as divisões de ouro, a contagem e as últimas corridas de <b>${escapeHtml(name)}</b> serão apagados deste aparelho. Não dá para desfazer.</p>
-    <div class="btns"><button class="btn" data-cr-nao>Cancelar</button><button class="btn danger" data-cr-sim>Zerar</button></div>`);
-  $('#md').onclick = event => {
-    if (event.target.closest('[data-cr-nao]')) return back();
-    if (!event.target.closest('[data-cr-sim]')) return;
-    const all = raceRecords();
-    delete all[key];
-    store.set('corrida', all);
-    toast('Recordes zerados');
-    const c = game && game.corrida;
-    if (c && raceKey(c.cat, c.len, c.pular) === key && c.fase === 'pronto') {
-      c.ref = null;
-      c.ouroAntes = [];
-      renderRace();
-    }
-    back();
-  };
+  confirmDialog({
+    title: 'Zerar recordes?',
+    text: `O recorde, as divisões de ouro, a contagem e as últimas corridas de <b>${escapeHtml(name)}</b> serão apagados deste aparelho. Não dá para desfazer.`,
+    confirm: 'Zerar', danger: true,
+    onConfirm: () => zeroRaceRecords(key, back),
+    onCancel: back,
+  });
+}
+
+/** Apaga os recordes de uma categoria e volta para a tela de antes. */
+function zeroRaceRecords(key, back) {
+  const all = raceRecords();
+  delete all[key];
+  store.set('corrida', all);
+  toast('Recordes zerados');
+  const c = game && game.corrida;
+  if (c && raceKey(c.cat, c.len, c.pular) === key && c.fase === 'pronto') {
+    c.ref = null;
+    c.ouroAntes = [];
+    renderRace();
+  }
+  back();
 }
 
 /** Totais para as conquistas: corridas terminadas e se já fez 5 palavras em menos de 2 minutos. */

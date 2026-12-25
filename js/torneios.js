@@ -76,7 +76,6 @@ const TOUR_TABS = [['oficiais', 'Oficiais'], ['amigos', 'Entre amigos'], ['apare
 const TOUR_ROUNDS = [3, 5, 10];
 const LOCAL_MAX_PLAYERS = 6;
 const MEDALS = ['🥇', '🥈', '🥉'];
-const BACK_ICON = '<path d="M15 6l-6 6 6 6"/>';
 const tourLoading = '<p class="note loading">Carregando…</p>';
 let tourTab = 'oficiais';
 let tournamentsCache = [];
@@ -109,16 +108,25 @@ const progressHtml = (done, total, caption) => `<div class="tprog">
     <div class="tprog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${Math.round(100 * done / Math.max(total, 1))}%"></i></div>
     <span>${caption}</span></div>`;
 
-/** Tela "Torneios", com as três abas. */
+/** Tela "Torneios" (painel), com as três abas fixas no cabeçalho. */
 function showTournaments(tab) {
+  const before = tourTab;
   if (TOUR_TABS.some(([id]) => id === tab)) tourTab = tab;
-  openModal(`${backButton('root', MODES_TITLE)}<h2>Torneios</h2>
-    <div class="stabs" role="tablist">${TOUR_TABS.map(([id, label]) =>
-      `<button role="tab" data-ttab="${id}" aria-selected="${tourTab === id}">${label}</button>`).join('')}</div>
-    <div class="stab-body tour-body" role="tabpanel" id="tourBody">${tourLoading}</div>`, true);
+  const tabs = `<div class="stabs" role="tablist" aria-label="Tipo de torneio">${TOUR_TABS.map(([id, label]) =>
+    `<button role="tab" id="tourTab-${id}" data-ttab="${id}" aria-controls="tourBody" aria-selected="${tourTab === id}">${label}</button>`).join('')}</div>`;
+  openPanel({
+    id: 'torneios', title: 'Torneios', back: MODES_TITLE, onBack: () => showModesMenu('root'), head: tabs, keep: true,
+    body: `<div class="stab-body tour-body" role="tabpanel" id="tourBody" aria-labelledby="tourTab-${tourTab}">${tourLoading}</div>`,
+  });
+  if (before !== tourTab) $('#md .pn-corpo').scrollTop = 0;   // outra aba começa no alto
   $('#md').onclick = onTournamentClick;
   ({ oficiais: drawOfficialTab, amigos: drawFriendsTab, aparelho: drawLocalTab })[tourTab]();
 }
+
+/** Painel de uma tela de torneio que volta para uma aba da lista (classificação, chave). */
+const openTourPanel = (title, body, tab) => openPanel({
+  id: `torneio-${tab}`, title, body, back: 'Torneios', onBack: () => showTournaments(tab), keep: true,
+});
 
 /** Mostra o conteúdo da aba, se ela ainda estiver aberta (a resposta do servidor pode chegar depois). */
 function setTourBody(html, tab) {
@@ -192,7 +200,7 @@ async function drawOfficialTab() {
 
 /** Classificação de um torneio oficial: pódio, lista dos 50 primeiros e a sua posição. */
 async function showTournamentRanking(t) {
-  openModal(`<h2>${escapeHtml(t.nome)}</h2>${tourLoading}`, true);
+  openTourPanel(escapeHtml(t.nome), tourLoading, 'oficiais');
   let rows;
   try { rows = await rpc('ranking_torneio', { torneio: t.id }); } catch (e) { rows = null; }
   const time = s => (s >= 60 ? `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, '0')}s` : `${s}s`);
@@ -205,12 +213,10 @@ async function showTournamentRanking(t) {
   const list = rest.map(r => `<li class="${r.eu ? 'me' : ''}"${highlightAttrs(r.selo)}><span class="pos">${r.posicao}º</span>
       <span class="nm">${name(r)}${r.eu ? ' <em>(você)</em>' : ''}</span>
       <span class="sc">${r.pontos} pts · ${r.acertos}/${r.jogadas} · ${time(r.segundos)}</span></li>`).join('');
-  openModal(`<button class="backb" data-ttab="oficiais">${svgIcon(BACK_ICON)}Torneios</button>
-    <h2>${escapeHtml(t.nome)}</h2>
-    ${rows === null ? '<p class="note">Sem conexão.</p>'
+  openTourPanel(escapeHtml(t.nome), `${rows === null ? '<p class="note">Sem conexão.</p>'
       : rows.length ? `${podiumHtml}${list ? `<ol class="rank">${list}</ol>` : ''}`
       : `<div class="tempty">${svgIcon(ICONS.trophy)}<b>Ninguém jogou ainda</b><span>Seja a primeira pessoa a pontuar.</span></div>`}
-    <p class="note">Pontos · palavras acertadas/jogadas · tempo somado.</p>`, true);
+    <p class="note">Pontos · palavras acertadas/jogadas · tempo somado.</p>`, 'oficiais');
   $('#md').onclick = event => {
     const card = event.target.closest('button[data-card]');
     if (card) return showPlayerCard(+card.dataset.card, () => showTournamentRanking(t));
@@ -322,11 +328,10 @@ function bracketTreeHtml(k) {
 
 /** Uma chave: inscritos (antes de começar) ou o chaveamento com os resultados. */
 async function showBracket(code) {
-  openModal(`<h2>Chave</h2>${tourLoading}`, true);
+  openTourPanel('Chave', tourLoading, 'amigos');
   let k;
   try { k = await rpc('ver_chave', { codigo: code }); } catch (e) { k = { erro: 'rede' }; }
-  const back = `<button class="backb" data-ttab="amigos">${svgIcon(BACK_ICON)}Torneios</button>`;
-  if (!k || k.erro) return openModal(`${back}<h2>Chave</h2><p class="note">${bracketError(k)}</p>`, true);
+  if (!k || k.erro) return openTourPanel('Chave', `<p class="note">${bracketError(k)}</p>`, 'amigos');
   const me = k.eu;
   let body;
   if (!k.comecou) {
@@ -343,20 +348,32 @@ async function showBracket(code) {
       ${bracketTreeHtml(k)}
       <p class="note">X/6 = não acertou. O placar de cada confronto aparece quando os dois terminam. Quem não jogar em 48 horas perde para quem jogou.</p>`;
   }
-  openModal(`${back}<h2>${escapeHtml(k.nome)}</h2>${body}`, true);
-  $('#md').onclick = async event => {
+  openTourPanel(escapeHtml(k.nome), body, 'amigos');
+  $('#md').onclick = event => {
     if (event.target.closest('[data-bk-play]')) return startBracketMatch(k);
     if (event.target.closest('[data-bk-share]')) return shareInvite(`Entra na minha chave "${k.nome}" no Letrada! Código: ${k.codigo}\n${SITE.url}`);
-    if (event.target.closest('[data-bk-leave]')) {
-      let r;
-      try { r = await rpc('sair_chave', { codigo: k.codigo }); } catch (e) { r = { erro: 'rede' }; }
-      if (!r || r.erro) return toast(bracketError(r), 2600);
-      return showTournaments('amigos');
-    }
+    if (event.target.closest('[data-bk-leave]')) return confirmLeaveBracket(k, code);
     const card = event.target.closest('button[data-card]');
     if (card) return showPlayerCard(+card.dataset.card, () => showBracket(code));
     onTournamentClick(event);
   };
+}
+
+/** Antes de sair da chave (ou de cancelar a chave, para quem criou): pergunta. Cancelar volta para a chave. */
+function confirmLeaveBracket(k, code) {
+  confirmDialog({
+    title: k.dono ? 'Cancelar a chave?' : 'Sair da chave?',
+    text: k.dono ? `A chave <b>${escapeHtml(k.nome)}</b> deixa de existir para todo mundo que já entrou.`
+      : `Sua vaga na chave <b>${escapeHtml(k.nome)}</b> fica aberta para outra pessoa.`,
+    confirm: k.dono ? 'Cancelar a chave' : 'Sair', cancel: 'Voltar', danger: true,
+    onConfirm: async () => {
+      let r;
+      try { r = await rpc('sair_chave', { codigo: k.codigo }); } catch (e) { r = { erro: 'rede' }; }
+      if (!r || r.erro) { toast(bracketError(r), 2600); return showBracket(code); }
+      showTournaments('amigos');
+    },
+    onCancel: () => showBracket(code),
+  });
 }
 
 /** Convite para a chave: compartilha (ou copia, onde não há compartilhamento). */
@@ -435,18 +452,18 @@ function drawLocalTab() {
 function confirmEndLocalTournament() {
   const state = store.get('localTour', null);
   if (!state) return drawLocalTab();
-  openModal(`<h2>Encerrar o torneio?</h2>
-    <p>As rodadas que faltam não serão jogadas. A classificação fica com os pontos de agora.</p>
-    ${localStandingsHtml(state)}
-    <div class="btns"><button class="btn" data-ttab="aparelho">Continuar o torneio</button><button class="btn danger" data-local-end-yes>Encerrar</button></div>`);
-  $('#md').onclick = event => {
-    if (event.target.closest('[data-local-end-yes]')) {
+  confirmDialog({
+    title: 'Encerrar o torneio?',
+    text: 'As rodadas que faltam não serão jogadas. A classificação fica com os pontos de agora.',
+    extra: localStandingsHtml(state),
+    confirm: 'Encerrar', cancel: 'Continuar o torneio', danger: true,
+    onConfirm: () => {
       const ended = { ...state, done: true, early: true };
       store.set('localTour', ended);
-      return showLocalHandoff(ended);
-    }
-    onTournamentClick(event);
-  };
+      showLocalHandoff(ended);
+    },
+    onCancel: () => showTournaments('aparelho'),
+  });
 }
 
 /** Tela entre as vezes do torneio local (passe o aparelho) e o pódio no fim. */

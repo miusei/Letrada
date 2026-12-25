@@ -82,23 +82,27 @@ function reminderSummary() {
   return saved ? `Ligado · todo dia às ${saved.hora}h, se você ainda não jogou` : 'Um aviso por dia, na hora que você escolher';
 }
 
-/** Janela do lembrete (Configurações → Geral → Lembrete). */
+/** Janela do lembrete (Configurações → Jogo → Lembrete diário): painel, com os botões fixos no pé. */
 function showReminder(message = '') {
   const saved = store.get('lembrete', null);
   const hour = saved ? saved.hora : REMINDER_DEFAULT_HOUR;
   const options = REMINDER_HOURS.map(h => `<option value="${h}"${h === hour ? ' selected' : ''}>${h}h</option>`).join('');
-  openModal(`${settingsBackLink('data-rm-back')}<h2>Lembrete diário</h2>
-    <p class="note">Um aviso por dia, no horário de Brasília, lembrando que a Palavra do dia está esperando. Se você já jogou, ele não toca.</p>
-    <label class="rm-hour">Horário <select id="rmHour">${options}</select></label>
-    ${reminderNeedsInstall() ? '<p class="note">No iPhone, os lembretes só chegam com o Letrada adicionado à tela de início (Compartilhar → Adicionar à Tela de Início).</p>' : ''}
-    <p class="note" id="rmMsg" role="status">${escapeHtml(message)}</p>
-    <div class="u-row u-mt10">${saved
+  const install = reminderNeedsInstall()
+    ? '<p class="note">No iPhone, os lembretes só chegam com o Letrada adicionado à tela de início (Compartilhar → Adicionar à Tela de Início).</p>' : '';
+  openPanel({
+    id: 'lembrete', title: 'Lembrete diário', back: 'Configurações', onBack: () => showSettings('jogo'), keep: true,
+    body: `<p class="note">Um aviso por dia, no horário de Brasília, lembrando que a Palavra do dia está esperando. Se você já jogou, ele não toca.</p>
+      ${panelSection('Quando', [
+        panelRow({ title: '<label for="rmHour">Horário</label>', sub: saved ? 'Ligado' : 'Desligado', icon: SETTINGS_ICONS.bell, tone: saved ? 'ok' : '',
+          end: `<select id="rmHour">${options}</select>` }),
+      ], 'quando', `${install}<p class="note" id="rmMsg" role="status">${escapeHtml(message)}</p>`)}`,
+    foot: saved
       ? '<button class="btn" data-rm-off>Desligar</button><button class="btn pri" data-rm-on>Salvar horário</button>'
-      : '<button class="btn pri btn-block" data-rm-on>Ligar lembrete</button>'}</div>`, true);
+      : '<button class="btn pri" data-rm-on>Ligar lembrete</button>',
+  });
   $('#md').onclick = async event => {
     const button = event.target.closest('button');
     if (!button) return;
-    if ('rmBack' in button.dataset) return showSettings('jogo');
     if ('rmOff' in button.dataset) {
       await disableReminder();
       return showReminder('Lembrete desligado.');

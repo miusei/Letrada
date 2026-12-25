@@ -23,7 +23,7 @@ def teste_codigo_leva_o_progresso_para_outro_aparelho(t):
     texto = t.texto_modal(outro)
     t.confere("Importar progresso?" in texto and "1 partida" in texto and "segredo" not in texto,
               f"deveria mostrar o resumo antes de importar: {texto!r}")
-    outro.click("[data-bk-apply]")
+    outro.click("[data-cf-ok]")
     outro.wait_for_timeout(2600)
     t.igual(outro.evaluate("store.get('stats', {}).classic.played"), jogadas, "estatísticas importadas")
     t.igual(outro.evaluate("document.documentElement.dataset.skin"), "terminal", "aparência importada")
@@ -47,7 +47,7 @@ def teste_arquivo_baixado_pode_ser_importado(t):
     outro.click("[data-backup]")
     outro.set_input_files("#bkFile", caminho)
     outro.wait_for_timeout(400)
-    outro.click("[data-bk-apply]")
+    outro.click("[data-cf-ok]")
     outro.wait_for_timeout(2600)
     t.igual(outro.evaluate("store.get('stats', {}).classic.played"), 1, "estatísticas vindas do arquivo")
 
@@ -66,5 +66,5 @@ def teste_codigo_invalido_ou_cancelado_nao_muda_nada(t):
         t.confere("Guardar progresso" in t.texto_modal(outro), f"código inválido {lixo!r} não deveria avançar")
     outro.fill("#bkCode", codigo)
     outro.click("[data-bk-code]")
-    outro.click("[data-bk-back]")
+    outro.click("[data-cf-cancel]")
     t.igual(outro.evaluate("store.get('stats', {})"), {}, "nem código inválido nem cancelar podem importar")

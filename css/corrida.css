@@ -511,3 +511,14 @@
 .cr-ultimos small {
   color: var(--mute);
 }
+
+/* recordes no painel (openPanel): a tabela e a lista já estão dentro do cartão da seção */
+.pn-bloco .cr-tabela {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.pn-bloco .cr-ultimos li:last-child {
+  border-bottom: 0;
+}

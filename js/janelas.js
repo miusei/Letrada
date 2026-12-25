@@ -18,9 +18,10 @@ const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg v
  * inerte; num redesenho, volta para o mesmo controle; ao fechar, volta ao botão que abriu.
  * @param {string} html
  * @param {boolean} [keepHandler] redesenho de um formulário: mantém o clique e a rolagem
- * @param {''|'gaveta'|'menu'|'painel'|'confirmar'} [variant] jeito da janela: 'gaveta' sobe de baixo no
+ * @param {''|'gaveta'|'menu'|'painel'|'confirmar'|'recado'} [variant] jeito da janela: 'gaveta' sobe de baixo no
  *   celular (modos); 'menu' é o painel do ☰, preso sob o botão; 'painel' é a gaveta com cabeçalho fixo
- *   (openPanel, js/paineis.js); 'confirmar' é a pergunta curta (confirmDialog). Sem nada, a janela comum.
+ *   (openPanel, js/paineis.js); 'confirmar' é a pergunta curta (confirmDialog); 'recado' é o recado curto
+ *   no mesmo cartão (messageDialog). Sem nada, a janela comum.
  */
 function openModal(html, keepHandler, variant = '') {
   const panel = $('#md'), wasOpen = isModalOpen();
@@ -57,9 +58,9 @@ function closeModal() {
 }
 
 /** Jeitos de janela além da comum (classe no #ov; o CSS fica em css/janelas.css e css/paineis.css). */
-const MODAL_VARIANTS = ['gaveta', 'menu', 'painel', 'confirmar'];
-/** Jeitos que herdam outro: o painel é uma gaveta (sobe de baixo no celular) com cabeçalho fixo. */
-const MODAL_VARIANT_BASE = { painel: 'gaveta' };
+const MODAL_VARIANTS = ['gaveta', 'menu', 'painel', 'confirmar', 'recado'];
+/** Jeitos que herdam outro: o painel é uma gaveta (sobe de baixo no celular) com cabeçalho fixo; o recado, o cartão da confirmação. */
+const MODAL_VARIANT_BASE = { painel: 'gaveta', recado: 'confirmar' };
 
 /** Troca o jeito da janela: só a classe do jeito pedido (e a do jeito de base dele) fica no #ov. */
 function setModalVariant(variant) {
@@ -485,7 +486,7 @@ function collectionNudge() {
 /** Abre "Avisar um erro" já com a palavra da partida que acabou; Voltar retorna ao resultado. */
 function reportWordProblem() {
   const words = (isMulti() ? allAnswers().map(wordDisplay) : [answerDisplay()]).join(', ');
-  showFeedback({ tipo: 'erro', texto: `Palavra: ${words} (${modeName(game.mode)}). O problema: ` }, showGameEnd);
+  showFeedback({ tipo: 'erro', texto: `Palavra: ${words} (${modeName(game.mode)}). O problema: ` }, showGameEnd, 'Resultado');
 }
 
 /** Janela de fim de rodada do versus. */
@@ -558,40 +559,51 @@ async function shareResult() {
 const credits = () => 'Palavras: dicionário do LibreOffice (projeto pythonprobr/palavras, MPL-2.0) e frequências do FrequencyWords, de Hermit Dave (OpenSubtitles, CC BY-SA 4.0), com alterações. QR Code: Kazuhiko Arase (MIT). Verbetes: Wikcionário (CC BY-SA 4.0), com cortes.'
   + ' <a href="LICENCAS/LEIAME.txt" target="_blank" rel="noopener">Ver licenças</a>';
 
+/** Seções da versão completa do Como jogar: [id, rótulo do atalho]. */
+const HELP_SECTIONS = [['basico', 'Básico'], ['modos', 'Modos'], ['regras', 'Regras'], ['versus', 'Versus'], ['ajuda', 'Ajuda']];
+
 /**
- * Como jogar. Curto por padrão (o básico para a primeira partida, terminando no botão de jogar);
- * "Ver todos os modos e regras" abre o resto, com o "Avisar" e os créditos (que também ficam em
- * Configurações → Sobre).
+ * Como jogar (painel). Curto por padrão (o básico para a primeira partida, com o botão de jogar fixo
+ * no pé); "Ver todos os modos e regras" abre a versão completa, com atalhos, o "Avisar" e os créditos
+ * (que também ficam em Configurações → Sobre).
  */
 function showHelp(full = false) {
   const example = (word, index, state) =>
     `<div class="ex">${[...word].map((ch, j) => `<div class="tile ${j === index ? state : ''}">${ch}</div>`).join('')}</div>`;
-  const basics = `<h2>Como jogar</h2><p>Descubra a palavra escondida. Cada palpite precisa ser uma palavra válida do modo escolhido.</p>
-  ${example('TIGRE', 0, 'c')}<p><b>T</b> está na palavra e na posição certa.</p>
-  ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
-  ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
-  <p>Não precisa digitar acentos nem ç: eles aparecem quando a letra fica verde.</p>
-  <h3>Palavra do dia</h3><p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>`;
-  const footer = `${serverEnabled() ? `<div class="help-fb"><div><b>Achou um erro ou tem uma ideia?</b><span>Uma palavra que não existe, um significado errado, algo que travou: conte para a gente.</span></div>
-    <button class="btn btn-tight" data-feedback="ajuda">Avisar</button></div>` : ''}
-  <p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`;
+  const text = html => `<div class="pn-bloco pn-texto">${html}</div>`;
+  const basics = panelSection('Como funciona', text(`<p>Descubra a palavra escondida. Cada palpite precisa ser uma palavra válida do modo escolhido.</p>
+    ${example('TIGRE', 0, 'c')}<p><b>T</b> está na palavra e na posição certa.</p>
+    ${example('PRAIA', 2, 'p')}<p><b>A</b> está na palavra, mas em outra posição.</p>
+    ${example('NOITE', 3, 'a')}<p><b>T</b> não está na palavra.</p>
+    <p>Não precisa digitar acentos nem ç: eles aparecem quando a letra fica verde.</p>`), 'basico')
+    + panelSection('Palavra do dia', text(`<p>Uma palavra de ${DAILY.letters} letras por dia, a mesma para todo mundo, com ${DAILY.attempts} tentativas e sem dicas. Ela muda à meia-noite. Compartilhe o resultado sem entregar a resposta.</p><p>No <b>Clássico</b> e nos outros modos não tem limite: jogue quantas partidas quiser.</p>`), 'dia');
   if (!full) {
     const dailyOpen = game && game.mode === 'daily' && !game.over;
-    openModal(`${basics}<button class="btn help-more" data-help-more>Ver todos os modos e regras</button>
-      <div class="btns"><button class="btn pri" data-close>${dailyOpen ? 'Jogar a Palavra do dia' : 'Voltar ao jogo'}</button></div>`);
+    openPanel({
+      id: 'ajuda', title: 'Como jogar',
+      body: basics + panelSection('Mais', panelRow({ title: 'Ver todos os modos e regras', sub: 'Dupla e Quadra, temas, torneios, dicas e versus', icon: ICONS.book, attrs: 'data-help-more' }), 'mais'),
+      foot: `<button class="btn pri" data-close>${dailyOpen ? 'Jogar a Palavra do dia' : 'Voltar ao jogo'}</button>`,
+    });
     return;
   }
-  openModal(`${basics}
-  <h3>Várias palavras</h3><p>Na Dupla e na Quadra (em Modos de jogo), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>
-  <h3>Temas</h3><p>Em Modos de jogo, Comidas e Lugares têm a resposta sempre de um assunto, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>
-  <h3>Torneios</h3><p>Em Modos de jogo → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>
-  <h3>Insígnias</h3><p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>
-  <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
-  <h3>Modo difícil</h3><p>Em Configurações → Jogo. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>
-  <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>
-  <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
-  <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>
-  ${footer}`, true);
+  const topic = (title, html) => `<h4>${title}</h4>${html}`;
+  openPanel({
+    id: 'ajuda-toda', title: 'Como jogar', nav: HELP_SECTIONS, keep: true,
+    body: basics
+      + panelSection('Modos', text(topic('Várias palavras', '<p>Na Dupla e na Quadra (em Modos de jogo), cada palpite vale para duas ou quatro palavras ao mesmo tempo. O teclado mostra a cor de cada letra em cada palavra, na mesma posição dos tabuleiros. No coop e no versus, escolha "Palavras ao mesmo tempo" na hora de montar a partida.</p>')
+        + topic('Temas', '<p>Em Modos de jogo, Comidas e Lugares têm a resposta sempre de um assunto, e o tamanho da palavra muda a cada partida. Nos temas existe uma dica a mais: uma pista sobre a resposta.</p>')
+        + topic('Torneios', '<p>Em Modos de jogo → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>')), 'modos')
+      + panelSection('Regras', text(topic('Escrevendo', '<p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>')
+        + topic('Modo difícil', '<p>Em Configurações → Jogo. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>')
+        + topic('Dicas', '<p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>')
+        + topic('Insígnias', '<p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>')), 'regras')
+      + panelSection('Versus', text(topic('Pontos', `<p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>`)
+        + topic('Deathmatch', `<p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>`)), 'versus')
+      + panelSection('Ajuda', [
+        serverEnabled() ? panelRow({ title: 'Achou um erro ou tem uma ideia?', sub: 'Uma palavra que não existe, um significado errado, algo que travou: conte para a gente', icon: ICONS.megaphone, attrs: 'data-feedback="ajuda"' }) : '',
+        text(`<p class="foot">Letrada · desenvolvido por <b>Raphael V.</b> (Myusei).<br>${credits()}</p>`),
+      ], 'ajuda'),
+  });
 }
 
 /* ---------- estatísticas ---------- */
@@ -823,24 +835,30 @@ function wordFields(c) {
 
 const HINT_OPTIONS = [[0, 'Nenhuma'], [1, '1'], [2, '2'], [3, '3']];
 
-/** Personalizar as partidas solo (tempo, tentativas, dicas). */
+/** Personalizar as partidas solo (tempo, tentativas, dicas): painel com "Jogar" fixo no pé. */
 function showSoloRules() {
   const c = { ...soloRules };
-  const timerFields = () => {
-    if (c.timer === 'game') return `<h3>Tempo da partida</h3>${stepper(c, 'tGame', 60, 600, 30, formatClock)}`;
-    if (c.timer === 'move') return `<h3>Tempo por jogada</h3>${stepper(c, 'tMove', 10, 120, 5, formatSeconds)}<p class="note">Se o tempo acabar, você perde a tentativa.</p>`;
+  const timerRow = () => {
+    if (c.timer === 'game') return panelRow({ title: 'Tempo da partida', end: stepper(c, 'tGame', 60, 600, 30, formatClock) });
+    if (c.timer === 'move') return panelRow({ title: 'Tempo por jogada', sub: 'Se o tempo acabar, você perde a tentativa', end: stepper(c, 'tMove', 10, 120, 5, formatSeconds) });
     return '';
   };
-  bindForm(c, () => openModal(`<h2>Personalizar</h2><p class="sub">Vale para o Clássico e os Temas.</p>
-    ${toggle(c, 'custom', 'Regras personalizadas', c.custom ? 'Ligado: escolha abaixo o tempo, as tentativas e as dicas' : 'Desligado: sem tempo, tentativas conforme o tamanho e 2 dicas')}
-    ${c.custom ? `<h3>Tempo</h3>${segmented(c, 'timer', [['off', 'Sem tempo'], ['game', 'Por partida'], ['move', 'Por jogada']])}
-      ${timerFields()}
-      <h3>Tentativas</h3>${stepper(c, 'att', 0, 10, 1, v => v || 'Auto')}
-      <p class="note">${c.att ? 'De 3 a 10. Volte ao Auto tirando abaixo de 3.' : 'Auto: o jogo escolhe conforme o tamanho da palavra (6 para 5 letras). Toque em + para escolher de 3 a 10.'}</p>
-      <h3>Dicas por partida</h3>${segmented(c, 'max', HINT_OPTIONS)}
-      <p class="note">Partidas personalizadas não entram nas estatísticas.</p>` : ''}
-    <div class="btns"><button class="btn pri" data-go>Jogar</button></div>`, true),
-  { go: () => { soloRules = c; store.set('solo', c); closeModal(); newGame(); } });
+  const rules = () => panelSection('Regras', [
+    panelToggle({ title: 'Regras personalizadas', on: c.custom, attrs: 'data-sw="custom"',
+      sub: c.custom ? 'Ligado: escolha abaixo o tempo, as tentativas e as dicas' : 'Desligado: sem tempo, tentativas conforme o tamanho e 2 dicas' }),
+  ], 'regras') + (c.custom ? panelSection('Tempo', [
+    panelSegment({ title: 'Relógio', name: 'timer', value: c.timer, options: [['off', 'Sem tempo'], ['game', 'Por partida'], ['move', 'Por jogada']] }),
+    timerRow(),
+  ], 'tempo') + panelSection('Tentativas e dicas', [
+    panelRow({ title: 'Tentativas', end: stepper(c, 'att', 0, 10, 1, v => v || 'Auto'), sub: c.att ? 'De 3 a 10' : 'Conforme o tamanho' }),
+    panelSegment({ title: 'Dicas por partida', name: 'max', value: c.max, options: HINT_OPTIONS }),
+  ], 'tentativas', `<p class="note">${c.att ? 'Tentativas de 3 a 10. Volte ao Auto tirando abaixo de 3.'
+    : 'Auto: o jogo escolhe as tentativas conforme o tamanho da palavra (6 para 5 letras). Toque em + para escolher de 3 a 10.'} Partidas personalizadas não entram nas estatísticas.</p>`) : '');
+  bindForm(c, () => openPanel({
+    id: 'personalizar', title: 'Personalizar', keep: true,
+    body: `<p class="note">Vale para o Clássico e os Temas.</p>${rules()}`,
+    foot: '<button class="btn pri" data-go>Jogar</button>',
+  }), { go: () => { soloRules = c; store.set('solo', c); closeModal(); newGame(); } });
 }
 
 /** Campos das regras do jogar junto. */
@@ -1134,6 +1152,7 @@ const MORE_ICONS = {
   new: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
   news: '<path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
+  talk: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   ach: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>',
   look: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1 0 1.5-.8 1.5-1.6 0-1-.8-1.4-.8-2.4 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/>',
   friends: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5.5 6-5.5s5.2 2 6 5.5M16 6.5a3 3 0 0 1 0 5.5M18 14.5c1.7.6 2.7 2.4 3 5.5"/>',
@@ -1145,6 +1164,7 @@ const MORE_ACTIONS = {
   new: () => startNewFromHeader(),
   news: () => showNews(),
   help: () => showHelp(),
+  talk: () => showFeedback(null, closeModal, ''),
   ach: () => showStats('conquistas'),
   look: () => showAppearance(),
   friends: () => (signedIn() ? showAccount() : showSettings('geral')),
@@ -1178,6 +1198,7 @@ function showMoreMenu() {
     moreItemHtml('new', MORE_ICONS.new, 'Nova partida', '', false, true),
     news || unseen ? moreItemHtml('news', MORE_ICONS.news, 'Novidades', news ? escapeHtml(news.titulo) : '', unseen) : '',
     moreItemHtml('help', MORE_ICONS.help, 'Como jogar'),
+    serverEnabled() ? moreItemHtml('talk', MORE_ICONS.talk, 'Fale com a gente', 'Sugestão ou erro', unreadReplies() > 0) : '',
     '<div class="mais-sep" role="separator"></div>',
     moreItemHtml('ach', MORE_ICONS.ach, 'Conquistas', next ? `Próxima: ${escapeHtml(next.name)}, ${next.value}/${next.goal}` : ''),
     moreItemHtml('look', MORE_ICONS.look, 'Aparência', 'Temas, cores e letras'),

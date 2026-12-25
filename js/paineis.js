@@ -6,6 +6,7 @@
  *   cabeçalho fixo (alça, título, fechar e, se houver, "‹ Voltar" e a fila de atalhos).
  * - Peças de HTML: panelSection, panelRow, panelToggle, panelSegment, panelStat e panelStats.
  * - confirmDialog: pergunta curta antes de uma ação (alertdialog).
+ * - messageDialog: recado curto no mesmo cartão (comemorações: Tema novo, Um recado, Mensagem enviada).
  *
  * Tudo abre por openModal (js/janelas.js): foco preso, Esc fecha e o foco volta a quem abriu.
  * O visual fica em css/paineis.css. Como usar: guia/aparencia.md ("Painéis").
@@ -51,8 +52,10 @@ const panelSlug = text => String(text).normalize('NFD').replace(/[\u0300-\u036f]
  * @param {string} [options.id] nome do painel (data-painel): o redesenho do mesmo painel mantém a rolagem
  * @param {string} [options.start] id da seção onde o painel abre (rola até ela, sem animação)
  * @param {boolean} [options.keep] redesenho: mantém o clique da janela (como o keepHandler de openModal)
+ * @param {string} [options.head] HTML fixo no cabeçalho, abaixo do título (abas, por exemplo)
+ * @param {string} [options.foot] HTML fixo no pé do painel (o botão principal de um formulário: Jogar, Pronto, Enviar)
  */
-function openPanel({ title, body, nav = [], back = '', onBack = null, wide = false, id = '', start = '', keep = false }) {
+function openPanel({ title, body, nav = [], back = '', onBack = null, wide = false, id = '', start = '', keep = false, head = '', foot = '' }) {
   const old = $('#md .pn');
   const sameId = old && id && old.dataset.painel === id;
   const scroll = sameId ? old.querySelector('.pn-corpo').scrollTop : 0;
@@ -65,8 +68,8 @@ function openPanel({ title, body, nav = [], back = '', onBack = null, wide = fal
       `<button class="pn-atalho" data-panel-go="${sec}">${label}</button>`).join('')}</nav>` : '';
   openModal(`<div class="pn${wide ? ' pn-larga' : ''}"${id ? ` data-painel="${id}"` : ''}>
     <header class="pn-topo">${backHtml}<div class="pn-linha-titulo"><h2 class="pn-titulo">${title}</h2>
-      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}</header>
-    <div class="pn-corpo">${body}</div></div>`, keep, 'painel');
+      <button class="ib pn-x" data-close aria-label="Fechar">${svgIcon(PANEL_ICONS.close)}</button></div>${navHtml}${head}</header>
+    <div class="pn-corpo">${body}</div>${foot ? `<footer class="pn-pe">${foot}</footer>` : ''}</div>`, keep, 'painel');
   const panel = $('#md .pn'), area = panel.querySelector('.pn-corpo');
   if (start) panelScrollTo(start, false);
   else if (sameId) area.scrollTop = scroll;
@@ -256,18 +259,54 @@ const panelStats = items => `<div class="pn-nums">${items.map(([value, label]) =
  * @param {string} [options.cancel] rótulo do botão de cancelar
  * @param {boolean} [options.danger] ação perigosa (apagar, abandonar)
  * @param {string} [options.icon] traços do ícone; perigosa sem ícone usa o aviso (⚠)
- * @param {Function} options.onConfirm o que fazer ao confirmar (a confirmação já fechou)
+ * @param {string} [options.extra] HTML entre a frase e os botões (um resumo, uma caixa "Não perguntar de novo")
+ * @param {Function} options.onConfirm o que fazer ao confirmar (a confirmação já fechou); recebe a janela,
+ *   para ler o que estiver em `extra` (ela continua no documento até a próxima janela abrir)
  * @param {Function} [options.onCancel] o que fazer ao cancelar (sem ele, só fecha)
  */
-function confirmDialog({ title, text = '', confirm = 'Confirmar', cancel = 'Cancelar', danger = false, icon = '', onConfirm, onCancel = null }) {
+function confirmDialog({ title, text = '', confirm = 'Confirmar', cancel = 'Cancelar', danger = false, icon = '', extra = '', onConfirm, onCancel = null }) {
   const iconPaths = icon || (danger ? PANEL_ICONS.warning : '');
   openModal(`<div class="cf${danger ? ' cf-perigo' : ''}">
     ${iconPaths ? `<i class="cf-ic" aria-hidden="true">${svgIcon(iconPaths)}</i>` : ''}
     <h2 class="cf-titulo">${title}</h2>${text ? `<p class="cf-tx" id="cfTexto">${text}</p>` : ''}
+    ${extra ? `<div class="cf-extra">${extra}</div>` : ''}
     <div class="cf-btns"><button class="btn" data-cf-cancel${danger ? ' autofocus' : ''}>${cancel}</button>
       <button class="btn ${danger ? 'perigo' : 'pri'}" data-cf-ok${danger ? '' : ' autofocus'}>${confirm}</button></div></div>`, false, 'confirmar');
   $('#md').onclick = event => {
-    if (event.target.closest('[data-cf-ok]')) { closeModal(); onConfirm(); }
+    if (event.target.closest('[data-cf-ok]')) { const box = $('#md'); closeModal(); onConfirm(box); }
     else if (event.target.closest('[data-cf-cancel]')) { if (onCancel) onCancel(); else closeModal(); }
   };
+}
+
+/* =====================================================================
+   RECADO CURTO (comemorações e avisos de uma tela só)
+   ===================================================================== */
+
+/** Ícones das confirmações e dos recados (traços de 24×24; o coração é o ICONS.heart de tela.js). */
+const DIALOG_ICONS = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.3" r="1"/><circle cx="14.5" cy="7.3" r="1"/>',
+  login: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l4-4-4-4M14 12H4"/>',
+  swap: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+};
+
+/**
+ * Recado curto no mesmo cartão da confirmação (comemoração: Tema novo, Um recado, Mensagem enviada):
+ * ícone, título em Fraunces, frase, um conteúdo livre e o botão principal (que fecha, por padrão).
+ * É um `dialog` comum (não um alertdialog): Esc, tocar fora e o botão fecham.
+ * @param {object} options
+ * @param {string} options.title título (texto já escapado)
+ * @param {string} [options.text] frase (texto já escapado)
+ * @param {string} [options.body] HTML depois da frase (um cartão, a amostra de um tema)
+ * @param {string} [options.icon] traços do ícone (DIALOG_ICONS ou outro de 24×24)
+ * @param {string} [options.button] rótulo do botão principal
+ * @param {string} [options.attrs] atributos do botão principal (o padrão, data-close, só fecha)
+ * @param {string} [options.more] outro botão (HTML), antes do principal
+ */
+function messageDialog({ title, text = '', body = '', icon = '', button = 'Fechar', attrs = 'data-close', more = '' }) {
+  openModal(`<div class="cf cf-recado">
+    ${icon ? `<i class="cf-ic" aria-hidden="true">${svgIcon(icon)}</i>` : ''}
+    <h2 class="cf-titulo">${title}</h2>${text ? `<p class="cf-tx">${text}</p>` : ''}${body}
+    <div class="cf-btns">${more}<button class="btn pri" ${attrs} autofocus>${button}</button></div></div>`, false, 'recado');
 }

@@ -57,10 +57,12 @@ function chooseWordLength(value) {
     bumpLengthLabel();
   };
   if (!gameInProgress() || canPauseGame()) return switchSize();
-  openModal(`<h2>Abandonar esta partida?</h2>
-    <p>Trocar para ${sizeName(value).toLowerCase()} descarta a palavra atual.</p>
-    <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn pri" data-restart>Trocar</button></div>`);
-  pendingRestart = switchSize;
+  confirmDialog({
+    title: 'Abandonar esta partida?',
+    text: `Trocar para ${sizeName(value).toLowerCase()} descarta a palavra atual.`,
+    confirm: 'Trocar', cancel: 'Continuar jogando', danger: true,
+    onConfirm: switchSize,
+  });
 }
 
 $('#board').addEventListener('click', event => {
@@ -94,15 +96,17 @@ function askHint(kind) {
   if (!game || animating || store.get(HINT_NO_ASK_KEY, false) || hintBlockReason()) return useHint(kind);
   const points = game.vs && game.vs.cfg.fmt === 'points';
   const cost = points ? `${Math.abs(VERSUS_POINTS.hint)} pontos` : '1 tentativa';
-  openModal(`<h2>Usar a dica?</h2><p>${HINT_ASK_NAMES[kind]} custa ${cost}.</p>
-    <label class="ask-again"><input type="checkbox" id="hintNoAsk" checked> Não perguntar de novo</label>
-    <div class="btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-hint-yes>Usar a dica</button></div>`);
-  $('#md').onclick = event => {
-    if (!event.target.closest('[data-hint-yes]')) return;
-    if ($('#hintNoAsk').checked) store.set(HINT_NO_ASK_KEY, true);
-    closeModal();
-    useHint(kind);
-  };
+  confirmDialog({
+    title: 'Usar a dica?',
+    text: `${HINT_ASK_NAMES[kind]} custa ${cost}.`,
+    icon: DIALOG_ICONS.bulb,
+    extra: '<label class="ask-again"><input type="checkbox" id="hintNoAsk" checked> Não perguntar de novo</label>',
+    confirm: 'Usar a dica', cancel: 'Agora não',
+    onConfirm: box => {
+      if (box.querySelector('#hintNoAsk').checked) store.set(HINT_NO_ASK_KEY, true);
+      useHint(kind);
+    },
+  });
 }
 
 $('#hLetter').addEventListener('click', () => askHint('letter'));
@@ -119,12 +123,13 @@ function startNewFromHeader() {
     return toast('A Palavra do dia é uma só. Termine esta ou jogue o Clássico');
   }
   if (!gameInProgress()) return start();
-  openModal(`<h2>${game.vs ? 'Abandonar a disputa?' : 'Abandonar esta partida?'}</h2>
-    <p>${game.vs ? 'O placar atual será perdido.' : 'A palavra atual será descartada.'}</p>
-    <div class="btns"><button class="btn" data-keep>Continuar jogando</button><button class="btn pri" data-restart>${game.vs ? 'Nova disputa' : 'Nova partida'}</button></div>`);
-  pendingRestart = start;
+  confirmDialog({
+    title: game.vs ? 'Abandonar a disputa?' : 'Abandonar esta partida?',
+    text: game.vs ? 'O placar atual será perdido.' : 'A palavra atual será descartada.',
+    confirm: game.vs ? 'Nova disputa' : 'Nova partida', cancel: 'Continuar jogando', danger: true,
+    onConfirm: start,
+  });
 }
-let pendingRestart = null;
 $('#bNew').addEventListener('click', startNewFromHeader);
 $('#bStats').addEventListener('click', () => showStats());
 $('#bMenu').addEventListener('click', () => showMoreMenu());   // menu ☰ (janelas.js)
@@ -155,7 +160,7 @@ const MODAL_ACTIONS = {
   exit: () => { closeModal(); setMode('classic'); },
   leave: () => { closeModal(); leaveOnline(); mode = 'classic'; store.set('mode', mode); game = null; newGame('classic'); },
   donate: () => showDonation(),
-  feedback: (button, data) => showFeedback(null, data.feedback === 'ajuda' ? () => showHelp(true) : showSettings),
+  feedback: (button, data) => (data.feedback === 'ajuda' ? showFeedback(null, () => showHelp(true), 'Como jogar') : showFeedback(null, () => showSettings('sobre'), 'Configurações')),
   reportWord: () => reportWordProblem(),
   collection: () => showStats('colecao'),
   selo: (button, data) => toggleBadge(Number(data.selo)),
@@ -173,7 +178,6 @@ const MODAL_ACTIONS = {
   friends: () => showFriends(),
   accountOpen: () => showAccount(),
   delacct: () => confirmDeleteAccount(),
-  restart: () => { closeModal(); if (pendingRestart) pendingRestart(); pendingRestart = null; },
   reset: () => confirmResetStats(),
 };
 
@@ -295,7 +299,7 @@ setInterval(checkForUpdate, 10 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkForUpdate(); moveToNewSite(); } });
 $('#side').addEventListener('click', e => { if (e.target.closest('[data-go-daily]')) setMode('daily'); });
 $('#bReport').hidden = !serverEnabled();   // sem servidor, a mensagem não teria para onde ir
-$('#bReport').addEventListener('click', () => showFeedback({ tipo: 'erro', texto: '' }, closeModal));
+$('#bReport').addEventListener('click', () => showFeedback({ tipo: 'erro', texto: '' }, closeModal, ''));
 $('#ann').addEventListener('click', e => {
   if (e.target.closest('[data-ann-close]')) return closeAnnouncementBar();
   const go = e.target.closest('[data-ann-go]');
