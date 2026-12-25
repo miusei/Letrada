@@ -477,7 +477,8 @@ function showSupporterLook(id) {
  * mesmo quadro e o escolhido se espalha no círculo (withThemeTransition), então a
  * prévia não apaga o efeito da troca.
  */
-const lookPreview = { id: null, peek: false, timer: 0, swallowClick: false };
+// timer: espera do mouse e do "Ver como fica"; hold: espera do dedo segurando (um não cancela o outro)
+const lookPreview = { id: null, peek: false, timer: 0, hold: 0, swallowClick: false };
 
 /** Mouse: mostra a tela com o tema (cores e cenário), sem guardar a escolha. */
 function previewLook(id) {
@@ -513,6 +514,7 @@ function shownSkinName() {
 /** Desfaz a prévia e volta ao tema escolhido. */
 function clearLookPreview() {
   clearTimeout(lookPreview.timer);
+  cancelLookHold();
   document.documentElement.classList.remove('look-peek');
   if (!lookPreview.id) return;
   lookPreview.id = null;
@@ -525,19 +527,29 @@ function clearLookPreview() {
   playDemo(true);
 }
 
+/** Desiste de espiar antes de o tempo de segurar acabar. */
+function cancelLookHold() {
+  clearTimeout(lookPreview.hold);
+  lookPreview.hold = 0;
+}
+
 /** Liga a prévia aos cartões de tema da janela (mouse: passar; toque: segurar). */
 function bindLookPreview() {
   const md = $('#md');
   const card = e => e.target.closest && e.target.closest('[data-look-preview]');
+  // Com o dedo segurando, o mouse não manda: o navegador avisa "passou por cima" ou "saiu" até com
+  // o mouse parado, quando a tela muda embaixo dele (computador com tela de toque).
+  const byMouse = e => e.pointerType === 'mouse' && !lookPreview.hold
+    && !document.documentElement.classList.contains('look-peek');
   md.onpointerover = e => {
-    if (e.pointerType !== 'mouse') return;
+    if (!byMouse(e)) return;
     const c = card(e);
     if (!c) return;
     clearTimeout(lookPreview.timer);
     lookPreview.timer = setTimeout(() => previewLook(c.dataset.lookPreview), 160);
   };
   md.onpointerout = e => {
-    if (e.pointerType !== 'mouse' || !card(e)) return;
+    if (!byMouse(e) || !card(e)) return;
     const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-look-preview]');
     if (!to) clearLookPreview();
   };
@@ -546,14 +558,16 @@ function bindLookPreview() {
     const c = card(e);
     if (!c) return;
     clearTimeout(lookPreview.timer);
-    lookPreview.timer = setTimeout(() => {
+    cancelLookHold();
+    lookPreview.hold = setTimeout(() => {
+      lookPreview.hold = 0;
       peekLook(c.dataset.lookPreview);
       lookPreview.swallowClick = true;
     }, 380);
   };
   const release = e => {
     if (e.pointerType === 'mouse') return;
-    clearTimeout(lookPreview.timer);
+    cancelLookHold();
     if (document.documentElement.classList.contains('look-peek')) clearLookPreview();
   };
   md.onpointerup = release;

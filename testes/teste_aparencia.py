@@ -72,13 +72,21 @@ def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
     pg.evaluate("store.set('skin', 'papel'); applySkin('papel'); showThemes()")
     t.igual(pg.evaluate("store.get('skin', 'papel')"), antes, "a prévia não guarda nada")
     # toque: segurar o dedo (eventos de ponteiro do tipo toque)
+    pg.mouse.move(5, 5)          # quem toca não tem mouse parado em cima de um cartão
+    pg.wait_for_timeout(300)
+    # no meio do toque, o navegador pode avisar que o mouse parado passou ou saiu de um cartão
     pg.evaluate("""(() => {
       const c = document.querySelector('#md [data-look-preview=dourado]');
-      c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+      const avisar = (nome, pointerType) => c.dispatchEvent(new PointerEvent(nome, { bubbles: true, pointerType }));
+      avisar('pointerdown', 'touch');
+      avisar('pointerover', 'mouse');
+      avisar('pointerout', 'mouse');
     })()""")
     pg.wait_for_timeout(600)
     t.confere(pg.evaluate("document.documentElement.classList.contains('look-peek') && document.documentElement.dataset.skin === 'dourado'"),
               "segurando: a janela some e o jogo aparece com o tema")
+    pg.evaluate("document.querySelector('#md [data-look-preview=dourado]').dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }))")
+    t.confere(pg.evaluate("document.documentElement.classList.contains('look-peek')"), "o mouse parado não interrompe quem segura")
     pg.evaluate("document.querySelector('#md [data-look-preview=dourado]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }))")
     pg.wait_for_timeout(200)
     t.confere(pg.evaluate("!document.documentElement.classList.contains('look-peek')"), "soltou: a janela volta")
