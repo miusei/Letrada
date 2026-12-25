@@ -18,8 +18,9 @@ const CLOSE_BUTTON = `<button class="ib x" data-close aria-label="Fechar"><svg v
  * inerte; num redesenho, volta para o mesmo controle; ao fechar, volta ao botão que abriu.
  * @param {string} html
  * @param {boolean} [keepHandler] redesenho de um formulário: mantém o clique e a rolagem
- * @param {''|'gaveta'|'menu'} [variant] jeito da janela: 'gaveta' sobe de baixo no celular (modos);
- *   'menu' é o painel do ☰, preso sob o botão. Sem nada, a janela comum.
+ * @param {''|'gaveta'|'menu'|'painel'|'confirmar'} [variant] jeito da janela: 'gaveta' sobe de baixo no
+ *   celular (modos); 'menu' é o painel do ☰, preso sob o botão; 'painel' é a gaveta com cabeçalho fixo
+ *   (openPanel, js/paineis.js); 'confirmar' é a pergunta curta (confirmDialog). Sem nada, a janela comum.
  */
 function openModal(html, keepHandler, variant = '') {
   const panel = $('#md'), wasOpen = isModalOpen();
@@ -33,6 +34,7 @@ function openModal(html, keepHandler, variant = '') {
   if (keepHandler) panel.scrollTop = scroll;
   $('#ov').classList.add('on');
   nameModal(panel);
+  describeModal(panel, variant);
   enhanceModalTabs(panel);
   setModalBackgroundInert(true);
   focusModal(panel, focusedKey);
@@ -54,13 +56,23 @@ function closeModal() {
   placeToasts();                       // um aviso que ainda está na tela desce para cima do tabuleiro
 }
 
-/** Jeitos de janela além da comum (classe no #ov; o CSS fica em css/janelas.css). */
-const MODAL_VARIANTS = ['gaveta', 'menu'];
+/** Jeitos de janela além da comum (classe no #ov; o CSS fica em css/janelas.css e css/paineis.css). */
+const MODAL_VARIANTS = ['gaveta', 'menu', 'painel', 'confirmar'];
+/** Jeitos que herdam outro: o painel é uma gaveta (sobe de baixo no celular) com cabeçalho fixo. */
+const MODAL_VARIANT_BASE = { painel: 'gaveta' };
 
-/** Troca o jeito da janela: só a classe do jeito pedido fica no #ov. */
+/** Troca o jeito da janela: só a classe do jeito pedido (e a do jeito de base dele) fica no #ov. */
 function setModalVariant(variant) {
   const overlay = $('#ov');
-  MODAL_VARIANTS.forEach(name => overlay.classList.toggle(`ov-${name}`, name === variant));
+  MODAL_VARIANTS.forEach(name => overlay.classList.toggle(`ov-${name}`, name === variant || name === MODAL_VARIANT_BASE[variant]));
+}
+
+/** Papel da janela para o leitor de tela: a confirmação é um alertdialog, descrito pela frase dela. */
+function describeModal(panel, variant) {
+  const text = variant === 'confirmar' && panel.querySelector('#cfTexto');
+  panel.setAttribute('role', variant === 'confirmar' ? 'alertdialog' : 'dialog');
+  if (text) panel.setAttribute('aria-describedby', text.id);
+  else panel.removeAttribute('aria-describedby');
 }
 
 /* ---------- foco nas janelas (teclado e leitor de tela) ---------- */
@@ -575,7 +587,7 @@ function showHelp(full = false) {
   <h3>Torneios</h3><p>Em Modos de jogo → Torneios. <b>Oficiais:</b> todo mundo joga as mesmas palavras dentro do prazo; cada acerto vale de 6 pontos (na 1ª tentativa) a 1 (na 6ª) e o campeão ganha uma insígnia. <b>Entre amigos:</b> mata-mata de 4 ou 8, com um código para convidar; cada confronto tem 48 horas. <b>Neste aparelho:</b> de 2 a 6 pessoas passando o celular, sem internet. Os dois primeiros precisam de conta Google.</p>
   <h3>Insígnias</h3><p>São os símbolos ao lado de alguns nomes no ranking: da equipe, de quem ajudou a testar, de quem apoia e dos campeões de torneio. Toque no nome de alguém para ver o que cada insígnia significa. Quem tem insígnia escolhe até 3 para mostrar e algumas liberam aparências exclusivas.</p>
   <h3>Escrevendo</h3><p>Toque numa casa para escolher onde a próxima letra vai entrar. Tocar numa letra já digitada apaga ela e deixa a casa selecionada. No computador, as setas também movem a seleção. No coop e no versus, toque num palpite já feito para ver quem jogou.</p>
-  <h3>Modo difícil</h3><p>Em Configurações → Geral. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>
+  <h3>Modo difícil</h3><p>Em Configurações → Jogo. Toda letra descoberta precisa entrar nos palpites seguintes: a verde no mesmo lugar, a amarela em algum lugar. O resultado compartilhado leva um <b>*</b>.</p>
   <h3>Dicas</h3><p>Cada dica custa uma tentativa: revelar uma letra, apagar do teclado quatro das letras mais comuns que não estão na palavra ou, nos temas, ver uma pista sobre a resposta. Ao usar, o jogo mostra quantas respostas possíveis sobraram.</p>
   <h3>Versus</h3><p>Os dois revezam palpites no mesmo tabuleiro, e cada palpite também ajuda o adversário. Só pontua o que é novo: posição verde descoberta <b>+${VERSUS_POINTS.green}</b>, letra amarela nova <b>+${VERSUS_POINTS.yellow}</b>, no máximo <b>+${VERSUS_POINTS.maxPerGuess}</b> por palpite. Acertar a palavra vale <b>+${VERSUS_POINTS.solve}</b> mais <b>+${VERSUS_POINTS.perUnknown}</b> por posição que ainda não era verde, então acertar cedo vale mais. Quem começa a rodada alterna. Dica custa <b>${VERSUS_POINTS.hint}</b>. Se o tempo da jogada acabar, você perde a vez.</p>
   <h3>Deathmatch</h3><p>Cada um tem um banco de tempo que só corre na sua vez, além do limite por jogada. Estourar a jogada tira ${DEATHMATCH_PENALTY} s do banco; cada palpite devolve ${DEATHMATCH_BONUS} s. Zerou o banco, perdeu a rodada.</p>

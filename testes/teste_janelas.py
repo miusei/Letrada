@@ -39,9 +39,10 @@ def teste_foco_preso_na_janela_e_volta_ao_fechar(t):
 
 
 def teste_redesenho_mantem_o_foco_e_abas_com_setas(t):
-    """Trocar de aba pelas setas mantém o foco na aba; as abas apontam para o painel."""
+    """Trocar de aba pelas setas mantém o foco na aba; as abas apontam para o painel (Estatísticas)."""
     pg = t.pagina()
-    t.menu(pg, "Configurações")
+    pg.click("#bStats")
+    pg.click("#md [data-stats-tab=colecao]")
     pg.wait_for_timeout(200)
     pg.focus("#md [role=tab][aria-selected=true]")
     primeira = pg.evaluate("document.activeElement.textContent")
@@ -273,3 +274,88 @@ def teste_como_jogar_curto_termina_no_botao_de_jogar(t):
     t.confere(not pg.evaluate("isModalOpen()"), "o botão fecha e deixa jogar")
     pg.evaluate("showHelp(true)")
     t.confere("licenças" in t.texto_modal(pg), "a versão completa continua com os créditos")
+
+
+# ---------- painéis (openPanel) e confirmação curta (confirmDialog), em js/paineis.js ----------
+
+def _secao_no_alto(pg, secao):
+    """Distância (px) entre o alto da área que rola do painel e o alto da seção."""
+    return pg.evaluate(f"""(() => {{ const a = document.querySelector('#md .pn-corpo').getBoundingClientRect();
+      return Math.round(document.getElementById('pn-{secao}').getBoundingClientRect().top - a.top); }})()""")
+
+
+def teste_painel_cabecalho_fixo_atalhos_foco_e_esc(t):
+    """Painel (Configurações): título em Fraunces, fechar com 40 px à vista e 44 de toque, cabeçalho fixo
+    ao rolar, atalho que leva à seção e a marca, seção à vista marcada ao rolar, foco preso, Esc fecha e o
+    foco volta ao ☰."""
+    pg = t.pagina()
+    t.menu(pg, "Configurações")
+    t.confere(pg.evaluate("document.getElementById('ov').classList.contains('ov-painel')"), "abre como painel")
+    t.confere(_dentro_da_janela(pg), "o foco entra no painel")
+    t.igual(pg.evaluate("document.activeElement.textContent"), "Configurações", "o foco começa no título")
+    t.confere("Fraunces" in pg.evaluate("getComputedStyle(document.querySelector('#md .pn-titulo')).fontFamily"), "título em Fraunces")
+    fechar = pg.evaluate("""(() => { const b = document.querySelector('#md .pn-x'), r = b.getBoundingClientRect(),
+      a = getComputedStyle(b, '::before'); return [r.width, r.height, parseFloat(a.width), parseFloat(a.height)]; })()""")
+    t.confere(min(fechar[:2]) >= 40 and min(fechar[2:]) >= 44, f"fechar com 40 px à vista e 44 de toque: {fechar}")
+    t.igual(pg.locator("#md > .x:visible").count(), 0, "um fechar só (o do cabeçalho)")
+    topo = pg.evaluate("document.querySelector('#md .pn-topo').getBoundingClientRect().top")
+    pg.evaluate("const a = document.querySelector('#md .pn-corpo'); a.scrollTop = a.scrollHeight")
+    pg.wait_for_timeout(200)
+    t.igual(pg.evaluate("document.querySelector('#md .pn-topo').getBoundingClientRect().top"), topo, "o cabeçalho fica no lugar ao rolar")
+    t.confere(pg.evaluate("document.querySelector('#md .pn').classList.contains('pn-rolou')"), "cabeçalho com sombra depois de rolar")
+    t.igual(pg.evaluate("document.querySelector('#md [aria-current=true]').dataset.panelGo"), "sobre", "no fim, a última seção marcada")
+    pg.click("#md [data-panel-go=acesso]")
+    pg.wait_for_function("Math.abs(document.getElementById('pn-acesso').getBoundingClientRect().top - document.querySelector('#md .pn-corpo').getBoundingClientRect().top) < 30")
+    t.igual(pg.evaluate("document.querySelector('#md [aria-current=true]').dataset.panelGo"), "acesso", "o atalho marca a seção")
+    t.igual(pg.evaluate("document.activeElement.id"), "pn-acesso-t", "o foco vai para o título da seção")
+    pg.evaluate("document.querySelector('#md .pn-corpo').scrollTop = 0")
+    pg.wait_for_timeout(200)
+    t.igual(pg.evaluate("document.querySelector('#md [aria-current=true]').dataset.panelGo"), "jogo", "rolando, marca a seção à vista")
+    t.igual(pg.evaluate("document.querySelectorAll('#md [aria-current=true]').length"), 1, "um atalho marcado de cada vez")
+    for i in range(40):
+        pg.keyboard.press("Tab")
+        t.confere(_dentro_da_janela(pg), f"Tab nº {i + 1} saiu do painel")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere(not pg.evaluate("isModalOpen()"), "Esc fecha o painel")
+    t.igual(pg.evaluate("document.activeElement.id"), "bMenu", "o foco volta ao ☰")
+    t.confere(not pg.evaluate("document.getElementById('ov').classList.contains('ov-painel')"), "o jeito de painel sai ao fechar")
+    # "‹ Voltar" opcional e painel sem atalhos
+    pg.evaluate("""openPanel({ title: 'Teste', back: 'Configurações', onBack: () => { window.voltou = 1; },
+      body: panelSection('Uma', panelRow({ title: 'Linha', sub: 'Apoio', attrs: 'data-linha-teste' })) })""")
+    t.confere(pg.locator("#md .pn-atalhos").count() == 0, "sem nav, sem fila de atalhos")
+    altura = pg.evaluate("document.querySelector('#md .pn-linha').getBoundingClientRect().height")
+    t.confere(altura >= 56, f"linha com 56 px ou mais ({altura})")
+    pg.click("#md [data-panel-back]")
+    t.igual(pg.evaluate("window.voltou"), 1, "o voltar chama onBack")
+
+
+def teste_confirmacao_curta_com_foco_em_cancelar_quando_perigosa(t):
+    """confirmDialog: alertdialog com nome e descrição; perigosa com o foco em Cancelar e o botão em
+    --perigo; Esc fecha e o foco volta; não perigosa começa no botão de confirmar."""
+    pg = t.pagina()
+    pg.focus("#bStats")
+    pg.evaluate("""confirmDialog({ title: 'Abandonar esta partida?', text: 'Ela conta como derrota.', confirm: 'Abandonar',
+      cancel: 'Continuar jogando', danger: true, onConfirm: () => { window.confirmou = 1; } })""")
+    info = pg.evaluate("""(() => { const md = document.getElementById('md');
+      return [md.getAttribute('role'), document.getElementById(md.getAttribute('aria-labelledby')).textContent,
+        document.getElementById(md.getAttribute('aria-describedby')).textContent, document.activeElement.textContent.trim(),
+        getComputedStyle(md.querySelector('[data-cf-ok]')).backgroundColor]; })()""")
+    t.igual(info[:4], ["alertdialog", "Abandonar esta partida?", "Ela conta como derrota.", "Continuar jogando"],
+            "alertdialog com título, frase e foco em Cancelar")
+    perigo = pg.evaluate("(() => { const i = document.createElement('i'); i.style.color = 'var(--perigo)'; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; })()")
+    t.igual(info[4], perigo, "botão perigoso em --perigo")
+    for i in range(6):
+        pg.keyboard.press("Tab")
+        t.confere(_dentro_da_janela(pg), f"Tab nº {i + 1} saiu da confirmação")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere(not pg.evaluate("isModalOpen()") and not pg.evaluate("window.confirmou"), "Esc fecha sem confirmar")
+    t.igual(pg.evaluate("document.activeElement.id"), "bStats", "o foco volta a quem abriu")
+    pg.evaluate("confirmDialog({ title: 'Usar a dica?', text: 'Custa 1 ponto.', confirm: 'Usar', onConfirm: () => { window.confirmou = 2; } })")
+    t.igual(pg.evaluate("document.activeElement.dataset.cfOk"), "", "não perigosa: o foco começa em confirmar")
+    pg.click("#md [data-cf-ok]")
+    t.confere(pg.evaluate("window.confirmou") == 2 and not pg.evaluate("isModalOpen()"), "confirmar fecha e faz a ação")
+    pg.click("#bStats")
+    t.igual(pg.get_attribute("#md", "role"), "dialog", "a próxima janela volta a ser dialog")
+    t.confere(pg.get_attribute("#md", "aria-describedby") is None, "sem descrição sobrando")

@@ -6,7 +6,7 @@ def teste_versao_nas_configuracoes_e_aviso_de_versao_nova(t):
     ctx = t.contexto()
     pg = t.pagina(ctx)
     t.menu(pg, "Configurações")
-    pg.click("[data-stab=sobre]")
+    pg.click("#md [data-panel-go=sobre]")
     pg.wait_for_timeout(300)
     versao = json.load(open(__file__.replace("testes/teste_atualizacao.py", "versao.json")))["versao"]
     t.confere(f"v{versao}" in t.texto_modal(pg), "a versão deveria aparecer em Configurações → Sobre")

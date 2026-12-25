@@ -58,6 +58,12 @@
   --cb-mid: light-dark(#2a72c9, #5aa6f5);
   --cb-on-ok: light-dark(#1f1406, var(--bg));
   --cb-on-mid: light-dark(#fff, var(--bg));
+  /* Ação perigosa (apagar, abandonar): --perigo é o fundo do botão (letra --on-perigo, 5,4:1) e
+     --perigo-tx a cor de texto e ícone sobre a página (linha perigosa dos painéis, ícone da
+     confirmação). Iguais em todos os temas; o teste de contraste mede as duas. */
+  --perigo: #c0392b;
+  --on-perigo: #fff;
+  --perigo-tx: light-dark(#a8342a, #f08a7a);
   /* Camadas da página (z-index), de baixo para cima. Use sempre estas variáveis; números soltos
      (1, 2, 5…) só dentro de um componente que já tem a própria camada (tabuleiro, cartões).
      - base: o jogo (tabuleiro, teclado, cenário do tema fica atrás, com -1);

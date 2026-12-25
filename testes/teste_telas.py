@@ -24,19 +24,93 @@ def teste_layout_em_todas_as_telas(t):
         pg.close()
 
 
-def teste_configuracoes_em_abas(t):
+def teste_configuracoes_em_lista_unica(t):
+    """Configurações sem abas: seções Jogo, Visual, Acessibilidade, Conta e dados e Sobre, com atalhos; todas
+    as opções continuam; mudar uma opção não tira a lista do lugar; textos do glossário."""
     pg = t.pagina()
     t.menu(pg, "Configurações")
-    t.confere("Tema" in t.texto_modal(pg) and "Cores das letras" not in t.texto_modal(pg), "abre na aba Geral")
-    pg.click("[data-stab=acesso]")
-    t.confere("Cores das letras" in t.texto_modal(pg) and "Tema" not in t.texto_modal(pg), "aba Acessibilidade")
-    pg.click("[data-sw=sym]")
-    t.confere(pg.get_attribute("[data-stab=acesso]", "aria-selected") == "true", "mudar uma opção não troca de aba")
-    pg.click("[data-stab=sobre]")
-    pg.click("#md .x")
-    pg.wait_for_timeout(300)
-    t.menu(pg, "Configurações")
-    t.confere(pg.get_attribute("[data-stab=sobre]", "aria-selected") == "true", "reabre na última aba usada")
+    t.igual(pg.locator("#md [role=tab]").count(), 0, "sem abas")
+    secoes = ["Jogo", "Visual", "Acessibilidade", "Conta e dados", "Sobre"]
+    t.igual(pg.locator("#md .pn-atalho").all_inner_texts(), secoes, "atalhos")
+    t.igual([s.strip().lower() for s in pg.locator("#md .pn-rotulo").all_inner_texts()], [s.lower() for s in secoes], "seções na ordem")
+    opcoes = ["[data-sw=hard]", "[data-sw=vib]", "[data-sw=cb]", "[data-sw=sym]", "[data-sw=textLg]", "[data-sw=motion]",
+              "[data-sw=extra]", "[data-set=theme][data-v=auto]", "[data-set=theme][data-v=light]", "[data-set=theme][data-v=dark]",
+              "[data-appearance]", "[data-backup]", "[data-reset]", "a[href='privacidade.html']", ".pn-det summary"]
+    condicionais = {"[data-reminder]": "reminderSupported()", "[data-news]": "!!latestNews()", "[data-feedback]": "serverEnabled()",
+                    "[data-login]": "serverEnabled() && !signedIn()", "[data-ranking]": "serverEnabled() && !signedIn()",
+                    "[data-donate]": "hasDonationMethods()"}
+    faltando = [o for o in opcoes if pg.locator(f"#md {o}").count() != 1]
+    faltando += [o for o, cond in condicionais.items() if pg.evaluate(cond) and pg.locator(f"#md {o}").count() != 1]
+    t.igual(faltando, [], "opções que sumiram")
+    t.confere(pg.evaluate("serverEnabled()") and pg.evaluate("!!latestNews()"), "no teste há servidor e novidades (as linhas aparecem)")
+    texto = t.texto_modal(pg)
+    t.confere("jogando sozinho ou em dupla" in texto and "solo e coop" not in texto, "glossário: jogando sozinho ou em dupla")
+    soltos = pg.evaluate("""[...document.querySelectorAll('#md .pn *')].filter(e => !e.children.length && /·\\s*$/.test(e.textContent)).map(e => e.textContent)""")
+    t.igual(soltos, [], "nada de · solto no fim")
+    if pg.evaluate("hasDonationMethods()"):
+        apoio = pg.inner_text("#md [data-donate]")
+        t.confere(apoio.startswith("Apoiar pelo "), f"Pix numa frase clara: {apoio!r}")
+    cores = pg.evaluate("""(() => { const a = document.querySelector('#md a[href="privacidade.html"]'), i = document.createElement('i');
+      i.style.color = 'var(--ink)'; document.body.append(i); const r = [getComputedStyle(a).color, getComputedStyle(i).color]; i.remove(); return r; })()""")
+    t.igual(cores[0], cores[1], "Privacidade na cor do tema, não no azul do navegador")
+    # mudar uma opção: fica tudo no lugar (rolagem, foco e o atalho marcado)
+    pg.click("#md [data-panel-go=acesso]")
+    pg.wait_for_function("Math.abs(document.getElementById('pn-acesso').getBoundingClientRect().top - document.querySelector('#md .pn-corpo').getBoundingClientRect().top) < 30")
+    antes = pg.evaluate("document.querySelector('#md .pn-corpo').scrollTop")
+    pg.click("#md [data-sw=sym]")
+    pg.wait_for_timeout(200)
+    t.confere(pg.evaluate("a11y.sym") and pg.get_attribute("#md [data-sw=sym]", "aria-checked") == "true", "Símbolos ligado")
+    t.igual(pg.evaluate("document.querySelector('#md .pn-corpo').scrollTop"), antes, "mudar uma opção não tira a lista do lugar")
+    t.igual(pg.evaluate("document.activeElement.dataset.sw"), "sym", "o foco fica no interruptor")
+    pg.click("#md [data-sw=textLg]")
+    t.confere(pg.evaluate("a11y.text === 'lg' && document.documentElement.dataset.text === 'lg'"), "Texto grande liga")
+    pg.click("#md [data-sw=textLg]")
+    t.confere(pg.evaluate("a11y.text === 'normal' && !document.documentElement.dataset.text"), "Texto grande desliga")
+    pg.click("#md [data-sw=cb]")
+    t.confere(pg.evaluate("a11y.cb === true && document.documentElement.dataset.cb === '1'"), "Alto contraste liga")
+    pg.click("#md [data-set=theme][data-v=dark]")
+    t.igual(pg.evaluate("document.documentElement.dataset.mode"), "dark", "tema escuro")
+    descricao = pg.evaluate("(() => { const s = document.querySelector('#md [data-sw=extra]'); return document.getElementById(s.getAttribute('aria-describedby')).textContent; })()")
+    t.confere("sozinho ou em dupla" in descricao, "a linha de apoio descreve o interruptor")
+
+
+def teste_configuracoes_abrem_na_secao_pedida(t):
+    """showSettings('dados'), ('sobre'), ('acesso') e ('geral') abrem rolando até a seção (atalhos antigos)."""
+    pg = t.pagina()
+    for pedido, secao in (("dados", "conta"), ("sobre", "sobre"), ("acesso", "acesso"), ("geral", "conta"), ("jogo", "jogo")):
+        pg.evaluate(f"closeModal(); showSettings('{pedido}')")
+        pg.wait_for_timeout(200)
+        alto = pg.evaluate(f"""(() => {{ const a = document.querySelector('#md .pn-corpo'), s = document.getElementById('pn-{secao}');
+          const d = s.getBoundingClientRect().top - a.getBoundingClientRect().top;
+          return [Math.round(d), a.scrollTop + a.clientHeight >= a.scrollHeight - 2, s.getBoundingClientRect().top < a.getBoundingClientRect().bottom]; }})()""")
+        t.confere(abs(alto[0]) <= 30 or (alto[1] and alto[2]), f"showSettings('{pedido}') rola até {secao}: {alto}")
+        t.igual(pg.evaluate("document.querySelector('#md [aria-current=true]').dataset.panelGo"), secao, f"atalho de {secao} marcado")
+    pg.evaluate("closeModal(); showSettings()")
+    t.igual(pg.evaluate("document.querySelector('#md .pn-corpo').scrollTop"), 0, "sem seção, abre no alto")
+
+
+def teste_configuracoes_cabem_no_celular_e_no_computador(t):
+    """360×640 e 1366×768 (e texto grande no 360): o painel cabe na tela, nada passa para o lado, o cabeçalho
+    não come a lista e cada linha tem 56 px ou mais; no computador, centrado e estreito."""
+    for largura, altura, grande in ((360, 640, False), (360, 640, True), (1366, 768, False)):
+        pg = t.pagina(largura=largura, altura=altura)
+        if grande:
+            pg.evaluate("a11y.text = 'lg'; applyAccessibility()")
+        t.menu(pg, "Configurações")
+        m = pg.evaluate("""(() => { const md = document.getElementById('md').getBoundingClientRect(), topo = document.querySelector('#md .pn-topo').getBoundingClientRect();
+          const corpo = document.querySelector('#md .pn-corpo');
+          const baixas = [...document.querySelectorAll('#md .pn-linha')].filter(l => l.getBoundingClientRect().height < 55.5 && l.getClientRects().length).length;
+          return { dentro: md.left >= 0 && md.right <= innerWidth && md.top >= 0 && md.bottom <= innerHeight + 1, largura: md.width,
+            centro: Math.round(md.left + md.width / 2 - innerWidth / 2), topo: topo.height / md.height,
+            lado: corpo.scrollWidth > corpo.clientWidth + 1 || document.getElementById('md').scrollWidth > md.width + 1, baixas }; })()""")
+        nome = f"{largura}×{altura}{' com texto grande' if grande else ''}"
+        t.confere(m["dentro"], f"{nome}: o painel cabe na tela ({m})")
+        t.confere(not m["lado"], f"{nome}: nada passa para o lado")
+        t.confere(m["topo"] < 0.35, f"{nome}: cabeçalho com {m['topo']:.0%} da altura")
+        t.igual(m["baixas"], 0, f"{nome}: linhas com menos de 56 px")
+        if largura > 1000:
+            t.confere(m["largura"] <= 560 and abs(m["centro"]) <= 2, f"{nome}: centrado e estreito ({m})")
+        pg.close()
 
 
 def teste_coluna_lateral_no_computador(t):

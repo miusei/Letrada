@@ -98,7 +98,7 @@ function showReminder(message = '') {
   $('#md').onclick = async event => {
     const button = event.target.closest('button');
     if (!button) return;
-    if ('rmBack' in button.dataset) return showSettings('geral');
+    if ('rmBack' in button.dataset) return showSettings('jogo');
     if ('rmOff' in button.dataset) {
       await disableReminder();
       return showReminder('Lembrete desligado.');

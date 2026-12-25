@@ -437,9 +437,9 @@ kbd {
 }
 .btn.perigo,
 .btn.danger {
-  background: #c0392b;
-  border-color: #c0392b;
-  color: #fff;
+  background: var(--perigo);
+  border-color: var(--perigo);
+  color: var(--on-perigo);
 }
 .btn-m {
   --btn-h: 40px;
