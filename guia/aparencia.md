@@ -81,6 +81,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   efeitos de cenário, sem pessoas, falas ou marcas; não gastam tentativa, não contam como segredo nem
   conquista, e o mesmo evento só se repete depois de 10 s. Com "Reduzir animações", só cor, luz e
   peças paradas.
+  No fim da partida (vitória ou derrota), uma vez só, um foguete sobe atrás dos prédios até a lua (nas telas sem lua, ela aparece discreta num vão em volta da janela do fim durante o voo), com som se os sons estiverem ligados; parado, só aparece perto da lua com um traço de luz.
   Parada: tempo seco, sem chuva nem vapor, a cidade acesa e o trem parado sobre o trilho, sem nada
   trocando com o tempo.
 - Distopia (secreto, sempre escuro): concreto aparente com furos de forma e ferrugem, faixas de alerta,

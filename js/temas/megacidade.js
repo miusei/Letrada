@@ -10,6 +10,7 @@
 // Leve: tudo em CSS (transform e opacity; a chuva são duas folhas que descem inteiras); o clima e o
 // trem trocam por temporizadores que param, com a camada, quando a aba fica escondida.
 // Certas palavras digitadas chamam eventos curtos no cenário (MEGA_EVENTS).
+// No fim de cada partida, um foguete sobe atrás dos prédios até a lua (megaRocket).
 // Parado ("Reduzir animações"): tempo seco, a cidade acesa e o trem parado sobre o trilho.
 
 /** Gerador de números fixo: a cidade é sempre a mesma (nada de Math.random no desenho dela). */
@@ -188,6 +189,11 @@ const MEGA_SOUNDS = {
   },
   lua({ tone }) {
     [261.63, 329.63, 392, 493.88].forEach((f, i) => tone(f, 2.4, 0.03, 'sine', i * 0.12));
+  },
+  foguete({ tone, noise }) {
+    tone(70, 1.6, 0.11, 'sawtooth', 0, 135);
+    tone(46, 1.4, 0.12, 'sine', 0, 80);
+    noise(1.5, 0.3, 380, 0.7, 0, 'lowpass');
   },
   win({ tone }) {
     [440, 523.25, 659.25, 987.77, 1318.5].forEach((f, i) => {
@@ -387,6 +393,147 @@ function megaStage(layer, timers) {
 }
 let megaScene = null;                           // o palco do cenário que está na tela
 
+/* ---------- O foguete do fim da partida ---------- */
+const MEGA_LAUNCH_DELAY = 1800;                 // depois do carimbo, já com a janela do fim na tela
+const MEGA_FLIGHT_MS = 6000;
+const MEGA_PARKED_MS = 5000;                    // parado ("Reduzir animações"): quanto tempo fica
+const megaFlown = new WeakSet();                // partidas que já tiveram o seu foguete
+
+/** Foguete visto de pé (o bico para cima), com o fogo embaixo. */
+const MEGA_ROCKET_SVG = '<svg viewBox="0 0 24 56">'
+  + '<g class="mc-fogo"><path d="M7 33Q12 58 17 33Z" fill="#ff7a1a"/><path d="M9.5 33Q12 47 14.5 33Z" fill="#fff1a8"/></g>'
+  + '<path d="M7 22L1 36L8 32ZM17 22L23 36L16 32Z" fill="#ff2a6d"/>'
+  + '<path d="M12 1C18 8 18 19 16 33H8C6 19 6 8 12 1Z" fill="#e8f0ff"/>'
+  + '<circle cx="12" cy="15" r="3" fill="#2d9cff" stroke="#0c1328"/></svg>';
+
+/**
+ * Caminho do foguete (curva de Bézier: saída, controle e lua), em px da tela. Nas telas largas usa a
+ * lua do cenário e sobe pelo lado livre; nas menores, a lua aparece num vão em volta da janela do fim
+ * (acima do tabuleiro, no meio do cabeçalho ou, com a tela deitada, ao lado) e o foguete sai de trás da janela.
+ */
+function megaRocketPath(moon) {
+  const w = window.innerWidth, h = window.innerHeight;
+  const panel = isModalOpen() ? document.querySelector('#md').getBoundingClientRect() : null;
+  const wide = getComputedStyle(moon).display !== 'none';
+  if (wide) {
+    const box = moon.getBoundingClientRect();
+    // a janela do fim pode cobrir um lado da lua: mira a parte que fica à vista
+    const x = Math.max(box.left + box.width / 2, panel ? panel.right + 14 : 0);
+    const y = box.top + box.height / 2;
+    return { wide, from: [w * 0.79, h * 0.82], via: [w * 0.77, y - h * 0.08], to: [x, y] };
+  }
+  if (panel && panel.top < 60 && w - panel.right > 90) {
+    const x = (panel.right + w) / 2;
+    return { wide, from: [panel.right + 24, h * 0.9], via: [panel.right + 24, h * 0.3], to: [x, h * 0.2] };
+  }
+  // com a janela baixa, sobra uma faixa livre logo acima do tabuleiro; senão, o meio do cabeçalho
+  const floor = panel ? panel.top : h * 0.4;
+  const board = document.querySelector('#board').getBoundingClientRect();
+  const roomy = floor > board.top + 60;
+  const y = roomy ? board.top - 22 : 30;
+  return {
+    wide,
+    from: [w * 0.04, Math.max(floor, 90) + 40],
+    via: roomy ? [w * 0.1, y - 50] : [w * 0.08, -16],
+    to: [w * (roomy ? 0.58 : 0.53), y],
+  };
+}
+
+/** Ponto e direção (graus; 0 é para cima) da curva em `u`, de 0 a 1. */
+function megaCurve({ from, via, to }, u) {
+  const at = i => (1 - u) * (1 - u) * from[i] + 2 * (1 - u) * u * via[i] + u * u * to[i];
+  const slope = i => (1 - u) * (via[i] - from[i]) + u * (to[i] - via[i]);
+  return { x: at(0), y: at(1), angle: Math.atan2(slope(0), -slope(1)) * 180 / Math.PI };
+}
+
+const megaPose = (p, scale) => `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) rotate(${p.angle.toFixed(1)}deg) scale(${scale.toFixed(2)})`;
+
+/** A subida: foguete, baforadas de fumaça deixadas no caminho e o brilho ao sumir na lua. */
+function megaLiftOff(box, path) {
+  const progress = t => 0.4 * t + 0.6 * t * t;               // sai devagar e ganha velocidade
+  const rocket = megaEl('mc-foguete');
+  rocket.innerHTML = MEGA_ROCKET_SVG;
+  const puffs = megaNarrow() ? 18 : 30;
+  for (let k = 0; k < puffs; k++) {
+    const t = (k / puffs) * 0.88;
+    const p = megaCurve(path, progress(t));
+    const puff = megaEl('mc-fumaca', `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px`);
+    box.append(puff);
+    puff.animate([
+      { opacity: 0, transform: 'scale(0.4)' },
+      { opacity: 0.9, transform: 'scale(0.8)', offset: 0.12 },
+      { opacity: 0, transform: `translate(${(k % 2 ? 6 : -6)}px, 8px) scale(2.2)` },
+    ], { duration: 2200, delay: t * MEGA_FLIGHT_MS + 80, fill: 'both' });
+  }
+  box.append(rocket);
+  rocket.animate(Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40;
+    return {
+      transform: megaPose(megaCurve(path, progress(t)), 1 - 0.6 * Math.max(0, (t - 0.6) / 0.4)),
+      opacity: t < 0.92 ? 1 : (1 - t) / 0.08,
+    };
+  }), { duration: MEGA_FLIGHT_MS, fill: 'both' });
+  rocket.querySelector('.mc-fogo').animate(
+    [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.65)' }, { transform: 'scaleY(1.1)' }],
+    { duration: 220, iterations: Math.ceil(MEGA_FLIGHT_MS / 220), direction: 'alternate' });
+  const glint = megaEl('mc-clarao', `left:${path.to[0]}px;top:${path.to[1]}px`);
+  box.append(glint);
+  glint.animate([
+    { opacity: 0, transform: 'scale(0.2)' },
+    { opacity: 1, transform: 'scale(1)', offset: 0.35 },
+    { opacity: 0, transform: 'scale(1.5)' },
+  ], { duration: 900, delay: MEGA_FLIGHT_MS * 0.92, fill: 'both' });
+}
+
+/** Parado: o foguete perto da lua, com o rastro como um traço de luz. */
+function megaParked(box, path) {
+  const end = 0.86;
+  const points = Array.from({ length: 21 }, (_, i) => megaCurve(path, end * (0.35 + 0.65 * i / 20)));
+  const first = points[0], last = points[points.length - 1];
+  const rocket = megaEl('mc-foguete', `transform:${megaPose(last, 0.8)}`);
+  rocket.innerHTML = MEGA_ROCKET_SVG;
+  box.innerHTML = `<svg class="mc-traco"><defs><linearGradient id="mc-traco" gradientUnits="userSpaceOnUse" `
+    + `x1="${first.x}" y1="${first.y}" x2="${last.x}" y2="${last.y}"><stop offset="0" stop-color="#ff9f2e" stop-opacity="0"/>`
+    + `<stop offset="1" stop-color="#fff1c8"/></linearGradient></defs>`
+    + `<polyline points="${points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" stroke="url(#mc-traco)"/></svg>`;
+  box.append(rocket);
+}
+
+/** O foguete de um cenário: entra atrás dos prédios, some sozinho e para com a aba escondida. */
+function megaRocket(layer, timers) {
+  let box = null;
+  const fly = () => {
+    const moon = layer.querySelector('.mc-moon');
+    const still = motionReduced();
+    const path = megaRocketPath(moon);
+    if (!path.wide) {
+      moon.style.cssText = `left:${path.to[0]}px;top:${path.to[1]}px`;
+      moon.classList.add('mc-alvo');
+    }
+    const flight = box = megaEl(`mc-voo${still ? '' : ' anda'}`);
+    layer.querySelector('.mc-far').before(flight);
+    (still ? megaParked : megaLiftOff)(flight, path);
+    playSound('foguete');
+    timers.after(still ? MEGA_PARKED_MS : MEGA_FLIGHT_MS + 1500, () => {
+      flight.remove();
+      if (box !== flight) return;               // outro voo já está na tela e usa a lua
+      box = null;
+      moon.classList.remove('mc-alvo');
+      moon.removeAttribute('style');
+    });
+  };
+  return {
+    launch: () => timers.after(MEGA_LAUNCH_DELAY, fly),
+    pause(on) {
+      if (!box) return;
+      box.getAnimations({ subtree: true }).forEach(a => {
+        if (on && a.playState === 'running') a.pause();
+        else if (!on && a.playState === 'paused') a.play();
+      });
+    },
+  };
+}
+
 /** Liga uma classe por um instante (sai sozinha). */
 function megaFlash(el, cls, ms) {
   if (!el) return;
@@ -449,11 +596,14 @@ THEME_FX.megacidade = {
       <span class="mc-glass"></span>`;
     if (!still) megaTrain(layer.querySelector('.mc-train'), timers);
     const stage = megaStage(layer, timers);
+    const rocket = megaRocket(layer, timers);
+    stage.launch = rocket.launch;
     megaScene = stage;
     const pause = () => {
       layer.classList.toggle('pausado', document.hidden);
       timers.pause(document.hidden);
       stage.pause(document.hidden);
+      rocket.pause(document.hidden);
     };
     pause();
     document.addEventListener('visibilitychange', pause);
@@ -471,6 +621,10 @@ THEME_FX.megacidade = {
     return true;
   },
   moment(name) {
+    if ((name === 'vitoria' || name === 'derrota') && megaScene && !megaFlown.has(game)) {
+      megaFlown.add(game);
+      megaScene.launch();
+    }
     if (motionReduced()) return;
     if (name === 'erro') megaFlash(document.querySelector('#board .row.edit'), 'mc-glitch', 460);
     if (name === 'derrota') megaFlash(document.querySelector('#board'), 'mc-sinal', 900);
