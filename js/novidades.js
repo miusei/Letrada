@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-26 01',
+    titulo: 'Sobrevivência no Speedrun',
+    itens: [
+      'Novo no Speedrun: Sobrevivência. As palavras vêm sem parar até você errar uma.',
+      'O recorde é quantas palavras você acertou; no empate, vale o menor tempo médio.',
+      'Tocar no nome de um amigo agora abre o cartão dele.',
+    ],
+  },
+  {
     data: '2026-12-25 03',
     titulo: 'Amigos e conta num lugar só',
     itens: [
