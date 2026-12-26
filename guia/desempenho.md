@@ -25,7 +25,9 @@ Abrir rápido e sem pular. Índice geral em `../GUIA.md`.
   somam cerca de 1 KB com gzip à abertura. Cenário leve: só `transform` e `opacity` nas animações
   contínuas, nada que gire dentro de SVG (a cabeça da câmera da Distopia gira em HTML), chuva em folhas
   inteiras (não uma animação por gota) e a camada pausa (`.pausado`) quando a aba fica escondida, como
-  o relógio do monitor da Distopia. Teste "megacidade e distopia baixados só quando usados".
+  o relógio do monitor da Distopia e os temporizadores do clima e do trem da Megacidade. Medida do
+  tempo de quadro no celular simulado (390×800, processador 6x mais lento): 60 qps, e o gasto de
+  processador da Megacidade na chuva igual ao de antes do clima alternado e menor no tempo seco. Teste "megacidade e distopia baixados só quando usados".
 - Cópia guardada (`sw.js`): cada arquivo é conferido com o site (`cache: 'no-cache'`); o que não
   mudou volta como 304 e não baixa de novo.
 - Pacote da abertura: o `index.html` carrega só duas tags, `pacote/letrada.css` e

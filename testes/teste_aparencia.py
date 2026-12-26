@@ -356,7 +356,7 @@ def teste_neon_tem_cenario_tambem_no_celular(t):
 
 # Megacidade e Distopia (secretos): partes do cenário que aparecem no celular e a parte que se mexe (some parada)
 SECRETOS_NOVOS = (
-    ("megacidade", [".mc-far", ".mc-near", ".mc-rain .sheet", ".car", ".sign.blade"], ".mc-rain", [".sign.holo", ".mc-ticker"]),
+    ("megacidade", [".mc-far", ".mc-near", ".mc-rail", ".car", ".sign.blade"], ".mc-rain", [".sign.holo", ".mc-ticker"]),
     ("distopia", [".ds-wall", ".ds-cam", ".ds-dust .mote", ".ds-hazard.top", ".ds-siren", ".ds-scan"], ".ds-dust", [".ds-mon", ".ds-plate.id"]),
 )
 ANIMANDO = """(tema) => [...document.querySelectorAll('.decor-' + tema + ' *')].filter(e => getComputedStyle(e).animationName !== 'none'
@@ -388,6 +388,70 @@ def teste_megacidade_e_distopia_com_cenario_no_celular_e_versao_parada(t):
                   f"{tema}: parado, sem {movel}")
         t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('.decor-{tema}:not(.decor-out) {partes[1]}')).display") != "none",
                   f"{tema}: parado, o cenário continua bonito no lugar")
+
+
+MEGA_VISIVEL = """(sel) => { const e = document.querySelector('.decor-megacidade:not(.decor-out) ' + sel);
+  return !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'; }"""
+
+
+def teste_megacidade_clima_alterna_trem_passa_e_letreiro(t):
+    """Megacidade: o tempo alterna entre chuva e tempo seco com vapor (fases de 90 a 120 s, a primeira
+    sorteada), o trem elevado passa de vez em quando, o letreiro é o do hotel cápsula e, parada, a
+    cidade fica no tempo seco com o trem parado no trilho, sem nada se mexendo nem trocando."""
+    ctx = t.contexto(largura=390, altura=844, data=False, rapido=False)
+    ctx.clock.install()
+    pg = t.pagina(ctx)
+    clima = "document.querySelector('.decor-megacidade:not(.decor-out)').dataset.clima"
+    abrir = "closeModal(); setSkinColors('megacidade'); setSkinDecor('megacidade', true)"
+    # a primeira fase é sorteada: as duas podem abrir a partida
+    for sorteio, esperado in ((0.1, "chuva"), (0.9, "seco")):
+        pg.evaluate(f"Math.random = () => {sorteio}; {abrir}")
+        pg.wait_for_function("shownThemeFx() === THEME_FX.megacidade && !document.querySelector('.decor-out')", timeout=8000)
+        t.igual(pg.evaluate(clima), esperado, f"sorteio {sorteio}: abre com {esperado}")
+    pg.evaluate("Math.random = () => 0.3")       # daqui em diante, fases de 99 s e trem a cada 31 s
+    texto = pg.evaluate("document.querySelector('.decor-megacidade .sign.blade').textContent")
+    t.igual(texto, "HOTELCÁPSULA", "letreiro do hotel cápsula")
+    t.confere("PASTEL" not in pg.inner_text("body") and "PASTEL" not in texto, "nada do letreiro antigo")
+    # seco: vapor à vista, sem chuva
+    t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-steam") and not pg.evaluate(MEGA_VISIVEL, ".mc-rain"), "seco: vapor, sem chuva")
+    t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-steam i.wall"), "seco: vapor à vista também no celular")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-megacidade .mc-rain .sheet')).transitionDuration") != "0s",
+              "a troca é suave (transição de opacidade)")
+    pg.clock.fast_forward(118500)                      # a 1ª fase (sorteio 0.9: 117 s) acabou: começa a chover
+    t.igual(pg.evaluate(clima), "chuva", "depois da fase, a chuva volta")
+    t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-rain") and pg.evaluate(MEGA_VISIVEL, ".mc-steam"), "na troca, chuva e vapor juntos")
+    pg.clock.fast_forward(7000)
+    t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-rain") and not pg.evaluate(MEGA_VISIVEL, ".mc-steam"), "chuva: sem vapor depois da troca")
+    pg.clock.fast_forward(100000)
+    t.igual(pg.evaluate(clima), "seco", "e depois seca de novo")
+    # o trem: chamado de novo a cada 31 s (a passagem em si é do CSS, em tempo de verdade)
+    trem = "document.querySelector('.decor-megacidade .mc-train')"
+    chamado = f"{trem}.classList.contains('vai') || {trem}.classList.contains('volta')"
+    t.confere(pg.evaluate(chamado), "o trem passou nesse tempo")
+    pg.evaluate(f"{trem}.classList.remove('vai', 'volta')")
+    pg.clock.fast_forward(31500)
+    t.confere(pg.evaluate(chamado), "o próximo trem é chamado")
+    t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-train"), "o trem aparece")
+    pg.wait_for_timeout(2500)
+    t.confere(pg.evaluate(f"(() => {{ const r = {trem}.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth; }})()"),
+              "o trem cruza a tela")
+    # aba escondida: o tempo do clima para de contar
+    pg.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))")
+    t.confere(pg.evaluate("document.querySelector('.decor-megacidade').classList.contains('pausado')"), "aba escondida: cenário pausado")
+    pg.clock.fast_forward(300000)
+    t.igual(pg.evaluate(clima), "seco", "aba escondida: o clima não troca")
+    pg.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange'))")
+    pg.clock.fast_forward(130000)
+    t.igual(pg.evaluate(clima), "chuva", "aba de volta: o clima continua de onde parou")
+    # parada: tempo seco, trem parado no trilho, nada troca com o tempo
+    pg.evaluate("a11y.motion = true; applyAccessibility(); setSkinDecor('megacidade', true)")
+    pg.wait_for_selector(".decor-megacidade:not(.decor-out) .mc-train", state="attached", timeout=8000)
+    t.igual(pg.evaluate(clima), "seco", "parado: tempo seco")
+    t.confere(not pg.evaluate(MEGA_VISIVEL, ".mc-rain") and not pg.evaluate(MEGA_VISIVEL, ".mc-steam"), "parado: sem chuva e sem vapor")
+    t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-train"), "parado: o trem fica no trilho, como parte do cenário")
+    pg.clock.fast_forward(300000)
+    t.igual(pg.evaluate(clima), "seco", "parado: o tempo não troca")
+    t.igual(pg.evaluate(ANIMANDO, "megacidade"), 0, "parado: nada se mexe")
 
 
 def teste_megacidade_e_distopia_baixados_so_quando_usados(t):

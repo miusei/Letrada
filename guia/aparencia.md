@@ -60,13 +60,21 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   Secretas, em `js/conquistas.js`) fica como ??? com o enigma (veja "Enigmas das secretas" em `jogo.md`); depois, o tema
   aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
   em textos para o jogador.
-- Megacidade (secreto, sempre escuro): noite de chuva numa cidade sem fim. Duas camadas de prédios em SVG
-  com janelas acesas (geradas com números fixos: a cidade é sempre a mesma), chuva inclinada na frente
-  (duas folhas de gotas que descem inteiras, uma animação por folha), carros voadores, letreiros que
-  falham devagar e, nas três colunas, a placa vertical, o painel de anúncio e a faixa de notícias no pé.
-  Teclas e casas de vidro com brilho na borda; ao errar, a linha perde o sinal (deslocada, com as cores
-  separadas); ao acertar, uma faixa de luz varre o tabuleiro e o carimbo vira "Acesso liberado". Parada:
-  a cidade acesa, sem chuva e sem movimento.
+- Megacidade (secreto, sempre escuro): noite numa cidade sem fim. Duas camadas de prédios em SVG com
+  janelas acesas (geradas com números fixos: a cidade é sempre a mesma), um trem elevado com janelas
+  acesas e rastro de luz que passa entre elas sobre um trilho de vez em quando (a cada 25 a 45 s, para
+  um lado ou para o outro; no celular, menor e no vão entre o tabuleiro e os botões), carros voadores,
+  letreiros que falham devagar (o vertical é o do hotel cápsula) e, nas três colunas, o painel de
+  anúncio e a faixa de notícias no pé. O tempo alterna (`data-clima` na camada): chuva inclinada na
+  frente (duas folhas de gotas que descem inteiras, uma animação por folha) ou tempo seco, com fiapos
+  de vapor subindo dos bueiros e das saídas dos prédios (no celular, só os das bordas, que ficam à
+  vista); cada fase dura de 90 a 120 s, a troca leva uns 5 s (a chuva rareia e o vapor surge) e a
+  partida abre numa fase sorteada. Acabada a troca, a fase que saiu fica fora da tela (`sem-chuva` ou
+  `sem-vapor`). Fases e trem usam temporizadores que param com a aba escondida (`megaTimers`). Teclas
+  e casas de vidro com brilho na borda; ao errar, a linha perde o sinal (deslocada, com as cores
+  separadas); ao acertar, uma faixa de luz varre o tabuleiro e o carimbo vira "Acesso liberado".
+  Parada: tempo seco, sem chuva nem vapor, a cidade acesa e o trem parado sobre o trilho, sem nada
+  trocando com o tempo.
 - Distopia (secreto, sempre escuro): concreto aparente com furos de forma e ferrugem, faixas de alerta,
   a luz de uma sirene distante pulsando e varrendo a parede, poeira, câmera de vigilância que vira
   devagar, linhas de varredura e ruído leve; nas três colunas, o monitor da câmera (hora de Brasília e

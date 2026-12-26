@@ -1,12 +1,19 @@
 /* Cenário do tema Megacidade (secreto): baixado só por quem usa o tema.
-   Noite de chuva: céu índigo com névoa magenta no horizonte, duas camadas de prédios, chuva
-   inclinada na frente, carros voadores e letreiros que falham devagar (nada pisca rápido).
-   Só transform e opacity nas animações contínuas. Parado: tudo aceso e firme, sem chuva. */
+   Noite: céu índigo com névoa magenta no horizonte, duas camadas de prédios com um trem elevado
+   passando entre elas, carros voadores e letreiros que falham devagar (nada pisca rápido).
+   O tempo alterna (data-clima, posto pelo js/temas/megacidade.js): chuva inclinada na frente ou
+   tempo seco, com vapor subindo dos bueiros e do alto dos prédios; a troca leva uns 5 s.
+   Só transform e opacity nas animações contínuas. Parado: tempo seco, tudo aceso e firme, o trem
+   parado no trilho. */
 
 .decor-megacidade {
   --mc-yellow: #f5e400;
   --mc-red: #ff2a6d;
   --mc-blue: #2d9cff;
+  --mc-amber: #ff9f2e;
+  /* escala dos prédios da frente (SVG de 1000×300 que cobre 100% × 40vh, cortado dos lados ou
+     em cima): uma unidade do desenho em px, para pôr trilho, trem e vapor no lugar certo */
+  --mc-s: max(0.1vw, 0.13333vh);
   background: #070a14;
 }
 .decor-megacidade.pausado *,
@@ -60,6 +67,112 @@
   animation: mc-haze 26s ease-in-out infinite alternate;
 }
 
+/* trilho elevado entre as duas camadas de prédios: a viga e os pilares descendo até a rua */
+.decor-megacidade .mc-rail {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--mc-s) * 138);
+  height: calc(var(--mc-s) * 4);
+  background: linear-gradient(rgba(127, 214, 255, 0.35) 0 1px, #0c1328 1px);
+}
+.decor-megacidade .mc-rail::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 100vh;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(var(--mc-s) * 40),
+    #0a1022 calc(var(--mc-s) * 40) calc(var(--mc-s) * 46),
+    transparent calc(var(--mc-s) * 46) calc(var(--mc-s) * 110)
+  );
+}
+/* o trem: vagões com janelas acesas (algumas apagadas), farol na frente e um rastro de luz atrás;
+   espera fora da tela e cruza quando ganha .vai (para a direita) ou .volta (para a esquerda) */
+.decor-megacidade .mc-train {
+  --mc-len: 230;
+  left: 0;
+  bottom: calc(var(--mc-s) * 142);
+  width: calc(var(--mc-s) * var(--mc-len));
+  height: calc(var(--mc-s) * 13);
+  visibility: hidden;
+  transform: translateX(-135%);
+}
+.decor-megacidade .mc-train i {
+  inset: 0;
+  border-radius: calc(var(--mc-s) * 5) calc(var(--mc-s) * 5) calc(var(--mc-s) * 2) calc(var(--mc-s) * 2);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(var(--mc-s) * 56),
+      #070a14 calc(var(--mc-s) * 56) calc(var(--mc-s) * 58)
+    ),
+    repeating-linear-gradient(
+        90deg,
+        transparent 0 calc(var(--mc-s) * 33),
+        rgba(17, 26, 51, 0.92) calc(var(--mc-s) * 33) calc(var(--mc-s) * 44)
+      )
+      0 32% / 100% 36% no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        #ffe2a0 0 calc(var(--mc-s) * 7),
+        #1a2546 calc(var(--mc-s) * 7) calc(var(--mc-s) * 11)
+      )
+      0 32% / 100% 36% no-repeat,
+    linear-gradient(#7fd6ff, #7fd6ff) 0 84% / 100% 9% no-repeat,
+    linear-gradient(#2a3556, #121a33);
+  box-shadow: 0 0 calc(var(--mc-s) * 12) rgba(255, 207, 90, 0.28);
+}
+.decor-megacidade .mc-train i::before {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 18%;
+  width: calc(var(--mc-s) * 40);
+  height: 50%;
+  border-radius: 0 50% 50% 0;
+  background: linear-gradient(90deg, rgba(255, 248, 214, 0.85), rgba(255, 248, 214, 0));
+}
+.decor-megacidade .mc-train i::after {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 30%;
+  width: 70%;
+  height: 50%;
+  background: linear-gradient(270deg, rgba(127, 214, 255, 0.55), rgba(127, 214, 255, 0.12) 45%, transparent);
+}
+.decor-megacidade .mc-train.vai,
+.decor-megacidade .mc-train.volta {
+  visibility: visible;
+  animation: mc-train 10s linear both;
+}
+.decor-megacidade .mc-train.volta {
+  animation-name: mc-train-volta;
+}
+.decor-megacidade .mc-train.volta i {
+  transform: scaleX(-1);
+}
+/* no celular, um trem mais curto e um pouco mais rápido (a tela é estreita) */
+@media (max-width: 699px) {
+  /* no celular os prédios da frente são baixos e o pé da tela é do teclado: o trilho sobe para o
+     vão entre o tabuleiro e os botões */
+  .decor-megacidade .mc-rail {
+    bottom: max(calc(var(--mc-s) * 138), 38vh);
+  }
+  .decor-megacidade .mc-train {
+    bottom: calc(max(calc(var(--mc-s) * 138), 38vh) + var(--mc-s) * 4);
+    --mc-len: 150;
+    height: calc(var(--mc-s) * 11);
+  }
+  .decor-megacidade .mc-train.vai,
+  .decor-megacidade .mc-train.volta {
+    animation-duration: 7s;
+  }
+}
+
 /* carros voadores: duas luzes (farol e lanterna) cruzando o céu devagar */
 .decor-megacidade .car {
   left: 0;
@@ -110,6 +223,92 @@
   animation: mc-rain-near 0.5s linear infinite;
 }
 
+/* tempo seco: fiapos de vapor saem dos bueiros e do alto dos prédios, sobem, crescem e se desfazem
+   (cada um é uma mancha macia que só muda de transform e opacity; nada de desfoque) */
+.decor-megacidade .mc-steam {
+  inset: 0;
+}
+.decor-megacidade .mc-steam i {
+  left: calc(50% + (var(--x) - 500) * var(--mc-s));
+  bottom: calc((300 - var(--y)) * var(--mc-s));
+  width: calc(var(--mc-s) * 20);
+  height: calc(var(--mc-s) * 34);
+  margin-left: calc(var(--mc-s) * -10);
+  background:
+    radial-gradient(
+      ellipse 38% 44% at 42% 64%,
+      rgba(200, 212, 240, 0.55),
+      rgba(200, 212, 240, 0.22) 50%,
+      transparent 76%
+    ),
+    radial-gradient(ellipse 30% 36% at 60% 32%, rgba(200, 212, 240, 0.36), transparent 74%);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: mc-fumo 7.2s ease-out var(--d) infinite;
+}
+.decor-megacidade .mc-steam i.b {
+  animation-name: mc-fumo-b;
+}
+.decor-megacidade .mc-steam i.drain {
+  left: var(--at);
+  bottom: calc(var(--mc-s) * -6);
+  width: calc(var(--mc-s) * 36);
+  height: calc(var(--mc-s) * 52);
+  margin-left: calc(var(--mc-s) * -18);
+  animation-duration: 8.4s;
+}
+.decor-megacidade .mc-steam i.wall {
+  left: var(--at);
+  bottom: var(--h);
+  width: calc(var(--mc-s) * 34);
+  height: calc(var(--mc-s) * 54);
+  margin-left: calc(var(--mc-s) * -17);
+}
+/* no celular, telhados e rua ficam atrás do tabuleiro e do teclado: só o vapor das bordas, e menos
+   coisa se mexendo; das telas médias para cima, o dos telhados e bueiros do meio; nas largas, todos */
+@media (max-width: 699px) {
+  .decor-megacidade .mc-steam i.roof,
+  .decor-megacidade .mc-steam i.drain {
+    display: none;
+  }
+}
+@media (max-width: 1279px) {
+  .decor-megacidade .mc-steam i.wide {
+    display: none;
+  }
+}
+
+/* a troca do tempo: a chuva rareia (primeiro as gotas de perto) enquanto o vapor surge, ou o
+   vapor some enquanto a chuva volta; acabada a troca, a fase que saiu fica fora da tela */
+.decor-megacidade .mc-rain .sheet {
+  transition: opacity 3.4s ease-in-out;
+}
+.decor-megacidade .mc-steam {
+  transition: opacity 3.6s ease-in-out;
+}
+.decor-megacidade[data-clima="chuva"] .mc-steam {
+  opacity: 0;
+}
+.decor-megacidade[data-clima="chuva"] .mc-rain .far {
+  transition-delay: 0.8s;
+}
+.decor-megacidade[data-clima="chuva"] .mc-rain .near {
+  transition-delay: 2s;
+}
+.decor-megacidade[data-clima="seco"] .mc-rain .sheet {
+  opacity: 0;
+}
+.decor-megacidade[data-clima="seco"] .mc-rain .far {
+  transition-delay: 1.6s;
+}
+.decor-megacidade[data-clima="seco"] .mc-steam {
+  transition-delay: 1.6s;
+}
+.decor-megacidade.sem-chuva .mc-rain,
+.decor-megacidade.sem-vapor .mc-steam {
+  display: none;
+}
+
 /* letreiros: só nas telas largas (no celular, uma placa pequena no canto) */
 .decor-megacidade .sign {
   font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -124,18 +323,27 @@
   align-items: center;
   gap: 2px;
   padding: 6px 3px;
-  border: 1.5px solid var(--mc-red);
-  border-radius: 4px;
-  background: rgba(20, 4, 14, 0.78);
+  border: 1.5px solid var(--mc-amber);
+  border-radius: 3px;
+  background: linear-gradient(rgba(36, 18, 4, 0.85), rgba(12, 8, 20, 0.85));
   box-shadow:
-    0 0 10px rgba(255, 42, 109, 0.55),
-    inset 0 0 8px rgba(255, 42, 109, 0.35);
+    0 0 10px rgba(255, 159, 46, 0.45),
+    inset 0 0 8px rgba(255, 159, 46, 0.3);
   font-size: 9px;
   line-height: 1;
-  color: var(--mc-yellow);
-  text-shadow: 0 0 6px rgba(245, 228, 0, 0.8);
+  color: #fff4d6;
+  text-shadow: 0 0 6px rgba(255, 190, 90, 0.85);
   opacity: 0.8;
   animation: mc-flicker 11s linear infinite;
+}
+/* hotel cápsula: "HOTEL" deitado em cima, CÁPSULA descendo pela placa */
+.decor-megacidade .sign.blade small {
+  margin-bottom: 2px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 159, 46, 0.6);
+  font-size: 0.5em;
+  letter-spacing: 0.12em;
+  color: var(--mc-amber);
 }
 .decor-megacidade .sign.blade b {
   position: static;
@@ -150,6 +358,17 @@
 @media (min-width: 1280px) {
   .decor-megacidade .mc-moon {
     display: block;
+  }
+  /* telas largas: o vapor das bordas ficaria atrás das colunas */
+  .decor-megacidade .mc-steam i.wall {
+    display: none;
+  }
+  /* o trilho sobe para a faixa livre acima das placas, onde o trem passa à vista */
+  .decor-megacidade .mc-rail {
+    bottom: 45vh;
+  }
+  .decor-megacidade .mc-train {
+    bottom: calc(45vh + var(--mc-s) * 4);
   }
   .decor-megacidade .sign.blade {
     top: auto;
@@ -436,6 +655,54 @@
     transform: translateY(520px);
   }
 }
+@keyframes mc-train {
+  from {
+    transform: translateX(-135%);
+  }
+  to {
+    transform: translateX(calc(100vw + 75%));
+  }
+}
+@keyframes mc-train-volta {
+  from {
+    transform: translateX(calc(100vw + 35%));
+  }
+  to {
+    transform: translateX(-175%);
+  }
+}
+@keyframes mc-fumo {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.35, 0.3);
+  }
+  18% {
+    opacity: 0.85;
+  }
+  60% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-40%, -210%) scale(1.8, 2.3);
+  }
+}
+@keyframes mc-fumo-b {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.3, 0.35);
+  }
+  22% {
+    opacity: 0.75;
+  }
+  65% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(36%, -240%) scale(1.6, 2.5);
+  }
+}
 @keyframes mc-fly {
   from {
     transform: translateX(-30px);
@@ -533,13 +800,26 @@
   }
 }
 
-/* parado: a cidade acesa e quieta, sem chuva e sem carros andando */
+/* parado: tempo seco, a cidade acesa e quieta, o trem parado sobre o trilho, sem carros andando
+   (.quieto vem do JS, com "Reduzir animações" ou o pedido do aparelho) */
 :root[data-motion] .decor-megacidade *,
 :root[data-motion] .decor-megacidade *::before,
 :root[data-motion] .decor-megacidade *::after {
   animation: none;
 }
 :root[data-motion] .decor-megacidade .mc-rain {
+  display: none;
+}
+:root[data-motion] .decor-megacidade .mc-steam,
+.decor-megacidade.quieto .mc-steam {
+  display: none;
+}
+.decor-megacidade.quieto .mc-train {
+  visibility: visible;
+  transform: translateX(calc(50vw - 30%));
+}
+.decor-megacidade.quieto .mc-train i::before,
+.decor-megacidade.quieto .mc-train i::after {
   display: none;
 }
 :root[data-motion] .decor-megacidade .car.c1 {
