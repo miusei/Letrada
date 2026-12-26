@@ -76,6 +76,11 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   `sem-vapor`). Fases e trem usam temporizadores que param com a aba escondida (`megaTimers`). Teclas
   e casas de vidro com brilho na borda; ao errar, a linha perde o sinal (deslocada, com as cores
   separadas); ao acertar, uma faixa de luz varre o tabuleiro e o carimbo vira "Acesso liberado".
+  Eventos por palavra na Megacidade: certas palavras digitadas no começo da linha mudam o cenário por
+  3 a 6 s (`words` em `THEME_FX`, `themeWord` em `js/aparencia.js`; a lista fica só no código). São só
+  efeitos de cenário, sem pessoas, falas ou marcas; não gastam tentativa, não contam como segredo nem
+  conquista, e o mesmo evento só se repete depois de 10 s. Com "Reduzir animações", só cor, luz e
+  peças paradas.
   Parada: tempo seco, sem chuva nem vapor, a cidade acesa e o trem parado sobre o trilho, sem nada
   trocando com o tempo.
 - Distopia (secreto, sempre escuro): concreto aparente com furos de forma e ferrugem, faixas de alerta,
@@ -91,7 +96,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   (`shownThemeFx`): `sound(tipo, kit)` (sons próprios: tecla, apagar, enviar, erro e acerto; `false`
   usa o som comum), `moment(nome)` (`'erro'`, `'vitoria'`, `'derrota'`, chamados por `themeMoment` em
   `js/jogo.js`) e `stamp(tentativas, linhas)` (carimbo próprio da vitória em `showStamp`). Megacidade e
-  Distopia usam os três; os sons respeitam o interruptor de sons e só tocam com o tema na tela. O som
+  Distopia usam os três (a Megacidade tem também `words`, os eventos por palavra); os sons respeitam o interruptor de sons e só tocam com o tema na tela. O som
   de apagar (`'erase'`) só existe nos temas que têm som próprio.
 - Prancheta: depois de desenhar, a mesa continua viva (régua T, encaixes, compasso, esquadro,
   lápis, réguas que procuram), só com transform e opacity; parada, tudo quieto e no lugar.

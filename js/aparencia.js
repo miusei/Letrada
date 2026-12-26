@@ -249,6 +249,7 @@ let soundOn = store.get('sound', true);
  * Opcionais, valem só enquanto o tema está na tela (shownThemeFx):
  *   sound(kind, kit)      sons próprios ('key', 'erase', 'enter', 'error', 'win'); devolver false
  *                         usa o som comum. kit = { ctx, t, tone, noise } (veja playSound)
+ *   words                 { PALAVRA: fn }: eventos de cenário ao digitar a palavra (themeWord)
  *   moment(name)          reação a um momento da partida: 'erro' (palpite recusado), 'vitoria', 'derrota'
  *   stamp(tries, rows)    carimbo próprio da vitória: { cls, html } (showStamp, em tela.js)
  * Regra: todo tema animado tem versão parada e bonita para "Reduzir animações" (motionReduced, em animacoes.js).
@@ -283,6 +284,31 @@ function themeMoment(name) {
   const fx = shownThemeFx();
   if (!fx || !fx.moment) return;
   try { fx.moment(name); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
+}
+
+/** Alguma palavra aceita nesta partida começa assim? */
+function canStartWord(prefix) {
+  const fits = word => word.length === game.L && word.startsWith(prefix);
+  if (game.src !== 'classic') return WORD_SOURCES[game.src].items.some(item => fits(item.n));
+  return [fullDictionary && loadedLengths.has(game.L) ? fullDictionary : FALLBACK_ACCEPTED].some(list => [...list].some(fits));
+}
+
+/**
+ * Palavra que o tema da tela reconhece (THEME_FX.<id>.words), digitada no começo da linha (a que
+ * não cabe na linha vale pelas últimas letras). É só efeito de cenário: como nos outros segredos,
+ * a linha é limpa sem gastar tentativa, a não ser que ainda possa virar uma palavra da partida.
+ */
+function themeWord(typed) {
+  const fx = shownThemeFx();
+  if (!fx || !fx.words) return;
+  const row = currentCells().join('').trimEnd();
+  const word = Object.keys(fx.words).find(w => typed.endsWith(w) && (row === w || w.length > game.L));
+  if (!word) return;
+  try { fx.words[word](); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
+  if (canStartWord(row)) return;
+  setCurrentCells(Array(game.L).fill(' '));
+  game.pos = 0;
+  afterRowEdit();
 }
 
 /** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */

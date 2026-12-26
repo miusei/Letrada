@@ -800,6 +800,456 @@
   }
 }
 
+/* ---------- Eventos por palavra ----------
+   .mc-cena fica atrás do jogo, dentro da camada; .mc-frente, por cima, sem pegar toques. As
+   animações só valem em .anda: com "Reduzir animações", cada peça fica parada no estado base. */
+.decor-megacidade .mc-cena {
+  position: absolute;
+  inset: 0;
+}
+.mc-frente {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-efeitos);
+  overflow: hidden;
+  pointer-events: none;
+}
+.mc-frente i {
+  position: absolute;
+  display: block;
+  font-style: normal;
+}
+.mc-frente.pausado * {
+  animation-play-state: paused;
+}
+
+/* câmera lenta */
+.decor-megacidade .mc-tinta {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgba(170, 255, 60, 0.06), rgba(70, 200, 40, 0.22));
+}
+.decor-megacidade .mc-gota {
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(transparent, rgba(214, 240, 255, 0.85));
+}
+.mc-frente .mc-rastro {
+  box-sizing: border-box;
+  border: 2px solid #b6ff2e;
+  border-radius: 6px;
+  box-shadow: 0 0 12px rgba(182, 255, 46, 0.7);
+  opacity: var(--o);
+  transform: translate(calc(var(--k) * -7px), calc(var(--k) * -5px));
+}
+.decor-megacidade.mc-lenta .mc-rain,
+.decor-megacidade.mc-lenta .car,
+.decor-megacidade.mc-lenta .mc-steam i,
+.decor-megacidade.mc-lenta .mc-train,
+.decor-megacidade.mc-lenta .mc-haze,
+.decor-megacidade.mc-lenta .sign,
+.decor-megacidade.mc-lenta .mc-rain .sheet,
+.decor-megacidade.mc-lenta .mc-ticker span {
+  animation-play-state: paused;
+}
+/* na chuva de verdade, as folhas param onde estão; as gotas soltas aparecem em qualquer tempo */
+.decor-megacidade .mc-ev-lenta.anda .mc-tinta {
+  animation: mc-surge 4.6s ease both;
+}
+.decor-megacidade .mc-ev-lenta.anda .mc-gota {
+  animation: mc-suspensa 4.6s linear both;
+}
+.mc-frente.mc-ev-lenta.anda .mc-rastro {
+  animation: mc-rastro 3.6s cubic-bezier(0.1, 0.6, 0.3, 1) var(--d) both;
+}
+.mc-frente .mc-estalo {
+  inset: 0;
+  background: radial-gradient(circle at 50% 40%, #fff, rgba(182, 255, 46, 0.55) 40%, rgba(182, 255, 46, 0.1));
+  opacity: 0;
+  animation: mc-estalo 0.6s ease-out both;
+}
+
+/* lua cheia */
+.decor-megacidade .mc-lua-cheia {
+  top: 9vh;
+  left: calc(50% - 34vmin);
+  width: 68vmin;
+  height: 68vmin;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 36%, rgba(120, 150, 190, 0.35) 0 7%, transparent 9%),
+    radial-gradient(circle at 62% 55%, rgba(120, 150, 190, 0.28) 0 11%, transparent 13%),
+    radial-gradient(circle at 44% 68%, rgba(120, 150, 190, 0.25) 0 6%, transparent 8%),
+    radial-gradient(circle, #f4fbff 0 45%, #cfe8ff 62%, #a9d2ff 68%, rgba(159, 216, 255, 0.28) 69%, transparent 71%);
+  opacity: 0.9;
+}
+@media (min-width: 700px) {
+  .decor-megacidade .mc-lua-cheia {
+    top: 7vh;
+    left: 10vw;
+    width: 56vmin;
+    height: 56vmin;
+  }
+}
+.decor-megacidade .mc-azul {
+  inset: 0;
+  background: linear-gradient(rgba(80, 160, 255, 0.18), rgba(159, 216, 255, 0.08));
+}
+.decor-megacidade.ev-lua .sign,
+.decor-megacidade.ev-lua .sign small,
+.decor-megacidade.ev-lua .sign em {
+  color: #cdeaff;
+  text-shadow: 0 0 8px #9fd8ff;
+}
+.decor-megacidade.ev-lua .sign {
+  border-color: #9fd8ff;
+  background: rgba(20, 44, 80, 0.85);
+  box-shadow: 0 0 14px rgba(159, 216, 255, 0.55);
+  animation: none;
+}
+.decor-megacidade.ev-lua .car {
+  opacity: 0;
+}
+.decor-megacidade:has(.mc-ev-lua.anda) .mc-lua-cheia {
+  animation: mc-lua 6s ease-out both;
+}
+.decor-megacidade .mc-ev-lua.anda .mc-azul {
+  animation: mc-surge 6s ease both;
+}
+
+/* faíscas */
+.mc-frente .mc-brilho {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 35% at 0% 20%, rgba(255, 42, 160, 0.3), transparent 70%),
+    radial-gradient(ellipse 60% 35% at 100% 65%, rgba(57, 255, 20, 0.24), transparent 70%);
+}
+.mc-frente .mc-faisca {
+  width: 24px;
+  height: 4px;
+  border-radius: 3px;
+  background: #ff3db1;
+  box-shadow: 0 0 8px #ff3db1;
+  opacity: 0;
+}
+.mc-frente .mc-faisca.verde {
+  background: #6bff3d;
+  box-shadow: 0 0 8px #6bff3d;
+}
+.mc-frente.mc-ev-faiscas.anda .mc-faisca {
+  animation: mc-faisca 1.3s cubic-bezier(0.1, 0.7, 0.4, 1) var(--d) 2 both;
+}
+.mc-frente.mc-ev-faiscas.anda .mc-brilho {
+  animation: mc-surge 4s ease both;
+}
+.decor-megacidade.ev-faiscas .sign {
+  border-color: #ff3db1;
+  color: #d6ffcc;
+  text-shadow: 0 0 8px #6bff3d;
+  box-shadow: 0 0 14px rgba(255, 61, 177, 0.7);
+}
+/* fora de ordem, mas sem piscar rápido (no máximo umas duas vezes por segundo) */
+.decor-megacidade.ev-faiscas:has(.mc-ev.anda) .sign {
+  animation: mc-bagunca 1.1s steps(1) infinite;
+}
+.decor-megacidade.ev-faiscas:has(.mc-ev.anda) .sign.h24,
+.decor-megacidade.ev-faiscas:has(.mc-ev.anda) .sign.arrow {
+  animation-duration: 0.9s;
+  animation-delay: -0.4s;
+}
+
+/* passos pesados */
+.decor-megacidade .mc-chao {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 34vh;
+  background: linear-gradient(transparent, rgba(255, 159, 46, 0.3));
+}
+.decor-megacidade .mc-poeira {
+  left: -10%;
+  right: -10%;
+  bottom: -6vh;
+  height: 30vh;
+  background: radial-gradient(ellipse 50% 50% at 50% 70%, rgba(255, 207, 140, 0.45), transparent 70%);
+  animation: mc-poeira 1s ease-out both;
+}
+
+/* letreiros invadidos */
+.mc-frente .mc-invasao {
+  padding: 4px 6px;
+  border: 1px solid #2ee86f;
+  border-radius: 3px;
+  background: rgba(4, 14, 10, 0.9);
+  box-shadow: 0 0 12px rgba(46, 232, 111, 0.5);
+  color: #7dffb0;
+  font:
+    700 11px/1.35 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  white-space: pre;
+}
+@media (min-width: 700px) {
+  .mc-frente .mc-invasao {
+    padding: 10px 14px;
+    font-size: 18px;
+  }
+}
+.mc-frente.mc-ev-invasao.anda .mc-invasao {
+  animation: mc-desfaz 0.7s steps(6) var(--d) both;
+}
+.decor-megacidade.ev-invasao .sign {
+  border-color: #2ee86f;
+  color: #7dffb0;
+  text-shadow:
+    3px 0 rgba(255, 42, 109, 0.8),
+    -3px 0 rgba(45, 156, 255, 0.8);
+}
+
+/* disparada: o carro (claro na frente) e o rastro comprido, na altura do trilho */
+.decor-megacidade .mc-veloz {
+  left: 0;
+  bottom: calc(var(--mc-s) * 143);
+  width: 90vw;
+  height: 7px;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 42, 109, 0.75) 45%, #ffb347 80%, #fff 96%);
+  box-shadow: 0 0 18px 3px rgba(255, 200, 140, 0.55);
+  transform: translateX(5vw);
+}
+@media (max-width: 699px) {
+  .decor-megacidade .mc-veloz {
+    bottom: calc(max(calc(var(--mc-s) * 138), 38vh) + 5px);
+  }
+}
+@media (min-width: 1280px) {
+  .decor-megacidade .mc-veloz {
+    bottom: calc(45vh + 5px);
+  }
+}
+.decor-megacidade .mc-vento {
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(207, 227, 255, 0.75));
+  opacity: 0;
+}
+.decor-megacidade .mc-rain {
+  transition: transform 0.5s ease;
+}
+.decor-megacidade.ev-disparada:has(.mc-ev.anda) .mc-rain {
+  transform: rotate(40deg) scale(1.4);
+}
+.decor-megacidade:has(.mc-ev-disparada.anda) .mc-veloz {
+  animation: mc-veloz 1.1s cubic-bezier(0.5, 0.1, 0.8, 0.8) 0.3s both;
+}
+.decor-megacidade .mc-ev-disparada.anda .mc-vento {
+  animation: mc-vento 0.7s linear var(--d) 2 both;
+}
+
+/* alerta vermelho */
+.decor-megacidade .mc-vermelho {
+  inset: 0;
+  background: linear-gradient(rgba(255, 20, 50, 0.3), rgba(120, 0, 20, 0.45));
+}
+.decor-megacidade .mc-apagao {
+  bottom: 0;
+  width: 12.6%;
+  height: 72vh;
+  background: linear-gradient(transparent, rgba(2, 2, 6, 0.9) 30%);
+}
+.mc-frente .mc-alarme {
+  inset: 0;
+  box-shadow: inset 0 0 60px 6px rgba(255, 24, 60, 0.55);
+}
+.mc-frente .mc-ameaca {
+  left: 0;
+  right: 0;
+  top: 8vh;
+  padding: 10px 8px;
+  border-block: 2px solid #ff2a4d;
+  background: rgba(40, 2, 10, 0.94);
+  color: #ffd7dd;
+  font:
+    700 clamp(16px, 5vw, 30px)/1.2 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-shadow: 0 0 10px #ff2a4d;
+}
+.decor-megacidade .mc-ev-alerta.anda .mc-apagao {
+  animation: mc-apagao 4.1s ease var(--d) both;
+}
+.decor-megacidade .mc-ev-alerta.anda .mc-vermelho {
+  animation: mc-surge 5.6s ease both;
+}
+.mc-frente.mc-ev-alerta.anda .mc-alarme {
+  animation: mc-alarme 1.4s ease-in-out 4 both;
+}
+.mc-frente.mc-ev-alerta.anda .mc-ameaca {
+  animation: mc-surge 5.6s ease both;
+}
+
+@keyframes mc-surge {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+}
+@keyframes mc-suspensa {
+  0% {
+    opacity: 0;
+    transform: translateY(-60px);
+  }
+  12% {
+    opacity: 1;
+    transform: none;
+  }
+  74% {
+    opacity: 1;
+    transform: translateY(10px);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translateY(420px);
+  }
+}
+@keyframes mc-rastro {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  10% {
+    opacity: var(--o);
+  }
+  80% {
+    opacity: var(--o);
+    transform: translate(calc(var(--k) * -11px), calc(var(--k) * -8px));
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes mc-estalo {
+  15% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mc-lua {
+  0% {
+    opacity: 0;
+    transform: translateY(70vh);
+  }
+  40%,
+  85% {
+    opacity: 0.9;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes mc-faisca {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) scale(0.3);
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), calc(var(--dy) + 40px)) rotate(var(--a)) scale(1);
+  }
+}
+@keyframes mc-bagunca {
+  0% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.3;
+  }
+  45% {
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 1;
+  }
+}
+@keyframes mc-poeira {
+  0% {
+    opacity: 0;
+    transform: scale(0.6, 0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-5vh) scale(1.2);
+  }
+}
+@keyframes mc-desfaz {
+  to {
+    opacity: 0;
+    transform: translateX(8px) scaleY(0.1);
+  }
+}
+@keyframes mc-veloz {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(115vw);
+  }
+}
+@keyframes mc-vento {
+  0% {
+    opacity: 0;
+    transform: translateX(-200px);
+  }
+  30% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100vw);
+  }
+}
+@keyframes mc-apagao {
+  0% {
+    opacity: 0;
+  }
+  5%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mc-alarme {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 /* parado: tempo seco, a cidade acesa e quieta, o trem parado sobre o trilho, sem carros andando
    (.quieto vem do JS, com "Reduzir animações" ou o pedido do aparelho) */
 :root[data-motion] .decor-megacidade *,

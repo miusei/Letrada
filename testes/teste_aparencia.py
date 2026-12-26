@@ -1,6 +1,7 @@
 """Menu de Aparência: temas, estilos de animação e sons não quebram o jogo; contraste de todos os temas."""
 import json
 import os
+import re
 
 RAIZ_APARENCIA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -486,6 +487,79 @@ def teste_megacidade_clima_alterna_trem_passa_e_letreiro(t):
     pg.clock.fast_forward(300000)
     t.igual(pg.evaluate(clima), "seco", "parado: o tempo não troca")
     t.igual(pg.evaluate(ANIMANDO, "megacidade"), 0, "parado: nada se mexe")
+
+
+MEGA_PALAVRAS = (("DAVID", "lenta"), ("LUCY", "lua"), ("REBECCA", "faiscas"), ("REBECA", "faiscas"),
+                 ("MAINE", "passos"), ("KIWI", "invasao"), ("FALCO", "disparada"), ("ADAM", "alerta"))
+MEGA_LIGAR = "closeModal(); newGame('classic'); setSkinColors('megacidade'); setSkinDecor('megacidade', true)"
+MEGA_EVENTO = """() => [...document.querySelectorAll('.mc-cena, .mc-frente')].map(e => e.className.match(/mc-ev-(\\w+)/)[1])"""
+
+
+def mega_digitar(pg, palavra):
+    pg.evaluate("setCurrentCells([]); game.pos = 0; typedLetters = ''; renderBoard()")
+    pg.keyboard.type(palavra)
+
+
+def teste_megacidade_eventos_por_palavra(t):
+    """Megacidade: cada palavra chama o seu evento, sem gastar tentativa nem contar como segredo, o teclado
+    segue livre, o evento acaba sozinho e o mesmo só se repete depois de 10 s. Com outro tema, nada."""
+    ctx = t.contexto(largura=390, altura=844, data=False, rapido=False)
+    ctx.clock.install()
+    pg = t.pagina(ctx)
+    pg.evaluate("closeModal(); newGame('classic'); setSkinColors('neon'); setSkinDecor('neon', true)")
+    pg.wait_for_selector(".decor-neon", state="attached", timeout=8000)
+    for palavra, _ in MEGA_PALAVRAS:
+        mega_digitar(pg, palavra)
+        t.igual(pg.evaluate(MEGA_EVENTO), [], f"outro tema: {palavra} não faz nada")
+    mega_digitar(pg, "LUCY")
+    t.igual(pg.evaluate("game.cur"), "LUCY", "outro tema: a linha fica como está")
+    pg.evaluate(MEGA_LIGAR)
+    pg.wait_for_function("shownThemeFx() === THEME_FX.megacidade && !document.querySelector('.decor-out')", timeout=8000)
+    antes = pg.evaluate("[game.g.length, secrets.found.length]")
+    for palavra, evento in MEGA_PALAVRAS:
+        pg.clock.fast_forward(11000)
+        mega_digitar(pg, palavra)
+        t.igual(pg.evaluate(MEGA_EVENTO), [evento, evento], f"{palavra}: evento {evento}, atrás e na frente")
+        t.confere(pg.evaluate("[...document.querySelectorAll('.mc-frente, .mc-frente *')].every(e => getComputedStyle(e).pointerEvents === 'none')"),
+                  f"{palavra}: nada na frente pega toques")
+        # a linha é limpa, a não ser que ainda possa virar um palpite comum (há palavra da lista igual)
+        t.confere(pg.evaluate("!game.cur || canStartWord(game.cur)"), f"{palavra}: linha limpa ou palpite comum")
+        if palavra in ("LUCY", "KIWI"):
+            t.igual(pg.evaluate("game.cur"), "", f"{palavra}: a linha é limpa")
+        pg.evaluate("setCurrentCells([]); game.pos = 0; renderBoard()")
+        pg.locator("#kb button", has_text=re.compile("^A$")).click()
+        t.igual(pg.evaluate("game.cur"), "A", f"{palavra}: o teclado continua funcionando")
+        pg.clock.fast_forward(6500)
+        t.igual(pg.evaluate(MEGA_EVENTO), [], f"{palavra}: o evento acaba sozinho")
+    t.igual(pg.evaluate("[game.g.length, secrets.found.length]"), antes, "sem tentativa gasta nem segredo contado")
+    # intervalo mínimo
+    pg.clock.fast_forward(11000)
+    mega_digitar(pg, "ADAM")
+    pg.clock.fast_forward(7000)
+    mega_digitar(pg, "ADAM")
+    t.igual(pg.evaluate(MEGA_EVENTO), [], "antes de 10 s o mesmo evento não repete")
+    pg.clock.fast_forward(4000)
+    mega_digitar(pg, "ADAM")
+    t.igual(pg.evaluate(MEGA_EVENTO), ["alerta", "alerta"], "depois de 10 s repete")
+    # no meio de outra palavra não dispara
+    pg.clock.fast_forward(11000)
+    mega_digitar(pg, "MADAM")
+    t.igual((pg.evaluate(MEGA_EVENTO), pg.evaluate("game.cur")), ([], "MADAM"), "no meio de uma palavra, nada")
+
+
+def teste_megacidade_eventos_parados(t):
+    """Com "Reduzir animações", cada evento é só cor, luz e peças paradas: nada se anima nem treme."""
+    pg = t.pagina(t.contexto(largura=390, altura=844, rapido=False))
+    pg.evaluate("a11y.motion = true; applyAccessibility(); " + MEGA_LIGAR)
+    pg.wait_for_function("shownThemeFx() === THEME_FX.megacidade && !document.querySelector('.decor-out')", timeout=8000)
+    for palavra, evento in MEGA_PALAVRAS:
+        if palavra == "REBECA":
+            continue                                # mesmo evento de REBECCA, ainda no intervalo
+        mega_digitar(pg, palavra)
+        t.igual(pg.evaluate(MEGA_EVENTO), [evento, evento], f"parado: {palavra} mostra o evento")
+        animando = pg.evaluate("""document.getAnimations().filter(a => { const e = a.effect.target;
+          return e && e.closest('.decor-megacidade, .mc-frente, #kb') && a.playState === 'running'; }).length""")
+        t.igual(animando, 0, f"parado: {palavra} sem nada se mexendo")
 
 
 def teste_megacidade_e_distopia_baixados_so_quando_usados(t):

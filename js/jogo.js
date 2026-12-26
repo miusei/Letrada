@@ -707,6 +707,7 @@ function typeLetter(letter) {
   justTyped = at;                          // só esta casa anima ao redesenhar
   playSound('key');
   afterRowEdit();
+  themeWord(typedLetters);                 // palavras que mexem no cenário do tema (aparencia.js)
 }
 
 /** Apaga a casa selecionada; se ela já estiver vazia, volta uma casa e apaga. */

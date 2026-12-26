@@ -9,6 +9,7 @@
 // errar, uma varredura de luz pelo tabuleiro ao acertar e sons sintetizados próprios.
 // Leve: tudo em CSS (transform e opacity; a chuva são duas folhas que descem inteiras); o clima e o
 // trem trocam por temporizadores que param, com a camada, quando a aba fica escondida.
+// Certas palavras digitadas chamam eventos curtos no cenário (MEGA_EVENTS).
 // Parado ("Reduzir animações"): tempo seco, a cidade acesa e o trem parado sobre o trilho.
 
 /** Gerador de números fixo: a cidade é sempre a mesma (nada de Math.random no desenho dela). */
@@ -185,6 +186,9 @@ const MEGA_SOUNDS = {
     noise(0.16, 0.22, 1800, 2.5);
     tone(2400, 0.04, 0.025, 'square', 0.03, 300);
   },
+  lua({ tone }) {
+    [261.63, 329.63, 392, 493.88].forEach((f, i) => tone(f, 2.4, 0.03, 'sine', i * 0.12));
+  },
   win({ tone }) {
     [440, 523.25, 659.25, 987.77, 1318.5].forEach((f, i) => {
       tone(f, 0.32, 0.05, 'sawtooth', 0.85 + i * 0.08);
@@ -193,6 +197,195 @@ const MEGA_SOUNDS = {
     });
   },
 };
+
+/* ---------- Eventos por palavra ----------
+   Certas palavras digitadas no começo da linha mudam o cenário por alguns segundos (veja themeWord em
+   aparencia.js). Cada evento tem uma parte atrás do jogo (`cena`, dentro da camada) e outra por cima
+   (`frente`, que não pega toques). `anda` é falso com "Reduzir animações": só cor, luz e peças
+   paradas, e nada de animação. */
+const MEGA_EVENT_GAP = 10000;                   // o mesmo evento só se repete depois desse intervalo
+
+/** Elemento de enfeite, com classe, estilo e texto opcionais. */
+function megaEl(cls, style = '', text = '') {
+  const el = document.createElement('i');
+  el.className = cls;
+  el.style.cssText = style;
+  el.textContent = text;
+  return el;
+}
+
+/** Balança elementos sem tocar nas animações de CSS deles (nada é recriado nem recomeça). */
+function megaShake(elements, frames, options) {
+  elements.forEach((el, i) => el.animate(frames(i), options));
+}
+
+const megaNarrow = () => window.innerWidth < 700;
+
+/** Texto embaralhado de letras e números. */
+function megaScramble(length) {
+  const chars = '0123456789ABCDEF#%<>/=';
+  return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+const MEGA_EVENTS = {
+  // câmera lenta: a chuva para no ar, as letras deixam um rastro verde e um estalo de luz solta tudo
+  lenta: {
+    ms: 4600,
+    run({ layer, cena, frente, anda, after }) {
+      cena.append(megaEl('mc-tinta'));
+      for (let i = 0, n = megaNarrow() ? 46 : 90; i < n; i++) {
+        cena.append(megaEl('mc-gota', `left:${megaBetween(0, 100)}%;top:${megaBetween(0, 96)}%;height:${megaBetween(14, 40)}px`));
+      }
+      document.querySelectorAll('#board .row.edit .tile').forEach((tile, i) => {
+        const box = tile.getBoundingClientRect();
+        for (let k = 1; k <= 3; k++) {
+          frente.append(megaEl('mc-rastro', `left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;`
+            + `--k:${k};--o:${(0.75 - k * 0.18).toFixed(2)};--d:${(i * 0.06 + k * 0.09).toFixed(2)}s`));
+        }
+      });
+      if (!anda) return;
+      layer.classList.add('mc-lenta');
+      after(3400, () => {
+        layer.classList.remove('mc-lenta');
+        frente.append(megaEl('mc-estalo'));
+      });
+    },
+  },
+  // lua cheia atrás dos prédios, letreiros azul-claros e a cidade calma
+  lua: {
+    ms: 6000,
+    run({ layer, cena }) {
+      const moon = megaEl('mc-lua-cheia');
+      layer.querySelector('.mc-far').before(moon);
+      cena.append(megaEl('mc-azul'));
+      playSound('lua');
+      return () => moon.remove();
+    },
+  },
+  // festa: faíscas rosa e verde e os letreiros fora de ordem
+  faiscas: {
+    ms: 4000,
+    run({ frente, anda }) {
+      frente.append(megaEl('mc-brilho'));
+      if (!anda) return;
+      const each = megaNarrow() ? 12 : 22;
+      [[18, 24], [82, 34], [34, 70], [70, 14]].forEach(([x, y], burst) => {
+        for (let i = 0; i < each; i++) {
+          const angle = (i / each) * Math.PI * 2 + Math.random(), reach = megaBetween(50, megaNarrow() ? 130 : 240);
+          frente.append(megaEl(`mc-faisca${i % 2 ? ' verde' : ''}`, `left:${x}%;top:${y}%;--a:${angle}rad;`
+            + `--dx:${(Math.cos(angle) * reach).toFixed(0)}px;--dy:${(Math.sin(angle) * reach).toFixed(0)}px;`
+            + `--d:${(burst * 0.55 + Math.random() * 0.15).toFixed(2)}s`));
+        }
+      });
+    },
+  },
+  // três passos pesados: a cidade e o tabuleiro tremem e as teclas balançam
+  passos: {
+    ms: 3600,
+    run({ cena, anda, after }) {
+      cena.append(megaEl('mc-chao'));
+      if (!anda) return;
+      [0, 1100, 2200].forEach(at => after(at, () => {
+        const jolt = y => () => [{ transform: 'none' }, { transform: `translateY(${y}px)` },
+          { transform: `translateY(${-y / 2}px)` }, { transform: `translateY(${y / 4}px)` }, { transform: 'none' }];
+        megaShake(document.querySelectorAll('.decor-megacidade .mc-city, #board'), jolt(9), { duration: 460 });
+        megaShake(document.querySelectorAll('#kb button'), i => {
+          const turn = i % 2 ? 6 : -6;
+          return [{ transform: 'none' }, { transform: `translateY(3px) rotate(${turn}deg)` },
+            { transform: `rotate(${-turn / 2}deg)` }, { transform: 'none' }];
+        }, { duration: 520 });
+        const dust = megaEl('mc-poeira');
+        cena.append(dust);
+      }));
+    },
+  },
+  // letreiros invadidos: sequências embaralhadas que se desfazem uma a uma
+  invasao: {
+    ms: 5000,
+    run({ frente, anda, after }) {
+      [[3, 11], [62, 17], [5, 46], [66, 52], [34, 6], [30, 88]].forEach(([x, y], i) => {
+        const panel = megaEl('mc-invasao', `left:${x}%;top:${y}%;--d:${(1.6 + i * 0.5).toFixed(1)}s`);
+        const write = () => { panel.textContent = `${megaScramble(8)}\n${megaScramble(8)}`; };
+        write();
+        frente.append(panel);
+        if (anda) [350, 700, 1050].forEach(at => after(at, write));
+      });
+    },
+  },
+  // um carro em disparada pela via elevada, com o rastro dos faróis e o vento empurrando a chuva
+  disparada: {
+    ms: 3200,
+    run({ layer, cena, anda }) {
+      const car = megaEl('mc-veloz');
+      layer.querySelector('.mc-rail').after(car);
+      if (anda) {
+        for (let i = 0, n = megaNarrow() ? 10 : 18; i < n; i++) {
+          cena.append(megaEl('mc-vento', `top:${megaBetween(4, 90)}%;width:${megaBetween(60, 180)}px;--d:${megaBetween(0.3, 1.6).toFixed(2)}s`));
+        }
+      }
+      return () => car.remove();
+    },
+  },
+  // alerta vermelho: as luzes se apagam em sequência, um tremor forte e o aviso na faixa
+  alerta: {
+    ms: 5600,
+    run({ cena, frente, anda, after }) {
+      cena.append(megaEl('mc-vermelho'));
+      for (let i = 0; i < 8; i++) cena.append(megaEl('mc-apagao', `left:${i * 12.5}%;--d:${(i * 0.18).toFixed(2)}s`));
+      frente.append(megaEl('mc-alarme'), megaEl('mc-ameaca', '', 'AMEAÇA DETECTADA'));
+      if (!anda) return;
+      after(1600, () => megaShake(document.querySelectorAll('.decor-megacidade .mc-city, #board, #kb'),
+        () => [0, 14, -12, 9, -7, 4, -2, 0].map(y => ({ transform: `translate(${y / 2}px, ${y}px)` })), { duration: 700 }));
+    },
+  },
+};
+
+/** Qual evento cada palavra chama. */
+const MEGA_WORDS = {
+  DAVID: 'lenta', LUCY: 'lua', REBECCA: 'faiscas', REBECA: 'faiscas',
+  MAINE: 'passos', KIWI: 'invasao', FALCO: 'disparada', ADAM: 'alerta',
+};
+
+/** Palco dos eventos de um cenário: um de cada vez, com intervalo mínimo para repetir o mesmo. */
+function megaStage(layer, timers) {
+  const last = {};
+  let end = null;
+  const run = id => {
+    const now = performance.now();
+    if (now - (last[id] ?? -MEGA_EVENT_GAP) < MEGA_EVENT_GAP) return;
+    last[id] = now;
+    if (end) end();
+    const anda = !motionReduced();
+    const cls = `mc-ev mc-ev-${id}${anda ? ' anda' : ''}`;
+    const cena = document.createElement('div'), frente = document.createElement('div');
+    cena.className = `mc-cena ${cls}`;
+    frente.className = `mc-frente ${cls}`;
+    frente.setAttribute('aria-hidden', 'true');
+    layer.append(cena);
+    document.body.append(frente);
+    layer.classList.add(`ev-${id}`);
+    let cleanup = null;
+    const finish = () => {
+      if (end !== finish) return;
+      end = null;
+      cena.remove();
+      frente.remove();
+      layer.classList.remove(`ev-${id}`, 'mc-lenta');
+      if (cleanup) cleanup();
+    };
+    end = finish;
+    // os passos de um evento que já acabou não fazem mais nada
+    const after = (ms, fn) => timers.after(ms, () => { if (end === finish) fn(); });
+    cleanup = MEGA_EVENTS[id].run({ layer, cena, frente, anda, after });
+    after(MEGA_EVENTS[id].ms, finish);
+  };
+  return {
+    run,
+    pause: on => document.querySelectorAll('.mc-frente').forEach(el => el.classList.toggle('pausado', on)),
+    stop: () => { if (end) end(); },
+  };
+}
+let megaScene = null;                           // o palco do cenário que está na tela
 
 /** Liga uma classe por um instante (sai sozinha). */
 function megaFlash(el, cls, ms) {
@@ -220,6 +413,7 @@ function megaSweep() {
 }
 
 THEME_FX.megacidade = {
+  words: Object.fromEntries(Object.entries(MEGA_WORDS).map(([word, id]) => [word, () => megaScene?.run(id)])),
   start(layer) {
     ensureFonts('JetBrains Mono');
     const still = motionReduced();
@@ -254,15 +448,20 @@ THEME_FX.megacidade = {
       <span class="mc-ticker"><span>${MEGA_TICKER.repeat(2)}</span></span>
       <span class="mc-glass"></span>`;
     if (!still) megaTrain(layer.querySelector('.mc-train'), timers);
+    const stage = megaStage(layer, timers);
+    megaScene = stage;
     const pause = () => {
       layer.classList.toggle('pausado', document.hidden);
       timers.pause(document.hidden);
+      stage.pause(document.hidden);
     };
     pause();
     document.addEventListener('visibilitychange', pause);
     return () => {
       document.removeEventListener('visibilitychange', pause);
+      stage.stop();
       timers.stop();
+      if (megaScene === stage) megaScene = null;
     };
   },
   sound(kind, kit) {
