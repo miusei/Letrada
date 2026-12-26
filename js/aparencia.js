@@ -50,6 +50,8 @@ const SKINS = [
   { id: 'anonovo', name: 'Ano Novo', mark: '#c9a227', desc: 'Noite de festa com fogos e brilho dourado', sample: ['#1f9e86', '#e0b528', '#6f7892', '#0f1630'], exclusive: true, badge: 'Ano Novo', fx: 'anonovo', dark: true, event: '2026-12-31' },
   { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon', dark: true },
   { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#667e37', '#c08a2e', '#7d756d', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
+  { id: 'megacidade', name: 'Megacidade', mark: '#f5e400', desc: 'Chuva sobre prédios sem fim, letreiros que falham e teclas de vidro', sample: ['#2ee86f', '#f5e400', '#2a3350', '#070a14'], exclusive: true, hidden: true, secret: true, fx: 'megacidade', dark: true },
+  { id: 'distopia', name: 'Distopia', mark: '#d08a2a', desc: 'Concreto, câmeras de vigilância e carimbos oficiais', sample: ['#7f9c55', '#d08a2a', '#403d39', '#141516'], exclusive: true, hidden: true, secret: true, fx: 'distopia', dark: true },
 ];
 /** Aparências exclusivas que a conta liberou (guardado no aparelho para abrir já certo). */
 const unlockedLooks = () => store.get('looks', []);
@@ -218,8 +220,13 @@ let soundOn = store.get('sound', true);
  * Efeitos dos temas animados. Cada um mora em js/temas/<id>.js e css/temas/<id>.css
  * e só é baixado quando alguém usa o tema: tema novo (eventos do ano, insígnias)
  * não pesa para quem não usa. O arquivo do tema se registra aqui:
- *   THEME_FX.<id> = { start(layer) { ...; return stop } }
+ *   THEME_FX.<id> = { start(layer) { ...; return stop }, sound, moment, stamp }
  * "layer" é a camada de cenário atrás do jogo; "stop" (opcional) desliga o que ficou rodando.
+ * Opcionais, valem só enquanto o tema está na tela (shownThemeFx):
+ *   sound(kind, kit)      sons próprios ('key', 'erase', 'enter', 'error', 'win'); devolver false
+ *                         usa o som comum. kit = { ctx, t, tone, noise } (veja playSound)
+ *   moment(name)          reação a um momento da partida: 'erro' (palpite recusado), 'vitoria', 'derrota'
+ *   stamp(tries, rows)    carimbo próprio da vitória: { cls, html } (showStamp, em tela.js)
  * Regra: todo tema animado tem versão parada e bonita para "Reduzir animações" (motionReduced, em animacoes.js).
  */
 const THEME_FX = {};
@@ -239,6 +246,19 @@ function loadThemeFx(id) {
     ]).catch(err => { delete themeFxFiles[id]; throw err; });   // sem internet: tenta de novo na próxima vez
   }
   return themeFxFiles[id];
+}
+
+/** Efeito (já baixado) do tema cujo cenário está na tela agora, ou null. */
+function shownThemeFx() {
+  const layer = document.querySelector('.skin-decor:not(.decor-out)');
+  return (layer && THEME_FX[layer.dataset.kind]) || null;
+}
+
+/** Avisa o tema da tela de um momento da partida ('erro', 'vitoria', 'derrota'), se ele reage a isso. */
+function themeMoment(name) {
+  const fx = shownThemeFx();
+  if (!fx || !fx.moment) return;
+  try { fx.moment(name); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
 }
 
 /** Visual do jogo: 'papel' (padrão), 'classico' ou 'terminal'. */
@@ -304,28 +324,35 @@ function applyAnim(choice) {
 /* ---------- sons sintetizados (sem arquivos de áudio) ---------- */
 let audio = null;
 
-/** Toca um som curto: 'key', 'enter', 'error' ou 'win'. Só com o som ligado. */
+/**
+ * Toca um som curto: 'key', 'erase' (só nos temas com som próprio), 'enter', 'error', 'turn' ou 'win'.
+ * Só com o som ligado. O tema da tela pode ter os sons dele (THEME_FX.<id>.sound).
+ */
 function playSound(kind) {
   if (!soundOn) return;
   try {
     audio = audio || new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === 'suspended') audio.resume();
     const style = document.documentElement.dataset.anim || 'padrao', t = audio.currentTime;
-    const tone = (freq, dur, vol, type = 'sine', at = 0) => {
+    // to: frequência no fim (desliza até ela)
+    const tone = (freq, dur, vol, type = 'sine', at = 0, to = 0) => {
       const o = audio.createOscillator(), g = audio.createGain();
-      o.type = type; o.frequency.value = freq;
+      o.type = type; o.frequency.setValueAtTime(freq, t + at);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + at + dur);
       g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
       o.connect(g).connect(audio.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
     };
-    const noise = (dur, vol, freq, q = 1, at = 0) => {
+    const noise = (dur, vol, freq, q = 1, at = 0, filterType = 'bandpass') => {
       const length = Math.floor(audio.sampleRate * dur), buffer = audio.createBuffer(1, length, audio.sampleRate);
       const data = buffer.getChannelData(0);
       for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length);
       const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), g = audio.createGain();
-      src.buffer = buffer; filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = q;
+      src.buffer = buffer; filter.type = filterType; filter.frequency.value = freq; filter.Q.value = q;
       g.gain.value = vol;
       src.connect(filter).connect(g).connect(audio.destination); src.start(t + at);
     };
+    const themed = shownThemeFx();
+    if (themed && themed.sound && themed.sound(kind, { ctx: audio, t, tone, noise }) !== false) return;
     if (kind === 'key') {
       if (style === 'maquina') { noise(0.04, 0.9, 2400, 1.2); tone(130, 0.05, 0.25, 'triangle'); }
       else if (style === 'mecanico') { noise(0.025, 0.6, 4200, 0.8); tone(190, 0.06, 0.3, 'triangle'); }

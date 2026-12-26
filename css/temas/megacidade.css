@@ -1,0 +1,558 @@
+/* Cenário do tema Megacidade (secreto): baixado só por quem usa o tema.
+   Noite de chuva: céu índigo com névoa magenta no horizonte, duas camadas de prédios, chuva
+   inclinada na frente, carros voadores e letreiros que falham devagar (nada pisca rápido).
+   Só transform e opacity nas animações contínuas. Parado: tudo aceso e firme, sem chuva. */
+
+.decor-megacidade {
+  --mc-yellow: #f5e400;
+  --mc-red: #ff2a6d;
+  --mc-blue: #2d9cff;
+  background: #070a14;
+}
+.decor-megacidade.pausado *,
+.decor-megacidade.pausado *::before,
+.decor-megacidade.pausado *::after {
+  animation-play-state: paused;
+}
+
+/* céu: índigo no alto, névoa magenta e azul perto do horizonte */
+.decor-megacidade .mc-sky {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 38% at 18% 78%, rgba(255, 42, 109, 0.22), transparent 70%),
+    radial-gradient(ellipse 60% 34% at 82% 74%, rgba(45, 156, 255, 0.2), transparent 70%),
+    linear-gradient(#060814 0%, #0b1026 45%, #1a1236 72%, #0a0d1c 100%);
+}
+.decor-megacidade .mc-moon {
+  display: none;
+  top: 7vh;
+  left: 24vw;
+  width: 16vmin;
+  height: 16vmin;
+  border-radius: 50%;
+  /* lua apagada pela fumaça: disco claro com halo, cortado por uma faixa de névoa */
+  background:
+    linear-gradient(transparent 55%, rgba(26, 18, 54, 0.75) 58% 66%, transparent 70%),
+    radial-gradient(circle, #f6eed0 0 30%, rgba(246, 238, 208, 0.22) 33%, rgba(255, 42, 109, 0.06) 52%, transparent 70%);
+  opacity: 0.55;
+}
+
+/* prédios: o fundo some na névoa, o da frente é quase preto com janelas amarelas */
+.decor-megacidade .mc-city {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+}
+.decor-megacidade .mc-far {
+  height: 62vh;
+  opacity: 0.9;
+}
+.decor-megacidade .mc-near {
+  height: 40vh;
+}
+.decor-megacidade .mc-haze {
+  left: -20%;
+  right: -20%;
+  bottom: 18vh;
+  height: 26vh;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(140, 90, 255, 0.16), transparent 70%);
+  animation: mc-haze 26s ease-in-out infinite alternate;
+}
+
+/* carros voadores: duas luzes (farol e lanterna) cruzando o céu devagar */
+.decor-megacidade .car {
+  left: 0;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ff4d6d, transparent 40%, transparent 60%, #fff6c8);
+  box-shadow: 0 0 8px rgba(255, 246, 200, 0.6);
+  animation: mc-fly 34s linear infinite;
+}
+.decor-megacidade .car.c1 {
+  top: 16vh;
+}
+.decor-megacidade .car.c2 {
+  top: 27vh;
+  width: 12px;
+  opacity: 0.7;
+  animation-duration: 48s;
+  animation-delay: -20s;
+  animation-direction: reverse;
+}
+.decor-megacidade .car.c3 {
+  top: 38vh;
+  width: 9px;
+  opacity: 0.5;
+  animation-duration: 62s;
+  animation-delay: -41s;
+}
+
+/* chuva inclinada, na frente dos prédios: duas folhas de gotas que descem inteiras (uma animação
+   por folha, não uma por gota); as gotas de perto são mais grossas e rápidas */
+.decor-megacidade .mc-rain {
+  inset: -20% -15%;
+  transform: rotate(12deg);
+}
+.decor-megacidade .mc-rain .sheet {
+  left: 0;
+  right: 0;
+  top: -520px;
+  bottom: 0;
+}
+.decor-megacidade .mc-rain .far {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='300'%3E%3Cpath d='M111.6 222.5v45' stroke='%23cfe3ff' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M111.6 -77.5v45' stroke='%23cfe3ff' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M164.3 8.7v37' stroke='%23cfe3ff' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M164.3 -291.3v37' stroke='%23cfe3ff' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M160.6 34.0v37' stroke='%23cfe3ff' stroke-opacity='0.31' stroke-width='0.9'/%3E%3Cpath d='M160.6 -266.0v37' stroke='%23cfe3ff' stroke-opacity='0.31' stroke-width='0.9'/%3E%3Cpath d='M103.0 3.9v31' stroke='%23cfe3ff' stroke-opacity='0.32' stroke-width='1.0'/%3E%3Cpath d='M103.0 -296.1v31' stroke='%23cfe3ff' stroke-opacity='0.32' stroke-width='1.0'/%3E%3Cpath d='M136.8 47.9v45' stroke='%23cfe3ff' stroke-opacity='0.28' stroke-width='0.9'/%3E%3Cpath d='M136.8 -252.1v45' stroke='%23cfe3ff' stroke-opacity='0.28' stroke-width='0.9'/%3E%3Cpath d='M24.3 0.5v47' stroke='%23cfe3ff' stroke-opacity='0.3' stroke-width='0.8'/%3E%3Cpath d='M24.3 -299.5v47' stroke='%23cfe3ff' stroke-opacity='0.3' stroke-width='0.8'/%3E%3Cpath d='M174.9 261.7v33' stroke='%23cfe3ff' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M174.9 -38.3v33' stroke='%23cfe3ff' stroke-opacity='0.49' stroke-width='0.9'/%3E%3Cpath d='M121.3 61.4v49' stroke='%23cfe3ff' stroke-opacity='0.42' stroke-width='1.0'/%3E%3Cpath d='M121.3 -238.6v49' stroke='%23cfe3ff' stroke-opacity='0.42' stroke-width='1.0'/%3E%3Cpath d='M159.3 89.6v35' stroke='%23cfe3ff' stroke-opacity='0.29' stroke-width='0.8'/%3E%3Cpath d='M159.3 -210.4v35' stroke='%23cfe3ff' stroke-opacity='0.29' stroke-width='0.8'/%3E%3C/svg%3E");
+  animation: mc-rain-far 0.42s linear infinite;
+}
+.decor-megacidade .mc-rain .near {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='520'%3E%3Cpath d='M29.1 156.7v81' stroke='%23cfe3ff' stroke-opacity='0.35' stroke-width='2.0'/%3E%3Cpath d='M29.1 -363.3v81' stroke='%23cfe3ff' stroke-opacity='0.35' stroke-width='2.0'/%3E%3Cpath d='M142.6 161.2v89' stroke='%23cfe3ff' stroke-opacity='0.47' stroke-width='1.8'/%3E%3Cpath d='M142.6 -358.8v89' stroke='%23cfe3ff' stroke-opacity='0.47' stroke-width='1.8'/%3E%3Cpath d='M202.2 366.4v62' stroke='%23cfe3ff' stroke-opacity='0.59' stroke-width='1.6'/%3E%3Cpath d='M202.2 -153.6v62' stroke='%23cfe3ff' stroke-opacity='0.59' stroke-width='1.6'/%3E%3Cpath d='M313.9 439.3v61' stroke='%23cfe3ff' stroke-opacity='0.55' stroke-width='1.8'/%3E%3Cpath d='M313.9 -80.7v61' stroke='%23cfe3ff' stroke-opacity='0.55' stroke-width='1.8'/%3E%3C/svg%3E");
+  animation: mc-rain-near 0.5s linear infinite;
+}
+
+/* letreiros: só nas telas largas (no celular, uma placa pequena no canto) */
+.decor-megacidade .sign {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 700;
+  color: #fff;
+}
+.decor-megacidade .sign.blade {
+  top: 34vh;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 3px;
+  border: 1.5px solid var(--mc-red);
+  border-radius: 4px;
+  background: rgba(20, 4, 14, 0.78);
+  box-shadow:
+    0 0 10px rgba(255, 42, 109, 0.55),
+    inset 0 0 8px rgba(255, 42, 109, 0.35);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--mc-yellow);
+  text-shadow: 0 0 6px rgba(245, 228, 0, 0.8);
+  opacity: 0.8;
+  animation: mc-flicker 11s linear infinite;
+}
+.decor-megacidade .sign.blade b {
+  position: static;
+}
+.decor-megacidade .sign.h24,
+.decor-megacidade .sign.holo,
+.decor-megacidade .sign.arrow,
+.decor-megacidade .mc-ticker {
+  display: none;
+}
+/* telas largas (três colunas): placas na parte de baixo da coluna da esquerda, que fica livre */
+@media (min-width: 1280px) {
+  .decor-megacidade .mc-moon {
+    display: block;
+  }
+  .decor-megacidade .sign.blade {
+    top: auto;
+    bottom: 12vh;
+    right: auto;
+    left: 3vw;
+    gap: 6px;
+    padding: 14px 10px;
+    border-width: 2px;
+    font-size: clamp(20px, 2vw, 30px);
+  }
+  .decor-megacidade .sign.h24 {
+    display: block;
+    bottom: calc(12vh + 8px);
+    left: calc(3vw + clamp(52px, 4.6vw, 68px));
+    padding: 4px 8px;
+    border: 2px solid var(--mc-blue);
+    border-radius: 4px;
+    font-size: clamp(14px, 1.2vw, 18px);
+    color: #bfe3ff;
+    text-shadow: 0 0 8px var(--mc-blue);
+    box-shadow: 0 0 12px rgba(45, 156, 255, 0.5);
+    animation: mc-flicker 17s linear -6s infinite;
+  }
+  /* painel de anúncio holográfico, com uma faixa de luz descendo */
+  .decor-megacidade .sign.holo {
+    display: grid;
+    gap: 4px;
+    left: calc(3vw + clamp(52px, 4.6vw, 68px));
+    bottom: calc(12vh + 52px);
+    width: clamp(170px, 15vw, 230px);
+    padding: 14px 16px;
+    overflow: hidden;
+    border: 1px solid rgba(45, 156, 255, 0.6);
+    border-radius: 6px;
+    background: linear-gradient(160deg, rgba(45, 156, 255, 0.18), rgba(255, 42, 109, 0.12));
+    box-shadow: 0 0 24px rgba(45, 156, 255, 0.25);
+    color: #dff1ff;
+    opacity: 0.85;
+  }
+  .decor-megacidade .sign.holo small {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: #8fd0ff;
+  }
+  .decor-megacidade .sign.holo b {
+    position: static;
+    font-size: clamp(18px, 1.6vw, 24px);
+    line-height: 1.1;
+    color: #fff;
+    text-shadow: 0 0 10px rgba(45, 156, 255, 0.9);
+  }
+  .decor-megacidade .sign.holo em {
+    font-size: 11px;
+    font-style: normal;
+    color: var(--mc-yellow);
+  }
+  .decor-megacidade .sign.holo::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 30%;
+    background: linear-gradient(transparent, rgba(160, 220, 255, 0.22), transparent);
+    animation: mc-holo 4.5s ease-in-out infinite;
+  }
+  .decor-megacidade .sign.arrow {
+    display: block;
+    left: calc(3vw + clamp(52px, 4.6vw, 68px));
+    bottom: calc(12vh + 52px + 130px);
+    padding: 6px 10px;
+    border: 2px solid var(--mc-yellow);
+    border-radius: 4px;
+    font-size: 14px;
+    color: var(--mc-yellow);
+    text-shadow: 0 0 8px rgba(245, 228, 0, 0.7);
+    box-shadow: 0 0 10px rgba(245, 228, 0, 0.35);
+    animation: mc-flicker 23s linear -13s infinite;
+  }
+  /* faixa de notícias no pé da tela */
+  .decor-megacidade .mc-ticker {
+    display: block;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    overflow: hidden;
+    border-top: 1px solid rgba(245, 228, 0, 0.35);
+    background: rgba(7, 10, 20, 0.85);
+    font:
+      600 11px/22px "JetBrains Mono",
+      ui-monospace,
+      monospace;
+    letter-spacing: 0.08em;
+    color: var(--mc-yellow);
+    white-space: nowrap;
+  }
+  .decor-megacidade .mc-ticker span {
+    position: static;
+    display: inline-block;
+    animation: mc-ticker 70s linear infinite;
+  }
+}
+
+/* reflexo de vidro molhado por cima de tudo, bem leve */
+.decor-megacidade .mc-glass {
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.035) 0 30%,
+    transparent 30% 62%,
+    rgba(255, 255, 255, 0.025) 62% 70%,
+    transparent 70%
+  );
+}
+
+/* ---------- jogo: teclas e casas de vidro ---------- */
+:root[data-skin="megacidade"] .k {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.09),
+    rgba(255, 255, 255, 0) 48%,
+    rgba(45, 156, 255, 0.07)
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(125, 195, 255, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 12px -5px rgba(45, 156, 255, 0.75);
+}
+:root[data-skin="megacidade"] .k.c,
+:root[data-skin="megacidade"] .k.p {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 12px -4px currentColor;
+}
+:root[data-skin="megacidade"] .k.c {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 14px -4px #2ee86f;
+}
+:root[data-skin="megacidade"] .k.p {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 14px -4px #f5e400;
+}
+:root[data-skin="megacidade"] .tile:not(.c):not(.p):not(.a) {
+  background-color: rgba(10, 16, 32, 0.6);
+}
+:root[data-skin="megacidade"] .tile.f {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 10px -3px rgba(45, 156, 255, 0.7);
+}
+:root[data-skin="megacidade"] .tile.c {
+  box-shadow: 0 0 16px -4px #2ee86f;
+}
+:root[data-skin="megacidade"] .tile.p {
+  box-shadow: 0 0 16px -4px #f5e400;
+}
+
+/* errou: a linha perde o sinal (deslocada e com as cores separadas) por meio segundo */
+#board .row.mc-glitch .tile,
+#board .row.mc-glitch.bad .tile,
+#board .row.mc-glitch.bad .tile.f {
+  animation:
+    mc-glitch 0.44s steps(1),
+    bad-tile 0.9s ease;
+}
+#board.mc-sinal {
+  animation: mc-sinal 0.9s steps(1) both;
+}
+/* acertou: uma faixa de luz varre o tabuleiro de cima a baixo */
+.mc-sweep {
+  position: absolute;
+  z-index: 4;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  pointer-events: none;
+}
+.mc-sweep::before {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 0;
+  height: 34%;
+  background: linear-gradient(
+    transparent,
+    rgba(46, 232, 111, 0.1) 40%,
+    rgba(220, 255, 235, 0.45) 50%,
+    rgba(46, 232, 111, 0.1) 60%,
+    transparent
+  );
+  mix-blend-mode: screen;
+  animation: mc-sweep 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* carimbo da vitória: painel de acesso, com cantoneiras e letra de terminal */
+.stamp.stamp-mc {
+  width: 236px;
+  height: 108px;
+  margin: -54px 0 0 -118px;
+  border-radius: 2px;
+  border: 1px solid rgba(46, 232, 111, 0.55);
+  color: #2ee86f;
+  background:
+    linear-gradient(#2ee86f, #2ee86f) 0 0 / 14px 2px no-repeat,
+    linear-gradient(#2ee86f, #2ee86f) 0 0 / 2px 14px no-repeat,
+    linear-gradient(#2ee86f, #2ee86f) 100% 100% / 14px 2px no-repeat,
+    linear-gradient(#2ee86f, #2ee86f) 100% 100% / 2px 14px no-repeat,
+    rgba(7, 10, 20, 0.88);
+  box-shadow: 0 0 24px -6px rgba(46, 232, 111, 0.8);
+  text-shadow: 0 0 8px rgba(46, 232, 111, 0.7);
+  animation: mc-stamp 1.7s ease both;
+}
+.stamp.stamp-mc small {
+  margin: 0 0 6px;
+  font:
+    500 11px/1 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: #93a6c8;
+  text-shadow: none;
+}
+.stamp.stamp-mc b {
+  font:
+    700 22px/1 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.04em;
+}
+.stamp.stamp-mc em {
+  display: block;
+  margin-top: 8px;
+  font:
+    600 12px/1 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f5e400;
+  text-shadow: 0 0 6px rgba(245, 228, 0, 0.6);
+}
+@keyframes mc-stamp {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.04) scaleX(1.3);
+  }
+  12% {
+    opacity: 1;
+    transform: scaleY(0.04);
+  }
+  24% {
+    transform: none;
+    clip-path: inset(0 0 60% 0);
+  }
+  30% {
+    transform: translateX(-4px);
+    clip-path: inset(40% 0 0 0);
+  }
+  36%,
+  86% {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes mc-rain-far {
+  to {
+    transform: translateY(300px);
+  }
+}
+@keyframes mc-rain-near {
+  to {
+    transform: translateY(520px);
+  }
+}
+@keyframes mc-fly {
+  from {
+    transform: translateX(-30px);
+  }
+  to {
+    transform: translateX(calc(100vw + 30px));
+  }
+}
+@keyframes mc-haze {
+  to {
+    transform: translateX(12%);
+  }
+}
+@keyframes mc-holo {
+  from {
+    transform: translateY(-110%);
+  }
+  to {
+    transform: translateY(360%);
+  }
+}
+@keyframes mc-ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* de vez em quando o letreiro falha: passos lentos, nada de piscar rápido */
+@keyframes mc-flicker {
+  0%,
+  88%,
+  100% {
+    opacity: 0.8;
+  }
+  90% {
+    opacity: 0.25;
+  }
+  93% {
+    opacity: 0.7;
+  }
+  95% {
+    opacity: 0.3;
+  }
+}
+@keyframes mc-glitch {
+  0% {
+    transform: translateX(-4px) skewX(-8deg);
+    text-shadow:
+      -3px 0 #ff2a6d,
+      3px 0 #2d9cff;
+  }
+  25% {
+    transform: translateX(5px);
+    clip-path: inset(10% 0 45% 0);
+  }
+  50% {
+    transform: translateX(-2px) skewX(6deg);
+    clip-path: inset(55% 0 5% 0);
+    text-shadow:
+      2px 0 #ff2a6d,
+      -2px 0 #2d9cff;
+  }
+  75% {
+    transform: translateX(3px);
+    clip-path: none;
+  }
+  100% {
+    transform: none;
+    text-shadow: none;
+  }
+}
+@keyframes mc-sinal {
+  0% {
+    transform: translateX(-6px);
+    opacity: 0.6;
+  }
+  20% {
+    transform: translateX(4px) skewX(4deg);
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(-2px);
+    opacity: 0.75;
+  }
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes mc-sweep {
+  from {
+    transform: translateY(-110%);
+  }
+  to {
+    transform: translateY(310%);
+  }
+}
+
+/* parado: a cidade acesa e quieta, sem chuva e sem carros andando */
+:root[data-motion] .decor-megacidade *,
+:root[data-motion] .decor-megacidade *::before,
+:root[data-motion] .decor-megacidade *::after {
+  animation: none;
+}
+:root[data-motion] .decor-megacidade .mc-rain {
+  display: none;
+}
+:root[data-motion] .decor-megacidade .car.c1 {
+  transform: translateX(22vw);
+}
+:root[data-motion] .decor-megacidade .car.c2 {
+  transform: translateX(64vw);
+}
+:root[data-motion] .decor-megacidade .car.c3 {
+  transform: translateX(40vw);
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-megacidade .mc-rain {
+    display: none;
+  }
+}

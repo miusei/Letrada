@@ -2,6 +2,8 @@
 import json
 import os
 
+RAIZ_APARENCIA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def teste_menu_troca_tema_animacao_e_som(t):
     pg = t.pagina()
@@ -94,11 +96,11 @@ def teste_previa_de_tema_ao_passar_o_mouse_ou_segurar(t):
 
 
 def teste_tema_que_nasceu_escuro_e_sempre_escuro(t):
-    """Neon, Terminal e Ano Novo ficam escuros mesmo no modo claro; os outros seguem o modo escolhido."""
+    """Neon, Terminal, Ano Novo, Megacidade e Distopia ficam escuros mesmo no modo claro; os outros seguem o modo escolhido."""
     pg = t.pagina()
     pg.evaluate("store.set('theme', 'light'); applyTheme('light')")
     escuro = "getComputedStyle(document.documentElement).colorScheme"
-    for tema in ("terminal", "neon", "anonovo"):
+    for tema in ("terminal", "neon", "anonovo", "megacidade", "distopia"):
         pg.evaluate(f"setSkinColors('{tema}')")
         t.igual(pg.evaluate(escuro), "dark", f"{tema} sempre escuro")
     pg.evaluate("setSkinColors('prancheta')")
@@ -350,6 +352,115 @@ def teste_neon_tem_cenario_tambem_no_celular(t):
     pg.wait_for_selector(".decor-neon .tube", state="attached", timeout=8000)
     rodando = pg.evaluate("[...document.querySelectorAll('.decor-neon *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).display !== 'none').length")
     t.igual(rodando, 0, "parado, nada se mexe")
+
+
+# Megacidade e Distopia (secretos): partes do cenário que aparecem no celular e a parte que se mexe (some parada)
+SECRETOS_NOVOS = (
+    ("megacidade", [".mc-far", ".mc-near", ".mc-rain .sheet", ".car", ".sign.blade"], ".mc-rain", [".sign.holo", ".mc-ticker"]),
+    ("distopia", [".ds-wall", ".ds-cam", ".ds-dust .mote", ".ds-hazard.top", ".ds-siren", ".ds-scan"], ".ds-dust", [".ds-mon", ".ds-plate.id"]),
+)
+ANIMANDO = """(tema) => [...document.querySelectorAll('.decor-' + tema + ' *')].filter(e => getComputedStyle(e).animationName !== 'none'
+  && getComputedStyle(e).display !== 'none' && e.closest('[style*="display: none"]') === null).length"""
+
+
+def teste_megacidade_e_distopia_com_cenario_no_celular_e_versao_parada(t):
+    """Os dois temas secretos novos têm cenário no celular (não só a cor de fundo) e as placas grandes nas telas
+    largas; com "Reduzir animações" tudo fica parado (sem chuva, sem poeira) e continua no lugar."""
+    for tema, partes, movel, largas in SECRETOS_NOVOS:
+        pg = t.pagina(t.contexto(largura=390, altura=844))
+        pg.evaluate(f"closeModal(); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        pg.wait_for_selector(f".decor-{tema} {partes[0]}", state="attached", timeout=8000)
+        visiveis = pg.evaluate("""([tema, partes]) => partes.filter(sel => {
+          const e = document.querySelector('.decor-' + tema + ' ' + sel); return e && getComputedStyle(e).display !== 'none'; })""", [tema, partes])
+        t.igual(visiveis, partes, f"{tema}: partes do cenário à vista no celular")
+        t.confere(pg.evaluate(ANIMANDO, tema) > 3, f"{tema}: o cenário se mexe")
+        t.confere(pg.evaluate("getComputedStyle(document.documentElement).colorScheme") == "dark", f"{tema}: escuro")
+        pg.set_viewport_size({"width": 1366, "height": 768})
+        pg.wait_for_timeout(100)
+        t.confere(pg.evaluate("""([tema, sels]) => sels.every(sel => getComputedStyle(document.querySelector('.decor-' + tema + ' ' + sel)).display !== 'none')""",
+                              [tema, largas]), f"{tema}: placas grandes nas telas largas")
+        pg.set_viewport_size({"width": 390, "height": 844})
+        pg.evaluate(f"a11y.motion = true; applyAccessibility(); setSkinDecor('{tema}', true)")
+        pg.wait_for_selector(f".decor-{tema}:not(.decor-out) {partes[0]}", state="attached", timeout=8000)
+        pg.wait_for_timeout(700)
+        t.igual(pg.evaluate(ANIMANDO, tema), 0, f"{tema}: parado, nada se mexe")
+        t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('.decor-{tema}:not(.decor-out) {movel}')).display") == "none",
+                  f"{tema}: parado, sem {movel}")
+        t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('.decor-{tema}:not(.decor-out) {partes[1]}')).display") != "none",
+                  f"{tema}: parado, o cenário continua bonito no lugar")
+
+
+def teste_megacidade_e_distopia_baixados_so_quando_usados(t):
+    """Cenário, carimbos e sons dos dois temas secretos ficam fora do pacote da abertura e só baixam quando o tema
+    entra na tela (no pacote só as cores, o nome e a entrada em SKINS)."""
+    pg = t.pagina()
+    baixados = """[...document.querySelectorAll('link[href*="css/temas/"], script[src*="js/temas/"]')]
+      .map(e => e.getAttribute('href') || e.getAttribute('src')).filter(u => /megacidade|distopia/.test(u)).sort()"""
+    t.igual(pg.evaluate(baixados), [], "a abertura não baixa nada deles")
+    t.confere(pg.evaluate("!THEME_FX.megacidade && !THEME_FX.distopia"), "efeitos ainda não carregados")
+    pacote_js = open(os.path.join(RAIZ_APARENCIA, "pacote", "letrada.js"), encoding="utf-8").read()
+    pacote_css = open(os.path.join(RAIZ_APARENCIA, "pacote", "letrada.css"), encoding="utf-8").read()
+    for pedaco in ("MEGA_SOUNDS", "DIST_SOUNDS", "megaSkyline", "distDenied"):
+        t.confere(pedaco not in pacote_js, f"{pedaco} fora do pacote JS")
+    for pedaco in ("decor-megacidade", "decor-distopia", "stamp-ds", "mc-sweep"):
+        t.confere(pedaco not in pacote_css, f"{pedaco} fora do pacote CSS")
+    pg.evaluate("closeModal(); secrets.unlocked.push('megacidade'); store.set('skin', 'megacidade'); applySkin('megacidade')")
+    pg.wait_for_function("!!THEME_FX.megacidade", timeout=8000)
+    t.igual(pg.evaluate(baixados), ["css/temas/megacidade.css", "js/temas/megacidade.js"], "usou: baixa os dois arquivos dele")
+
+
+def teste_sons_proprios_so_com_o_tema(t):
+    """Megacidade e Distopia têm sons próprios (tecla, apagar, enviar, erro e acerto) que só tocam com o tema na
+    tela e respeitam o interruptor de sons; com outro tema, nada deles toca."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); Promise.all([loadThemeFx('megacidade'), loadThemeFx('distopia')])")
+    pg.wait_for_function("!!(THEME_FX.megacidade && THEME_FX.distopia)", timeout=8000)
+    pg.evaluate("""window.__sons = []; ['megacidade', 'distopia'].forEach(id => { const fx = THEME_FX[id], orig = fx.sound;
+      fx.sound = (kind, kit) => { window.__sons.push(id + ':' + kind); return orig.call(fx, kind, kit); }; })""")
+    tipos = ["key", "erase", "enter", "error", "win"]
+    tocar = f"window.__sons = []; {tipos!r}.forEach(k => playSound(k)); window.__sons"
+    t.confere(pg.evaluate("soundOn"), "sons ligados por padrão")
+    pg.evaluate("setSkinColors('neon'); setSkinDecor('neon', true)")
+    t.igual(pg.evaluate(tocar), [], "com outro tema, nenhum som dos dois")
+    for tema in ("megacidade", "distopia"):
+        pg.evaluate(f"setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        pg.wait_for_function(f"shownThemeFx() === THEME_FX['{tema}']", timeout=8000)
+        t.igual(pg.evaluate(tocar), [f"{tema}:{k}" for k in tipos], f"{tema}: os cinco sons próprios")
+        pg.evaluate("soundOn = false")
+        t.igual(pg.evaluate(tocar), [], f"{tema}: som desligado, nada toca")
+        pg.evaluate("soundOn = true")
+    pg.evaluate("window.__sons = []; newGame('classic')")
+    pg.keyboard.press("A")
+    pg.keyboard.press("Backspace")
+    t.igual(pg.evaluate("window.__sons"), ["distopia:key", "distopia:erase"], "digitar e apagar tocam os sons do tema")
+
+
+def teste_megacidade_e_distopia_reagem_ao_erro_e_a_vitoria(t):
+    """Megacidade: o palpite recusado perde o sinal e a vitória varre o tabuleiro com luz e mostra "Acesso
+    liberado". Distopia: carimbo NEGADO no recusado e APROVADO na vitória (no lugar do carimbo comum)."""
+    pg = t.pagina()
+    for tema, erro, carimbo, texto in (("megacidade", "#board .row.mc-glitch", ".stamp.stamp-mc", "ACESSO LIBERADO"),
+                                       ("distopia", ".ds-negado", ".stamp.stamp-ds", "APROVADO")):
+        pg.evaluate(f"closeModal(); newGame('classic'); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        pg.wait_for_function(f"shownThemeFx() === THEME_FX['{tema}']", timeout=8000)
+        pg.keyboard.type("QQQQQ")
+        pg.keyboard.press("Enter")
+        t.confere(pg.evaluate(f"!!document.querySelector('{erro}')"), f"{tema}: reage ao palpite recusado")
+        pg.keyboard.press("Backspace")
+        for _ in range(5):
+            pg.keyboard.press("Backspace")
+        t.palpitar(pg, t.resposta(pg), esperar=0)
+        pg.wait_for_selector(carimbo, state="attached", timeout=6000)
+        t.confere(texto in pg.evaluate(f"document.querySelector('{carimbo}').textContent"), f"{tema}: carimbo próprio da vitória")
+        if tema == "megacidade":
+            t.confere(pg.evaluate("!!document.querySelector('.mc-sweep')"), "megacidade: a luz varre o tabuleiro")
+        pg.wait_for_function("isModalOpen()", timeout=8000)      # a janela do fim chega depois do carimbo
+    # parado: sem defeito de sinal (a linha só fica vermelha, como sempre)
+    pg.evaluate("closeModal(); a11y.motion = true; applyAccessibility(); newGame('classic'); setSkinColors('megacidade'); setSkinDecor('megacidade', true)")
+    pg.wait_for_function("shownThemeFx() === THEME_FX.megacidade", timeout=8000)
+    pg.keyboard.type("QQQQQ")
+    pg.keyboard.press("Enter")
+    t.confere(pg.evaluate("!document.querySelector('#board .row.mc-glitch')"), "parado: sem o defeito de sinal")
 
 
 ANUNCIO_DE_MENTIRA = """

@@ -172,6 +172,9 @@ function showStamp() {
     stamp.classList.add('stamp-plan');
     stamp.innerHTML = `<div><small>Projeto · ${tries}/${rows}</small><b>APROVADO</b><em>Rev. ${wins} · ${d}/${m}/${y.slice(2)}</em></div>`;
   }
+  const themed = typeof shownThemeFx === 'function' && shownThemeFx();   // carimbo próprio do tema (aparencia.js)
+  const own = themed && themed.stamp && themed.stamp(tries, rows);
+  if (own) { stamp.className = `stamp ${own.cls}`; stamp.innerHTML = own.html; }
   $('#wrap').appendChild(stamp);
   setTimeout(() => stamp.remove(), 1800);
   return true;
