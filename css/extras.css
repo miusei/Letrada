@@ -175,6 +175,11 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 0 12px -3px rgba(45, 156, 255, 0.6);
 }
+.pc[data-look="resistencia"] {
+  background:
+    repeating-linear-gradient(-45deg, #e0452b 0 6px, #1e1a1a 6px 12px) top / 100% 4px no-repeat,
+    linear-gradient(135deg, color-mix(in srgb, var(--lkc) 8%, transparent), transparent 60%);
+}
 .pc[data-look="distopia"] {
   background:
     repeating-linear-gradient(-45deg, #d08a2a 0 6px, #1c1d1f 6px 12px) top / 100% 4px no-repeat,
@@ -706,6 +711,26 @@
 }
 :root[data-skin="distopia"] .brand {
   color: #d9a441;
+  letter-spacing: 0.02em;
+}
+/* Resistência: o concreto da Distopia com as cores da revolta (verde de spray, amarelo e vermelho) */
+:root[data-skin="resistencia"] {
+  --bg: #151314;
+  --ink: #efe6d8;
+  --mute: #ada192;
+  --line: #2f2a29;
+  --surf: #1e1a1a;
+  --key: #2e2828;
+  --ok: #4fae6a;
+  --mid: #f0b429;
+  --no: #423a37;
+  --face: #241f1f;
+  --shade: rgba(0, 0, 0, 0.66);
+  --on-ok: #07140b;
+  --on-mid: #1f1500;
+}
+:root[data-skin="resistencia"] .brand {
+  color: #ec5b40;
   letter-spacing: 0.02em;
 }
 

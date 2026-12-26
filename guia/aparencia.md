@@ -6,7 +6,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 
 - Visual profissional e calmo. Nada de personagens ou marcas de terceiros.
 - Todo tema animado tem versão parada e bonita para "Reduzir animações".
-- Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo, Megacidade, Distopia) é sempre escuro.
+- Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo, Megacidade, Distopia, Resistência) é sempre escuro.
 - Animação contínua só com `transform` e `opacity` (o teste de qualidade confere).
 - Sons ao digitar (`soundOn`, `store` `sound`, Aparência → Sons) vêm **ligados** por padrão; são gerados pelo próprio jogo (Web Audio) e só tocam depois de um toque ou tecla, como o navegador exige.
 - Letras (fontes): Fraunces, Lexend e Inter ficam no próprio site (`fontes/` + `css/fontes.css`; veja
@@ -90,13 +90,47 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   (raio pequeno); carimbos de tinta gasta: NEGADO no palpite recusado, APROVADO na vitória (com o nº
   da inspeção e o veredito pelo número de tentativas) e REPROVADO na derrota. Parada: tudo no lugar,
   sem poeira e sem varredura.
+- Vigilância da Distopia (`js/temas/distopia.js`, só com a Distopia na tela, jogando sozinho num
+  tabuleiro; nada no online, no coop, no versus nem na variante). Usa as aberturas de `VOWEL_OPENERS`
+  (`js/conquistas.js`), a mesma lista do Abre-alas, e nenhum texto fala de conquista.
+  - Escada (`moment('palpite')`): palpites seguidos com uma abertura sobem um degrau (classes `nv1`…`nv6`
+    na camada): 1 câmera mira o tabuleiro, REC mais rápido, monitor "PADRÃO SUSPEITO"; 2 faixa do
+    alto-falante no alto (no celular, no pé) e a placa "sob observação"; 3 segunda câmera e etiqueta
+    "RASTREADA" nas vogais (`:root[data-ds-rastreio]`, `::before`; no celular, só o sinal ◉), com as cores
+    de estado e as teclas funcionando; 4 holofote atrás do tabuleiro e "ROSTO RECONHECIDO" com o ID;
+    5 faixas piscando devagar, sirene vermelha, "ÚLTIMO AVISO" e um alarme curto (`playSound('alarme')`);
+    6 Operação Vogal: luzes apagadas, só o holofote. Errar o 6º: carimbo DETIDO e a ficha vai a inimigo, com
+    interrogatório no fim; acertar: carimbo "Fugiu da vigilância", câmeras sem sinal e status FORAGIDO.
+    Palavra fora da lista: o cenário desce um degrau a cada 1,4 s. Nas telas sem o monitor (abaixo de
+    1280 px), cada degrau vira um carimbo pequeno sobre a próxima linha. Partida nova ou retomada volta ao
+    degrau dela (a camada observa o `#board`).
+  - Ficha do cidadão (`store` `cidadao`: `n`, `foragido`, `mentiroso`, `interrog`, `pendente`, `resist`; só
+    no aparelho, fora do "Guardar progresso" e da nuvem): cada partida aberta com uma abertura conta, com o
+    carimbo "Infração registrada · Abertura vocálica"; status na placa: advertido (1), sob observação (3),
+    suspeito (5), inimigo do vocabulário (10); FORAGIDO vence os outros.
+  - Interrogatório (`beforeEnd`): no fim, antes do resultado, quando a ficha está em suspeito ou inimigo e
+    a pessoa vence abrindo com a tática, ou depois do DETIDO; uma vez por etapa. Cartão do recado
+    (`openModal(..., 'recado')`, foco na 1ª resposta, descrito pela pergunta), cena com a luz balançando e
+    três respostas, cada uma com carimbo e fala (lidos pelo `#sr`) e guardada em `interrog`. Fechar sem
+    responder segue para o resultado e deixa pendente para o próximo fim; outra janela aberta ou partida
+    nova também adiam. Quem fugiu não é interrogado.
+  - Resistência (depois da resposta rebelde): uma etapa por partida acabada (`rs1`…`rs5`): pichação, outra
+    pichação e a câmera falhando, câmera quebrada com faísca e monitor sem sinal, placa oficial riscada e,
+    por fim, a pichação com a pista da palavra secreta da variante.
+  - Parada: os mesmos textos e carimbos, sem movimento (holofote parado sobre o tabuleiro, faixa parada no
+    meio, sem faísca).
+- Resistência (secreto, sempre escuro, variante da Distopia): `js/temas/resistencia.js` carrega o cenário
+  da Distopia (`loadThemeFx('distopia')`) e liga a variante: o mesmo concreto com as etapas da Resistência
+  todas à vista, cores de revolta (`css/extras.css` e `css/temas/resistencia.css`), cartazes nas telas largas,
+  placa "LIVRE" e carimbos CENSURADO (recusado), LIBERTO (vitória) e ADIADO (derrota). Sem vigilância.
 - Os dois são diferentes do Neon (tubos rosa e ciano) e do Terminal (fósforo verde). Sem personagens,
   marcas, nomes de terceiros nem escrita estrangeira de enfeite.
 - Ganchos do tema (`THEME_FX.<id>`, em `js/aparencia.js`), opcionais e só com o cenário dele na tela
   (`shownThemeFx`): `sound(tipo, kit)` (sons próprios: tecla, apagar, enviar, erro e acerto; `false`
-  usa o som comum), `moment(nome)` (`'erro'`, `'vitoria'`, `'derrota'`, chamados por `themeMoment` em
-  `js/jogo.js`) e `stamp(tentativas, linhas)` (carimbo próprio da vitória em `showStamp`). Megacidade e
-  Distopia usam os três (a Megacidade tem também `words`, os eventos por palavra); os sons respeitam o interruptor de sons e só tocam com o tema na tela. O som
+  usa o som comum), `moment(nome)` (`'erro'`, `'palpite'` (palpite revelado), `'vitoria'`, `'derrota'`,
+  chamados por `themeMoment` em `js/jogo.js`), `stamp(tentativas, linhas)` (carimbo próprio da vitória em
+  `showStamp`) e `beforeEnd(next)` (`themeBeforeEnd`: mostra algo antes do resultado e devolve true, chamando
+  `next()` depois; só a Distopia usa). Megacidade e Distopia usam os três primeiros (a Megacidade tem também `words`, os eventos por palavra, via `themeWord`); os sons respeitam o interruptor de sons e só tocam com o tema na tela. O som
   de apagar (`'erase'`) só existe nos temas que têm som próprio.
 - Prancheta: depois de desenhar, a mesa continua viva (régua T, encaixes, compasso, esquadro,
   lápis, réguas que procuram), só com transform e opacity; parada, tudo quieto e no lugar.

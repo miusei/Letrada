@@ -664,6 +664,7 @@ const SECRETS = {
   SEPIA: () => { unlockSecretLook('sepia'); return true; },
   CYBERPUNK: () => { unlockSecretLook('megacidade'); return true; },
   DISTOPIA: () => { unlockSecretLook('distopia'); return true; },
+  LIBERDADE: () => { unlockSecretLook('resistencia'); return true; },
 };
 let typedLetters = '';
 /** Casa que acabou de receber uma letra (para animar só ela). */
@@ -866,6 +867,7 @@ function afterGuessRevealed(player, solved) {
   if (game.tm && game.tm.limit) game.tm.mleft = game.tm.limit;
   renderBoard(); renderBar(); renderKeys(); renderHints();
   syncTurnLook();                       // a vez mudou: o tema da vez acompanha (sem redesenhar a tela inteira)
+  themeMoment('palpite');               // o tema da tela pode reagir ao palpite revelado (aparencia.js)
   if (game.over && game.frase && game.won && advancePhrase()) return syncState();   // Modo Frase: vem a próxima palavra
   if (game.corrida) return raceAfterReveal();     // Speedrun: próxima palavra ou fim da corrida (corrida.js)
   if (game.over) finishGame();
@@ -979,7 +981,7 @@ function finishGame() {
   queueProgressSync();                              // com conta Google: guarda na nuvem
   if (game.mode === 'daily') { saveGame(); renderModes(); renderSide(); }   // tira o aviso de "ainda não jogou hoje"
   if (game.mode === 'daily' && game.day === todayNumber()) reminderPlayed(game.day);   // o lembrete de hoje não toca
-  setTimeout(showGameEnd, delay);
+  setTimeout(() => themeBeforeEnd(showGameEnd), delay);   // o tema pode mostrar algo antes (aparencia.js)
 }
 
 /* =====================================================================

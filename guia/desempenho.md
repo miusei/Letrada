@@ -27,7 +27,9 @@ Abrir rápido e sem pular. Índice geral em `../GUIA.md`.
   inteiras (não uma animação por gota) e a camada pausa (`.pausado`) quando a aba fica escondida, como
   o relógio do monitor da Distopia e os temporizadores do clima e do trem da Megacidade. Medida do
   tempo de quadro no celular simulado (390×800, processador 6x mais lento): 60 qps, e o gasto de
-  processador da Megacidade na chuva igual ao de antes do clima alternado e menor no tempo seco. Teste "megacidade e distopia baixados só quando usados".
+  processador da Megacidade na chuva igual ao de antes do clima alternado e menor no tempo seco. A
+  vigilância da Distopia, na mesma medida: 60 qps em todos os degraus, na Resistência e na variante, e o
+  gasto de processador dentro da variação entre medidas. Teste "megacidade e distopia baixados só quando usados".
 - Cópia guardada (`sw.js`): cada arquivo é conferido com o site (`cache: 'no-cache'`); o que não
   mudou volta como 304 e não baixa de novo.
 - Pacote da abertura: o `index.html` carrega só duas tags, `pacote/letrada.css` e

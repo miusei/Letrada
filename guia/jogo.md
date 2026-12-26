@@ -153,7 +153,8 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
   do fim de partida e do ☰ usa a mesma regra.
 
 - Conquista oculta "Abre-alas" 👀 (`s-aureo`, `hidden`: nem o "???" aparece antes): vencer `VOWEL_OPENER_GOAL` (10) partidas **seguidas** abrindo com uma das palavras de `VOWEL_OPENERS` (AUREO, ÁUDIO, UNIÃO…); só abrir com outra palavra zera; perder abrindo com uma delas não soma nem zera (`recordVowelOpener`, guardado em `abreAlas`, vai no
-  "Guardar progresso"). Como toda secreta, não entra nas Novidades.
+  "Guardar progresso"). Como toda secreta, não entra nas Novidades. A vigilância da Distopia usa a
+  mesma lista (veja `aparencia.md`), sem nenhum texto que fale de conquista, para o Abre-alas continuar oculto.
 
 - Enigmas das secretas: toda conquista secreta visível (palavras, efeitos, temas e a Detetive) tem um enigma
   só (`hint`, versos separados por `\n`), de dificuldade fixa, sem pistas progressivas. Na aba Conquistas,

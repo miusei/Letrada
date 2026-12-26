@@ -36,7 +36,7 @@ const SECRET_MODES = {
 };
 const FX_ENTER_MS = 1100;            // duração da animação de entrada de cada modo
 const GLITCH_CHARS = 'ABCDEFGHIJLMNOPQRSTUVXZ#%&?!';
-const SECRET_LOOKS = { neon: 'Neon', sepia: 'Sépia', megacidade: 'Megacidade', distopia: 'Distopia' };
+const SECRET_LOOKS = { neon: 'Neon', sepia: 'Sépia', megacidade: 'Megacidade', distopia: 'Distopia', resistencia: 'Resistência' };
 const GLITCH_EVERY_MS = 5200;
 const GLITCH_HOLD_MS = 2600;
 const CHAOS_SWAP_MS = 6500;           // a cada tanto, duas teclas trocam de lugar
