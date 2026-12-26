@@ -94,6 +94,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 - Vigilância da Distopia (`js/temas/distopia.js`, só com a Distopia na tela, jogando sozinho num
   tabuleiro; nada no online, no coop, no versus nem na variante). Usa as aberturas de `VOWEL_OPENERS`
   (`js/conquistas.js`), a mesma lista do Abre-alas, e nenhum texto fala de conquista.
+  - Nada do jogo sai do lugar com a escada. O cenário fica atrás; o que precisa aparecer na frente (`.ds-hud`) é preso em posição absoluta: câmeras e faixa do alto-falante no cabeçalho, holofote sobre o tabuleiro abaixo de 1280 px e, nessas telas, uma tarja acima do tabuleiro no lugar do monitor, das placas e da pista.
   - Escada (`moment('palpite')`): palpites seguidos com uma abertura sobem um degrau (classes `nv1`…`nv6`
     na camada): 1 câmera mira o tabuleiro, REC mais rápido, monitor "PADRÃO SUSPEITO"; 2 faixa do
     alto-falante no alto (no celular, no pé) e a placa "sob observação"; 3 segunda câmera e etiqueta
