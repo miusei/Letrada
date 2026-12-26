@@ -283,6 +283,7 @@ Apagar estatísticas) e Sobre; `showSettings('acesso')`, `('notificacoes')`, `('
   (ranking, amigos, progresso em qualquer aparelho), "É opcional" e "Ver o ranking"; o ☰, as
   Configurações, o aviso do ranking e os torneios abrem esse mesmo painel. O "Ver pedidos"/"Ver
   amigos" do aviso de amizade abre Amigos e conta na seção (`data-friends="pedidos"`).
+- Em todas as linhas de pessoa (amigos, pedidos), o **nome é um botão** (`data-fcard`, `.rk-name`) que abre o cartão do jogador (`showPlayerCard(código, voltar, { byCode: true })`), com "‹ Seus amigos" ou "‹ Amigos e conta" para voltar.
 - Seus amigos (`showFriendsList`, `js/avisos.js`; `showFriends()` abre esta tela): "‹ Amigos e
   conta"; a lista toda na mesma ordem, cada um com Jogar e remover (com confirmação, que volta para
   a tela de onde veio); com mais de 10, a busca no `head` (`.pn-busca`: rótulo, campo e o número de

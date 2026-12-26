@@ -502,7 +502,7 @@ const FRIEND_COUNT_FROM = 40;
 const FRIEND_RECENT_MS = 7 * 86400000;
 
 /**
- * Linha de uma pessoa (pedido, amigo, pedido enviado): inicial, nome com o ID, situação embaixo e
+ * Linha de uma pessoa (pedido, amigo, pedido enviado): inicial, nome com o ID (o nome abre o cartão), situação embaixo e
  * os botões no fim (sem espaço, eles descem; o nome nunca fica espremido).
  * @param {object} p pessoa ({ nome, codigo, selo })
  * @param {string} buttons HTML dos botões do fim
@@ -510,7 +510,9 @@ const FRIEND_RECENT_MS = 7 * 86400000;
  * @param {string} [attrs] atributos a mais no <li>
  */
 const friendRowHtml = (p, buttons, meta = '', attrs = '') => `<li class="pn-linha pn-pessoa"${highlightAttrs(p.selo)}${attrs ? ` ${attrs}` : ''}>${panelAvatar(p.nome)}`
-  + `<span class="pn-tx"><b>${nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></b>${meta ? `<small>${meta}</small>` : ''}</span>`
+  + `<span class="pn-tx"><b>${p.codigo
+    ? `<button class="rk-name" data-fcard="${escapeHtml(p.codigo)}" aria-label="Ver o cartão de ${escapeHtml(p.nome)}">${nameHtml(p.nome, p.selo)}</button>`
+    : nameHtml(p.nome, p.selo)} <em>#${escapeHtml(p.codigo)}</em></b>${meta ? `<small>${meta}</small>` : ''}</span>`
   + `<span class="pn-fim">${buttons}</span></li>`;
 
 /** O amigo está com o jogo aberto agora? (o "Jogar" dele fica em destaque) */
@@ -696,6 +698,11 @@ async function onFriendClick(data) {
   }
   if (data.fdecline) { await answerFriend(data.fdecline, false); return refreshAccountFriends(); }
   if (data.fcancel) { await removeFriend(data.fcancel); return refreshAccountFriends(); }
+  if (data.fcard) {
+    const fromList = !!$('#md [data-painel="amigos"]');
+    return showPlayerCard(data.fcard, () => (fromList ? showFriendsList() : backToAccount()),
+      { byCode: true, backLabel: fromList ? 'Seus amigos' : 'Amigos e conta' });
+  }
   if (data.fremove) {
     const name = data.fname || 'essa pessoa';
     const fromList = !!$('#md [data-painel="amigos"]');
