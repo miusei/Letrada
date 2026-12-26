@@ -379,7 +379,14 @@ def teste_revanche_precisa_dos_dois_e_conta_o_placar(t):
     a.wait_for_function("!game.over && game.g.length === 0", timeout=4000)
     b.wait_for_function("!game.over && game.g.length === 0", timeout=4000)
     a.wait_for_function("!!game.arb", timeout=4000)
-    t.confere(resposta(a) != primeira, "nova palavra sorteada no servidor")
+    # o árbitro troca a palavra logo depois do aceite; espera a troca chegar (máquina lenta)
+    nova = resposta(a)
+    for _ in range(40):
+        if nova != primeira:
+            break
+        time.sleep(0.1)  # tempo de verdade: a troca acontece no servidor de salas
+        nova = resposta(a)
+    t.confere(nova != primeira, "nova palavra sorteada no servidor")
     t.igual(b.evaluate("game.coop.tally && game.coop.tally.n"), 1, "o placar segue para a próxima partida")
 
 
