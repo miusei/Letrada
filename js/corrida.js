@@ -1,14 +1,17 @@
 /**
  * Letrada — modo Speedrun (corrida contra o relógio, neste aparelho).
  *
- * A pessoa escolhe a categoria (1, 5 ou 10 palavras, ou 3 minutos) e o número de
- * letras. O tabuleiro já fica pronto e o cronômetro parado: o tempo começa na primeira
+ * A pessoa escolhe a categoria (1, 5 ou 10 palavras, 3 minutos ou Sobrevivência) e o
+ * número de letras. O tabuleiro já fica pronto e o cronômetro parado: o tempo começa na primeira
  * letra digitada. Cada palavra acertada vira uma divisão, comparada com o recorde
  * pessoal (verde à frente, vermelho atrás) e com a melhor divisão daquela posição
  * (dourado quando bate a melhor da história).
  *
  * Regras: sem dicas; errar a palavra perde a corrida (ou, com "Pular com +30 s", soma
- * 30 s e segue). Nos 3 minutos, errar só passa para a próxima. Não há pausa, e a
+ * 30 s e segue). Nos 3 minutos, errar só passa para a próxima. Na Sobrevivência as
+ * palavras vêm sem fim, sem repetir, e a corrida acaba na primeira não acertada (ou em
+ * "Desistir"); o recorde é o maior número de palavras e, no empate, o menor tempo médio.
+ * Não há pausa, e a
  * corrida em andamento nunca é guardada: sair do modo ou fechar a página perde.
  * Tudo fica no aparelho ('corrida' e 'corridaCfg'); nada vai ao servidor.
  *
@@ -18,7 +21,7 @@
  *
  * Estado: game.corrida = { cat, len, pular, fase ('pronto' | 'correndo' | 'fim'), t0,
  * fimMs, divs ([{ ms (acumulado), w, p (pulada), ouro }]), usadas, ref (recorde no
- * começo), ouroAntes, perdida, palavraPerdida, pend, mostrada, novoRecorde }.
+ * começo), ouroAntes, perdida, desistiu, palavraPerdida, pend, mostrada, novoRecorde }.
  * Depende de: util.js, config.js, jogo.js; na hora de desenhar, tela.js e janelas.js.
  */
 
@@ -28,12 +31,14 @@ const RACE_CATS = {
   5: { nome: '5 palavras', curto: '5 palavras', palavras: 5 },
   10: { nome: '10 palavras', curto: '10 palavras', palavras: 10 },
   '3m': { nome: '3 minutos', curto: '3 min', limite: 180000 },
+  sob: { nome: 'Sobrevivência', curto: 'Sobrevivência', sobrevive: true },
 };
 const RACE_LENGTHS = [4, 5, 6, 7, 8];
 const RACE_PENALTY_MS = 30000;
 const RACE_RECENT = 10;                     // últimos tempos guardados por categoria
 const RACE_CONFIRM_MS = 60000;              // recomeçar pede confirmação depois de 1 minuto
 const RACE_COMPACT_ROWS = 2;                // divisões à vista no celular (mais a da vez)
+const RACE_LAST_WORDS = 5;                  // Sobrevivência: linhas na lista (com a da vez)
 
 /** Configuração escolhida (guardada entre as visitas). */
 const raceCfg = { cat: '5', len: 5, pular: false, ...store.get('corridaCfg', {}) };
@@ -41,10 +46,12 @@ raceCfg.cat = String(raceCfg.cat);
 if (!RACE_CATS[raceCfg.cat]) raceCfg.cat = '5';
 if (!RACE_LENGTHS.includes(raceCfg.len)) raceCfg.len = 5;
 
+/** "Pular com +30 s" só existe nas categorias de 1, 5 e 10 palavras. */
+const raceSkips = cat => Boolean(RACE_CATS[cat].palavras);
 /** Chave dos recordes de uma combinação (pular conta só nas categorias de palavras). */
-const raceKey = (cat, len, pular) => `${cat}-${len}${pular && cat !== '3m' ? 'p' : ''}`;
+const raceKey = (cat, len, pular) => `${cat}-${len}${pular && raceSkips(cat) ? 'p' : ''}`;
 /** Nome da categoria para mostrar. */
-const raceCatName = (cat, len, pular) => `${RACE_CATS[cat].nome} · ${len} letras${pular && cat !== '3m' ? ' · com pulos' : ''}`;
+const raceCatName = (cat, len, pular) => `${RACE_CATS[cat].nome} · ${len} letras${pular && raceSkips(cat) ? ' · com pulos' : ''}`;
 
 /** Recordes de todas as categorias: { chave: { pb, ouro, corridas, terminadas, ultimos } }. */
 function raceRecords() {
@@ -96,10 +103,18 @@ function racePool(len) {
   return pool.length ? pool : WORD_SOURCES.classic.items.filter(x => x.n.length === 5);
 }
 
+/** Tempo médio por palavra acertada (0 sem nenhuma). */
+const raceAverage = (ms, n) => (n ? ms / n : 0);
+/** Palavras da lista que ainda não saíram nesta corrida. */
+const raceFreshWords = (pool, used) => {
+  const seen = new Set(used);
+  return pool.filter(x => !seen.has(x.n));
+};
+
 /** Arruma o tabuleiro para a próxima palavra (a partida continua a mesma). */
 function setRaceWord() {
   const c = game.corrida, pool = racePool(c.len);
-  const fresh = pool.filter(x => !c.usadas.includes(x.n));
+  const fresh = raceFreshWords(pool, c.usadas);
   const answer = randomItem(fresh.length ? fresh : pool);
   c.usadas.push(answer.n);
   const L = answer.n.length;
@@ -112,13 +127,13 @@ function setRaceWord() {
 
 /** Começa uma corrida nova (tabuleiro pronto, cronômetro parado até a primeira letra). */
 function newRaceGame() {
-  const cat = raceCfg.cat, len = raceCfg.len, pular = raceCfg.pular && cat !== '3m';
+  const cat = raceCfg.cat, len = raceCfg.len, pular = raceCfg.pular && raceSkips(cat);
   const record = raceRecord(raceKey(cat, len, pular));
   game = createGame({ mode: 'corrida', src: 'classic', len, words: 1, maxH: 0 });
   game.fb = false;               // a corrida não é trocada quando a lista completa chega
   game.corrida = {
     cat, len, pular, fase: 'pronto', t0: 0, fimMs: 0, divs: [], usadas: [],
-    ref: record.pb, ouroAntes: [...record.ouro], perdida: false, palavraPerdida: null, pend: false, mostrada: false, novoRecorde: false,
+    ref: record.pb, ouroAntes: [...record.ouro], perdida: false, desistiu: false, palavraPerdida: null, pend: false, mostrada: false, novoRecorde: false,
   };
   setRaceWord();
   afterStateChange();
@@ -177,7 +192,9 @@ function raceGuessDone(solved) {
   if (RACE_CATS[c.cat].limite && now >= RACE_CATS[c.cat].limite) return;   // o tempo acabou antes do Enter
   if (solved) {
     addRaceSplit(c, now, false);
-    if (words && c.divs.length >= words) endRace(c, now);
+    // Sobrevivência: se um dia as palavras do tamanho acabarem, a corrida termina em vez de repetir
+    const exhausted = RACE_CATS[c.cat].sobrevive && !raceFreshWords(racePool(c.len), c.usadas).length;
+    if ((words && c.divs.length >= words) || exhausted) endRace(c, now);
     return;
   }
   if (!game.over || c.cat === '3m') return;          // ainda há tentativas; nos 3 minutos, errar só passa
@@ -197,7 +214,7 @@ function addRaceSplit(c, ms, skipped) {
   const i = c.divs.length, split = ms - (i ? c.divs[i - 1].ms : 0);
   const best = c.ouroAntes[i];
   c.divs.push({ ms, w: wordDisplay(game.ans), p: skipped, ouro: !skipped && best != null && split < best });
-  if (skipped) return;
+  if (skipped || RACE_CATS[c.cat].sobrevive) return;   // Sobrevivência não tem divisão de ouro
   const key = raceKey(c.cat, c.len, c.pular), record = raceRecord(key);
   if (record.ouro[i] == null || split < record.ouro[i]) {
     record.ouro[i] = Math.round(split);
@@ -211,9 +228,12 @@ function endRace(c, ms) {
   c.fimMs = ms;
 }
 
-/** O resultado de uma corrida terminada é melhor que o recorde? */
+/**
+ * O resultado de uma corrida terminada é melhor que o recorde? Nos 3 minutos e na Sobrevivência:
+ * mais palavras; no empate, a última acertada mais cedo (o menor tempo médio por palavra).
+ */
 function raceBeats(c, pb) {
-  if (RACE_CATS[c.cat].limite) {
+  if (RACE_CATS[c.cat].limite || RACE_CATS[c.cat].sobrevive) {
     const n = c.divs.length, ms = n ? c.divs[n - 1].ms : 0;
     return n > 0 && (!pb || n > pb.n || (n === pb.n && ms < pb.ms));
   }
@@ -227,8 +247,14 @@ function finishRace() {
   c.mostrada = true;
   clearTimeout(raceDeadlineTimer);
   const key = raceKey(c.cat, c.len, c.pular), record = raceRecord(key);
-  const finished = !c.perdida;
-  if (finished) {
+  const survival = RACE_CATS[c.cat].sobrevive, finished = !c.perdida;
+  if (survival) {
+    // sempre acaba numa palavra não acertada: o que vale é o que veio antes (não conta como "terminada")
+    const n = c.divs.length, ms = n ? Math.round(c.divs[n - 1].ms) : 0;
+    record.ultimos = [{ ms, n, d: brasiliaDate() }, ...record.ultimos].slice(0, RACE_RECENT);
+    c.novoRecorde = raceBeats(c, record.pb);
+    if (c.novoRecorde) record.pb = { ms, n, d: brasiliaDate() };
+  } else if (finished) {
     const n = c.divs.length, ms = RACE_CATS[c.cat].limite ? (n ? c.divs[n - 1].ms : 0) : c.fimMs;
     record.terminadas++;
     record.ultimos = [{ ms: Math.round(ms), n, d: brasiliaDate() }, ...record.ultimos].slice(0, RACE_RECENT);
@@ -243,6 +269,31 @@ function finishRace() {
   checkAchievements();
   render();
   setTimeout(() => { if (game && game.corrida === c) showRaceEnd(); }, animationMs(c.perdida ? 700 : 350));
+}
+
+/** Sobrevivência: a pessoa para aqui. A palavra da vez fica como a que encerrou a corrida. */
+function giveUpRace(c) {
+  if (!game || game.corrida !== c || c.fase !== 'correndo') return;
+  endRace(c, raceNow(c));
+  c.perdida = true;
+  c.desistiu = true;
+  c.pend = false;
+  c.palavraPerdida = { ...game.ans };
+  game.over = true;
+  game.cur = '';
+  animating = false;
+  finishRace();
+}
+
+/** "Desistir" pede confirmação (um toque sem querer acabaria com a corrida). */
+function confirmGiveUp() {
+  const c = game.corrida;
+  confirmDialog({
+    title: 'Desistir?',
+    text: `A corrida acaba aqui, com ${plural(c.divs.length, 'palavra acertada', 'palavras acertadas')}.`,
+    confirm: 'Desistir', cancel: 'Continuar correndo', danger: true,
+    onConfirm: () => { closeModal(); giveUpRace(c); },
+  });
 }
 
 /** Depois que as peças viram. Chamada por afterGuessRevealed (que para por aqui no modo). */
@@ -278,10 +329,12 @@ function raceRevealMs() {
 function restartRace() {
   const c = game && game.corrida;
   if (!c) return;
-  if (c.fase === 'correndo' && raceNow(c) > RACE_CONFIRM_MS) {
+  const long = raceNow(c) > RACE_CONFIRM_MS, counting = RACE_CATS[c.cat].sobrevive && c.divs.length > 0;
+  if (c.fase === 'correndo' && (long || counting)) {
     return confirmDialog({
       title: 'Recomeçar a corrida?',
-      text: 'Esta corrida já passou de 1 minuto e será perdida.',
+      text: counting ? 'Esta corrida será perdida, sem contar para o recorde. Para guardar, use Desistir.'
+        : 'Esta corrida já passou de 1 minuto e será perdida.',
       confirm: 'Recomeçar', cancel: 'Continuar correndo', danger: true,
       onConfirm: () => newGame('corrida'),
     });
@@ -315,8 +368,12 @@ function raceBestPossible(cat, ouro) {
 /** A categoria mostra "Melhor possível"? */
 const raceHasBestPossible = cat => (RACE_CATS[cat].palavras || 0) > 1;
 
-/** Texto do recorde pessoal (tempo, ou palavras nos 3 minutos). */
-const racePbText = (cat, pb) => (!pb ? '—' : RACE_CATS[cat].limite ? `${plural(pb.n, 'palavra', 'palavras')} · ${raceTime(pb.ms)}` : raceTime(pb.ms));
+/** Palavras e tempo médio, como a Sobrevivência mostra um resultado. */
+const raceSurvivalText = (n, ms) => `${plural(n, 'palavra', 'palavras')}${n ? ` · média ${raceTime(raceAverage(ms, n))}` : ''}`;
+
+/** Texto do recorde pessoal (tempo; palavras nos 3 minutos e na Sobrevivência). */
+const racePbText = (cat, pb) => (!pb ? '—' : RACE_CATS[cat].sobrevive ? raceSurvivalText(pb.n, pb.ms)
+  : RACE_CATS[cat].limite ? `${plural(pb.n, 'palavra', 'palavras')} · ${raceTime(pb.ms)}` : raceTime(pb.ms));
 
 /** Rótulo de cada coluna das divisões, só para o leitor de tela (a tela tem o cabeçalho). Fica entre as colunas, fora delas. */
 const raceSr = text => `<span class="sr"> ${text} </span>`;
@@ -351,7 +408,7 @@ function renderRace() {
   cancelAnimationFrame(raceFrame);
   if (!on) { if (el.innerHTML) el.innerHTML = ''; return; }
 
-  const words = RACE_CATS[c.cat].palavras, limit = RACE_CATS[c.cat].limite;
+  const words = RACE_CATS[c.cat].palavras, limit = RACE_CATS[c.cat].limite, survival = Boolean(RACE_CATS[c.cat].sobrevive);
   const total = words || Math.max(c.divs.length + 1, c.ref ? c.ref.n : 0);
   const showCurrent = c.fase !== 'fim' && (!words || c.divs.length < words);
   const recent = c.divs.map((_, i) => i).slice(-RACE_COMPACT_ROWS);
@@ -365,22 +422,49 @@ function renderRace() {
     return `<li class="cr-div cr-falta"><span class="cr-n">${i + 1}</span><span class="cr-w"></span><span class="cr-s"></span><span class="cr-t">${ref != null ? raceTime(ref) : ''}</span><span class="cr-d"></span></li>`;
   }).join('');
   const best = raceBestPossible(c.cat, c.ouroAntes);
+  const lists = survival ? raceSurvivalLists(c, showCurrent) : { compact, full };
+  const giveUp = survival && c.fase === 'correndo';
   el.classList.toggle('cr-uma', words === 1);
+  el.classList.toggle('cr-sob', survival);
   el.innerHTML = `<div class="cr-relogio">
       <span class="cr-tempo${c.perdida ? ' cr-perdeu' : ''}" id="crTempo" role="timer" aria-label="${limit ? 'Tempo restante' : 'Cronômetro'}">${raceClock(limit ? limit - raceNow(c) : raceNow(c))}</span>
       <button class="cr-cat" data-cr-cat aria-label="Categoria: ${escapeHtml(raceCatName(c.cat, c.len, c.pular))}. Trocar">
-        <span>${escapeHtml(RACE_CATS[c.cat].curto)} · ${c.len} letras${c.pular ? ' · pulos' : ''}</span><b class="cr-trocar" aria-hidden="true">Trocar</b>${svgIcon('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'cr-trocar-ic')}</button>
+        <span>${escapeHtml(RACE_CATS[c.cat].curto)}<i class="cr-ponto"> · </i><em>${c.len} letras${c.pular ? ' · pulos' : ''}</em></span><b class="cr-trocar" aria-hidden="true">Trocar</b>${svgIcon('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 'cr-trocar-ic')}</button>
     </div>
     <div class="cr-botoes">
       <button class="cr-ic" data-cr-rec aria-label="Recordes" title="Recordes">${svgIcon(ICONS.trophy)}</button>
-      <button class="cr-ic cr-re" data-cr-restart aria-label="Recomeçar" title="Recomeçar (Esc)">${svgIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>')}<span>Recomeçar</span></button>
-    </div>
-    <ol class="cr-lista cr-curta" aria-label="Últimas divisões">${compact}</ol>
-    <ol class="cr-lista cr-toda" aria-label="Divisões">${full}</ol>
+      ${giveUp ? `<button class="cr-ic cr-re" data-cr-desistir aria-label="Desistir" title="Desistir">${svgIcon(ICONS.flag)}</button>`
+        : `<button class="cr-ic cr-re" data-cr-restart aria-label="Recomeçar" title="Recomeçar (Esc)">${svgIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>')}<span>Recomeçar</span></button>`}
+    </div>${survival ? raceScoreHtml(c) : ''}
+    <ol class="cr-lista cr-curta" aria-label="Últimas divisões">${lists.compact}</ol>
+    <ol class="cr-lista cr-toda" aria-label="Divisões">${lists.full}</ol>
     <dl class="cr-soma">${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
+      ${survival ? `<div><dt>Tempo médio</dt><dd>${raceAverageText(c)}</dd></div>` : ''}
       <div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, c.ref))}</dd></div></dl>`;
   showCurrentSplit(el);
   if (c.fase === 'correndo') raceFrame = requestAnimationFrame(() => tickRace(c));
+}
+
+/** Tempo médio da corrida em andamento (— antes do primeiro acerto). */
+const raceAverageText = c => (c.divs.length ? raceTime(raceAverage(c.divs[c.divs.length - 1].ms, c.divs.length)) : '—');
+
+/** Sobrevivência: quantas acertou, em destaque (no celular, com o tempo médio e o recorde ao lado). */
+function raceScoreHtml(c) {
+  const n = c.divs.length;
+  return `<div class="cr-placar"><b class="cr-feitas">${n}</b><span class="sr"> ${n === 1 ? 'palavra acertada' : 'palavras acertadas'}</span><span class="cr-rotulo" aria-hidden="true">${n === 1 ? 'palavra' : 'palavras'}</span>
+    <dl><div><dt>média</dt><dd>${raceAverageText(c)}</dd></div><div><dt>recorde</dt><dd>${c.ref ? c.ref.n : '—'}</dd></div></dl></div>`;
+}
+
+/** Sobrevivência: só as últimas palavras (a lista não cresce sem fim). */
+function raceSurvivalLists(c, showCurrent) {
+  const rows = c.divs.map((_, i) => i);
+  const current = showCurrent ? raceCurrentRowHtml(c, true) : '';
+  const last = max => rows.slice(-(max - (showCurrent ? 1 : 0))).map(i => raceRowHtml(c, i, true)).join('');
+  if (c.fase === 'pronto') {
+    const record = c.ref ? `<li class="cr-dica cr-rp">Recorde: ${plural(c.ref.n, 'palavra', 'palavras')}</li>` : '';
+    return { compact: `<li class="cr-dica">O tempo começa na primeira letra</li>${record}`, full: raceHeaderHtml(true) + current };
+  }
+  return { compact: last(2) + current, full: raceHeaderHtml(true) + last(RACE_LAST_WORDS) + current };
 }
 
 /**
@@ -418,10 +502,11 @@ function tickRace(c) {
    ===================================================================== */
 
 /** Opções curtas do seletor (cabem quatro lado a lado no celular). */
-const RACE_CAT_OPTIONS = () => Object.entries(RACE_CATS).map(([id, x]) => [id, x.limite ? '3 min' : String(x.palavras)]);
+const RACE_CAT_OPTIONS = () => Object.entries(RACE_CATS).map(([id, x]) => [id, x.sobrevive ? x.curto : x.limite ? '3 min' : String(x.palavras)]);
 
 /** Texto curto da regra de cada categoria. */
-const raceRuleText = cat => (cat === '3m' ? 'Quantas palavras você acerta em 3 minutos. Errar uma só passa para a próxima.'
+const raceRuleText = cat => (cat === 'sob' ? 'Palavras sem fim: a corrida acaba na primeira que você não acertar.'
+  : cat === '3m' ? 'Quantas palavras você acerta em 3 minutos. Errar uma só passa para a próxima.'
   : cat === '1' ? 'Uma palavra só, no menor tempo.' : `Acerte ${RACE_CATS[cat].palavras} palavras seguidas no menor tempo.`);
 
 /** Segmentos de categoria e de letras (e o pulo), comuns à escolha da corrida e aos recordes. */
@@ -429,7 +514,7 @@ function raceCategoryRows(c, pularTitle, pularSub, withRule) {
   return [
     panelSegment({ title: 'Palavras', name: 'cat', options: RACE_CAT_OPTIONS(), value: c.cat, sub: withRule ? raceRuleText(c.cat) : '' }),
     panelSegment({ title: 'Letras', name: 'len', options: RACE_LENGTHS.map(n => [n, String(n)]), value: c.len }),
-    c.cat === '3m' ? '' : panelToggle({ title: pularTitle, on: c.pular, attrs: 'data-sw="pular"', sub: pularSub }),
+    !raceSkips(c.cat) ? '' : panelToggle({ title: pularTitle, on: c.pular, attrs: 'data-sw="pular"', sub: pularSub }),
   ];
 }
 
@@ -469,6 +554,7 @@ const raceTableHtml = c => (c.divs.length ? `<ol class="cr-tabela">${c.divs.map(
 /** Janela do fim da corrida. */
 function showRaceEnd() {
   const c = game.corrida, limit = RACE_CATS[c.cat].limite;
+  if (RACE_CATS[c.cat].sobrevive) return showSurvivalEnd();
   const golds = c.divs.filter(d => d.ouro).length;
   const title = c.perdida ? 'Corrida perdida' : c.novoRecorde ? 'NOVO RECORDE!' : 'Corrida concluída';
   const big = limit ? plural(c.divs.length, 'palavra', 'palavras') : raceClock(c.fimMs);
@@ -486,8 +572,33 @@ function showRaceEnd() {
     ${RACE_CATS[c.cat].palavras === 1 ? '' : raceTableHtml(c)}
     <dl class="cr-soma cr-soma-fim">${raceHasBestPossible(c.cat) ? `<div><dt>Melhor possível</dt><dd>${best != null ? raceTime(best) : '—'}</dd></div>` : ''}
       <div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, record.pb))}</dd></div></dl>
-    <button class="nudge" data-cr-rec>${svgIcon(ICONS.trophy)}Ver recordes</button>
-    <div class="btns end-btns"><button class="btn" data-cr-share>Compartilhar</button><button class="btn pri" data-cr-again>Correr de novo</button></div></div>`);
+    ${RACE_END_BUTTONS()}</div>`);
+  bindRaceEnd();
+}
+
+/** Botões do pé da janela de fim. */
+const RACE_END_BUTTONS = () => `<button class="nudge" data-cr-rec>${svgIcon(ICONS.trophy)}Ver recordes</button>
+    <div class="btns end-btns"><button class="btn" data-cr-share>Compartilhar</button><button class="btn pri" data-cr-again>Correr de novo</button></div>`;
+
+/** Janela do fim da Sobrevivência: quantas, a palavra que encerrou (com o verbete) e o tempo médio. */
+function showSurvivalEnd() {
+  const c = game.corrida, n = c.divs.length, record = raceRecord(raceKey(c.cat, c.len, c.pular));
+  const word = c.palavraPerdida
+    ? `<p class="sub u-center">${c.desistiu ? 'Você desistiu nesta palavra' : 'Quem derrubou você'}</p>${answersHtml(true)}${verbeteHtml(c.palavraPerdida)}` : '';
+  openModal(`<div class="cr-fim${c.novoRecorde ? ' cr-novo' : ''}">
+    <p class="cr-fim-cat">${escapeHtml(raceCatName(c.cat, c.len, c.pular))}</p>
+    <h2 class="cr-fim-titulo">${c.novoRecorde ? 'Novo recorde!' : 'Fim da corrida'}</h2>
+    <p class="cr-fim-tempo">${plural(n, 'palavra', 'palavras')}</p>
+    <p class="sub u-center">Tempo ${raceClock(c.fimMs)}${n ? ` · média ${raceAverageText(c)} por palavra` : ''}</p>
+    ${word}
+    <dl class="cr-soma cr-soma-fim"><div><dt>Recorde pessoal</dt><dd>${escapeHtml(racePbText(c.cat, record.pb))}</dd></div></dl>
+    ${RACE_END_BUTTONS()}</div>`);
+  bindRaceEnd();
+}
+
+/** Ações da janela de fim (e a comemoração do recorde). */
+function bindRaceEnd() {
+  const c = game.corrida;
   $('#md').onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -514,9 +625,17 @@ function raceShareText() {
     + `Recorde: ${racePbText(c.cat, record.pb)}${squares ? `\n${squares}` : ''}`;
 }
 
+/** Compartilhar a Sobrevivência: um quadradinho por acerto (muitos viram "×N") e o que encerrou. */
+function survivalShareText() {
+  const c = game.corrida, n = c.divs.length, record = raceRecord(raceKey(c.cat, c.len, c.pular));
+  const squares = (n > 20 ? `🟩×${n}` : '🟩'.repeat(n)) + (c.desistiu ? '🏳️' : c.perdida ? '❌' : '');
+  return `Letrada · Speedrun · ${raceCatName(c.cat, c.len, c.pular)}\n⏱️ ${raceSurvivalText(n, n ? c.divs[n - 1].ms : 0)}${c.novoRecorde ? ' · novo recorde!' : ''}\n`
+    + `Recorde: ${racePbText(c.cat, record.pb)}\n${squares}`;
+}
+
 /** Copia o texto (ou mostra para copiar à mão). */
 async function shareRace() {
-  const text = raceShareText();
+  const text = RACE_CATS[game.corrida.cat].sobrevive ? survivalShareText() : raceShareText();
   try {
     await navigator.clipboard.writeText(text);
     toast('Resultado copiado');
@@ -538,28 +657,29 @@ function showRaceRecords(back, backLabel = 'Voltar') {
   const c = { cat: raceCfg.cat, len: raceCfg.len, pular: raceCfg.pular };
   const value = text => `<b class="pn-valor">${text}</b>`;
   const draw = keep => {
-    const pular = Boolean(c.pular) && c.cat !== '3m';
+    const pular = Boolean(c.pular) && raceSkips(c.cat), survival = Boolean(RACE_CATS[c.cat].sobrevive);
     const key = raceKey(c.cat, c.len, pular), record = raceRecord(key), pb = record.pb;
     const best = raceBestPossible(c.cat, record.ouro);
-    const rows = pb ? pb.divs.map((ms, i) => {
+    const rows = pb && pb.divs ? pb.divs.map((ms, i) => {
       const split = ms - (i ? pb.divs[i - 1] : 0), gold = record.ouro[i];
       return `<li class="cr-div"><span class="cr-n">${i + 1}</span><span class="cr-w">${escapeHtml(pb.palavras[i] || '')}</span>`
         + `<span class="cr-s">${raceTime(split)}</span><span class="cr-t">${raceTime(ms)}</span>`
         + `<span class="cr-d cr-ouro">${gold != null && gold < split ? `ouro ${raceTime(gold)}` : ''}</span></li>`;
     }).join('') : '';
-    const recent = record.ultimos.map(r => `<li><span>${RACE_CATS[c.cat].limite ? `${plural(r.n, 'palavra', 'palavras')} · ` : ''}${raceTime(r.ms)}</span><small>${escapeHtml(raceShortDate(r.d))}</small></li>`).join('');
+    const recentText = r => (survival ? raceSurvivalText(r.n, r.ms) : `${RACE_CATS[c.cat].limite ? `${plural(r.n, 'palavra', 'palavras')} · ` : ''}${raceTime(r.ms)}`);
+    const recent = record.ultimos.map(r => `<li><span>${recentText(r)}</span><small>${escapeHtml(raceShortDate(r.d))}</small></li>`).join('');
     const summary = [
       panelRow({ title: 'Recorde pessoal', end: value(escapeHtml(racePbText(c.cat, pb))) }),
       raceHasBestPossible(c.cat) ? panelRow({ title: 'Melhor possível', sub: 'Somando as suas divisões de ouro', end: value(best != null ? raceTime(best) : '—') }) : '',
-      panelRow({ title: 'Corridas', end: value(`${record.corridas} · ${plural(record.terminadas, 'terminada', 'terminadas')}`) }),
+      panelRow({ title: 'Corridas', end: value(survival ? String(record.corridas) : `${record.corridas} · ${plural(record.terminadas, 'terminada', 'terminadas')}`) }),
     ];
     openPanel({
       id: 'recordes', title: 'Recordes', keep, back: back ? backLabel : '', onBack: back,
       body: panelSection('Categoria', raceCategoryRows(c, 'Com pulos (+30 s)', 'Os recordes com pulos ficam à parte', false), 'categoria')
-        + panelSection('Resumo', summary, 'resumo', pb ? '' : '<p class="note">Ainda sem recorde nesta categoria. Termine uma corrida para marcar o primeiro.</p>')
-        + (pb ? panelSection(`Divisões do recorde · ${escapeHtml(String(pb.d).split('-').reverse().join('/'))}`, `<div class="pn-bloco"><ol class="cr-tabela">${rows}</ol></div>`, 'divisoes') : '')
+        + panelSection('Resumo', summary, 'resumo', pb ? '' : `<p class="note">Ainda sem recorde nesta categoria. ${survival ? 'Acerte pelo menos uma palavra numa corrida' : 'Termine uma corrida'} para marcar o primeiro.</p>`)
+        + (rows ? panelSection(`Divisões do recorde · ${escapeHtml(String(pb.d).split('-').reverse().join('/'))}`, `<div class="pn-bloco"><ol class="cr-tabela">${rows}</ol></div>`, 'divisoes') : '')
         + (recent ? panelSection('Últimas corridas', `<div class="pn-bloco"><ol class="cr-ultimos">${recent}</ol></div>`, 'ultimas') : '')
-        + (record.corridas || pb ? panelSection('Apagar', panelRow({ title: 'Zerar recordes desta categoria', sub: 'Recorde, divisões de ouro, contagem e últimas corridas', icon: SETTINGS_ICONS.trash, attrs: 'data-cr-zerar', danger: true, end: '' }), 'apagar') : ''),
+        + (record.corridas || pb ? panelSection('Apagar', panelRow({ title: 'Zerar recordes desta categoria', sub: survival ? 'Recorde, contagem e últimas corridas' : 'Recorde, divisões de ouro, contagem e últimas corridas', icon: SETTINGS_ICONS.trash, attrs: 'data-cr-zerar', danger: true, end: '' }), 'apagar') : ''),
     });
     $('#md').onclick = event => {
       const button = event.target.closest('button');
@@ -619,6 +739,7 @@ $('#corrida').addEventListener('click', event => {
   if ('crCat' in button.dataset) showRaceSetup();
   else if ('crRec' in button.dataset) showRaceRecords();
   else if ('crRestart' in button.dataset) restartRace();
+  else if ('crDesistir' in button.dataset) confirmGiveUp();
 });
 
 // Esc recomeça (com a janela aberta, o Esc só fecha a janela, em main.js). Este ouvinte vem antes

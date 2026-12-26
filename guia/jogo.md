@@ -75,12 +75,19 @@ Regras de cada modo, Palavra do dia, conquistas, compartilhar, lembrete e notifi
 
 - Speedrun (`js/corrida.js`, `css/corrida.css`), em Modos de jogo: corrida contra o relógio, toda
   no aparelho (nada vai ao servidor; recordes em `corrida`, a escolha em `corridaCfg`).
-  Categorias: 1, 5 ou 10 palavras, ou quantas acertar em 3 minutos; de 4 a 8 letras; "Pular com
-  +30 s" opcional (recordes à parte). O cronômetro começa na primeira letra; cada acerto é uma
+  Categorias: 1, 5 ou 10 palavras, quantas acertar em 3 minutos, ou Sobrevivência; de 4 a 8
+  letras; "Pular com +30 s" opcional nas de 1, 5 e 10 (recordes à parte). O cronômetro começa na primeira letra; cada acerto é uma
   divisão, comparada com o recorde pessoal (verde à frente, vermelho atrás, dourado na melhor
   divisão da história). Sem dicas e sem pausa: errar perde a corrida (nos 3 minutos, só passa) e
   sair do modo ou fechar a página perde a corrida em andamento (nunca é guardada). Esc recomeça
   (depois de 1 minuto, pergunta antes).
+- Sobrevivência (categoria `sob`): palavras sem fim, sem repetir na corrida; acaba na primeira não
+  acertada ou em "Desistir" (no lugar de "Recomeçar" com o relógio correndo, com confirmação). O
+  cronômetro não para fora da aba. Recorde por número de letras (`sob-5`…): mais palavras e, no
+  empate, menor tempo médio por palavra (tempo até o último acerto). Recomeçar (Esc) ou sair do
+  modo descarta a corrida, sem recorde; com palavra já acertada, Esc pergunta antes. Não conta nas
+  conquistas do Speedrun. No painel: acertadas em destaque, tempo total e médio, recorde e só as
+  últimas palavras (`RACE_LAST_WORDS`; no celular, a última e a da vez).
 - O painel mora na linha extra entre a barra e o tabuleiro (`#linhaExtra`, que só existe com
   `.modo-corrida` no `.app`). Fora do modo, nada reserva altura. O botão de modos mostra
   "Speedrun", como os outros modos mostram o próprio nome.

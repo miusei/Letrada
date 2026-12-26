@@ -282,6 +282,80 @@
   font-style: italic;
 }
 
+/* ---------- Sobrevivência: placar em destaque e só as últimas palavras ---------- */
+.cr-sob {
+  grid-template-areas: "rel placar bot" "rel lista bot";
+}
+.cr-placar {
+  grid-area: placar;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cr-feitas {
+  font-size: var(--t-2xl);
+  line-height: 1;
+  color: var(--cr-ouro);
+}
+.cr-rotulo {
+  display: none; /* na coluna estreita, o número fala por si (o leitor de tela tem o texto) */
+}
+.cr-placar dl {
+  margin: 0;
+  font-size: var(--t-2xs);
+  line-height: 13px;
+}
+.cr-placar dl div {
+  display: flex;
+  gap: 4px;
+}
+.cr-placar dt {
+  color: var(--cr-mudo);
+}
+.cr-placar dd {
+  margin: 0;
+  font-weight: 600;
+}
+/* sem comparação com divisões; na lista curta, o total já é o cronômetro */
+.cr-sob .cr-d,
+.cr-sob .cr-curta .cr-t {
+  display: none;
+}
+.cr-sob .cr-s {
+  margin-left: auto;
+}
+.cr-ponto,
+.cr-cat em {
+  font-style: normal;
+}
+/* o nome comprido e as letras ficam em duas linhas, para não cortar */
+.cr-sob .cr-cat {
+  margin-top: 0;
+  padding-block: 0;
+  line-height: 1.15;
+  text-align: left;
+}
+.cr-sob .cr-cat em {
+  display: block;
+}
+.cr-sob .cr-ponto {
+  display: none;
+}
+/* na coluna estreita, antes de começar, a dica fica no lugar do placar (ainda zerado) */
+@media (max-width: 899px), (max-height: 599.98px) {
+  :root[data-corrida="pronto"] .cr-placar {
+    display: none;
+  }
+}
+/* na escolha da categoria, o nome comprido ganha a linha de baixo */
+.pn-seg:has([data-v="sob"]) {
+  flex-wrap: wrap;
+}
+.pn-seg button[data-v="sob"] {
+  flex-basis: 100%;
+}
+
 /* ---------- somas (Melhor possível, Recorde pessoal) ---------- */
 .cr-soma {
   margin: 0;
@@ -351,6 +425,34 @@
     align-items: start;
     row-gap: 10px;
     padding: 12px 14px;
+  }
+  .cr-sob {
+    grid-template-areas: "rel bot" "placar placar" "lista lista" "soma soma";
+  }
+  .app.modo-corrida .cr.cr-sob {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .cr-feitas {
+    font-size: var(--t-3xl);
+  }
+  .cr-rotulo {
+    display: inline;
+    color: var(--cr-mudo);
+    font-size: var(--t-sm);
+  }
+  .cr-placar dl {
+    display: none; /* aqui o tempo médio e o recorde estão embaixo da lista */
+  }
+  .cr-sob .cr-toda .cr-s {
+    min-width: 3.6em;
+  }
+  /* "12 palavras · média 8.34" desce inteiro para a linha de baixo quando não cabe ao lado */
+  .cr-sob .cr-soma div {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .cr-sob .cr-soma dd {
+    margin-left: auto;
   }
   /* 44 px e os botões só com ícone, um sobre o outro: o cronômetro cabe inteiro na coluna de 320 px */
   .cr-tempo {

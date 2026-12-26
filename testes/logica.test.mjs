@@ -1,5 +1,5 @@
-/* Regras puras do jogo, sem navegador (rápido): cores do palpite, pontos do versus e o espaçamento
-   da busca de convites.
+/* Regras puras do jogo, sem navegador (rápido): cores do palpite, pontos do versus, o recorde da
+   Sobrevivência e o espaçamento da busca de convites.
    Carrega os scripts do jogo num contexto do node, como o navegador faria (mesmo escopo global),
    com o mínimo de "navegador" de mentira para eles carregarem.
    Uso: node testes/logica.test.mjs   (também roda em teste_qualidade.py) */
@@ -38,7 +38,7 @@ function carregarJogo() {
   janela.window = janela;
   janela.self = janela;
   vm.createContext(janela);
-  for (const arquivo of ['js/util.js', 'js/config.js', 'js/dados.js', 'js/jogo.js', 'js/convites.js']) {
+  for (const arquivo of ['js/util.js', 'js/config.js', 'js/dados.js', 'js/jogo.js', 'js/corrida.js', 'js/convites.js']) {
     vm.runInContext(fs.readFileSync(path.join(RAIZ, arquivo), 'utf8'), janela, { filename: arquivo });
   }
   // passa por JSON: listas criadas lá dentro são de outro "mundo" e não comparam com as daqui
@@ -85,4 +85,19 @@ test('convites: um minuto com a pessoa ativa; parada há 3 min, o intervalo dobr
   assert.equal(passo(4 * min, 9 * min), 5 * min, 'até 5 min');
   assert.equal(passo(5 * min, 60 * min), 5 * min, 'nunca passa de 5 min');
   assert.equal(passo(3000, 3 * min), 2 * min, 'a primeira busca (3 s) não encurta o intervalo');
+});
+
+test('sobrevivência: recorde por mais palavras; no empate, menor tempo médio; sem repetir', () => {
+  const bate = (tempos, pb) => jogo(`raceBeats({ cat: 'sob', perdida: true, divs: ${JSON.stringify(tempos.map(ms => ({ ms })))} }, ${JSON.stringify(pb)})`);
+  assert.equal(bate([], null), false, 'sem acerto não há recorde');
+  assert.equal(bate([9000], null), true);
+  assert.equal(bate([9000, 30000, 60000], { n: 2, ms: 10000 }), true, 'mais palavras, mesmo mais lento');
+  assert.equal(bate([9000], { n: 2, ms: 90000 }), false, 'menos palavras, mesmo mais rápido');
+  assert.equal(bate([4000, 9000], { n: 2, ms: 10000 }), true, 'empate: média menor');
+  assert.equal(bate([4000, 11000], { n: 2, ms: 10000 }), false, 'empate: média maior');
+  assert.equal(bate([4000, 10000], { n: 2, ms: 10000 }), false, 'empate total: fica o antigo');
+  assert.equal(jogo('raceAverage(9000, 3)'), 3000);
+  assert.equal(jogo('raceAverage(0, 0)'), 0);
+  assert.deepEqual(jogo("raceFreshWords([{ n: 'CASA' }, { n: 'BOLA' }], ['CASA'])"), [{ n: 'BOLA' }]);
+  assert.equal(jogo("raceKey('sob', 5, true)"), 'sob-5', 'não há pulo na Sobrevivência');
 });

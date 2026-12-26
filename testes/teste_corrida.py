@@ -160,6 +160,119 @@ def teste_recomecar(t):
     t.confere(not pg.evaluate("isModalOpen()") and pg.evaluate("game.corrida.fase") == "pronto", "antes de 1 minuto, Esc recomeça na hora")
 
 
+def _errar(t, pg):
+    """Gasta as tentativas da palavra da vez."""
+    for _ in range(pg.evaluate("availableRows()")):
+        t.palpitar(pg, t.outra_palavra(pg), esperar=700)
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=5000)
+
+
+def teste_sobrevivencia_acaba_na_primeira_palavra_nao_acertada(t):
+    pg = t.pagina()
+    _corrida(t, pg, cat="sob", pular=True)
+    t.confere(not pg.evaluate("game.corrida.pular"), "não há pulo na Sobrevivência")
+    t.confere("O tempo começa na primeira letra" in pg.inner_text("#corrida"), "a dica aparece")
+    vistas = []
+    for _ in range(3):
+        vistas.append(pg.evaluate("game.ans.n"))
+        _acertar(pg)
+    t.igual(pg.inner_text("#corrida .cr-feitas"), "3", "acertadas em destaque")
+    texto = pg.inner_text("#corrida").lower()
+    t.confere("média" in texto and "recorde" in texto, f"tempo médio e recorde no painel: {texto!r}")
+    vistas.append(pg.evaluate("game.ans.n"))
+    derrubou = pg.evaluate("wordDisplay(game.ans)")
+    _errar(t, pg)
+    t.igual(len(set(vistas)), 4, f"sem repetição: {vistas}")
+    fim = t.texto_modal(pg)
+    for trecho in ("Novo recorde!", "3 palavras", "Quem derrubou você", "média", "Correr de novo", "Compartilhar"):
+        t.confere(trecho.lower() in fim.lower(), f"o fim mostra {trecho!r}: {fim[:300]!r}")
+    t.confere(pg.evaluate("!!document.querySelector('#md .verbete')"), "com o significado da palavra")
+    t.confere(derrubou.upper() in fim.upper().replace("\n", ""), f"a palavra {derrubou} aparece")
+    rec = pg.evaluate("store.get('corrida')['sob-5']")
+    t.igual([rec["pb"]["n"], rec["corridas"], rec["terminadas"], len(rec["ultimos"])], [3, 1, 0, 1], "recorde guardado no aparelho")
+    texto = pg.evaluate("survivalShareText()")
+    t.confere(texto.startswith("Letrada · Speedrun · Sobrevivência · 5 letras") and "🟩🟩🟩❌" in texto, texto)
+    t.confere(not any(v in texto for v in vistas), "sem entregar as palavras")
+    pg.click("#md [data-cr-rec]")
+    pg.wait_for_timeout(200)
+    recordes = t.texto_modal(pg)
+    t.confere("3 palavras · média" in recordes and "Sobrevivência" in recordes, f"aparece nos recordes: {recordes[:300]!r}")
+    t.confere("Pulos" not in recordes and "Divisões do recorde" not in recordes, "sem pulo nem divisões")
+
+
+def teste_sobrevivencia_nao_repete_palavra(t):
+    pg = t.pagina()
+    _corrida(t, pg, cat="sob", letras=4)
+    repetidas = pg.evaluate("""(() => { const vistas = [game.ans.n];
+      for (let i = 0; i < 200; i++) { setRaceWord(); vistas.push(game.ans.n); }
+      return vistas.length - new Set(vistas).size + vistas.filter(v => v.length !== 4).length; })()""")
+    t.igual(repetidas, 0, "200 palavras de 4 letras, nenhuma repetida")
+    # as duas últimas palavras da lista: a corrida termina em vez de repetir
+    pg.evaluate("""newGame('corrida'); const todas = racePool(4).map(x => x.n).filter(n => n !== game.ans.n);
+      game.corrida.usadas.push(...todas)""")
+    _acertar(pg)
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=5000)
+    t.confere("1 palavra" in t.texto_modal(pg), "acabaram as palavras: fim da corrida")
+
+
+def teste_sobrevivencia_desistir_e_nao_parar_fora_da_aba(t):
+    pg = t.pagina()
+    _corrida(t, pg, cat="sob")
+    _acertar(pg)
+    antes = pg.evaluate("raceNow(game.corrida)")
+    pg.evaluate("""Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'))""")
+    t.esperar_relogio(pg, 600)
+    pg.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+    t.confere(pg.evaluate("raceNow(game.corrida)") - antes >= 550, "o cronômetro não para fora da aba")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    t.confere("Recomeçar a corrida?" in t.texto_modal(pg), "com palavra acertada, Esc pede confirmação")
+    pg.evaluate("closeModal()")
+    pg.click("#corrida [data-cr-desistir]")
+    t.confere("Desistir?" in t.texto_modal(pg), "desistir pede confirmação")
+    pg.click("#md [data-cf-ok]")
+    pg.wait_for_function("isModalOpen() && document.querySelector('.cr-fim')", timeout=5000)
+    t.confere("Você desistiu nesta palavra" in t.texto_modal(pg), "o fim diz que desistiu")
+    t.igual(pg.evaluate("store.get('corrida')['sob-5'].pb.n"), 1, "o que foi acertado vale")
+    pg.click("#md [data-cr-again]")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("[game.corrida.fase, game.corrida.divs.length, game.corrida.ref.n]"), ["pronto", 0, 1], "correr de novo")
+    t.confere(pg.evaluate("!document.querySelector('#corrida [data-cr-desistir]')"), "antes de começar não há Desistir")
+
+
+def teste_sobrevivencia_recorde_e_desempate(t):
+    pg = t.pagina()
+    _corrida(t, pg, cat="sob")
+
+    def corrida(pb_n, pb_ms):
+        pg.evaluate(f"""closeModal(); store.set('corrida', {{ 'sob-5': {{ pb: {{ n: {pb_n}, ms: {pb_ms}, d: '2026-12-01' }},
+          ouro: [], corridas: 1, terminadas: 0, ultimos: [] }} }}); newGame('corrida')""")
+        pg.wait_for_timeout(200)
+        _acertar(pg)
+        _errar(t, pg)
+        return pg.evaluate("[game.corrida.novoRecorde, store.get('corrida')['sob-5'].pb.n, store.get('corrida')['sob-5'].pb.ms]")
+
+    t.igual(corrida(2, 900000), [False, 2, 900000], "menos palavras não bate o recorde")
+    novo = corrida(1, 900000)
+    t.confere(novo[0] and novo[1] == 1 and novo[2] < 900000, f"empate em palavras com média menor: {novo}")
+    t.igual(corrida(1, 1), [False, 1, 1], "empate com média maior fica o antigo")
+    # outro número de letras tem recorde próprio
+    t.igual(pg.evaluate("raceRecord('sob-6').pb"), None, "recorde por número de letras")
+
+
+def teste_sobrevivencia_lista_limitada(t):
+    pg = t.pagina(largura=1366, altura=768)
+    _corrida(t, pg, cat="sob")
+    for _ in range(8):
+        _acertar(pg)
+    linhas = pg.evaluate("[...document.querySelectorAll('#corrida .cr-toda .cr-div')].map(x => x.querySelector('.cr-n').textContent)")
+    t.igual(linhas, ["5", "6", "7", "8", "9"], "só as últimas, com a atual")
+    t.confere(pg.evaluate("document.querySelector('#corrida .cr-toda .cr-vez').offsetHeight > 0"), "a atual à vista")
+    t.igual(pg.evaluate("document.querySelectorAll('#corrida .cr-curta .cr-div').length"), 2, "no celular, a última e a atual")
+    t.igual(pg.inner_text("#corrida .cr-feitas"), "8", "o total continua contando")
+
+
 def teste_tres_minutos_e_uma_palavra(t):
     pg = t.pagina()
     _corrida(t, pg, cat="3m")
@@ -421,6 +534,44 @@ def teste_layout_sem_sobreposicao_em_varios_tamanhos(t):
             _confere_colunas(t, pg, onde, coluna)
         if largura >= 1280:
             t.confere(durante["peca"] >= classico - 1, f"{onde}: peça não menor que no Clássico ({durante['peca']:.0f} contra {classico:.0f} px)")
+        pg.context.close()
+
+
+def teste_layout_sem_sobreposicao_na_sobrevivencia(t):
+    casos = ((360, 640, 1), (390, 844, 1), (844, 390, 1), (1024, 768, 1), (1366, 768, 1), (1536, 696, 1.25))
+    for largura, altura, escala in casos:
+        onde = f"Sobrevivência {largura}x{altura} ({escala:g}x)"
+        pg = t.pagina(largura=largura, altura=altura, device_scale_factor=escala)
+        pg.wait_for_function("fullDictionary", timeout=15000)
+        tres_colunas = largura >= 1280 and altura >= 690
+        if tres_colunas:
+            pg.evaluate(COLUNA_CHEIA)
+            pg.wait_for_timeout(300)
+            coluna = pg.evaluate(COLUNAS)
+        _corrida(t, pg, cat="sob", letras=8 if largura == 360 else 5)
+        pg.evaluate("""(() => { const all = raceRecords(); all[raceKey('sob', game.corrida.len)] =
+          { pb: { n: 128, ms: 6000000, d: '2026-12-01' }, ouro: [], corridas: 3, terminadas: 0, ultimos: [] };
+          store.set('corrida', all); newGame('corrida'); })()""")
+        pg.wait_for_timeout(300)
+        for momento in ("antes de começar", "com 6 palavras"):
+            if momento == "com 6 palavras":
+                for _ in range(6):
+                    _acertar(pg)
+                pg.keyboard.type("AB")
+                pg.evaluate("game.corrida.t0 -= 3600000")
+                pg.wait_for_timeout(200)
+            m = pg.evaluate(SOBREPOSICAO)
+            t.confere(m["problemas"] == [], f"{onde}, {momento}: {m['problemas']}")
+            fora = _medidas(pg)["fora"]
+            t.confere(fora == [], f"{onde}, {momento}: nada sai do painel: {fora}")
+            if largura < 600:
+                t.confere(_medidas(pg)["cr"] <= 84, f"{onde}, {momento}: painel compacto ({_medidas(pg)['cr']} px)")
+        if tres_colunas:
+            _confere_colunas(t, pg, onde, coluna)
+        if (largura, altura) in ((390, 844), (1366, 768)):
+            pg.evaluate("game.corrida.t0 += 3600000")
+            pg.wait_for_timeout(200)
+            pg.screenshot(path=f"/tmp/sobrevive-{largura}x{altura}.png")
         pg.context.close()
 
 
