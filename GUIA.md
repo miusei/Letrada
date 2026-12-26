@@ -18,6 +18,7 @@ Cada decisão nova entra na parte do assunto dela (não aqui).
 | Anúncios e apoio | `guia/anuncios.md` | AdSense, espaços (coluna do computador, artigo, celular abaixo do teclado) e um bloco por espaço (`ADS.slots`), sem anúncios para sempre, bloqueador, CSP, janela de apoio, insígnia de Apoiador, anúncio com recompensa nas dicas (desligado) |
 | Desempenho e abertura | `guia/desempenho.md` | Pacote único (`ferramentas/juntar.py`), fontes no próprio site, pré-carga, lista de palavras em pedaços, verbetes só no 1º palpite, espaços de anúncio reservados, módulos sob demanda, cópia guardada |
 | Testes e publicação | `guia/testes.md` | Comandos, ajudantes dos testes, data fixa, modo rápido |
+| Fluxo de trabalho | `guia/fluxo.md` | Branches em paralelo (worktrees, sem stash, pacote no commit), relatório de cada tarefa, juntar e publicar |
 | Regras e segurança | `guia/regras.md` | Decisões gerais, segurança em detalhe |
 
 ## Regras que sempre valem
