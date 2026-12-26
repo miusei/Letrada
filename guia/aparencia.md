@@ -57,7 +57,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 - Temas secretos (`secret`, `hidden`, `exclusive` em `SKINS`): liberados por uma palavra secreta digitada
   como palpite (`SECRETS` em `js/jogo.js` chama `unlockSecretLook`, em `js/efeitos.js`), guardados em
   `secrets.unlocked`. Antes de liberar, não aparecem em Temas e a conquista secreta de cada um (grupo
-  Secretas, em `js/conquistas.js`) fica como ??? com o enigma (`hint`, dificuldade fixa); depois, o tema
+  Secretas, em `js/conquistas.js`) fica como ??? com o enigma (veja "Enigmas das secretas" em `jogo.md`); depois, o tema
   aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
   em textos para o jogador.
 - Megacidade (secreto, sempre escuro): noite de chuva numa cidade sem fim. Duas camadas de prédios em SVG

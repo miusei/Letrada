@@ -62,7 +62,9 @@ const statModes = () => MODES.filter(m => !m.lock && !m.hidden && !m.off && m.id
  *   goals     meta de cada nível, em ordem; o nível é quantas metas já passou
  *   desc(g)   o que fazer para chegar à meta g
  *   secret    nome e descrição escondidos até sair o 1º nível
- *   hint      pista enigmática mostrada no lugar do "???" (só algumas têm)
+ *   hint      enigma da secreta (versos separados por \n), um só e de dificuldade fixa: fica numa
+ *             linha que se abre no lugar do "???" e continua lá, com "Resolvido!", depois de descoberta.
+ *             Nunca traz a palavra nem o nome da conquista ou do tema.
  *   quip      frase engraçada que vem antes do ícone no aviso e aparece no cartão
  *   hidden    nem o "???" aparece: só entra na lista (e na conta de níveis) depois de conquistada
  */
@@ -106,38 +108,49 @@ const ACHIEVEMENTS = [
     value: c => c.social.coop || 0, desc: g => (g === 1 ? 'Acerte uma palavra no coop' : `Acerte ${g} palavras no coop`) },
   // ----- secretas (uma por palavra secreta; o nome só aparece depois)
   { id: 's-letrada', group: 'Secretas', secret: true, icon: '💚', name: 'Fã número um', goals: [1],
+    hint: 'No dicionário, sou a moça que leu a estante inteira;\nna tela, sou quem te recebe logo na primeira.\nVocê me visita todo dia e nunca me chamou pelo nome:\nescreva quem te hospeda, que a anfitriã não some.',
     value: c => c.found('LETRADA'), desc: () => 'Digitou o nome do jogo' },
   { id: 's-myusei', group: 'Secretas', secret: true, icon: '💌', name: 'Bilhete do autor', goals: [1],
+    hint: 'Pintor assina no canto do quadro; aqui, quem fez\nassinou Sobre si mesmo, lá no fim dos ajustes, de uma vez.\nEntre dois parênteses ficou o apelido, quietinho:\ncopie a assinatura e ganhe um bilhete com carinho.',
     value: c => c.found('MYUSEI'), desc: () => 'Encontrou o recado de quem fez o jogo' },
   { id: 's-wordle', group: 'Secretas', secret: true, icon: '😉', name: 'Jogo errado', goals: [1],
+    hint: 'Antes de mim, um primo estrangeiro pintava quadradinhos de verde e amarelo;\nfez tanto sucesso lá fora que virou mania e modelo.\nO nome dele é "palavra" na língua dele, com um rabinho de duas letras:\nchame-me por ele e eu te corrijo com uma piscadela discreta.',
     value: c => c.found('WORDLE'), desc: () => 'Confundiu com o primo famoso de fora' },
   { id: 's-termo', group: 'Secretas', secret: true, icon: '🔁', name: 'Primo distante', goals: [1],
+    hint: 'Sou palavra que quer dizer palavra; sou o ponto final de um prazo;\nalém do oceano, guardo o café quente sem atraso.\nCinco letras, e por aqui sou o primo mais conhecido da brincadeira:\ndiga meu nome e eu levo um susto de primeira.',
     value: c => c.found('TERMO'), desc: () => 'Confundiu com o primo brasileiro' },
   { id: 's-raio', group: 'Secretas', secret: true, icon: '⚡', name: 'Choque', goals: [1],
+    hint: 'Pegue metade de "bolso" e metade de "monstro", os dois em inglês,\ne cole as metades: nasce uma criatura que cabe na mão de vocês.\nSete letras de bicho de coleção, treinado para a batalha:\nescreva e o céu da tela relampeja e não falha.',
     value: c => c.found('POKEMON'), desc: () => 'Fez chover raios na tela' },
   { id: 's-caos', group: 'Secretas', secret: true, icon: '🌀', name: 'Caótico', goals: [1],
-    hint: 'Quando tudo sai do lugar, diga o nome disso.',
+    hint: 'Os gregos juravam que vim antes de tudo, quando nada tinha lugar;\nsou quarto de quem não arruma e trânsito na hora de voltar.\nTenho só quatro letras, mas desarrumo o alfabeto inteiro:\nescreva-me, e cada tecla foge do seu canteiro.',
     value: c => c.found('CAOS'), desc: () => 'Bagunçou o teclado inteiro' },
   { id: 's-glitch', group: 'Secretas', secret: true, icon: '📺', name: 'Defeito de fábrica', goals: [1],
+    hint: 'Não sou erro grave, sou soluço de máquina: um pulo, um chiado,\numa cor no lugar errado e o quadro meio embaralhado.\nQuem joga lá fora me chama com seis letras e uma vogal só,\num i espremido entre consoantes, feito nó.',
     value: c => c.found('GLITCH'), desc: () => 'Fez o jogo dar defeito de propósito' },
   { id: 's-espelho', group: 'Secretas', secret: true, icon: '🪞', name: 'Do outro lado', goals: [1],
+    hint: 'Imito tudo o que você faz, mas nunca digo um pio;\nvocê ergue a mão direita, e eu, a esquerda, com todo o brio.\nDizem que me quebrar dá azar por tantos anos quantas letras tenho:\nescreva-me e o tabuleiro passa a ler do avesso, com empenho.',
     value: c => c.found('ESPELHO'), desc: () => 'Virou o tabuleiro de trás para frente' },
   { id: 's-neblina', group: 'Secretas', secret: true, icon: '🌫️', name: 'Na névoa', goals: [1],
+    hint: 'Sou nuvem que perdeu a altura e veio andar no chão;\nde manhã cedo, apago a rua, o morro e o portão.\nQuem dirige me teme, quem fotografa me adora:\nescreva-me, e o que ficou para trás some na hora.',
     value: c => c.found('NEBLINA'), desc: () => 'Jogou sem enxergar o passado' },
   { id: 's-neon', group: 'Secretas', secret: true, icon: '🌃', name: 'Luz de madrugada', goals: [1],
+    hint: 'Moro no número dez de um prédio feito de colunas,\nnobre demais para dividir elétron com pessoa alguma.\nMas, preso num tubo de vidro, passo a madrugada acordado,\ncorando em cima da porta de quem vende pastel e salgado.',
     value: c => c.found('NEON'), desc: () => 'Acendeu o tema Neon' },
   { id: 's-sepia', group: 'Secretas', secret: true, icon: '📷', name: 'Foto antiga', goals: [1],
+    hint: 'Sou um bicho do mar que foge soltando tinta,\ne sou também a tinta, cor de café com leite, que não se pinta.\nFoi comigo que o retrato dos avós amareleceu na estante:\nescreva meu nome e o jogo vira foto de antes.',
     value: c => c.found('SEPIA'), desc: () => 'Revelou o tema Sépia' },
   { id: 's-megacidade', group: 'Secretas', secret: true, icon: '🌆', name: 'Chuva de néon', goals: [1],
-    hint: 'Alta tecnologia, vida baixa: o gênero tem nome em inglês.',
+    hint: 'Alta tecnologia, vida baixa: chove luz sobre quem não tem nada.\nO gênero tem nome em inglês, de máquina e rebeldia misturada.\nNove letras: a primeira metade navega na rede,\na segunda grita de jaqueta e alfinete, encostada na parede.',
     value: c => c.found('CYBERPUNK'), desc: () => 'Entrou na Megacidade' },
   { id: 's-distopia', group: 'Secretas', secret: true, icon: '📹', name: 'Cidadão monitorado', goals: [1],
-    hint: 'O avesso da ilha de Thomas More.',
+    hint: 'Existe um nome para a ilha perfeita que não existe;\neu sou o avesso dela, a cidade vigiada, carimbada e triste.\nGuarde o lugar, que é grego, e troque só o começo\npelo prefixo de tudo o que funciona do avesso.',
     value: c => c.found('DISTOPIA'), desc: () => 'Passou pela inspeção da Distopia' },
   { id: 's-aureo', group: 'Secretas', secret: true, hidden: true, icon: '👀', name: 'Abre-alas', goals: [VOWEL_OPENER_GOAL],
     quip: 'Achou que eu não ia perceber?',
     value: c => c.abreAlas, desc: g => `Venceu ${g} partidas seguidas abrindo com uma palavra cheia de vogais` },
   { id: 's-detetive', group: 'Secretas', secret: true, icon: '🕵️', name: 'Detetive', goals: [Object.keys(SECRETS).length],
+    hint: 'Não tenho palavra minha: sou feita de todas as demais.\nCada interrogação aqui é pista, e pista não se deixa para trás.\nQuando nenhuma sobrar acima de mim, chego de lupa na mão\npara fechar o caso com carimbo e conclusão.',
     value: c => Object.keys(SECRETS).filter(w => c.found(w)).length, desc: () => 'Encontrou todas as palavras secretas' },
 ];
 
@@ -285,13 +298,31 @@ function achievementLevelHtml(a, level) {
     + `<small class="ach-tier">${tier.name}<span class="u-sr-h">, nível ${level} de ${a.goals.length}</span></small></span>`;
 }
 
+/** Enigma de uma secreta em HTML: um verso por linha (o verso que quebra continua recuado). */
+const riddleHtml = text => text.split('\n').map(line => `<span class="ach-verso">${escapeHtml(line)}</span>`).join('');
+
+/**
+ * Linha de uma secreta com enigma: abre e fecha no lugar (<details>, como "Créditos e licenças"), sem
+ * sair da aba. Fechada, é a linha de sempre com a seta; aberta, mostra o enigma e, depois de
+ * descoberta, "Resolvido!" junto dele. O leitor de tela ouve o estado (aberto ou fechado) pelo <summary>.
+ * @param {object} row  mesmos campos de panelRow (textos já escapados) mais o enigma (`hint`) e `solved`
+ */
+function riddleRow({ emoji, title, sub, extra = '', end = '', tone = '', cls = '', hint, solved }) {
+  const toneAttr = tone ? ` data-tone="${tone}"` : '';
+  return `<details class="pn-det ach-enigma${solved ? ' ach-resolvida' : ''}">`
+    + `<summary class="pn-linha pn-toque${cls ? ` ${cls}` : ''}"><i class="pn-ic pn-emoji"${toneAttr} aria-hidden="true">${emoji}</i>`
+    + `<span class="pn-tx"><b>${title}</b><small>${sub}</small>${extra}</span>`
+    + `<span class="pn-fim">${end}${svgIcon(CHEVRON_DOWN, 'pn-seta')}</span></summary>`
+    + `<p class="note ach-enigma-tx">${solved ? '<strong class="ach-resolvido">Resolvido!</strong>' : ''}${riddleHtml(hint)}</p></details>`;
+}
+
 /** Quantas conquistas aparecem em "Quase lá". */
 const NEAR_SHOWN = 3;
 
 /**
  * Corpo da aba Conquistas: resumo, "Quase lá" (as mais perto do próximo nível, com barra),
  * "Conquistadas" (com o nível) e "Ainda não". Cada conquista aparece uma vez só. As secretas
- * aparecem como "???" até sair; as ocultas (Abre-alas) nem isso.
+ * aparecem como "???", com o enigma numa linha que se abre, até sair; as ocultas (Abre-alas) nem isso.
  */
 function achievementsHtml() {
   const context = achievementContext(), saved = savedAchievements();
@@ -314,17 +345,19 @@ function achievementsHtml() {
   const gotRow = a => {
     const level = levelOf(a), maxed = level >= a.goals.length;
     const when = shortDate(saved[a.id][1] + 'T12:00:00-03:00');
-    return panelRow({
+    const row = {
       emoji: a.icon, title: escapeHtml(a.name), tone: 'ok', sub: `${escapeHtml(a.desc(a.goals[level - 1]))} · ${when}`,
       extra: quip(a) + (maxed ? '' : `<small class="ach-n">${progressText(a)}</small>`),
       end: a.goals.length > 1 ? achievementLevelHtml(a, level) : '',
-    });
+    };
+    if (a.secret && a.hint) return riddleRow({ ...row, extra: `${row.extra}<small class="ach-n">Enigma resolvido</small>`, hint: a.hint, solved: true });
+    return panelRow(row);
   };
   const notYetRow = a => {
-    if (a.secret) {
-      return panelRow({ emoji: '❔', title: '???', cls: 'pn-mudo ach-secreta',
-        sub: a.hint ? `<i class="ach-hint">“${escapeHtml(a.hint)}”</i>` : 'Conquista secreta' });
+    if (a.secret && a.hint) {
+      return riddleRow({ emoji: '❔', title: '???', cls: 'pn-mudo ach-secreta', sub: 'Conquista secreta · toque para ver o enigma', hint: a.hint });
     }
+    if (a.secret) return panelRow({ emoji: '❔', title: '???', cls: 'pn-mudo ach-secreta', sub: 'Conquista secreta' });
     const value = Math.min(a.value(context), a.goals[0]);
     return panelRow({ emoji: a.icon, title: escapeHtml(a.name), sub: escapeHtml(a.desc(a.goals[0])), cls: 'pn-mudo',
       extra: value > 0 ? `<small class="ach-n">${progressText(a)}</small>` : '' });

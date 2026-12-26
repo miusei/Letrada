@@ -155,6 +155,16 @@ trocado à mão pelo `supabase/troca-ofensivas.sql`, que nunca vai para o GitHub
 - Conquista oculta "Abre-alas" 👀 (`s-aureo`, `hidden`: nem o "???" aparece antes): vencer `VOWEL_OPENER_GOAL` (10) partidas **seguidas** abrindo com uma das palavras de `VOWEL_OPENERS` (AUREO, ÁUDIO, UNIÃO…); só abrir com outra palavra zera; perder abrindo com uma delas não soma nem zera (`recordVowelOpener`, guardado em `abreAlas`, vai no
   "Guardar progresso"). Como toda secreta, não entra nas Novidades.
 
+- Enigmas das secretas: toda conquista secreta visível (palavras, efeitos, temas e a Detetive) tem um enigma
+  só (`hint`, versos separados por `\n`), de dificuldade fixa, sem pistas progressivas. Na aba Conquistas,
+  o ??? de "Ainda não" é uma linha que se abre no lugar (`riddleRow`, `<details>` como "Créditos e
+  licenças"); depois de descoberta, a conquista vai para "Conquistadas" com o nome e a mesma linha guarda
+  o enigma com "Resolvido!". Os enigmas rimam e brincam com sentido e letras, não citam personagens nem
+  marcas e nunca trazem a palavra, o nome da conquista nem o do tema (o teste "enigmas das secretas"
+  confere). Temas secretos não aparecem trancados em Temas: o enigma de cada um fica na conquista dele.
+  A oculta (Abre-alas) continua sem enigma: ela nasce de um jeito de jogar, não de uma palavra, e mostrar
+  ??? acabaria com a surpresa do "Achou que eu não ia perceber?". As respostas não entram no guia.
+
 ### Compartilhar e lembrete
 
 - Compartilhar (texto): `navigator.share` no celular; sem ele, copia. Compartilhar como imagem

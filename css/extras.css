@@ -450,8 +450,24 @@
 .ach-secreta .pn-ic {
   border: 1.5px dashed var(--line);
 }
-.ach-hint {
+/* enigma das secretas: abre no lugar, em itálico, com "Resolvido!" em cima depois de descoberta */
+.ach-enigma-tx {
   font-style: italic;
+  color: var(--ink);
+}
+.md .pn-det.ach-enigma > .ach-enigma-tx {
+  padding-left: calc(14px + 40px + var(--s3)); /* alinhado ao texto da linha, depois do ícone */
+}
+.ach-verso {
+  display: block;
+  padding-left: 1em;
+  text-indent: -1em;
+}
+.ach-resolvido {
+  display: block;
+  margin-bottom: var(--s1);
+  font-style: normal;
+  color: color-mix(in srgb, var(--ok) 70%, var(--ink));
 }
 .ach-quip {
   font-style: italic;

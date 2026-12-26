@@ -144,7 +144,7 @@ def teste_temas_secretos_megacidade_e_distopia(t):
         antes = pg.evaluate("achievementsHtml()")
         t.confere(titulo not in antes, f"{nome}: conquista sem o nome antes")
         t.confere(pg.evaluate(f"(ACHIEVEMENTS.find(a => a.id === '{conquista}').hint || '').length > 10"), f"{nome}: conquista com enigma")
-        t.confere(pg.evaluate(f"achievementsHtml().includes(escapeHtml(ACHIEVEMENTS.find(a => a.id === '{conquista}').hint))"),
+        t.confere(pg.evaluate(f"achievementsHtml().includes(riddleHtml(ACHIEVEMENTS.find(a => a.id === '{conquista}').hint))"),
                   f"{nome}: o enigma aparece no lugar do ???")
         t.confere(not pg.evaluate(f"lookAvailable('{tema}')"), f"{nome}: trancado antes")
         pg.evaluate("closeModal()")
@@ -164,6 +164,56 @@ def teste_temas_secretos_megacidade_e_distopia(t):
     pg.reload()
     pg.wait_for_timeout(1500)
     t.confere(pg.evaluate("lookAvailable('megacidade') && lookAvailable('distopia')"), "continuam liberados depois de recarregar")
+
+
+def teste_enigmas_das_secretas(t):
+    """Toda secreta (menos a oculta) tem um enigma só, que abre no lugar do ??? sem entregar nada; depois de
+    descoberta, a linha mostra "Resolvido!" com o mesmo enigma. A palavra fica montada aqui."""
+    pg = t.pagina()   # 390×844
+    secretas = pg.evaluate("ACHIEVEMENTS.filter(a => a.secret && !a.hidden).map(a => [a.id, a.name, a.hint || ''])")
+    t.confere(all(len(h) > 40 and h.count("\n") >= 2 for _, _, h in secretas), "cada secreta visível tem um enigma de alguns versos")
+    t.confere(not pg.evaluate("ACHIEVEMENTS.find(a => a.hidden).hint"), "a oculta continua sem enigma")
+    # nada do que é segredo dentro dos enigmas: nem a palavra, nem o nome da conquista ou do tema
+    proibidos = pg.evaluate("""[...Object.keys(SECRETS), ...ACHIEVEMENTS.filter(a => a.secret).map(a => a.name),
+      ...SKINS.filter(s => s.secret).map(s => s.name)].map(normalizeWord)""")
+    for aid, _, dica in secretas:
+        limpa = pg.evaluate("t => normalizeWord(t)", dica)
+        vazou = [p for p in proibidos if p in limpa]
+        t.confere(not vazou, f"{aid}: o enigma não entrega {vazou}")
+    pg.evaluate("setMode('classic'); showStats('conquistas')")
+    pg.wait_for_timeout(200)
+    linhas = pg.locator("#md #pn-ainda details.ach-enigma")
+    t.igual(linhas.count(), len(secretas), "um enigma no lugar de cada ???")
+    texto = t.texto_modal(pg)
+    t.confere(not [n for _, n, _ in secretas if n in texto], "nenhum nome secreto à vista antes")
+    primeiro = secretas[0][2].split("\n")[0]
+    t.confere(primeiro not in texto, "fechado, o enigma não aparece")
+    resumo = linhas.first.locator("summary")
+    t.confere("toque para ver o enigma" in resumo.inner_text(), "a linha diz que abre o enigma")
+    resumo.focus()
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(150)
+    t.confere(linhas.first.evaluate("d => d.open"), "Enter no teclado abre o enigma")
+    t.confere(primeiro in t.texto_modal(pg), "aberto, o enigma aparece")
+    t.confere(pg.evaluate("(() => { const md = document.getElementById('md'); return md.scrollWidth <= md.clientWidth + 1; })()"),
+              "o enigma aberto cabe na largura")
+    pg.screenshot(path="/tmp/enigma-390x844.png")
+    resumo.click()
+    t.confere(not linhas.first.evaluate("d => d.open"), "um toque fecha de novo")
+    # descobre um segredo: a linha ganha o nome e guarda o enigma com "Resolvido!"
+    pg.evaluate("closeModal()")
+    pg.keyboard.type("CA" + "OS")
+    pg.wait_for_timeout(300)
+    pg.evaluate("closeModal(); showStats('conquistas')")
+    pg.wait_for_timeout(200)
+    caos = [s for s in secretas if s[0] == "s-caos"][0]
+    feito = pg.locator("#md #pn-conquistadas details.ach-resolvida")
+    t.igual(feito.count(), 1, "a descoberta vai para Conquistadas, ainda com o enigma")
+    t.confere(caos[1] in feito.locator("summary").inner_text(), "com o nome da conquista")
+    feito.locator("summary").click()
+    aberto = feito.locator(".ach-enigma-tx").inner_text()
+    t.confere(aberto.startswith("Resolvido!") and caos[2].split("\n")[0] in aberto, f"Resolvido! com o enigma guardado: {aberto!r}")
+    t.igual(pg.locator("#md #pn-ainda details.ach-enigma").count(), len(secretas) - 1, "um ??? a menos")
 
 
 def teste_animacoes_de_entrada_e_erro(t):
