@@ -6,7 +6,7 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 
 - Visual profissional e calmo. Nada de personagens ou marcas de terceiros.
 - Todo tema animado tem versão parada e bonita para "Reduzir animações".
-- Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo) é sempre escuro.
+- Tema que nasceu escuro (`dark: true`: Neon, Terminal, Ano Novo, Megacidade, Distopia) é sempre escuro.
 - Animação contínua só com `transform` e `opacity` (o teste de qualidade confere).
 - Sons ao digitar (`soundOn`, `store` `sound`, Aparência → Sons) vêm **ligados** por padrão; são gerados pelo próprio jogo (Web Audio) e só tocam depois de um toque ou tecla, como o navegador exige.
 - Letras (fontes): Fraunces, Lexend e Inter ficam no próprio site (`fontes/` + `css/fontes.css`; veja
@@ -54,6 +54,34 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 - Tema liberado por insígnia: aviso uma vez só ("O tema X foi liberado", onde fica e "Usar
   agora"), junto do aviso da insígnia ou numa janela própria, nunca no meio da partida
   (`noteUnlockedLooks` em `js/avisos.js`, lista em `looksAvisados`). Aparelho novo só anota.
+- Temas secretos (`secret`, `hidden`, `exclusive` em `SKINS`): liberados por uma palavra secreta digitada
+  como palpite (`SECRETS` em `js/jogo.js` chama `unlockSecretLook`, em `js/efeitos.js`), guardados em
+  `secrets.unlocked`. Antes de liberar, não aparecem em Temas e a conquista secreta de cada um (grupo
+  Secretas, em `js/conquistas.js`) fica como ??? com o enigma (`hint`, dificuldade fixa); depois, o tema
+  aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
+  em textos para o jogador.
+- Megacidade (secreto, sempre escuro): noite de chuva numa cidade sem fim. Duas camadas de prédios em SVG
+  com janelas acesas (geradas com números fixos: a cidade é sempre a mesma), chuva inclinada na frente
+  (duas folhas de gotas que descem inteiras, uma animação por folha), carros voadores, letreiros que
+  falham devagar e, nas três colunas, a placa vertical, o painel de anúncio e a faixa de notícias no pé.
+  Teclas e casas de vidro com brilho na borda; ao errar, a linha perde o sinal (deslocada, com as cores
+  separadas); ao acertar, uma faixa de luz varre o tabuleiro e o carimbo vira "Acesso liberado". Parada:
+  a cidade acesa, sem chuva e sem movimento.
+- Distopia (secreto, sempre escuro): concreto aparente com furos de forma e ferrugem, faixas de alerta,
+  a luz de uma sirene distante pulsando e varrendo a parede, poeira, câmera de vigilância que vira
+  devagar, linhas de varredura e ruído leve; nas três colunas, o monitor da câmera (hora de Brasília e
+  REC) e placas oficiais, com a placa "Cidadão #ID" (a conta de quem joga). Peças e teclas de painel
+  (raio pequeno); carimbos de tinta gasta: NEGADO no palpite recusado, APROVADO na vitória (com o nº
+  da inspeção e o veredito pelo número de tentativas) e REPROVADO na derrota. Parada: tudo no lugar,
+  sem poeira e sem varredura.
+- Os dois são diferentes do Neon (tubos rosa e ciano) e do Terminal (fósforo verde). Sem personagens,
+  marcas, nomes de terceiros nem escrita estrangeira de enfeite.
+- Ganchos do tema (`THEME_FX.<id>`, em `js/aparencia.js`), opcionais e só com o cenário dele na tela
+  (`shownThemeFx`): `sound(tipo, kit)` (sons próprios: tecla, apagar, enviar, erro e acerto; `false`
+  usa o som comum), `moment(nome)` (`'erro'`, `'vitoria'`, `'derrota'`, chamados por `themeMoment` em
+  `js/jogo.js`) e `stamp(tentativas, linhas)` (carimbo próprio da vitória em `showStamp`). Megacidade e
+  Distopia usam os três; os sons respeitam o interruptor de sons e só tocam com o tema na tela. O som
+  de apagar (`'erase'`) só existe nos temas que têm som próprio.
 - Prancheta: depois de desenhar, a mesa continua viva (régua T, encaixes, compasso, esquadro,
   lápis, réguas que procuram), só com transform e opacity; parada, tudo quieto e no lugar.
   Só dela: palpite em andamento a lápis (Caveat), que vira tinta letra por letra no giro ao

@@ -662,6 +662,8 @@ const SECRETS = {
   // temas liberados para sempre
   NEON: () => { unlockSecretLook('neon'); return true; },
   SEPIA: () => { unlockSecretLook('sepia'); return true; },
+  CYBERPUNK: () => { unlockSecretLook('megacidade'); return true; },
+  DISTOPIA: () => { unlockSecretLook('distopia'); return true; },
 };
 let typedLetters = '';
 /** Casa que acabou de receber uma letra (para animar só ela). */
@@ -714,7 +716,7 @@ function eraseLetter() {
   const cells = currentCells();
   let at = cursorIndex();
   if (cells[at] === ' ' && at > 0) at--;
-  if (cells[at] !== ' ') justErased = { at, ch: cells[at] };
+  if (cells[at] !== ' ') { justErased = { at, ch: cells[at] }; playSound('erase'); }
   cells[at] = ' ';
   setCurrentCells(cells);
   game.pos = at;
@@ -762,6 +764,7 @@ function rejectGuess(message, fromRemote) {
   playSound('error');
   vibrate([40, 40, 40]);
   playInvalidGuess();                           // a linha balança e fica vermelha por um instante
+  themeMoment('erro');                          // o tema da tela pode reagir (aparencia.js)
 }
 
 /** Tempo das peças girando antes de mostrar o resultado. */
@@ -951,12 +954,14 @@ function finishGame() {
     if (!game.vs) {
       stamped = showStamp();                        // carimbo sobre o tabuleiro
       celebrateWin();                               // confete saindo da linha certa (animacoes.js)
+      themeMoment('vitoria');                       // o tema da tela pode reagir (aparencia.js)
       playSound('win');
       // comemoração na cor da insígnia (quem tem uma à mostra)
       if (typeof profile !== 'undefined' && profile && profile.selo) setTimeout(() => letterRain(profile.selo.i, profile.selo.c), 300);
       if (!stamped) toast(randomItem(['Genial!', 'Mandou bem!', 'Na mosca!', 'Excelente!']));
     }
   }
+  if (!game.won && !game.vs) themeMoment('derrota');
   if (game.reason === 'time') toast('Tempo esgotado');
   const delay = animationMs(stamped ? 1500 : game.won ? 900 : 500);
   if (game.vs) return setTimeout(showRoundEnd, delay);

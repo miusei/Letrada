@@ -130,6 +130,42 @@ def teste_temas_secretos(t):
     t.confere("s-neon" in pg.evaluate("store.get('conquistas', {})"), "conquista secreta do tema")
 
 
+def teste_temas_secretos_megacidade_e_distopia(t):
+    """As duas palavras novas liberam a Megacidade e a Distopia: antes nem aparecem em Temas e a conquista é
+    ??? com o enigma; depois aparecem, a conquista ganha o nome e o tema funciona. As palavras ficam montadas
+    aqui, para o teste não ter o texto inteiro."""
+    pg = t.pagina()
+    for palavra, tema, nome, conquista, titulo in (
+            ("CYBER" + "PUNK", "megacidade", "Megacidade", "s-megacidade", "Chuva de néon"),
+            ("DIS" + "TOPIA", "distopia", "Distopia", "s-distopia", "Cidadão monitorado")):
+        pg.evaluate("closeModal(); setMode('classic'); showThemes()")
+        pg.wait_for_timeout(200)
+        t.confere(nome not in t.texto_modal(pg), f"{nome}: escondido em Temas antes de liberar")
+        antes = pg.evaluate("achievementsHtml()")
+        t.confere(titulo not in antes, f"{nome}: conquista sem o nome antes")
+        t.confere(pg.evaluate(f"(ACHIEVEMENTS.find(a => a.id === '{conquista}').hint || '').length > 10"), f"{nome}: conquista com enigma")
+        t.confere(pg.evaluate(f"achievementsHtml().includes(escapeHtml(ACHIEVEMENTS.find(a => a.id === '{conquista}').hint))"),
+                  f"{nome}: o enigma aparece no lugar do ???")
+        t.confere(not pg.evaluate(f"lookAvailable('{tema}')"), f"{nome}: trancado antes")
+        pg.evaluate("closeModal()")
+        pg.keyboard.type(palavra)
+        pg.wait_for_timeout(300)
+        t.confere(f"{nome} liberado" in pg.inner_text("#toasts"), f"{nome}: aviso do tema liberado")
+        t.confere(pg.evaluate(f"lookAvailable('{tema}')"), f"{nome}: liberado")
+        t.confere(titulo in pg.evaluate("achievementsHtml()"), f"{nome}: a conquista ganha o nome")
+        t.confere(conquista in pg.evaluate("store.get('conquistas', {})"), f"{nome}: conquista secreta guardada")
+        pg.evaluate("closeModal(); showThemes()")
+        pg.wait_for_timeout(200)
+        t.confere(nome in t.texto_modal(pg), f"{nome}: aparece em Temas, nos Secretos")
+        pg.click(f"#md [data-look-skin='{tema}']")
+        pg.wait_for_timeout(900)
+        t.igual(pg.evaluate("document.documentElement.dataset.skin"), tema, f"{nome} em uso")
+        pg.wait_for_selector(f".decor-{tema}", state="attached", timeout=8000)
+    pg.reload()
+    pg.wait_for_timeout(1500)
+    t.confere(pg.evaluate("lookAvailable('megacidade') && lookAvailable('distopia')"), "continuam liberados depois de recarregar")
+
+
 def teste_animacoes_de_entrada_e_erro(t):
     """Nova partida, troca de letras e palavra inválida animam; com Reduzir animações, nada anima."""
     pg = t.pagina()

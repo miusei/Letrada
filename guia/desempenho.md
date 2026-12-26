@@ -18,6 +18,14 @@ Abrir rápido e sem pular. Índice geral em `../GUIA.md`.
 - Módulos sob demanda (`js/modulos.js`, `LAZY_MODULES`): o arquivo só baixa na primeira chamada de
   uma das funções listadas (hoje `js/imagem.js`, com `shareResultImage`). Continua na lista do
   `sw.js`, para funcionar sem internet.
+- Efeitos de tema sob demanda (`loadThemeFx`, em `js/aparencia.js`): o cenário, os carimbos e os sons
+  de cada tema (`js/temas/<id>.js` + `css/temas/<id>.css`) só baixam quando o tema entra na tela; no
+  pacote ficam só a entrada em `SKINS` e as cores (as dos temas secretos em `css/extras.css`). Os temas
+  secretos, então, nunca baixam para quem não liberou. Os dois mais novos (Megacidade e Distopia)
+  somam cerca de 1 KB com gzip à abertura. Cenário leve: só `transform` e `opacity` nas animações
+  contínuas, nada que gire dentro de SVG (a cabeça da câmera da Distopia gira em HTML), chuva em folhas
+  inteiras (não uma animação por gota) e a camada pausa (`.pausado`) quando a aba fica escondida, como
+  o relógio do monitor da Distopia. Teste "megacidade e distopia baixados só quando usados".
 - Cópia guardada (`sw.js`): cada arquivo é conferido com o site (`cache: 'no-cache'`); o que não
   mudou volta como 304 e não baixa de novo.
 - Pacote da abertura: o `index.html` carrega só duas tags, `pacote/letrada.css` e

@@ -19,7 +19,7 @@
  * página. A partida jogada com um efeito não entra nas estatísticas nem
  * nas conquistas normais (como as personalizadas).
  *
- * Temas secretos: NEON e SEPIA liberam um visual para sempre neste
+ * Temas secretos: NEON, SEPIA, CYBERPUNK (Megacidade) e DISTOPIA liberam um visual para sempre neste
  * aparelho (e na nuvem, para quem tem conta, dentro de 'secrets').
  *
  * Acessibilidade: nada pisca rápido; com "Reduzir animações", o GLITCH
@@ -36,7 +36,7 @@ const SECRET_MODES = {
 };
 const FX_ENTER_MS = 1100;            // duração da animação de entrada de cada modo
 const GLITCH_CHARS = 'ABCDEFGHIJLMNOPQRSTUVXZ#%&?!';
-const SECRET_LOOKS = { neon: 'Neon', sepia: 'Sépia' };
+const SECRET_LOOKS = { neon: 'Neon', sepia: 'Sépia', megacidade: 'Megacidade', distopia: 'Distopia' };
 const GLITCH_EVERY_MS = 5200;
 const GLITCH_HOLD_MS = 2600;
 const CHAOS_SWAP_MS = 6500;           // a cada tanto, duas teclas trocam de lugar
