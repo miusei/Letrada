@@ -564,6 +564,52 @@ def teste_megacidade_eventos_parados(t):
         t.igual(animando, 0, f"parado: {palavra} sem nada se mexendo")
 
 
+def teste_megacidade_foguete_no_fim_da_partida(t):
+    """Megacidade: ao fim da partida (vitória ou derrota) um foguete sobe atrás dos prédios até a lua, uma vez
+    por partida; a aba escondida o pausa, parado ele só aparece perto da lua, e com outro tema não há foguete."""
+    voo = ".decor-megacidade .mc-voo .mc-foguete"
+    quantos = f"document.querySelectorAll('{voo}').length"
+    estados = "document.querySelector('.mc-voo').getAnimations({ subtree: true }).map(a => a.playState)"
+    esconder = ("h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); "
+                "document.dispatchEvent(new Event('visibilitychange')); }")
+    for largura, altura, vence, parado in ((390, 844, True, False), (1366, 768, False, False), (390, 844, False, True)):
+        caso = f"{largura}px, {'vitória' if vence else 'derrota'}{', parado' if parado else ''}"
+        pg = t.pagina(t.contexto(largura=largura, altura=altura, rapido=False))
+        if parado:
+            pg.evaluate("a11y.motion = true; applyAccessibility()")
+        pg.evaluate(MEGA_LIGAR)
+        pg.wait_for_function("shownThemeFx() === THEME_FX.megacidade && !document.querySelector('.decor-out')", timeout=8000)
+        for palavra in [t.resposta(pg)] if vence else [None] * 6:
+            t.palpitar(pg, palavra or t.outra_palavra(pg))
+        pg.wait_for_selector(voo, state="attached", timeout=8000)
+        t.igual(pg.evaluate(quantos), 1, f"{caso}: um foguete")
+        t.confere(pg.evaluate("!!(document.querySelector('.mc-voo').compareDocumentPosition(document.querySelector('.mc-far')) & 4)"),
+                  f"{caso}: atrás dos prédios")
+        t.confere(pg.evaluate(MEGA_VISIVEL, ".mc-moon"), f"{caso}: a lua à vista")
+        if parado:
+            t.igual(pg.evaluate(estados), [], f"{caso}: sem subida")
+            t.confere(pg.evaluate("!!document.querySelector('.mc-voo .mc-traco polyline')"), f"{caso}: rastro como traço de luz")
+        else:
+            pg.evaluate(esconder, True)
+            t.confere("running" not in pg.evaluate(estados), f"{caso}: aba escondida, o voo para")
+            pg.evaluate(esconder, False)
+            t.confere("running" in pg.evaluate(estados), f"{caso}: aba de volta, o voo segue")
+        pg.wait_for_selector(voo, state="detached", timeout=12000)
+        t.igual(pg.evaluate("document.querySelector('.mc-moon').classList.contains('mc-alvo')"), False,
+                f"{caso}: a lua do voo sai junto")
+        pg.wait_for_function("isModalOpen()", timeout=8000)
+        pg.evaluate("closeModal(); showGameEnd(); themeMoment(game.won ? 'vitoria' : 'derrota')")
+        pg.wait_for_timeout(2600)
+        t.igual(pg.evaluate(quantos), 0, f"{caso}: reabrir a janela do fim não repete")
+    pg = t.pagina()
+    pg.evaluate("closeModal(); newGame('classic'); setSkinColors('neon'); setSkinDecor('neon', true)")
+    pg.wait_for_selector(".decor-neon", state="attached", timeout=8000)
+    t.palpitar(pg, t.resposta(pg), esperar=0)
+    pg.wait_for_function("isModalOpen()", timeout=8000)
+    pg.wait_for_timeout(2600)
+    t.igual(pg.evaluate("document.querySelectorAll('.mc-voo, .mc-foguete').length"), 0, "outro tema: sem foguete")
+
+
 def teste_megacidade_e_distopia_baixados_so_quando_usados(t):
     """Cenário, carimbos e sons dos dois temas secretos ficam fora do pacote da abertura e só baixam quando o tema
     entra na tela (no pacote só as cores, o nome e a entrada em SKINS)."""
