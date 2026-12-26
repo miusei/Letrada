@@ -685,6 +685,180 @@ def teste_megacidade_e_distopia_reagem_ao_erro_e_a_vitoria(t):
     t.confere(pg.evaluate("!document.querySelector('#board .row.mc-glitch')"), "parado: sem o defeito de sinal")
 
 
+MEGA_ABRIR = ("closeModal(); newGame('classic'); secrets.unlocked.push('megacidade'); store.set('skin', 'megacidade'); "
+              "setSkinColors('megacidade'); setSkinDecor('megacidade', true)")
+MEGA_PRONTA = "shownThemeFx() === THEME_FX.megacidade && !document.querySelector('.decor-out')"
+# caixas (left, top, right, bottom) das peças do jogo e das peças do cenário que não podem cobri-las
+MEGA_CAIXAS = """() => { const cx = e => { if (!e) return null; const r = e.getBoundingClientRect();
+    return r.width && r.height && getComputedStyle(e).display !== 'none' ? [r.left, r.top, r.right, r.bottom] : null; };
+  const L = document.querySelector('.decor-megacidade:not(.decor-out)');
+  // da linha de cima do tabuleiro, só o texto (o telão deitado usa a parte vazia dela)
+  const textos = [...document.querySelector('.bar').children].filter(e => !e.hidden).map(e => { const g = document.createRange();
+    g.selectNodeContents(e); const r = g.getBoundingClientRect(); return r.width && r.height ? [r.left, r.top, r.right, r.bottom] : null; });
+  return { jogo: ['#board', '#kb', '.modes', '.hints', '.tips', '.topbar'].map(s => cx(document.querySelector(s))).concat(textos).filter(Boolean),
+    faixa: L.classList.contains('tela-faixa'),
+    telao: cx(L.querySelector('.mc-tela')), placas: [...L.querySelectorAll('.mc-placas .pl')].map(cx).filter(Boolean),
+    hotel: cx(L.querySelector('.sign.blade')), largura: innerWidth, altura: innerHeight }; }"""
+
+
+def mega_cruza(a, b, folga=0):
+    return a[0] < b[2] - folga and b[0] < a[2] - folga and a[1] < b[3] - folga and b[1] < a[3] - folga
+
+
+def teste_megacidade_telao_e_letreiros_no_espaco_livre(t):
+    """Megacidade: o telão da Vértice (megacorporação inventada, com anúncios que trocam devagar) e os letreiros
+    pequenos em português ficam no espaço livre ao lado do tabuleiro, sem cobrir nenhuma peça do jogo, do celular à
+    tela larga; o jogo fica no mesmo lugar que em outro tema (nada se move por causa do cenário)."""
+    # celular com o espaço do anúncio embaixo (o tabuleiro sobra faixas dos lados: telão de pé e letreiros) e sem ele
+    # (o tabuleiro vai de lado a lado: telão deitado na linha de cima, sem letreiros pequenos)
+    for largura, altura, anuncio, minimo in ((390, 844, True, 2), (390, 844, False, 0), (360, 640, True, 2), (768, 1024, False, 4),
+                                            (1366, 768, False, 4), (1536, 696, False, 4), (1920, 1080, False, 5)):
+        caso = f"{largura}x{altura}{' com anúncio' if anuncio else ''}"
+        pg = t.pagina(t.contexto(largura=largura, altura=altura, rapido=False))
+        if anuncio:
+            pg.evaluate("ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
+        pg.evaluate("closeModal(); newGame('classic'); setSkinColors('neon'); setSkinDecor('neon', true)")
+        pg.wait_for_timeout(300)
+        antes = pg.evaluate("['#board', '#kb', '.modes'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })")
+        pg.evaluate(MEGA_ABRIR)
+        pg.wait_for_function(MEGA_PRONTA, timeout=8000)
+        pg.wait_for_timeout(400)
+        depois = pg.evaluate("['#board', '#kb', '.modes'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })")
+        t.igual(depois, antes, f"{caso}: tabuleiro, teclado e botões no mesmo lugar que em outro tema")
+        c = pg.evaluate(MEGA_CAIXAS)
+        t.confere(c["telao"] is not None, f"{caso}: o telão aparece")
+        if largura < 700:
+            t.igual(c["faixa"], not anuncio, f"{caso}: telão {'deitado na linha de cima' if not anuncio else 'de pé ao lado'}")
+        if c["telao"]:
+            t.confere(c["telao"][0] >= 0 and c["telao"][2] <= c["largura"] + 1, f"{caso}: o telão cabe na tela")
+            t.confere(not any(mega_cruza(c["telao"], j) for j in c["jogo"]), f"{caso}: o telão não cobre o jogo")
+        t.confere(len(c["placas"]) >= minimo, f"{caso}: letreiros pequenos à vista ({len(c['placas'])})")
+        # (sem faixa dos lados, o hotel cápsula fica atrás do tabuleiro, como sempre ficou)
+        hotel = [c["hotel"]] if c["hotel"] and not c["faixa"] else []
+        cobrindo = [p for p in c["placas"] + hotel if any(mega_cruza(p, j, 1) for j in c["jogo"])]
+        t.igual(cobrindo, [], f"{caso}: letreiros sem cobrir o jogo")
+        t.confere(not any(mega_cruza(c["telao"], p) for p in c["placas"]) if c["telao"] else True, f"{caso}: telão e letreiros separados")
+    textos = pg.evaluate("[...document.querySelectorAll('.decor-megacidade .mc-placas .pl .lg')].map(e => e.textContent)")
+    t.confere(len(textos) >= 6 and all(re.search(r"[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3}", x) for x in textos), f"letreiros em português ({textos})")
+    tela = pg.evaluate("""(() => { const L = document.querySelector('.decor-megacidade'); return {
+      marca: L.querySelector('.mc-marca').textContent, logo: !!L.querySelector('.mc-marca svg'),
+      anuncios: [...L.querySelectorAll('.mc-anuncio b')].map(e => e.textContent),
+      fita: L.querySelector('.mc-fita').getAnimations().map(a => a.playState) }; })()""")
+    t.igual(tela["marca"], "VÉRTICE", "telão: a marca inventada, com logo próprio")
+    t.confere(tela["logo"], "telão: logo desenhado")
+    t.confere(len(set(tela["anuncios"])) >= 4 and tela["anuncios"][0] == tela["anuncios"][-1], f"telão: quatro anúncios em loop ({tela['anuncios']})")
+    t.igual(tela["fita"], ["running"], "telão: uma animação só, trocando os anúncios devagar")
+    # a camada pausa com a aba escondida (o telão junto)
+    pg.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))")
+    t.igual(pg.evaluate("getComputedStyle(document.querySelector('.decor-megacidade .mc-fita')).animationPlayState"), "paused", "aba escondida: telão pausado")
+
+
+def teste_megacidade_tabuleiro_e_teclado_com_cara_de_visor(t):
+    """Megacidade: casas e teclas com borda de néon, dois cantos chanfrados (clip-path), brilho nas letras e uma
+    leve separação de cores; moldura de visor em volta do tabuleiro e do teclado e linhas de varredura paradas. As
+    cores de estado continuam as do tema (e as do alto contraste)."""
+    pg = t.pagina(t.contexto(largura=390, altura=844))
+    pg.evaluate(MEGA_ABRIR)
+    pg.wait_for_function(MEGA_PRONTA, timeout=8000)
+    resp = t.resposta(pg)
+    palavra = pg.evaluate("""(r) => { const L = WORD_SOURCES.classic.items.filter(x => x.n.length === 5 && x.n !== r).map(x => x.n);
+      return L.find(w => { const e = evaluate(w, r); return e.includes('c') && e.includes('p') && e.includes('a'); }) || L[0]; }""", resp)
+    t.palpitar(pg, palavra)
+    pg.keyboard.type(resp[:2])
+    v = pg.evaluate("""(() => { const cs = (s, p) => { const e = document.querySelector(s); return e && getComputedStyle(e, p); };
+      const cor = v => { const i = document.createElement('i'); i.style.color = v; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const vazia = cs('#board .row:last-child .tile'), cheia = cs('#board .row.edit .tile.f'), tecla = cs('#kb .k:not(.c):not(.p):not(.a)');
+      return { corteCasa: vazia.clipPath, bordaVazia: vazia.borderTopColor, letraCheia: cheia.textShadow, corteTecla: tecla.clipPath,
+        letraTecla: tecla.textShadow, moldura: cs('#board', '::before').content, molduraTeclado: cs('#kb', '::before').content,
+        varredura: cs('#board', '::after').backgroundImage, varreduraAnima: cs('#board', '::after').animationName,
+        posicao: cs('#board').position,
+        certa: [cs('#board .tile.c').backgroundColor, cor('var(--ok)')], quase: [cs('#board .tile.p').backgroundColor, cor('var(--mid)')],
+        errada: [cs('#board .tile.a').backgroundColor, cor('var(--no)')], teclaCerta: [cs('#kb .k.c').backgroundColor, cor('var(--ok)')] }; })()""")
+    t.confere(v["corteCasa"].startswith("polygon(") and v["corteTecla"].startswith("polygon("), "cantos chanfrados nas casas e nas teclas")
+    t.confere("0, 229, 255" in v["bordaVazia"], f"borda de néon ciano na casa vazia ({v['bordaVazia']})")
+    t.confere(v["letraCheia"].count("rgba") >= 3 and "255, 42, 109" in v["letraCheia"] and "0, 229, 255" in v["letraCheia"],
+              "letra digitada com brilho e as cores separadas (magenta e ciano)")
+    t.confere(v["letraTecla"] != "none", "letra da tecla com brilho")
+    t.confere(v["moldura"] == '""' and v["molduraTeclado"] == '""', "moldura de visor no tabuleiro e no teclado")
+    t.confere("repeating-linear-gradient" in v["varredura"] and v["varreduraAnima"] == "none", "linhas de varredura discretas e paradas")
+    for nome in ("certa", "quase", "errada", "teclaCerta"):
+        t.igual(v[nome][0], v[nome][1], f"{nome}: a cor de estado do tema")
+    # alto contraste: as casas de estado seguem o laranja e o azul
+    pg.evaluate("a11y.cb = true; applyAccessibility()")
+    cb = pg.evaluate("""(() => { const cor = v => { const i = document.createElement('i'); i.style.color = v; document.body.append(i);
+      const c = getComputedStyle(i).color; i.remove(); return c; };
+      return [getComputedStyle(document.querySelector('#board .tile.c')).backgroundColor, cor('var(--cb-ok)'),
+              getComputedStyle(document.querySelector('#board .tile.p')).backgroundColor, cor('var(--cb-mid)')]; })()""")
+    t.igual([cb[0], cb[2]], [cb[1], cb[3]], "alto contraste: as casas certa e quase com as cores do alto contraste")
+
+
+def teste_megacidade_contraste_do_visor(t):
+    """Megacidade com o visor: letra na casa e na tecla, texto secundário e borda da casa vazia nos mínimos, com e
+    sem alto contraste; a letra digitada (sobre o vidro escuro) também chega a 4,5:1."""
+    medidas = medir_contraste_de_todos_os_temas(t, so=("megacidade",))
+    t.igual(sorted(medidas), ["megacidade|dark|cb", "megacidade|dark|normal"], "mediu a Megacidade com e sem alto contraste")
+    falhas = [f"{chave}: {nome} {m[nome]} < {minimo}" for chave, m in medidas.items() for nome, minimo in MINIMOS.items()
+              if m[nome] is not None and m[nome] < minimo]
+    t.igual(falhas, [], "contrastes da Megacidade")
+    pg = t.pagina()
+    pg.evaluate(MEGA_ABRIR)
+    pg.wait_for_function(MEGA_PRONTA, timeout=8000)
+    pg.wait_for_function("[...document.querySelectorAll('link[href*=\"css/temas/megacidade\"]')].every(l => l.sheet)")
+    pg.keyboard.type("PR")
+    razao = pg.evaluate(MEDIR_CONTRASTE.replace("casaC: letra('#board .tile.c')", "casaC: letra('#board .row.edit .tile.f')"))["casaC"]
+    t.confere(razao >= 4.5, f"letra digitada sobre o vidro: {razao}:1")
+
+
+def teste_megacidade_chao_molhado_cabos_e_nevoa(t):
+    """Megacidade: o chão molhado reflete os prédios (de ponta-cabeça, desfocado sem animar) e o néon, mais forte na
+    chuva; cabos pendurados entre os prédios do fundo, néon nas quinas, megatorres e névoa colorida no céu."""
+    ctx = t.contexto(largura=1366, altura=768, data=False, rapido=False)
+    pg = t.pagina(ctx)
+    pg.evaluate(MEGA_ABRIR)
+    pg.wait_for_function(MEGA_PRONTA, timeout=8000)
+    r = pg.evaluate("""(() => { const L = document.querySelector('.decor-megacidade'), e = L.querySelector('.mc-espelho'), c = getComputedStyle(e);
+      const rua = L.querySelector('.mc-rua').getBoundingClientRect();
+      return { transform: c.transform, filtro: c.filter, anima: e.getAnimations().length, rua: [rua.top, rua.bottom, innerHeight],
+        cabos: L.querySelectorAll('.mc-far path[d*="Q"]').length, neon: L.querySelectorAll('.mc-near rect[opacity="0.85"]').length,
+        torres: L.querySelectorAll('.mc-torres path').length, nevoa: getComputedStyle(L.querySelector('.mc-nevoa')).backgroundImage,
+        ceu: getComputedStyle(L.querySelector('.mc-sky')).backgroundImage }; })()""")
+    t.confere(r["transform"].startswith("matrix(1, 0, 0, -1"), f"reflexo de ponta-cabeça ({r['transform']})")
+    t.confere(r["filtro"].startswith("blur(") and r["anima"] == 0, "reflexo desfocado, sem animar o filtro")
+    t.confere(r["rua"][1] >= r["rua"][2] - 1 and r["rua"][0] < r["rua"][2], "chão molhado no pé da tela")
+    t.confere(r["cabos"] >= 5, f"cabos pendurados entre os prédios do fundo ({r['cabos']})")
+    t.confere(r["neon"] >= 5, f"néon nas quinas dos prédios ({r['neon']})")
+    t.confere(r["torres"] >= 5, "megatorres ao fundo")
+    t.confere("255, 60, 170" in r["nevoa"] and "0, 229, 255" in r["nevoa"], "névoa magenta e ciano no céu")
+    t.confere(r["ceu"].count("radial-gradient") >= 5, "céu cheio de névoa colorida, sem vazio")
+    forca = """(f) => { const L = document.querySelector('.decor-megacidade'); L.dataset.clima = f;
+      return new Promise(ok => setTimeout(() => ok([getComputedStyle(L.querySelector('.mc-espelho')).opacity,
+        getComputedStyle(L.querySelector('.mc-poca')).opacity].map(Number)), 3800)); }"""
+    seco, chuva = pg.evaluate(forca, "seco"), pg.evaluate(forca, "chuva")
+    t.confere(chuva[0] > seco[0] and chuva[1] > seco[1], f"na chuva, o reflexo fica mais forte (seco {seco}, chuva {chuva})")
+
+
+def teste_megacidade_versao_parada_com_telao(t):
+    """Megacidade parada: telão no primeiro anúncio, letreiros, chão molhado e visor no lugar, nada se mexendo."""
+    for largura, altura in ((390, 844), (1366, 768)):
+        pg = t.pagina(t.contexto(largura=largura, altura=altura, rapido=False))
+        if largura < 700:            # com o espaço do anúncio: telão de pé e letreiros nas faixas dos lados
+            pg.evaluate("ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
+        pg.evaluate("a11y.motion = true; applyAccessibility(); " + MEGA_ABRIR)
+        pg.wait_for_function(MEGA_PRONTA, timeout=8000)
+        pg.wait_for_timeout(700)
+        r = pg.evaluate("""(() => { const L = document.querySelector('.decor-megacidade:not(.decor-out)'); const vis = s => { const e = L.querySelector(s);
+          return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0; };
+          const fita = L.querySelector('.mc-fita'), tela = L.querySelector('.mc-anuncios').getBoundingClientRect(),
+            primeiro = L.querySelector('.mc-anuncio').getBoundingClientRect();
+          return { telao: vis('.mc-tela'), placas: vis('.mc-placas .pl'), rua: vis('.mc-rua'), fita: getComputedStyle(fita).transform,
+            primeiro: Math.abs(primeiro.top - tela.top) < 2, corte: getComputedStyle(document.querySelector('#board .tile')).clipPath }; })()""")
+        caso = f"parado {largura}px"
+        t.confere(r["telao"] and r["placas"] and r["rua"], f"{caso}: telão, letreiros e chão molhado à vista")
+        t.confere(r["fita"] == "none" and r["primeiro"], f"{caso}: telão parado no primeiro anúncio")
+        t.confere(r["corte"].startswith("polygon("), f"{caso}: o visor continua")
+        t.igual(pg.evaluate(ANIMANDO, "megacidade"), 0, f"{caso}: nada se mexe")
+
+
 ANUNCIO_DE_MENTIRA = """
   ADS.slot = '123'; window.__pedidos = 0;
   window.adsbygoogle = { push() { window.__pedidos++; } };
@@ -945,9 +1119,10 @@ MINIMOS = {
 }
 
 
-def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
+def medir_contraste_de_todos_os_temas(t, cb_tambem=True, so=None):
     """Uma partida com casas certa, em outro lugar e ausente; mede cada tema de SKINS no claro e no
-    escuro (o que nasceu escuro, só no escuro), com e sem alto contraste. Devolve {"tema|modo|cb": medidas}."""
+    escuro (o que nasceu escuro, só no escuro), com e sem alto contraste. Devolve {"tema|modo|cb": medidas}.
+    so: só esses temas (ids)."""
     pg = t.pagina()
     pg.evaluate("closeModal(); newGame('classic')")
     resp = t.resposta(pg)
@@ -1011,6 +1186,8 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
     pg.wait_for_function("[...document.querySelectorAll('link[href*=\"css/temas/\"]')].every(l => l.sheet)")
     medidas = {}
     for tema, escuro, _ in temas:
+        if so and tema not in so:
+            continue
         for modo in (["dark"] if escuro else ["light", "dark"]):
             for cb in ((0, 1) if cb_tambem else (0,)):
                 pg.evaluate(f"applyTheme('{modo}'); a11y.cb = {str(bool(cb)).lower()}; applyAccessibility(); setSkinColors('{tema}')")

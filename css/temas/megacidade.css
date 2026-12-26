@@ -1,10 +1,11 @@
 /* Cenário do tema Megacidade (secreto): baixado só por quem usa o tema.
-   Noite: céu índigo com névoa magenta no horizonte, duas camadas de prédios com um trem elevado
-   passando entre elas, carros voadores e letreiros que falham devagar (nada pisca rápido).
+   Noite com excesso de luz: céu de névoa magenta e ciano com megatorres, duas camadas de prédios
+   com néon e cabos, um trem elevado passando entre elas, carros voadores, chão molhado com o reflexo,
+   o telão da Vértice e letreiros que falham devagar (nada pisca rápido). O jogo vira um visor.
    O tempo alterna (data-clima, posto pelo js/temas/megacidade.js): chuva inclinada na frente ou
    tempo seco, com vapor subindo dos bueiros e do alto dos prédios; a troca leva uns 5 s.
-   Só transform e opacity nas animações contínuas. Parado: tempo seco, tudo aceso e firme, o trem
-   parado no trilho. */
+   Só transform e opacity nas animações contínuas (o desfoque do reflexo é parado). Parado: tempo
+   seco, tudo aceso e firme, o trem parado no trilho e o telão no primeiro anúncio. */
 
 .decor-megacidade {
   --mc-yellow: #f5e400;
@@ -16,19 +17,35 @@
   --mc-s: max(0.1vw, 0.13333vh);
   background: #070a14;
 }
+/* aba escondida: tudo para (o !important vence as animações declaradas depois, com o atalho animation) */
 .decor-megacidade.pausado *,
 .decor-megacidade.pausado *::before,
 .decor-megacidade.pausado *::after {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
 
-/* céu: índigo no alto, névoa magenta e azul perto do horizonte */
+/* céu: sem vazio, uma névoa colorida (magenta e ciano) acesa pela cidade de baixo; sempre escuro */
 .decor-megacidade .mc-sky {
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 38% at 18% 78%, rgba(255, 42, 109, 0.22), transparent 70%),
-    radial-gradient(ellipse 60% 34% at 82% 74%, rgba(45, 156, 255, 0.2), transparent 70%),
-    linear-gradient(#060814 0%, #0b1026 45%, #1a1236 72%, #0a0d1c 100%);
+    radial-gradient(ellipse 55% 30% at 22% 12%, rgba(255, 42, 160, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 34% at 84% 20%, rgba(0, 229, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 90% 26% at 50% 44%, rgba(192, 77, 255, 0.18), transparent 72%),
+    radial-gradient(ellipse 70% 38% at 18% 78%, rgba(255, 42, 109, 0.3), transparent 70%),
+    radial-gradient(ellipse 60% 34% at 82% 74%, rgba(0, 200, 255, 0.24), transparent 70%),
+    linear-gradient(#0b0620 0%, #160c33 32%, #1f0f40 58%, #250e3a 74%, #0a0816 100%);
+}
+/* nuvens de névoa e fumaça na frente da lua e das megatorres (paradas: quem anda é a névoa de baixo) */
+.decor-megacidade .mc-nevoa {
+  left: 0;
+  top: 2vh;
+  width: 100%;
+  height: 44vh;
+  background:
+    radial-gradient(ellipse 24% 34% at 18% 32%, rgba(255, 60, 170, 0.2), transparent 72%),
+    radial-gradient(ellipse 20% 28% at 40% 24%, rgba(120, 70, 200, 0.22), transparent 72%),
+    radial-gradient(ellipse 25% 30% at 64% 58%, rgba(0, 229, 255, 0.15), transparent 72%),
+    radial-gradient(ellipse 18% 26% at 86% 66%, rgba(255, 42, 109, 0.14), transparent 72%);
 }
 .decor-megacidade .mc-moon {
   display: none;
@@ -117,6 +134,10 @@
   bottom: 0;
   width: 100%;
 }
+.decor-megacidade .mc-torres {
+  height: 86vh;
+  opacity: 0.7;
+}
 .decor-megacidade .mc-far {
   height: 62vh;
   opacity: 0.9;
@@ -129,7 +150,9 @@
   right: -20%;
   bottom: 18vh;
   height: 26vh;
-  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(140, 90, 255, 0.16), transparent 70%);
+  background:
+    radial-gradient(ellipse 30% 46% at 30% 50%, rgba(255, 42, 160, 0.2), transparent 70%),
+    radial-gradient(ellipse 30% 46% at 70% 50%, rgba(0, 229, 255, 0.17), transparent 70%);
   animation: mc-haze 26s ease-in-out infinite alternate;
 }
 
@@ -540,6 +563,367 @@
   }
 }
 
+/* chão molhado na frente dos prédios: os prédios da frente de novo, de ponta-cabeça e desfocados
+   (desfoque parado, desenhado uma vez), e o néon refletido em faixas; na chuva, mais forte */
+.decor-megacidade {
+  --mc-rua: 9vh;
+}
+.decor-megacidade .mc-rua {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--mc-rua);
+  overflow: hidden;
+  border-top: 1px solid rgba(0, 229, 255, 0.35);
+  background: linear-gradient(#0a0618, #030308);
+}
+.decor-megacidade .mc-espelho {
+  position: absolute;
+  left: 0;
+  top: calc(var(--mc-rua) - 40vh);
+  width: 100%;
+  height: 40vh;
+  transform-origin: 50% calc(40vh - var(--mc-rua));
+  transform: scaleY(-1);
+  filter: blur(1.5px);
+  opacity: 0.3;
+  transition: opacity 3.4s ease-in-out;
+}
+.decor-megacidade .mc-poca {
+  inset: 0;
+  background:
+    linear-gradient(rgba(3, 3, 8, 0), rgba(3, 3, 8, 0.7)),
+    radial-gradient(ellipse 3% 100% at 9% 0%, rgba(255, 159, 46, 0.55), transparent 72%),
+    radial-gradient(ellipse 2% 100% at 27% 0%, rgba(0, 229, 255, 0.5), transparent 72%),
+    radial-gradient(ellipse 4% 90% at 52% 0%, rgba(245, 228, 0, 0.32), transparent 72%),
+    radial-gradient(ellipse 2.5% 100% at 74% 0%, rgba(192, 77, 255, 0.5), transparent 72%),
+    radial-gradient(ellipse 3% 100% at 91% 0%, rgba(255, 42, 109, 0.5), transparent 72%),
+    radial-gradient(
+      ellipse max(calc(var(--mc-tw, 0px) * 0.6), 1px) 100% at calc(var(--mc-tx, -999px) + var(--mc-tw, 0px) / 2) 0%,
+      rgba(255, 42, 157, 0.55),
+      transparent 72%
+    );
+  opacity: 0.6;
+  transition: opacity 3.4s ease-in-out;
+}
+.decor-megacidade[data-clima="chuva"] .mc-espelho {
+  opacity: 0.6;
+}
+.decor-megacidade[data-clima="chuva"] .mc-poca {
+  opacity: 1;
+}
+/* névoa baixa colorida, entre a rua e os prédios da frente */
+.decor-megacidade .mc-nevoa-baixa {
+  left: -15%;
+  right: -15%;
+  bottom: calc(var(--mc-rua) - 3vh);
+  height: 15vh;
+  background:
+    radial-gradient(ellipse 26% 50% at 25% 60%, rgba(255, 42, 160, 0.16), transparent 72%),
+    radial-gradient(ellipse 30% 50% at 62% 55%, rgba(0, 229, 255, 0.14), transparent 72%),
+    radial-gradient(ellipse 22% 46% at 88% 65%, rgba(192, 77, 255, 0.16), transparent 72%);
+}
+@media (max-width: 699px) {
+  .decor-megacidade {
+    --mc-rua: 7vh;
+  }
+}
+
+/* telão da Vértice (megacorporação inventada) no alto de uma torre, ao lado do tabuleiro: a posição
+   vem do JS (megaRoom); anúncios que trocam devagar e uma faixa de luz descendo */
+.decor-megacidade .mc-telao {
+  left: var(--mc-tx, -999px);
+  top: var(--mc-ty, 0);
+  width: var(--mc-tw, 0);
+  height: var(--mc-th, 0);
+}
+.decor-megacidade.sem-telao .mc-telao {
+  display: none;
+}
+.decor-megacidade .mc-torre {
+  top: 100%;
+  left: 20%;
+  right: 20%;
+  height: 100vh;
+  border-inline: 1px solid rgba(255, 42, 157, 0.45);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, rgba(5, 7, 15, 0.92) 5px 8px),
+    repeating-linear-gradient(transparent 0 6px, rgba(255, 207, 90, 0.2) 6px 8px),
+    linear-gradient(90deg, #0d0b22, #05070f 70%);
+}
+.decor-megacidade .mc-tela {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid #ff2a9d;
+  background:
+    radial-gradient(ellipse 80% 60% at 25% 15%, rgba(0, 229, 255, 0.22), transparent 70%),
+    linear-gradient(160deg, #1d0734, #080a20 60%, #0a1a30);
+  box-shadow:
+    0 0 22px rgba(255, 42, 157, 0.55),
+    0 0 60px rgba(255, 42, 157, 0.22),
+    inset 0 0 18px rgba(0, 229, 255, 0.25);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  color: #fff;
+}
+.decor-megacidade .mc-tela::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: repeating-linear-gradient(rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+}
+.decor-megacidade .mc-marca {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: 0.35em 0.5em;
+  border-bottom: 1px solid rgba(255, 42, 157, 0.55);
+  font-size: clamp(11px, calc(var(--mc-tw, 100px) * 0.09), 18px);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #f5e400;
+  text-shadow: 0 0 8px rgba(245, 228, 0, 0.7);
+}
+.decor-megacidade .mc-marca b {
+  position: static;
+}
+.decor-megacidade .mc-logo {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  color: #00e5ff;
+}
+.decor-megacidade .mc-anuncios {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+/* a fita dos anúncios: cada um ocupa a altura toda e ela sobe de um em um, parando uns 4 s em cada */
+.decor-megacidade .mc-fita {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  animation: mc-fita 20s ease-in-out infinite;
+}
+.decor-megacidade .mc-anuncio {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  height: 100%;
+  padding: 4px 6px;
+  font-style: normal;
+  text-align: center;
+}
+.decor-megacidade .mc-anuncio b {
+  position: static;
+  font-size: calc(var(--mc-tw, 100px) * 0.115);
+  line-height: 1.05;
+  color: #fff;
+  text-shadow:
+    -1px 0 rgba(0, 229, 255, 0.9),
+    1px 0 rgba(255, 42, 109, 0.9),
+    0 0 12px #ff2a9d;
+}
+.decor-megacidade .mc-anuncio:nth-child(2) b {
+  text-shadow:
+    -1px 0 rgba(255, 42, 109, 0.9),
+    1px 0 rgba(0, 229, 255, 0.9),
+    0 0 12px #00e5ff;
+}
+.decor-megacidade .mc-anuncio:nth-child(3) b {
+  color: #f0dcff;
+  text-shadow: 0 0 12px #c04dff;
+}
+.decor-megacidade .mc-anuncio:nth-child(4) b {
+  color: #f5e400;
+  text-shadow: 0 0 12px rgba(245, 228, 0, 0.8);
+}
+.decor-megacidade .mc-anuncio small {
+  font-size: clamp(9px, calc(var(--mc-tw, 100px) * 0.062), 13px);
+  line-height: 1.2;
+  color: #8ff3ff;
+}
+.decor-megacidade .mc-anuncio em {
+  display: none;
+}
+/* telão estreito (no celular, na faixa ao lado do tabuleiro): letras em pé, uma palavra por anúncio */
+.decor-megacidade.tela-estreita .mc-torre {
+  left: 30%;
+  right: 30%;
+}
+.decor-megacidade.tela-estreita .mc-tela {
+  border-width: 1.5px;
+}
+.decor-megacidade.tela-estreita .mc-marca {
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 0;
+  font-size: 7px;
+  letter-spacing: 0;
+}
+.decor-megacidade.tela-estreita .mc-logo {
+  width: 18px;
+  height: 18px;
+}
+.decor-megacidade.tela-estreita .mc-marca b,
+.decor-megacidade.tela-estreita .mc-anuncio em {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: -1px;
+}
+.decor-megacidade.tela-estreita .mc-anuncio {
+  padding: 4px 0;
+}
+.decor-megacidade.tela-estreita .mc-anuncio b,
+.decor-megacidade.tela-estreita .mc-anuncio small {
+  display: none;
+}
+.decor-megacidade.tela-estreita .mc-anuncio em {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 6px #ff2a9d;
+}
+
+/* telão deitado (celular com o tabuleiro da largura da tela): uma faixa na linha de cima do tabuleiro */
+.decor-megacidade.tela-faixa .mc-torre,
+.decor-megacidade.tela-faixa .mc-anuncio small,
+.decor-megacidade.tela-faixa .mc-tela::before {
+  display: none;
+}
+.decor-megacidade.tela-faixa .mc-tela {
+  flex-direction: row;
+  border-width: 1px;
+  box-shadow:
+    0 0 12px rgba(255, 42, 157, 0.5),
+    inset 0 0 8px rgba(0, 229, 255, 0.25);
+}
+.decor-megacidade.tela-faixa .mc-marca {
+  padding: 0 0.5em;
+  border-bottom: 0;
+  border-right: 1px solid rgba(255, 42, 157, 0.55);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+}
+.decor-megacidade.tela-faixa .mc-anuncio {
+  padding: 0 6px;
+}
+.decor-megacidade.tela-faixa .mc-anuncio b {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+/* letreiros pequenos, de vários tamanhos, no espaço livre do outro lado (posição do JS) */
+.decor-megacidade .mc-placas {
+  left: var(--mc-px, -999px);
+  top: var(--mc-py, 0);
+  width: var(--mc-pw, 0);
+  height: var(--mc-ph, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.decor-megacidade.sem-placas .mc-placas,
+.decor-megacidade .mc-placas .pl.fora,
+.decor-megacidade .mc-placas .ct {
+  display: none;
+}
+.decor-megacidade .mc-placas .pl {
+  --c: #00e5ff;
+  position: relative;
+  max-width: 100%;
+  padding: 0.35em 0.6em;
+  border: 1.5px solid var(--c);
+  border-radius: 2px;
+  background: rgba(8, 6, 20, 0.84);
+  box-shadow:
+    0 0 10px color-mix(in srgb, var(--c) 55%, transparent),
+    inset 0 0 8px color-mix(in srgb, var(--c) 30%, transparent);
+  font:
+    700 11px/1.2 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 0 6px var(--c);
+  opacity: 0.9;
+}
+.decor-megacidade .mc-placas .pl.falha {
+  animation: mc-flicker 13s linear var(--d) infinite;
+}
+.decor-megacidade .mc-placas .pl span {
+  position: static;
+}
+.decor-megacidade .mc-placas .pl:nth-child(even) {
+  align-self: flex-end;
+}
+.decor-megacidade .mc-placas .pl:nth-child(3n) {
+  align-self: center;
+}
+.decor-megacidade .mc-placas .pl.p {
+  font-size: 9px;
+}
+.decor-megacidade .mc-placas .pl.g {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+.decor-megacidade .mc-placas .pl.amarelo {
+  --c: #f5e400;
+}
+.decor-megacidade .mc-placas .pl.magenta {
+  --c: #ff2a9d;
+}
+.decor-megacidade .mc-placas .pl.roxo {
+  --c: #c04dff;
+}
+/* no celular, a faixa é estreita: só os letreiros curtos, com as letras em pé */
+@media (max-width: 699px) {
+  .decor-megacidade .mc-placas {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+  }
+  .decor-megacidade .mc-placas .pl:not(.cel),
+  .decor-megacidade .mc-placas .lg {
+    display: none;
+  }
+  .decor-megacidade .mc-placas .ct {
+    display: inline;
+  }
+  .decor-megacidade .mc-placas .pl.pl {
+    align-self: flex-start;
+    padding: 4px 1px;
+    border-width: 1px;
+    font-size: 8px;
+    letter-spacing: -1px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+  }
+  .decor-megacidade .mc-placas .pl:nth-child(even) {
+    margin-top: 18px;
+  }
+  /* o hotel cápsula vai para a faixa da esquerda, abaixo dos letreiros (o telão fica na da direita) */
+  .decor-megacidade .sign.blade {
+    top: var(--mc-bt, 34vh);
+    right: auto;
+    left: 5px;
+  }
+}
+
 /* reflexo de vidro molhado por cima de tudo, bem leve */
 .decor-megacidade .mc-glass {
   inset: 0;
@@ -552,48 +936,150 @@
   );
 }
 
-/* ---------- jogo: teclas e casas de vidro ---------- */
-:root[data-skin="megacidade"] .k {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.09),
-    rgba(255, 255, 255, 0) 48%,
-    rgba(45, 156, 255, 0.07)
+/* ---------- jogo: visor de néon ----------
+   Casas e teclas com borda de néon e dois cantos chanfrados (clip-path); a borda some no corte, e uma
+   linha diagonal no fundo (gradiente na distância do canto) a completa. Brilho por dentro (o de fora
+   o corte esconderia), letras com brilho e uma leve separação de cores só de enfeite. As cores de
+   estado seguem --ok, --mid e --no (o alto contraste troca as duas primeiras em css/acesso.css). */
+:root[data-skin="megacidade"] #board .tile {
+  --mc-c: calc(var(--t, 56px) * 0.16);
+  --mc-borda: rgba(0, 229, 255, 0.5);
+  --mc-diag:
+    transparent calc(var(--mc-c) * 0.7071), var(--mc-borda) calc(var(--mc-c) * 0.7071) calc(var(--mc-c) * 0.7071 + 2px),
+    transparent 0;
+  border-color: var(--mc-borda);
+  border-radius: 0;
+  clip-path: polygon(
+    var(--mc-c) 0,
+    100% 0,
+    100% calc(100% - var(--mc-c)),
+    calc(100% - var(--mc-c)) 100%,
+    0 100%,
+    0 var(--mc-c)
   );
+  background-image:
+    linear-gradient(135deg, var(--mc-diag)), linear-gradient(315deg, var(--mc-diag)),
+    linear-gradient(rgba(0, 229, 255, 0.07), transparent 45%);
+  background-origin: border-box;
+  box-shadow: inset 0 0 calc(var(--t, 56px) * 0.24) rgba(0, 229, 255, 0.13);
+}
+:root[data-skin="megacidade"] #board .tile:not(.c):not(.p):not(.a) {
+  background-color: rgba(8, 10, 26, 0.84);
+}
+:root[data-skin="megacidade"] #board .row.edit .tile:not(.f):not(.sel) {
+  --mc-borda: rgba(0, 229, 255, 0.72);
+}
+:root[data-skin="megacidade"] #board .tile.f {
+  --mc-borda: #00e5ff;
+  color: #f2fbff;
+  text-shadow:
+    -0.045em 0 rgba(255, 42, 109, 0.75),
+    0.045em 0 rgba(0, 229, 255, 0.75),
+    0 0 0.35em rgba(0, 229, 255, 0.6);
+  box-shadow: inset 0 0 calc(var(--t, 56px) * 0.3) rgba(0, 229, 255, 0.28);
+}
+/* a casa escolhida para digitar: a borda e o traço de sempre (css/conta.css); o corte segue a cor dela */
+:root[data-skin="megacidade"] #board .tile.sel {
+  --mc-borda: var(--pc, var(--ink));
+}
+:root[data-skin="megacidade"] #board .tile.c,
+:root[data-skin="megacidade"] #board .tile.p,
+:root[data-skin="megacidade"] #board .tile.a {
+  text-shadow: none;
+  background-image:
+    linear-gradient(135deg, var(--mc-diag)), linear-gradient(315deg, var(--mc-diag)),
+    linear-gradient(rgba(255, 255, 255, 0.2), transparent 45%);
   box-shadow:
-    inset 0 0 0 1px rgba(125, 195, 255, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 0 12px -5px rgba(45, 156, 255, 0.75);
+    inset 0 0 calc(var(--t, 56px) * 0.22) rgba(255, 255, 255, 0.3),
+    inset 0 calc(var(--t, 56px) * -0.07) 0 rgba(0, 0, 0, 0.16);
 }
-:root[data-skin="megacidade"] .k.c,
-:root[data-skin="megacidade"] .k.p {
+:root[data-skin="megacidade"] #board .tile.c {
+  --mc-borda: color-mix(in srgb, var(--ok) 55%, #fff);
+}
+:root[data-skin="megacidade"] #board .tile.p {
+  --mc-borda: color-mix(in srgb, var(--mid) 55%, #fff);
+}
+:root[data-skin="megacidade"] #board .tile.a {
+  --mc-borda: rgba(147, 166, 200, 0.4);
+  box-shadow: inset 0 calc(var(--t, 56px) * -0.07) 0 rgba(0, 0, 0, 0.16);
+}
+
+:root[data-skin="megacidade"] #kb .k {
+  --mc-c: 7px;
+  --mc-borda: rgba(0, 229, 255, 0.45);
+  --mc-diag: transparent 4.95px, var(--mc-borda) 4.95px 6.45px, transparent 0;
+  border-radius: 0;
+  clip-path: polygon(
+    var(--mc-c) 0,
+    100% 0,
+    100% calc(100% - var(--mc-c)),
+    calc(100% - var(--mc-c)) 100%,
+    0 100%,
+    0 var(--mc-c)
+  );
+  background-image:
+    linear-gradient(135deg, var(--mc-diag)), linear-gradient(315deg, var(--mc-diag)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 50%, rgba(0, 229, 255, 0.08));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 0 12px -4px currentColor;
+    inset 0 0 0 1.5px var(--mc-borda),
+    inset 0 0 12px rgba(0, 229, 255, 0.14);
+  text-shadow:
+    -0.6px 0 rgba(255, 42, 109, 0.8),
+    0.6px 0 rgba(0, 229, 255, 0.8),
+    0 0 8px rgba(0, 229, 255, 0.5);
 }
-:root[data-skin="megacidade"] .k.c {
+:root[data-skin="megacidade"] #kb .k.c,
+:root[data-skin="megacidade"] #kb .k.p,
+:root[data-skin="megacidade"] #kb .k.a,
+:root[data-skin="megacidade"] #kb .k.mix {
+  text-shadow: none;
+}
+:root[data-skin="megacidade"] #kb .k.c {
+  --mc-borda: color-mix(in srgb, var(--ok) 50%, #fff);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 0 14px -4px #2ee86f;
+    inset 0 0 0 1.5px var(--mc-borda),
+    inset 0 0 12px rgba(255, 255, 255, 0.3);
 }
-:root[data-skin="megacidade"] .k.p {
+:root[data-skin="megacidade"] #kb .k.p {
+  --mc-borda: color-mix(in srgb, var(--mid) 50%, #fff);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 0 14px -4px #f5e400;
+    inset 0 0 0 1.5px var(--mc-borda),
+    inset 0 0 12px rgba(255, 255, 255, 0.3);
 }
-:root[data-skin="megacidade"] .tile:not(.c):not(.p):not(.a) {
-  background-color: rgba(10, 16, 32, 0.6);
+:root[data-skin="megacidade"] #kb .k.a {
+  --mc-borda: rgba(147, 166, 200, 0.22);
+  box-shadow: inset 0 0 0 1.5px var(--mc-borda);
 }
-:root[data-skin="megacidade"] .tile.f {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 0 10px -3px rgba(45, 156, 255, 0.7);
+
+/* moldura do visor em volta do tabuleiro e do teclado: linha ciano com dois cantos cortados e
+   cantoneiras magenta; por cima das casas, linhas de varredura bem discretas (paradas) */
+:root[data-skin="megacidade"] #board,
+:root[data-skin="megacidade"] #kb {
+  position: relative;
 }
-:root[data-skin="megacidade"] .tile.c {
-  box-shadow: 0 0 16px -4px #2ee86f;
+:root[data-skin="megacidade"] #board::before,
+:root[data-skin="megacidade"] #kb::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  background:
+    linear-gradient(#ff2a9d, #ff2a9d) 100% 0 / 22px 2px no-repeat,
+    linear-gradient(#ff2a9d, #ff2a9d) 100% 0 / 2px 22px no-repeat,
+    linear-gradient(#ff2a9d, #ff2a9d) 0 100% / 22px 2px no-repeat,
+    linear-gradient(#ff2a9d, #ff2a9d) 0 100% / 2px 22px no-repeat,
+    linear-gradient(135deg, transparent 9.9px, rgba(0, 229, 255, 0.55) 9.9px 11.4px, transparent 0),
+    linear-gradient(315deg, transparent 9.9px, rgba(0, 229, 255, 0.55) 9.9px 11.4px, transparent 0);
+  background-origin: border-box;
 }
-:root[data-skin="megacidade"] .tile.p {
-  box-shadow: 0 0 16px -4px #f5e400;
+:root[data-skin="megacidade"] #board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.14) 2px 3px);
 }
 
 /* errou: a linha perde o sinal (deslocada e com as cores separadas) por meio segundo */
@@ -790,6 +1276,27 @@
     transform: translateY(360%);
   }
 }
+@keyframes mc-fita {
+  0%,
+  22% {
+    transform: none;
+  }
+  25%,
+  47% {
+    transform: translateY(-100%);
+  }
+  50%,
+  72% {
+    transform: translateY(-200%);
+  }
+  75%,
+  97% {
+    transform: translateY(-300%);
+  }
+  100% {
+    transform: translateY(-400%);
+  }
+}
 @keyframes mc-ticker {
   to {
     transform: translateX(-50%);
@@ -913,6 +1420,8 @@
 .decor-megacidade.mc-lenta .mc-train,
 .decor-megacidade.mc-lenta .mc-haze,
 .decor-megacidade.mc-lenta .sign,
+.decor-megacidade.mc-lenta .mc-placas .pl.falha,
+.decor-megacidade.mc-lenta .mc-fita,
 .decor-megacidade.mc-lenta .mc-rain .sheet,
 .decor-megacidade.mc-lenta .mc-ticker span {
   animation-play-state: paused;
@@ -962,11 +1471,14 @@
 }
 .decor-megacidade.ev-lua .sign,
 .decor-megacidade.ev-lua .sign small,
-.decor-megacidade.ev-lua .sign em {
+.decor-megacidade.ev-lua .sign em,
+.decor-megacidade.ev-lua .mc-placas .pl {
   color: #cdeaff;
   text-shadow: 0 0 8px #9fd8ff;
 }
-.decor-megacidade.ev-lua .sign {
+.decor-megacidade.ev-lua .sign,
+.decor-megacidade.ev-lua .mc-placas .pl,
+.decor-megacidade.ev-lua .mc-tela {
   border-color: #9fd8ff;
   background: rgba(20, 44, 80, 0.85);
   box-shadow: 0 0 14px rgba(159, 216, 255, 0.55);
@@ -1007,7 +1519,8 @@
 .mc-frente.mc-ev-faiscas.anda .mc-brilho {
   animation: mc-surge 4s ease both;
 }
-.decor-megacidade.ev-faiscas .sign {
+.decor-megacidade.ev-faiscas .sign,
+.decor-megacidade.ev-faiscas .mc-placas .pl {
   border-color: #ff3db1;
   color: #d6ffcc;
   text-shadow: 0 0 8px #6bff3d;
@@ -1063,7 +1576,9 @@
 .mc-frente.mc-ev-invasao.anda .mc-invasao {
   animation: mc-desfaz 0.7s steps(6) var(--d) both;
 }
-.decor-megacidade.ev-invasao .sign {
+.decor-megacidade.ev-invasao .sign,
+.decor-megacidade.ev-invasao .mc-placas .pl,
+.decor-megacidade.ev-invasao .mc-tela {
   border-color: #2ee86f;
   color: #7dffb0;
   text-shadow:
