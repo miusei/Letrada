@@ -63,27 +63,48 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   Secretas, em `js/conquistas.js`) fica como ??? com o enigma (veja "Enigmas das secretas" em `jogo.md`); depois, o tema
   aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
   em textos para o jogador.
-- Megacidade (secreto, sempre escuro): noite numa cidade sem fim. Duas camadas de prédios em SVG com
-  janelas acesas (geradas com números fixos: a cidade é sempre a mesma), um trem elevado com janelas
+- Megacidade (secreto, sempre escuro): noite cyberpunk numa cidade sem fim, com excesso de luz e magenta, ciano e
+  amarelo brigando. Céu sem vazio: névoa colorida (magenta e ciano) parada, com megatorres ao fundo e a lua atrás da
+  névoa. Duas camadas de prédios em SVG com
+  janelas acesas (geradas com números fixos: a cidade é sempre a mesma), tubos de néon nas quinas, faixas acesas,
+  placas no alto e, nos do fundo, cabos pendurados com lanternas (`megaNeon`, com um sorteio próprio que não mexe no
+  desenho dos prédios); chão molhado no pé da tela (`.mc-rua`: os prédios da frente de novo, de ponta-cabeça e com
+  desfoque parado, e faixas do néon refletido, mais fortes na chuva) e névoa baixa colorida. Um trem elevado com janelas
   acesas e rastro de luz que passa entre elas sobre um trilho de vez em quando (a cada 25 a 45 s, para
   um lado ou para o outro; no celular, menor e no vão entre o tabuleiro e os botões), carros voadores,
   letreiros que falham devagar (o vertical é o do hotel cápsula) e, nas três colunas, o painel de
-  anúncio e a faixa de notícias no pé. O tempo alterna (`data-clima` na camada): chuva inclinada na
+  anúncio e a faixa de notícias no pé.
+  Telão da Vértice (megacorporação inventada, nome e logo próprios: um V de duas lâminas com um losango) no alto de
+  uma torre, com quatro anúncios de humor distópico numa fita que sobe devagar (uma animação só), e letreiros pequenos
+  em português de vários tamanhos (aluguel de cápsula, água de chuva filtrada, conserto de braço biônico, memórias
+  usadas, crédito social, oxigênio 24h, seguro contra robôs). Ficam no espaço livre ao lado do tabuleiro, nunca por
+  cima do jogo: `megaRoom` (em `js/temas/megacidade.js`) só lê onde estão o tabuleiro e as colunas e põe a posição em
+  variáveis `--mc-*` na camada (refaz com a tela ou o tabuleiro mudando). O telão vai do lado direito (ou na margem de
+  fora, se for maior) e os letreiros do esquerdo, abaixo da lua; os que não cabem na altura saem. No celular com
+  faixas dos lados, o telão fica de pé e estreito (letras em pé, uma palavra por anúncio), os letreiros curtos em pé
+  e o hotel cápsula na faixa da esquerda; sem faixas (tabuleiro de lado a lado), o telão deita na parte vazia da
+  linha de cima do tabuleiro (a do "6 tentativas") e os letreiros pequenos saem.
+  O jogo vira um visor: casas e teclas com borda de néon ciano e dois cantos chanfrados (`clip-path`; a borda que o
+  corte come volta como uma linha diagonal no fundo), brilho por dentro, letra digitada com brilho e uma leve
+  separação de cores (magenta e ciano) só de enfeite, moldura com cantoneiras magenta em volta do tabuleiro e do
+  teclado e linhas de varredura paradas por cima das casas. Nada do jogo muda de lugar nem de tamanho. As casas de
+  estado continuam com `--ok`, `--mid` e `--no` (e as cores do alto contraste), com a borda um tom mais claro. O tempo alterna (`data-clima` na camada): chuva inclinada na
   frente (duas folhas de gotas que descem inteiras, uma animação por folha) ou tempo seco, com fiapos
   de vapor subindo dos bueiros e das saídas dos prédios (no celular, só os das bordas, que ficam à
   vista); cada fase dura de 90 a 120 s, a troca leva uns 5 s (a chuva rareia e o vapor surge) e a
   partida abre numa fase sorteada. Acabada a troca, a fase que saiu fica fora da tela (`sem-chuva` ou
-  `sem-vapor`). Fases e trem usam temporizadores que param com a aba escondida (`megaTimers`). Teclas
-  e casas de vidro com brilho na borda; ao errar, a linha perde o sinal (deslocada, com as cores
+  `sem-vapor`). Fases e trem usam temporizadores que param com a aba escondida (`megaTimers`), e a camada
+  inteira pausa (`.pausado`, com `!important` para vencer as animações declaradas depois). Ao errar, a linha perde o sinal (deslocada, com as cores
   separadas); ao acertar, uma faixa de luz varre o tabuleiro e o carimbo vira "Acesso liberado".
   Eventos por palavra na Megacidade: certas palavras digitadas no começo da linha mudam o cenário por
-  3 a 6 s (`words` em `THEME_FX`, `themeWord` em `js/aparencia.js`; a lista fica só no código). São só
+  3 a 6 s (`words` em `THEME_FX`, `themeWord` em `js/aparencia.js`; a lista fica só no código). Letreiros pequenos e telão
+  entram nos eventos (cor da lua, invasão, faíscas; param na câmera lenta). São só
   efeitos de cenário, sem pessoas, falas ou marcas; não gastam tentativa, não contam como segredo nem
   conquista, e o mesmo evento só se repete depois de 10 s. Com "Reduzir animações", só cor, luz e
   peças paradas.
   No fim da partida (vitória ou derrota), uma vez só, um foguete sobe atrás dos prédios até a lua (nas telas sem lua, ela aparece discreta num vão em volta da janela do fim durante o voo), com som se os sons estiverem ligados; parado, só aparece perto da lua com um traço de luz.
-  Parada: tempo seco, sem chuva nem vapor, a cidade acesa e o trem parado sobre o trilho, sem nada
-  trocando com o tempo.
+  Parada: tempo seco, sem chuva nem vapor, a cidade acesa, o trem parado sobre o trilho, o telão no primeiro
+  anúncio e os letreiros, o chão molhado e o visor no lugar, sem nada trocando com o tempo.
 - Distopia (secreto, sempre escuro): concreto aparente com furos de forma e ferrugem, faixas de alerta,
   a luz de uma sirene distante pulsando e varrendo a parede, poeira, câmera de vigilância que vira
   devagar, linhas de varredura e ruído leve; nas três colunas, o monitor da câmera (hora de Brasília e

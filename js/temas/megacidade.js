@@ -1,17 +1,21 @@
 // Efeito do tema Megacidade (secreto): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
-// Noite numa cidade sem fim: duas camadas de prédios com janelas acesas, um trem elevado que passa
-// entre elas de vez em quando, carros voadores cruzando o céu, o letreiro do hotel cápsula que falha
-// devagar e, nas telas largas, o painel de anúncio e a faixa de notícias.
+// Noite numa cidade sem fim, com excesso de luz: céu de névoa colorida com megatorres ao fundo, duas
+// camadas de prédios com néon nas quinas e cabos pendurados, um trem elevado que passa entre elas de
+// vez em quando, carros voadores, o chão molhado refletindo tudo, o telão da Vértice (megacorporação
+// inventada) e letreiros pequenos no espaço livre ao lado do tabuleiro (megaRoom), o letreiro do
+// hotel cápsula e, nas telas largas, o painel de anúncio e a faixa de notícias.
 // O tempo muda: a chuva inclinada dura uns minutos, rareia e dá lugar ao tempo seco, com vapor
 // subindo dos bueiros e das saídas no alto dos prédios; depois volta a chover (cada partida abre
 // numa das duas fases, sorteada).
-// Só dela: teclas de vidro com brilho na borda (css/temas/megacidade.css), um defeito de sinal ao
-// errar, uma varredura de luz pelo tabuleiro ao acertar e sons sintetizados próprios.
+// Só dela: tabuleiro e teclado com cara de visor (borda de néon e cantos chanfrados, em
+// css/temas/megacidade.css), um defeito de sinal ao errar, uma varredura de luz pelo tabuleiro ao
+// acertar e sons sintetizados próprios.
 // Leve: tudo em CSS (transform e opacity; a chuva são duas folhas que descem inteiras); o clima e o
 // trem trocam por temporizadores que param, com a camada, quando a aba fica escondida.
 // Certas palavras digitadas chamam eventos curtos no cenário (MEGA_EVENTS).
 // No fim de cada partida, um foguete sobe atrás dos prédios até a lua (megaRocket).
-// Parado ("Reduzir animações"): tempo seco, a cidade acesa e o trem parado sobre o trilho.
+// Parado ("Reduzir animações"): tempo seco, a cidade acesa, o trem parado sobre o trilho e o telão
+// no primeiro anúncio.
 
 /** Gerador de números fixo: a cidade é sempre a mesma (nada de Math.random no desenho dela). */
 function megaSeq(seed) {
@@ -45,6 +49,7 @@ function megaSkyline(seed, opts) {
     }
     x += w + rnd() * opts.gap;
   }
+  parts.push(megaNeon(seed, roofs, opts));
   if (opts.extra) parts.push(opts.extra(roofs));
   const windows = (name, lit) => {
     const cells = [];
@@ -52,7 +57,7 @@ function megaSkyline(seed, opts) {
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 4; col++) {
         const on = r() < lit;
-        const color = on ? (r() < 0.75 ? opts.lit : '#7fd6ff') : opts.dark;
+        const color = on ? (r() < 0.75 ? opts.lit : opts.alt || '#7fd6ff') : opts.dark;
         cells.push(`<rect x="${col * 7 + 1}" y="${row * 9 + 1}" width="4" height="5" fill="${color}"/>`);
       }
     }
@@ -62,8 +67,198 @@ function megaSkyline(seed, opts) {
     + `<defs>${windows('a', opts.litA)}${windows('b', opts.litB)}</defs>${parts.join('')}</svg>`;
 }
 
-const MEGA_TICKER = 'PREVISÃO: CHUVA ÁCIDA 92% · TRÁFEGO AÉREO LENTO NO NÍVEL 40 · LINHA MAGNÉTICA 7 COM ATRASO · '
-  + 'APAGÃO PROGRAMADO NO SETOR SUL · PALAVRA NOVA À MEIA-NOITE · BOA NOITE, MEGACIDADE · ';
+const MEGA_NEON = ['#ff2a6d', '#00e5ff', '#f5e400', '#c04dff'];
+
+/**
+ * Excesso de luz por cima dos prédios (com um sorteio próprio, para não mexer no desenho deles):
+ * tubos de néon nas quinas, faixas acesas entre andares, placas no alto e, se `opts.cables`, cabos
+ * pendurados de um prédio a outro, com lanternas acesas.
+ */
+function megaNeon(seed, roofs, opts) {
+  const rnd = megaSeq(seed * 7 + 3);
+  const color = () => MEGA_NEON[Math.floor(rnd() * MEGA_NEON.length)];
+  const out = [];
+  roofs.forEach(({ x, y, w }) => {
+    const h = 300 - y;
+    if (rnd() < opts.neon) {
+      const side = rnd() < 0.5 ? x + 1 : x + w - 2.6;
+      out.push(`<rect x="${side.toFixed(1)}" y="${(y + 4).toFixed(1)}" width="1.6" height="${(h * (0.3 + rnd() * 0.5)).toFixed(1)}" fill="${color()}" opacity="0.85"/>`);
+    }
+    if (rnd() < opts.neon * 0.6) {
+      out.push(`<rect x="${(x + 3).toFixed(1)}" y="${(y + 10 + rnd() * h * 0.5).toFixed(1)}" width="${(w - 6).toFixed(1)}" height="1.4" fill="${color()}" opacity="0.7"/>`);
+    }
+    if (w > 30 && rnd() < opts.boards) {
+      const c = color();
+      out.push(`<rect x="${(x + w * 0.15).toFixed(1)}" y="${(y - 11).toFixed(1)}" width="${(w * 0.7).toFixed(1)}" height="9" fill="${c}" fill-opacity="0.28" stroke="${c}" stroke-width="1"/>`);
+    }
+  });
+  if (opts.cables) {
+    for (let i = 0; i + 2 < roofs.length; i += 1 + Math.floor(rnd() * 2)) {
+      const a = roofs[i], b = roofs[i + 2 + Math.floor(rnd() * 2)] || roofs[i + 2];
+      const x1 = a.x + a.w, y1 = a.y + 6 + rnd() * 30, x2 = b.x, y2 = b.y + 6 + rnd() * 30;
+      const sag = Math.max(y1, y2) + 10 + rnd() * 24;
+      out.push(`<path d="M${x1.toFixed(1)} ${y1.toFixed(1)}Q${((x1 + x2) / 2).toFixed(1)} ${sag.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" stroke="#04050c" stroke-width="1" fill="none"/>`);
+      if (rnd() < 0.5) {
+        for (let k = 1; k < 4; k++) {
+          const u = k / 4;
+          const cx = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * ((x1 + x2) / 2) + u * u * x2;
+          const cy = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * sag + u * u * y2;
+          out.push(`<circle cx="${cx.toFixed(1)}" cy="${(cy + 1.5).toFixed(1)}" r="1.3" fill="${color()}"/>`);
+        }
+      }
+    }
+  }
+  return out.join('');
+}
+
+/** Megatorres bem ao fundo, dentro da névoa, subindo quase até o alto da tela (luz vermelha no topo). */
+function megaTowers() {
+  const towers = [[40, 24, 236], [178, 16, 200], [300, 28, 272], [452, 14, 190], [600, 22, 250], [742, 32, 284], [900, 18, 222]];
+  const parts = towers.map(([x, w, h], i) => {
+    const top = 300 - h;
+    const c = MEGA_NEON[i % MEGA_NEON.length];
+    return `<path d="M${x} 300H${x + w}L${x + w * 0.8} ${top}H${x + w * 0.2}Z" fill="#100a2c"/>`
+      + `<rect x="${x + w / 2 - 0.5}" y="${top - 16}" width="1" height="16" fill="#100a2c"/>`
+      + `<rect x="${x + w / 2 - 1.2}" y="${top - 18}" width="2.4" height="2.4" fill="#ff2a6d"/>`
+      + `<rect x="${x + w / 2 - 0.6}" y="${top + 8}" width="1.2" height="${(h * 0.55).toFixed(0)}" fill="${c}" opacity="0.7"/>`
+      + `<rect x="${x + w * 0.25}" y="${top + 14}" width="${w * 0.5}" height="1.6" fill="${c}" opacity="0.6"/>`;
+  });
+  return `<svg class="mc-city mc-torres" viewBox="0 0 1000 300" preserveAspectRatio="none">${parts.join('')}</svg>`;
+}
+
+const MEGA_TICKER = 'PREVISÃO: CHUVA ÁCIDA 92% · TRÁFEGO AÉREO LENTO NO NÍVEL 40 · VÉRTICE ANUNCIA A COMPRA DA LUA · '
+  + 'LINHA MAGNÉTICA 7 COM ATRASO · COTA DE OXIGÊNIO RENOVADA ATÉ SEXTA · APAGÃO PROGRAMADO NO SETOR SUL · '
+  + 'PALAVRA NOVA À MEIA-NOITE · BOA NOITE, MEGACIDADE · ';
+
+/* ---------- O telão da megacorporação (inventada) e os letreiros pequenos ---------- */
+const MEGA_CORP = 'VÉRTICE';
+/** Marca da Vértice: um V de duas lâminas com um losango em cima. */
+const MEGA_LOGO = '<svg class="mc-logo" viewBox="0 0 40 40"><path d="M3 9h9l8 17 8-17h9L23 37h-6Z" fill="currentColor"/>'
+  + '<path d="M20 2l5 5-5 5-5-5Z" fill="#ff2a6d"/></svg>';
+/** Anúncios do telão, em loop lento: [palavra do telão estreito, título, linha de baixo]. */
+const MEGA_ADS = [
+  ['CONSUMA', MEGA_CORP, 'tudo é nosso. inclusive você.'],
+  ['RESPIRE', 'AR EM LATA', 'agora com 21% de oxigênio'],
+  ['DURMA', 'SONO PREMIUM', '8 horas em 12x sem juros'],
+  ['SORRIA', 'SORRIA', 'você está sendo avaliado ★★★★☆'],
+];
+/** Letreiros pequenos: [texto, classes (cor, tamanho e `falha` nos que falham devagar), texto curto do celular]. */
+const MEGA_SIGNS = [
+  ['ALUGA-SE CÁPSULA · 1,2 m²', 'ciano m', 'ALUGA-SE'],
+  ['ÁGUA DE CHUVA FILTRADA', 'amarelo p'],
+  ['CONSERTO DE BRAÇO BIÔNICO', 'magenta g falha'],
+  ['MEMÓRIAS USADAS · ÓTIMO ESTADO', 'roxo p'],
+  ['CRÉDITO SOCIAL NA HORA', 'amarelo m'],
+  ['OXIGÊNIO 24H', 'ciano g falha', 'AR 24H'],
+  ['SEGURO CONTRA ROBÔS', 'magenta p'],
+];
+
+function megaBillboard() {
+  // uma fita só, que sobe de anúncio em anúncio (uma animação); o primeiro se repete no fim para o loop emendar
+  const ads = [...MEGA_ADS, MEGA_ADS[0]].map(([short, title, line]) => `<i class="mc-anuncio"><b>${title}</b><small>${line}</small><em>${short}</em></i>`).join('');
+  return `<span class="mc-telao"><i class="mc-torre"></i><span class="mc-tela">`
+    + `<span class="mc-marca">${MEGA_LOGO}<b>${MEGA_CORP}</b></span><span class="mc-anuncios"><span class="mc-fita">${ads}</span></span></span></span>`;
+}
+
+function megaSignsHtml() {
+  return `<span class="mc-placas">${MEGA_SIGNS.map(([text, cls, short], i) =>
+    `<i class="pl ${cls}${short ? ' cel' : ''}" style="--d:${(-i * 3.7).toFixed(1)}s">`
+    + `<span class="lg">${text}</span>${short ? `<span class="ct">${short}</span>` : ''}</i>`).join('')}</span>`;
+}
+
+/**
+ * Põe o telão e os letreiros no espaço livre ao lado do tabuleiro (variáveis --mc-* na camada, em px):
+ * o telão do lado direito (ou na margem de fora, se for maior), os letreiros do esquerdo, abaixo da
+ * lua. Só lê onde as peças do jogo estão (nada do jogo se mexe); refaz quando a tela ou o tabuleiro mudam.
+ */
+/** Parte vazia, à esquerda, da linha logo acima do tabuleiro (o texto dela fica à direita), ou null. */
+function megaBarRoom() {
+  const bar = document.querySelector('.bar');
+  const box = bar && bar.getBoundingClientRect();
+  if (!box || box.height < 20) return null;
+  let end = box.right;
+  [...bar.children].forEach(child => {
+    if (child.hidden) return;
+    const range = document.createRange();
+    range.selectNodeContents(child);
+    const r = range.getBoundingClientRect();
+    if (r.width && r.height) end = Math.min(end, r.left);
+  });
+  return { x: box.left, y: box.top + 3, w: Math.min(end - box.left - 14, 230), h: box.height - 6 };
+}
+
+function megaRoom(layer) {
+  let frame = 0;
+  const px = (name, v) => layer.style.setProperty(name, `${Math.round(v)}px`);
+  const rect = sel => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect() : null; };
+  const place = () => {
+    frame = 0;
+    const board = rect('#board');
+    if (!board || !board.width || !layer.isConnected) return;
+    const vw = window.innerWidth, narrow = vw < 700;
+    let left = 0, right = vw;
+    document.querySelectorAll('.modes, .bar, .hints, .tips, .log').forEach(e => {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= board.top || r.top >= board.bottom) return;
+      if (r.right <= board.left + 1) left = Math.max(left, r.right);
+      else if (r.left >= board.right - 1) right = Math.min(right, r.left);
+    });
+    const page = rect('.topbar') || { left: 0, right: vw };
+    const frameL = board.left - 7, frameR = board.right + 7;        // a moldura do visor fica 6 px para fora
+    const sideL = page.left > frameL - left ? [0, page.left] : [left, frameL];
+    const sideR = vw - page.right > right - frameR ? [page.right, vw] : [frameR, right];
+    const pad = narrow ? 4 : 10;
+    // telão: de pé ao lado do tabuleiro; no celular sem essa faixa (tabuleiro da largura da tela), deitado
+    // na parte vazia da linha de cima do tabuleiro (a do "6 tentativas")
+    let tw = Math.min(sideR[1] - sideR[0] - pad * 2, narrow ? 40 : 250);
+    let th = narrow ? board.height * 0.58 : Math.min(tw * 0.9 + 30, board.height * 0.62);
+    let tx = sideR[0] + (sideR[1] - sideR[0] - tw) / 2, ty = board.top + (narrow ? 4 : 10);
+    const lying = narrow && tw < 24 ? megaBarRoom() : null;
+    if (lying) ({ x: tx, y: ty, w: tw, h: th } = lying);
+    px('--mc-tx', tx);
+    px('--mc-ty', ty);
+    px('--mc-tw', Math.max(tw, 0));
+    px('--mc-th', th);
+    layer.classList.toggle('tela-faixa', !!lying);
+    layer.classList.toggle('tela-estreita', !lying && tw < 96);
+    layer.classList.toggle('sem-telao', lying ? tw < 120 : tw < 24 || th < 70);
+    // letreiros: abaixo da lua (quando ela aparece) e acima das placas grandes do canto
+    const moon = layer.querySelector('.mc-moon');
+    const moonBox = moon && getComputedStyle(moon).display !== 'none' && !moon.classList.contains('mc-alvo') ? moon.getBoundingClientRect() : null;
+    const x0 = sideL[0] + pad, x1 = sideL[1] - pad;
+    let y0 = board.top + (narrow ? 4 : 10);
+    if (moonBox && moonBox.right > x0 && moonBox.left < x1) y0 = Math.max(y0, moonBox.bottom + 8);
+    let y1 = narrow ? board.top + board.height * 0.42 : board.bottom;
+    layer.querySelectorAll('.sign.blade, .sign.arrow, .sign.holo').forEach(e => {
+      const r = e.getBoundingClientRect();
+      if (!narrow && r.width && r.right > x0 && r.left < x1 && r.top > y0) y1 = Math.min(y1, r.top - 10);
+    });
+    px('--mc-px', x0);
+    px('--mc-py', y0);
+    px('--mc-pw', Math.max(x1 - x0, 0));
+    px('--mc-ph', Math.max(y1 - y0, 0));
+    px('--mc-bt', board.top + board.height * 0.47);
+    layer.classList.toggle('sem-placas', x1 - x0 < 16 || y1 - y0 < 60);
+    // os que não cabem na altura saem (de baixo para cima na lista); no celular, só os curtos aparecem
+    const signs = [...layer.querySelectorAll('.mc-placas .pl')];
+    signs.forEach(e => e.classList.remove('fora'));
+    if (!narrow) {
+      let used = -8;
+      signs.forEach(e => { used += e.offsetHeight + 8; if (used > y1 - y0) e.classList.add('fora'); });
+    }
+  };
+  const soon = () => { if (!frame) frame = requestAnimationFrame(place); };
+  const watch = new ResizeObserver(soon);
+  const board = document.querySelector('#board');
+  if (board) watch.observe(board);
+  window.addEventListener('resize', soon);
+  soon();
+  return () => {
+    watch.disconnect();
+    window.removeEventListener('resize', soon);
+    if (frame) cancelAnimationFrame(frame);
+  };
+}
 
 /**
  * Saídas de vapor no alto dos prédios da frente: três no meio (onde a cidade aparece nas telas
@@ -566,9 +761,9 @@ THEME_FX.megacidade = {
     const still = motionReduced();
     let vents = [];
     const far = megaSkyline(7, { id: 'far', minW: 26, maxW: 70, minH: 90, maxH: 260, gap: 6, windows: 0.8, antennas: 0.25,
-      body: '#111a36', lit: '#3b5a9a', dark: '#16213f', litA: 0.35, litB: 0.2 });
+      body: '#150f30', lit: '#5a45c8', alt: '#d0479a', dark: '#1b1438', litA: 0.32, litB: 0.18, neon: 0.35, boards: 0.18, cables: true });
     const near = megaSkyline(31, { id: 'near', minW: 40, maxW: 120, minH: 50, maxH: 190, gap: 18, windows: 0.7, antennas: 0.35,
-      body: '#05070f', lit: '#ffcf5a', dark: '#0a0f1e', litA: 0.22, litB: 0.1,
+      body: '#05070f', lit: '#ffcf5a', dark: '#0a0f1e', litA: 0.22, litB: 0.1, neon: 0.5, boards: 0.25,
       extra: roofs => {
         vents = megaVents(roofs);
         return vents.map(v => `<rect x="${(v.x - 3).toFixed(1)}" y="${(v.y - 7).toFixed(1)}" width="6" height="7" fill="#05070f"/>`
@@ -581,10 +776,16 @@ THEME_FX.megacidade = {
     } else {
       megaWeather(layer, timers);
     }
-    layer.innerHTML = `<span class="mc-sky"></span><span class="mc-moon"></span>
+    // reflexo no chão molhado: os prédios da frente de novo, de ponta-cabeça (sem os defs: usa os do original)
+    const mirror = near.replace(/<defs>.*?<\/defs>/, '').replace('class="mc-city mc-near"', 'class="mc-espelho"');
+    layer.innerHTML = `<span class="mc-sky"></span><span class="mc-moon"></span>${megaTowers()}
+      <span class="mc-nevoa"></span>
       ${far}<span class="mc-haze"></span>
       <span class="mc-rail"></span><span class="mc-train"><i></i></span>
       ${near}
+      <span class="mc-rua">${mirror}<i class="mc-poca"></i></span>
+      <span class="mc-nevoa-baixa"></span>
+      ${megaBillboard()}${megaSignsHtml()}
       <span class="car c1"></span><span class="car c2"></span><span class="car c3"></span>
       <span class="mc-steam">${megaSteam(vents)}</span>
       <span class="mc-rain"><i class="sheet far"></i><i class="sheet near"></i></span>
@@ -607,7 +808,9 @@ THEME_FX.megacidade = {
     };
     pause();
     document.addEventListener('visibilitychange', pause);
+    const unroom = megaRoom(layer);
     return () => {
+      unroom();
       document.removeEventListener('visibilitychange', pause);
       stage.stop();
       timers.stop();

@@ -27,7 +27,11 @@ Abrir rápido e sem pular. Índice geral em `../GUIA.md`.
   inteiras (não uma animação por gota) e a camada pausa (`.pausado`) quando a aba fica escondida, como
   o relógio do monitor da Distopia e os temporizadores do clima e do trem da Megacidade. Medida do
   tempo de quadro no celular simulado (390×800, processador 6x mais lento): 60 qps, e o gasto de
-  processador da Megacidade na chuva igual ao de antes do clima alternado e menor no tempo seco. A
+  processador da Megacidade na chuva igual ao de antes do clima alternado e menor no tempo seco. O
+  visual cyberpunk (telão, letreiros, megatorres, chão molhado e visor), na mesma medida e comparado com a
+  versão anterior: 60 qps sem quadro lento e o processador cerca de 1% acima na chuva e 7% no seco. Para
+  isso: névoa do céu parada, os anúncios do telão numa fita só (uma animação), só dois letreiros pequenos
+  falhando, o desfoque do reflexo parado e o visor do jogo sem nenhuma animação. A
   vigilância da Distopia, na mesma medida: 60 qps em todos os degraus, na Resistência e na variante, e o
   gasto de processador dentro da variação entre medidas. Teste "megacidade e distopia baixados só quando usados".
 - Cópia guardada (`sw.js`): cada arquivo é conferido com o site (`cache: 'no-cache'`); o que não
