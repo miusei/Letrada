@@ -118,16 +118,21 @@ const toastTimers = new WeakMap();
 /**
  * Aviso rápido. Um aviso igual a outro que ainda está na tela não se repete (o que está lá fica
  * mais um pouco). Regra de escrita dos avisos: frase curta sem ponto final; ponto só entre duas frases.
+ * Com `action`, o aviso ganha um botão (um só aviso com botão por vez), é lido pelo leitor de tela
+ * e não some enquanto o ponteiro ou o foco estiverem nele. O foco só vai ao botão se a pessoa levar.
  * @param {string} message
  * @param {number} [duration] milissegundos na tela
+ * @param {{label: string, run: () => void}} [action] botão do aviso
+ * @returns {HTMLElement} o aviso
  */
-function toast(message, duration = 1800) {
+function toast(message, duration = 1800, action = null) {
   const box = $('#toasts');
-  const same = [...box.querySelectorAll('.toast')].find(old => old.textContent === message);
+  if (action) box.querySelectorAll('.toast-action').forEach(old => old.remove());
+  const same = !action && [...box.querySelectorAll('.toast')].find(old => old.textContent === message);
   if (same) {
     clearTimeout(toastTimers.get(same));
     toastTimers.set(same, setTimeout(() => same.remove(), duration));
-    return;
+    return same;
   }
   const el = document.createElement('div');
   el.className = 'toast';
@@ -135,9 +140,50 @@ function toast(message, duration = 1800) {
   // sobre o tabuleiro (e não em cima das abas de modo)
   placeToasts();
   // no celular, no máximo dois de cada vez: uma pilha comprida descia sobre o tabuleiro
-  if (isPhoneLayout()) [...box.querySelectorAll('.toast')].slice(0, -(TOAST_PHONE_MAX - 1)).forEach(old => old.remove());
+  // (o aviso com botão conta, mas não sai antes da hora)
+  if (isPhoneLayout()) {
+    const plain = [...box.querySelectorAll('.toast:not(.toast-action)')];
+    const room = TOAST_PHONE_MAX - 1 - box.querySelectorAll('.toast-action').length;
+    plain.slice(0, Math.max(0, plain.length - room)).forEach(old => old.remove());
+  }
+  if (action) addToastAction(el, action, duration);
   box.append(el);
   toastTimers.set(el, setTimeout(() => el.remove(), duration));
+  return el;
+}
+
+/** Põe o botão no aviso, segura o tempo enquanto a pessoa está nele e avisa o leitor de tela. */
+function addToastAction(el, { label, run }, duration) {
+  el.classList.add('toast-action');
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+  el.append(' ', button);
+  let cameFrom = null;                       // quem tinha o foco antes de ele ir para o botão
+  const hold = () => clearTimeout(toastTimers.get(el));
+  const release = () => {
+    if (el.matches(':hover, :focus-within')) return;
+    hold();
+    toastTimers.set(el, setTimeout(() => el.remove(), duration));
+  };
+  el.addEventListener('pointerenter', hold);
+  el.addEventListener('pointerleave', release);
+  el.addEventListener('focusin', event => { cameFrom = event.relatedTarget || cameFrom; hold(); });
+  el.addEventListener('focusout', () => setTimeout(release));
+  button.addEventListener('mousedown', event => event.preventDefault());   // tocar não tira o foco de onde estava
+  button.addEventListener('click', () => {
+    const hadFocus = document.activeElement === button;
+    hold();
+    el.remove();
+    if (hadFocus && cameFrom && cameFrom.isConnected) cameFrom.focus();
+    run();
+  });
+  readAloud(`${el.firstChild.textContent}. Botão ${label} disponível`);
+}
+
+/** Texto para o leitor de tela, pela região viva da página (#sr). */
+function readAloud(text) {
+  const region = $('#sr');
+  region.textContent = '';
+  setTimeout(() => { region.textContent = text; }, 50);
 }
 
 /** Copia texto para a área de transferência. Só funciona a partir de um clique. */

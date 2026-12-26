@@ -246,9 +246,30 @@ function animateKeyMoves(before) {
   });
 }
 
-/** Libera um tema secreto para sempre e oferece usar na hora. */
+/** Tempo do aviso com "Desfazer". */
+const LOOK_UNDO_MS = 6000;
+
+/** O que "Desfazer" devolve: o tema guardado antes da palavra secreta (e o aviso que oferece isso). */
+let lookUndo = null;
+
+/** Libera um tema secreto para sempre e liga na hora, com "Desfazer" no aviso. */
 function unlockSecretLook(id) {
-  const first = !secrets.unlocked.includes(id);
-  if (first) { secrets.unlocked.push(id); store.set('secrets', secrets); }
-  toast(first ? `Tema ${SECRET_LOOKS[id]} liberado! Veja em Mais opções ☰ → Aparência` : `O tema ${SECRET_LOOKS[id]} já é seu`, 3200);
+  if (!secrets.unlocked.includes(id)) { secrets.unlocked.push(id); store.set('secrets', secrets); }
+  // a mesma palavra de novo com o aviso na tela: "Desfazer" continua voltando ao tema de antes da primeira
+  const pending = lookUndo && lookUndo.id === id && lookUndo.notice.isConnected;
+  const before = pending ? lookUndo.before : saveLookChoice();
+  chooseLook(id);
+  setMyOnlineLook(id);
+  withThemeTransition(null, () => applySkin(currentSkin()));
+  const notice = toast(`Tema ${SECRET_LOOKS[id]} ativado`, LOOK_UNDO_MS, { label: 'Desfazer', run: () => undoSecretLook(before) });
+  lookUndo = { id, before, notice };
+}
+
+/** Volta ao tema de antes, inclusive ao da data comemorativa se era ele que estava valendo. */
+function undoSecretLook(before) {
+  lookUndo = null;
+  restoreLookChoice(before);
+  setMyOnlineLook(before.online);
+  withThemeTransition(null, () => applySkin(currentSkin()));
+  readAloud('Tema anterior de volta');
 }

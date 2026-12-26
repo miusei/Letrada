@@ -118,7 +118,8 @@ def teste_temas_secretos(t):
     pg.evaluate("closeModal()")
     pg.keyboard.type("NEON")
     pg.wait_for_timeout(300)
-    t.confere("Neon liberado" in pg.inner_text("#toasts"), "aviso do tema liberado")
+    t.confere("Tema Neon ativado" in pg.inner_text("#toasts"), "aviso do tema ativado")
+    t.igual(pg.evaluate("document.documentElement.dataset.skin"), "neon", "digitar já liga o tema")
     t.confere(pg.evaluate("lookAvailable('neon')"), "tema liberado")
     pg.reload()
     pg.wait_for_timeout(1500)
@@ -150,7 +151,12 @@ def teste_temas_secretos_megacidade_e_distopia(t):
         pg.evaluate("closeModal()")
         pg.keyboard.type(palavra)
         pg.wait_for_timeout(300)
-        t.confere(f"{nome} liberado" in pg.inner_text("#toasts"), f"{nome}: aviso do tema liberado")
+        t.confere(f"Tema {nome} ativado" in pg.inner_text("#toasts"), f"{nome}: aviso do tema ativado")
+        t.igual(pg.evaluate("document.documentElement.dataset.skin"), tema, f"{nome}: liga na hora")
+        pg.wait_for_selector(f".decor-{tema}", state="attached", timeout=8000)
+        pg.click("#toasts .toast-action button")
+        pg.wait_for_timeout(900)
+        t.confere(pg.evaluate(f"document.documentElement.dataset.skin !== '{tema}'"), f"{nome}: Desfazer sai do tema")
         t.confere(pg.evaluate(f"lookAvailable('{tema}')"), f"{nome}: liberado")
         t.confere(titulo in pg.evaluate("achievementsHtml()"), f"{nome}: a conquista ganha o nome")
         t.confere(conquista in pg.evaluate("store.get('conquistas', {})"), f"{nome}: conquista secreta guardada")
@@ -164,6 +170,78 @@ def teste_temas_secretos_megacidade_e_distopia(t):
     pg.reload()
     pg.wait_for_timeout(1500)
     t.confere(pg.evaluate("lookAvailable('megacidade') && lookAvailable('distopia')"), "continuam liberados depois de recarregar")
+
+
+def teste_palavra_secreta_ativa_na_hora_e_desfaz(t):
+    """Digitar a palavra liga o tema na hora, sem mexer na partida; "Desfazer" volta ao tema de antes;
+    digitar de novo liga outra vez; repetir com o aviso na tela não perde o tema para onde voltar."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); newGame('classic'); store.set('skin', 'classico'); applySkin(currentSkin())")
+    resp = t.resposta(pg)
+    palpite = pg.evaluate("(r) => WORD_SOURCES.classic.items.find(x => x.n.length === 5 && x.n !== r).n", resp)
+    t.palpitar(pg, palpite)
+    partida = "JSON.stringify([game.id || game.mode, game.g, game.over])"
+    antes = pg.evaluate(partida)
+    skin = "document.documentElement.dataset.skin || 'papel'"
+    botao = "#toasts .toast-action button"
+
+    pg.keyboard.type("NEON")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate(skin), "neon", "ativa na hora")
+    t.confere(pg.evaluate("'alwaysDark' in document.documentElement.dataset"), "tema escuro")
+    t.igual(pg.evaluate(partida), antes, "a partida continua igual")
+    pg.keyboard.type("AB")
+    t.igual(pg.evaluate("game.cur.trim().slice(-2)"), "AB", "o teclado continua no jogo")
+    pg.keyboard.press("Backspace")
+    pg.keyboard.press("Backspace")
+    pg.click(botao)
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate(skin), "classico", "Desfazer volta ao tema anterior")
+    t.confere(pg.evaluate("!('alwaysDark' in document.documentElement.dataset)"), "e ao claro ou escuro de antes")
+    t.confere(pg.evaluate("lookAvailable('neon')"), "o tema continua liberado")
+    t.igual(pg.evaluate(partida), antes, "partida intacta depois de desfazer")
+
+    pg.keyboard.type("NEON")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate(skin), "neon", "digitar de novo ativa")
+    t.confere("Tema Neon ativado" in pg.inner_text("#toasts"), "com o mesmo aviso")
+    pg.keyboard.type("NEON")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate("document.querySelectorAll('.toast-action').length"), 1, "um aviso com botão só")
+    pg.click(botao)
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate(skin), "classico", "Desfazer ainda volta ao de antes da primeira")
+
+    pg.evaluate("a11y.motion = true; applyAccessibility()")
+    pg.keyboard.type("DIS" + "TOPIA")
+    pg.wait_for_selector(".decor-distopia > *", state="attached", timeout=8000)
+    rodando = pg.evaluate("[...document.querySelectorAll('.decor-distopia *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).animationPlayState === 'running').length")
+    t.igual(rodando, 0, "Reduzir animações: versão parada")
+    t.igual(t.erros, [], "sem erros")
+
+
+def teste_palavra_secreta_vence_o_tema_da_data(t):
+    """Numa festa, a palavra secreta vence o tema da data na hora; "Desfazer" devolve o tema da data."""
+    natal = t.contexto(data="2026-12-24T10:00:00-03:00", armazenamento=(
+        "if (!localStorage.getItem('palpite:seen')) {"
+        "localStorage.setItem('palpite:seen','true');"
+        "localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));"
+        "localStorage.setItem('palpite:skin',JSON.stringify('classico'));}"))
+    pg = t.pagina(natal)
+    skin = "document.documentElement.dataset.skin || 'papel'"
+    t.igual(pg.evaluate(skin), "natal", "começa no tema da data")
+    pg.keyboard.type("SEPIA")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate(skin), "sepia", "o secreto vence a data")
+    pg.click("#toasts .toast-action button")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate(skin), "natal", "Desfazer devolve o tema da data")
+    t.igual(pg.evaluate("[store.get('skin'), store.get('seasonOff', null)]"), ["classico", None], "como estava guardado")
+    pg.keyboard.type("SEPIA")
+    pg.wait_for_timeout(900)
+    pg.reload()
+    pg.wait_for_timeout(1500)
+    t.igual(pg.evaluate(skin), "sepia", "sem desfazer, a escolha fica na festa")
 
 
 def teste_enigmas_das_secretas(t):

@@ -142,6 +142,40 @@ DATAS_2027 = [
 ]
 
 
+def teste_aviso_com_botao_e_acessivel(t):
+    """O aviso com "Desfazer" é lido pelo leitor de tela, tem botão de verdade (alvo de 32 px, foco visível,
+    Enter aciona sem enviar o palpite), não tira o foco sozinho, fica mais tempo e espera quem está nele."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); newGame('classic')")
+    pg.keyboard.type("SEPIA")
+    botao = "#toasts .toast-action button"
+    pg.wait_for_selector(botao)
+    pg.wait_for_timeout(200)
+    t.confere("Tema Sépia ativado. Botão Desfazer disponível" in pg.inner_text("#sr"), "lido pelo leitor de tela")
+    t.igual(pg.get_attribute("#sr", "aria-live"), "polite", "por uma região viva")
+    t.igual(pg.get_attribute(botao, "type"), "button", "botão de verdade")
+    t.confere(pg.evaluate(f"document.querySelector('{botao}').getBoundingClientRect().height") >= 31.5, "alvo de toque")
+    t.confere(pg.evaluate("!document.activeElement.closest('#toasts')"), "o aviso não rouba o foco")
+    t.confere(pg.evaluate("document.querySelector('.toast-action').getBoundingClientRect().height") <= 48, "texto e botão numa linha só")
+    pg.focus(botao)
+    pg.keyboard.press("Shift+Tab")
+    pg.keyboard.press("Tab")
+    t.confere(pg.evaluate("document.activeElement.textContent === 'Desfazer'"), "alcançável pelo teclado")
+    t.confere(pg.evaluate("getComputedStyle(document.activeElement).outlineStyle !== 'none'"), "foco visível")
+    t.esperar_relogio(pg, 6600)
+    t.confere(pg.is_visible(botao), "com o foco nele, o aviso não some")
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(300)
+    t.igual(pg.evaluate("document.documentElement.dataset.skin || 'papel'"), "papel", "Enter desfaz")
+    t.igual(pg.evaluate("game.g.length"), 0, "sem enviar palpite")
+    t.confere(not pg.query_selector(botao), "o aviso sai depois de desfazer")
+    pg.keyboard.type("SEPIA")
+    pg.wait_for_selector(botao)
+    t.esperar_relogio(pg, 3500)
+    t.confere(pg.is_visible(botao), "fica mais que um aviso comum")
+    pg.wait_for_selector(botao, state="detached", timeout=6000)
+
+
 def teste_temas_de_data_de_2027_ligam_no_dia_certo(t):
     """Cada data de 2027 liga o tema daquele ano para todos; fora das datas, nada. Natal 2026 não volta em 2027."""
     for dia, tema in DATAS_2027:
@@ -756,6 +790,7 @@ MEDIR_CONTRASTE = r"""
     pixChave: letra('#sondaNovas .pix-chave .sub'),
     // lista de amigos: contador do campo, número de resultados da busca e o estado vazio sem conta
     pnContador: letra('#sondaNovas .pn-contador'), pnBuscaN: letra('#sondaNovas .pn-busca .note'),
+    avisoBotao: letra('#sondaNovas .toast-action button'),
     pnVazioTx: letra('#sondaNovas .pn-vazio p'), pnVazioTit: letra('#sondaNovas .pn-vazio h3'), pnVazioIc: letra('#sondaNovas .pn-vazio-ic'),
   };
   sonda.remove();
@@ -781,6 +816,7 @@ MINIMOS = {
     "rkYou": 4.5, "pnAba": 4.5, "achResumo": 4.5,
     "pnAv": 4.5, "pnAvOk": 3, "pnPerfilId": 4.5, "pnCampo": 4.5, "pnErro": 4.5, "pnIb": 4.5, "pnPessoaId": 4.5,
     "pnQtd": 4.5, "pixChave": 4.5,
+    "avisoBotao": 4.5,
     "pnContador": 4.5, "pnBuscaN": 4.5, "pnVazioTx": 4.5, "pnVazioTit": 4.5, "pnVazioIc": 3,
 }
 
@@ -802,6 +838,7 @@ def medir_contraste_de_todos_os_temas(t, cb_tambem=True):
       document.querySelector('.app').append(c);
       const n = document.createElement('div'); n.id = 'sondaNovas';
       n.innerHTML = `<span class="sem-net">Sem internet</span>
+        <div class="toast toast-action">Tema Neon ativado <button>Desfazer</button></div>
         <div class="tour"><small class="tour-passo">1 de 3</small><b>Estatísticas</b>
           <button class="btn discreto btn-p">Pular</button><button class="btn pri btn-p">Próximo</button></div>
         <small class="tag tag-novo">Novo</small><details class="end-row"><summary><span>O que significa</span></summary></details>

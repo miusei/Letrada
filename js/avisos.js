@@ -297,9 +297,7 @@ function showUnlockedLooksWhenFree(tries = 0, freeBefore = false) {
 /** "Usar agora": troca para o tema liberado. */
 function useUnlockedLook(id) {
   if (!lookAvailable(id)) return showThemes();
-  const season = seasonalSkin();
-  if (season) store.set('seasonOff', id === season.id ? '' : season.key);
-  if (!season || id !== season.id) store.set('skin', id);
+  chooseLook(id);
   applySkin(id);
   closeModal();
   toast('Tema trocado. Para mudar de novo: Mais opções ☰ → Aparência', 3200);

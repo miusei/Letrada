@@ -155,6 +155,30 @@ function currentSkin() {
   if (season && store.get('seasonOff', '') !== season.key) return season.id;
   return store.get('skin', 'papel');
 }
+/** Guarda a escolha de um tema. Numa festa, a escolha da pessoa vence o tema da data até a próxima. */
+function chooseLook(id) {
+  const season = seasonalSkin();
+  if (season) store.set('seasonOff', id === season.id ? '' : season.key);
+  if (!season || id !== season.id) store.set('skin', id);
+}
+
+/** A escolha de tema como está guardada agora (para "Desfazer"). */
+const saveLookChoice = () => ({
+  skin: store.get('skin'),
+  seasonOff: store.get('seasonOff'),
+  online: isOnline() && game.coop.looks ? game.coop.looks[myIndex] : undefined,
+});
+
+/** Devolve a escolha guardada por saveLookChoice (o que não existia volta a não existir). */
+function restoreLookChoice(choice) {
+  ['skin', 'seasonOff'].forEach(key => (choice[key] === undefined ? store.del(key) : store.set(key, choice[key])));
+}
+
+/** No online, a tela segue o tema de quem está na vez: atualiza o meu nesta partida, neste aparelho. */
+function setMyOnlineLook(id) {
+  if (id && isOnline() && game.coop.looks) game.coop.looks[myIndex] = id;
+}
+
 /** Tema vindo do outro aparelho: só se este jogo conhecer (versão mais antiga = visual neutro, sem nada). */
 const knownLook = id => (SKINS.some(s => s.id === id) ? id : null);
 
@@ -460,8 +484,7 @@ function showThemes() {
     if (chosen === currentSkin()) return;
     // o tema novo se espalha num círculo a partir do toque (animacoes.js)
     withThemeTransition(e, () => {
-      if (season) store.set('seasonOff', chosen === season.id ? '' : season.key);   // escolheu outro na festa: respeita
-      if (!season || chosen !== season.id) store.set('skin', chosen);
+      chooseLook(chosen);
       applySkin(chosen); showThemes(); playDemo();
     });
   };

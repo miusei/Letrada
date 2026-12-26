@@ -56,7 +56,10 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   (`noteUnlockedLooks` em `js/avisos.js`, lista em `looksAvisados`). Aparelho novo só anota.
 - Temas secretos (`secret`, `hidden`, `exclusive` em `SKINS`): liberados por uma palavra secreta digitada
   como palpite (`SECRETS` em `js/jogo.js` chama `unlockSecretLook`, em `js/efeitos.js`), guardados em
-  `secrets.unlocked`. Antes de liberar, não aparecem em Temas e a conquista secreta de cada um (grupo
+  `secrets.unlocked`. Digitar a palavra liga o tema na hora (na primeira vez e nas seguintes), com a
+  troca em círculo e o aviso "Tema X ativado" com "Desfazer"; numa festa, vale como escolha da pessoa
+  (`chooseLook`) e vence o tema da data. "Desfazer" devolve o que estava guardado antes
+  (`saveLookChoice`/`restoreLookChoice`); a partida não muda. Antes de liberar, não aparecem em Temas e a conquista secreta de cada um (grupo
   Secretas, em `js/conquistas.js`) fica como ??? com o enigma (veja "Enigmas das secretas" em `jogo.md`); depois, o tema
   aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
   em textos para o jogador.
@@ -107,6 +110,8 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 
 ### Janelas e telas
 
+- Aviso com botão: `toast(mensagem, duração, { label, run })`. Um por vez, lido pelo leitor de tela
+  (`#sr`), não rouba o foco e não some com o ponteiro ou o foco nele; use uns 6 s.
 - Janelas: "voltar" é sempre o link no alto (o `back` do `openPanel`; nas antigas, `backButton`);
   botões embaixo são ações. O rótulo do voltar é o nome da janela de destino ("‹ Configurações",
   "‹ Amigos e conta", "‹ Modos de jogo").
