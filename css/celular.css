@@ -260,6 +260,87 @@
     min-height: 42px;
   }
 
+  /* ---------- fim da partida: nada muda de tamanho nem de lugar ----------
+     "A palavra era X" fica num respiro já reservado. Com linha de dicas, o respiro de baixo dela passa
+     para cima do botão grande (a caixa da linha é a mesma) e a frase o ocupa; com etiquetas de dica,
+     a frase vai por cima delas.
+     Sem linha de dicas (Palavra do dia…), o respiro existe desde o começo e o botão grande cobre a
+     barra, que fica guardando a altura; no Speedrun, cobre as divisões do painel (a janela do fim as
+     mostra todas). */
+  .log {
+    position: relative;
+    align-content: flex-start;
+  }
+  .log .lost-ans {
+    position: absolute;
+    z-index: var(--z-base); /* a linha das dicas vem depois e também é posicionada: sem isto, o toque iria para ela */
+    top: 0;
+    right: 0;
+    left: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    line-height: 16px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .log:has(> .lost-ans) > span:not(.lost-ans) {
+    visibility: hidden;
+  }
+  .log:not(:has(> span:not(.lost-ans))) ~ .hints.done:not(.sem-linha) {
+    padding: 14px 0 var(--s1);
+  }
+  .app:not(.modo-corrida) .log:has(~ .hints.sem-linha) {
+    min-height: var(--s5);
+    padding: 0;
+  }
+  .log:has(~ .hints.sem-linha) .lost-ans {
+    top: var(--s1);
+  }
+  .bar:has(~ .hints.sem-linha.done) {
+    visibility: hidden;
+  }
+  .daily-row .daily-tag {
+    display: none;
+  }
+  .more-link.fim {
+    display: block;
+  }
+  .hints.sem-linha.done {
+    grid-area: bar;
+    align-self: center;
+    padding: 0;
+  }
+  .hints.sem-linha #hAgain {
+    height: var(--alvo-min);
+    min-height: 0;
+    margin: 2px 0 -4px; /* conta 28 px na barra e não encosta no botão de modo */
+    padding: 0 8px;
+    gap: 0;
+    line-height: 1.15;
+  }
+  .hints.sem-linha .hb.again b {
+    font-size: var(--t-sm);
+  }
+  .hints.sem-linha .hb.again small {
+    font-size: var(--t-2xs);
+  }
+  .hints.sem-linha .again-extra {
+    display: none;
+  }
+  .app.modo-corrida .hints.sem-linha.done {
+    grid-area: extra;
+    z-index: var(--z-avisos);
+    align-self: end;
+    justify-self: end;
+    width: calc(100% - 184px); /* entre a categoria e os botões do painel */
+    margin: 0 48px 4px 0;
+  }
+  .app.modo-corrida .linha-extra:has(~ .hints.done) .cr-curta {
+    visibility: hidden;
+  }
+
   /* ---------- espaço de anúncio abaixo do teclado ---------- */
   :root.ad-celular .phone-ad {
     display: block;
@@ -332,6 +413,9 @@
   }
   .hints {
     padding: 0 0 var(--s4);
+  }
+  .log:not(:has(> span:not(.lost-ans))) ~ .hints.done:not(.sem-linha) {
+    padding: 12px 0 var(--s1);
   }
   .hb {
     min-height: 36px;

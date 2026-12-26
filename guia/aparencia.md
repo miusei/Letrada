@@ -430,6 +430,11 @@ Apagar estatísticas) e Sobre; `showSettings('acesso')`, `('notificacoes')`, `('
   vez) e, com janela aberta, logo acima dela. Os pontos do versus viram um selo "+4" sobre o
   cartão de quem pontuou (`scoreNotice`; no online, a mensagem leva `p`, e a versão antiga do jogo
   ignora e mostra o aviso comum).
+- O fim da partida não muda o tamanho nem o lugar do tabuleiro e do teclado. "A palavra era X ·
+  Ver significado" é uma linha sem pílula num respiro reservado: onde há linha de dicas, o respiro
+  de baixo dela passa para cima do botão grande (com etiquetas de dica, a frase vai por cima delas).
+  Sem linha de dicas (`.hints.sem-linha`: Palavra do dia e Speedrun), o respiro existe desde o começo;
+  na Palavra do dia o botão grande, baixo, cobre a barra, e no Speedrun cobre as divisões do painel.
 - Online: a linha de informações encolhe com reticências e "Sair" e a reação ficam sempre à vista;
   o relógio divide a linha com a barra de tempo. Na Palavra do dia, a linha "5 letras · 6
   tentativas" sai.

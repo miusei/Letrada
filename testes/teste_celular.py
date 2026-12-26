@@ -333,3 +333,45 @@ def teste_dicas_em_pilulas_com_alvo_e_longe_do_teclado(t):
     pg.evaluate("setMode('daily')")
     pg.wait_for_timeout(300)
     t.confere(pg.is_hidden("#bNew") and pg.is_hidden("#hints"), "Palavra do dia: sem dicas e sem Nova partida")
+
+
+def teste_fim_da_partida_nao_move_o_tabuleiro(t):
+    """Vitória, derrota e desistência: o tabuleiro e o teclado ficam do mesmo tamanho e no mesmo lugar;
+    "A palavra era X" e o botão do fim usam um espaço que já existia."""
+    medir = f"[{CAIXA}('#board'), {CAIXA}('#kb')]"
+    casos = (("classic", "vitoria"), ("classic", "derrota"), ("daily", "vitoria"), ("daily", "derrota"),
+             ("dupla", "derrota"), ("speedrun", "desistencia"))
+    for largura, altura in ((360, 640), (390, 844)):
+        for modo, fim in casos:
+            onde = f"{modo}, {fim}, {largura}x{altura}"
+            pg = t.pagina(t.contexto(largura=largura, altura=altura))
+            if modo == "speedrun":
+                pg.wait_for_function("fullDictionary", timeout=15000)
+                pg.evaluate("closeModal(); Object.assign(raceCfg, { cat: 'sob', len: 5 }); setMode('corrida')")
+                pg.wait_for_timeout(300)
+                t.palpitar(pg, t.resposta(pg), esperar=900)
+                antes = pg.evaluate(medir)
+                pg.click("#corrida [data-cr-desistir]")
+                pg.click("#md [data-cf-ok]")
+            else:
+                pg.evaluate(f"closeModal(); setMode('{modo}')")
+                pg.wait_for_timeout(300)
+                pg.evaluate("closeModal()")
+                antes = None
+                while not pg.evaluate("game.over"):
+                    antes = pg.evaluate(medir)
+                    palavra = t.resposta(pg) if fim == "vitoria" else t.outra_palavra(pg)
+                    t.palpitar(pg, palavra, esperar=2600)
+            pg.wait_for_selector("#md .end-top, #md .cr-fim", timeout=8000)
+            pg.evaluate("closeModal()")
+            pg.wait_for_timeout(300)
+            depois = pg.evaluate(medir)
+            t.igual(depois, antes, f"{onde}: tabuleiro e teclado sem deslocamento")
+            t.confere(pg.is_visible("#hAgain"), f"{onde}: o botão do fim aparece")
+            if fim == "derrota" and modo != "dupla":
+                linha, teclado = pg.evaluate(CAIXA + "('#log .lost-ans')"), depois[1]
+                t.confere(linha and linha["t"] >= depois[0]["b"] - 1 and linha["b"] <= teclado["t"] + 1,
+                          f"{onde}: a resposta fica entre o tabuleiro e o teclado, sem cobrir: {linha}")
+                pg.click("#log [data-answer-meaning]", timeout=3000)
+                t.confere(pg.evaluate("isModalOpen()"), f"{onde}: Ver significado responde ao toque")
+                pg.evaluate("closeModal()")

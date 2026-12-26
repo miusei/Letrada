@@ -105,6 +105,9 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.more-link.fim {
+  display: none;
+}
 .daily-row {
   display: flex;
   align-items: center;

@@ -366,7 +366,8 @@ function renderLengthOrTurn() {
   if (game.mode === 'daily') {                  // o número fica no chip ao lado do botão de modo
     const next = game.over ? '<div class="turn daily-tag"><span>Nova Palavra do dia em <b data-countdown></b></span></div>' : '';
     el.innerHTML = `<div class="daily-row">${next}${rankHintWanted() ? RANK_HINT : ''}</div>`
-      + (game.over ? '' : '<button class="more-link" data-go-classic>Jogar mais no <b>Clássico</b> →</button>');
+      // no fim, o link só guarda o lugar no celular em pé, para a barra não mudar de altura (css/celular.css)
+      + `<button class="more-link${game.over ? ' fim' : ''}" data-go-classic>Jogar mais no <b>Clássico</b> →</button>`;
     updateCountdowns();
     return;
   }
@@ -541,7 +542,7 @@ function nextStepAction() {
       ? { label: `Próxima palavra (${t.ordem + 1} de ${t.total})`, run: () => startTournament({ id: t.id, nome: t.nome, quantidade: t.total }) }
       : { label: 'Ver a classificação', run: () => showTournamentRanking({ id: t.id, nome: t.nome, quantidade: t.total }) };
   }
-  if (game.mode === 'daily') return { label: 'Jogar mais no Clássico', sub: 'Sem limite de partidas · nova Palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
+  if (game.mode === 'daily') return { label: 'Jogar mais no Clássico', sub: '<span class="again-extra">Sem limite de partidas · </span>nova Palavra do dia em <span data-countdown></span>', run: () => setMode('classic') };
   if (game.vs && !game.vs.matchOver) return { label: 'Próxima rodada', run: () => nextRound() };
   return { label: game.vs ? 'Revanche' : 'Nova partida', run: () => newGame(game.mode) };
 }
@@ -554,8 +555,8 @@ const HINT_NAMES = { hLetter: 'Revelar uma letra', hElim: 'Eliminar letras', hCt
  * (Clássico, temas, Dupla, Quadra e Frase). No fim, o botão grande (#hAgain) faz esse papel; na
  * Palavra do dia, no Speedrun, no torneio, no coop e no versus, o caminho é o menu ☰.
  */
-const showsNewGameLink = () => !!game && !game.over && !game.coop && !game.vs && !game.corrida
-  && game.mode !== 'daily' && game.mode !== 'torneio';
+const showsNewGameLink = () => !!game && !game.over && hasNewGameLinkMode();
+const hasNewGameLinkMode = () => !game.coop && !game.vs && !game.corrida && game.mode !== 'daily' && game.mode !== 'torneio';
 
 /** Dicas (pílulas com o custo), "Nova partida" e, no fim, o botão grande do próximo passo. */
 function renderHints() {
@@ -566,6 +567,8 @@ function renderHints() {
   $('#bNew').hidden = !!next || !showsNewGameLink();
   $('#hintNote').hidden = true;
   $('#hints').classList.toggle('done', !!next);
+  // sem linha de dicas durante a partida: no celular em pé, o botão do fim não pode criar uma (css/celular.css)
+  $('#hints').classList.toggle('sem-linha', !(game.vs || game.maxH || hasNewGameLinkMode()));
   if (next) { $('#hints').style.display = ''; $('#hints').title = ''; updateCountdowns(); return; }
 
   const blocked = hintBlockReason();
