@@ -43,7 +43,7 @@ for f in $ARQUIVOS; do
     # painel
     painel.html|js/painel/*|css/painel.css) junta servidor servidor_b extras notificacoes ;;
     # temas
-    css/temas/*|js/temas/*) junta aparencia qualidade servidor_b ;;
+    css/temas/*|js/temas/*) junta aparencia qualidade servidor_b distopia ;;
     js/aparencia.js|js/efeitos.js) junta aparencia servidor_b segredos_e_novidades extras notificacoes ;;
     # servidor (Supabase) e o servidor de salas
     supabase/*) SQL=1; junta qualidade servidor servidor_b ;;

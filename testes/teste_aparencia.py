@@ -402,7 +402,9 @@ def teste_megacidade_e_distopia_com_cenario_no_celular_e_versao_parada(t):
     largas; com "Reduzir animações" tudo fica parado (sem chuva, sem poeira) e continua no lugar."""
     for tema, partes, movel, largas in SECRETOS_NOVOS:
         pg = t.pagina(t.contexto(largura=390, altura=844))
-        pg.evaluate(f"closeModal(); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        # o tema fica guardado como escolhido: as aparências do painel chegam depois e reaplicam o tema
+        # guardado (loadCustomLooks), o que antes trocava o cenário no meio do teste
+        pg.evaluate(f"closeModal(); secrets.unlocked.push('{tema}'); store.set('skin', '{tema}'); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
         pg.wait_for_selector(f".decor-{tema} {partes[0]}", state="attached", timeout=8000)
         visiveis = pg.evaluate("""([tema, partes]) => partes.filter(sel => {
           const e = document.querySelector('.decor-' + tema + ' ' + sel); return e && getComputedStyle(e).display !== 'none'; })""", [tema, partes])
@@ -539,7 +541,7 @@ def teste_megacidade_e_distopia_reagem_ao_erro_e_a_vitoria(t):
     pg = t.pagina()
     for tema, erro, carimbo, texto in (("megacidade", "#board .row.mc-glitch", ".stamp.stamp-mc", "ACESSO LIBERADO"),
                                        ("distopia", ".ds-negado", ".stamp.stamp-ds", "APROVADO")):
-        pg.evaluate(f"closeModal(); newGame('classic'); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        pg.evaluate(f"closeModal(); newGame('classic'); secrets.unlocked.push('{tema}'); store.set('skin', '{tema}'); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
         pg.wait_for_function(f"shownThemeFx() === THEME_FX['{tema}']", timeout=8000)
         pg.keyboard.type("QQQQQ")
         pg.keyboard.press("Enter")

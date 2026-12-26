@@ -1,0 +1,129 @@
+/* Cenário do tema Resistência (secreto): o concreto da Distopia (css/temas/distopia.css, baixado junto)
+   depois da revolta. As pichações, a câmera quebrada e a placa riscada vêm de lá (etapas rs1…rs5, todas
+   ligadas); aqui ficam as cores da revolta, os cartazes e os carimbos. Só transform e opacity nas
+   animações; parado, tudo no lugar (as regras de "Reduzir animações" de distopia.css valem aqui). */
+
+.decor-distopia.ds-resistencia {
+  background: #151314;
+}
+/* a luz da sirene vira um clarão de revolta, vermelho e quente */
+.ds-resistencia .ds-siren {
+  background: radial-gradient(circle, rgba(236, 91, 64, 0.62), rgba(240, 180, 41, 0.22) 42%, transparent 68%);
+}
+.ds-resistencia .ds-beam {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(236, 91, 64, 0.1) 45%,
+    rgba(240, 180, 41, 0.14) 50%,
+    rgba(236, 91, 64, 0.1) 55%,
+    transparent
+  );
+}
+.ds-resistencia .ds-hazard {
+  background: repeating-linear-gradient(-45deg, #e0452b 0 10px, #17181a 10px 20px);
+}
+.ds-resistencia .ds-pich.g1 {
+  color: #ffd166;
+  text-shadow:
+    0 0 1px rgba(255, 209, 102, 0.9),
+    0 0 6px rgba(255, 209, 102, 0.3);
+}
+.ds-resistencia .ds-pich.g2 {
+  color: #6fd08a;
+  text-shadow:
+    0 0 1px rgba(111, 208, 138, 0.9),
+    0 0 6px rgba(111, 208, 138, 0.3);
+}
+.ds-resistencia .ds-pich.g3 b {
+  color: #ec5b40;
+}
+.ds-resistencia .ds-plate.id em {
+  color: #6fd08a;
+}
+
+/* cartazes colados na parede: só nas telas largas */
+.ds-resistencia .ds-cartaz {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .ds-resistencia .ds-cartaz {
+    display: block;
+    padding: 12px 14px;
+    border-radius: 2px;
+    font:
+      20px/1.1 "Special Elite",
+      ui-monospace,
+      monospace;
+    letter-spacing: 0.06em;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  }
+  .ds-resistencia .ds-cartaz b,
+  .ds-resistencia .ds-cartaz small {
+    position: static;
+    display: block;
+    font-weight: 400;
+  }
+  .ds-resistencia .ds-cartaz.c1 {
+    left: calc(16.5rem + 4vw);
+    top: 25vh;
+    background: #e0452b;
+    color: #1a0d0a;
+    transform: rotate(-4deg);
+  }
+  .ds-resistencia .ds-cartaz.c2 {
+    right: calc(300px + 3.5vw);
+    top: 54vh;
+    background: #efe6d8;
+    color: #1a1716;
+    text-align: center;
+    transform: rotate(3deg);
+  }
+  .ds-resistencia .ds-cartaz.c2 small {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: #a8321f;
+  }
+  .ds-resistencia .ds-pich.g1 {
+    top: 54vh;
+  }
+  .ds-resistencia .ds-pich.g2 {
+    top: 22vh;
+  }
+}
+
+/* carimbos: CENSURADO no palpite recusado, ADIADO na derrota (o LIBERTO fica em distopia.css) */
+:root[data-skin="resistencia"] .ds-aviso.ds-negado {
+  border-color: #ec5b40;
+  background: #0e0c0c;
+  color: #ff8a70;
+}
+:root[data-skin="resistencia"] .stamp.stamp-ds.ds-reprovado {
+  border-color: #f0b429;
+  color: #ffd166;
+  box-shadow:
+    inset 0 0 0 3px rgba(20, 21, 22, 0.82),
+    inset 0 0 0 5px #f0b429;
+}
+
+/* peças e teclas como as da Distopia */
+:root[data-skin="resistencia"] .tile,
+:root[data-skin="resistencia"] .k {
+  border-radius: var(--r-xs);
+}
+:root[data-skin="resistencia"] .tile:not(.c):not(.p):not(.a) {
+  background-color: rgba(21, 19, 20, 0.7);
+}
+:root[data-skin="resistencia"] .tile.c,
+:root[data-skin="resistencia"] .tile.p,
+:root[data-skin="resistencia"] .tile.a {
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.18),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.22);
+}
+:root[data-skin="resistencia"] .k {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.04em;
+}
