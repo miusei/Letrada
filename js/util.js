@@ -86,6 +86,8 @@ const safeColor = c => (isHexColor(c) ? c : '#888888');
 const PHONE_LAYOUT = '(max-width: 600px) and (orientation: portrait)';
 const isPhoneLayout = () => matchMedia(PHONE_LAYOUT).matches;
 const TOAST_PHONE_MAX = 2;
+// as mesmas faixas em que css/janelas.css e css/computador.css põem os avisos no pé da coluna
+const SIDE_TOASTS = '(min-width: 900px) and (min-height: 600px)';
 
 /**
  * No celular, abaixo de quê os avisos rápidos ficam: do cabeçalho, em geral; no Speedrun, da
@@ -105,6 +107,10 @@ function phoneToastAnchor() {
  */
 function placeToasts() {
   const box = $('#toasts'), board = $('#board'), panel = document.getElementById('md');
+  box.style.top = '';
+  // no computador os avisos vão para o pé de uma coluna (bottom em css/janelas.css, a partir de
+  // 900×600): um top na mão, deixado de antes, os puxava para cima do tabuleiro e dos cartões
+  if (matchMedia(SIDE_TOASTS).matches) return;
   const sheetOpen = document.getElementById('ov') && document.getElementById('ov').classList.contains('on');
   const anchor = isPhoneLayout() && phoneToastAnchor();
   if (sheetOpen && panel) box.style.top = Math.max(12, Math.round(panel.getBoundingClientRect().top) - 52) + 'px';
