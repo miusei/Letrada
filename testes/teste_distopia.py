@@ -4,6 +4,9 @@ A escada dentro da partida (1 a 6 e a quebra), a ficha do cidadão entre partida
 respostas, uma vez por etapa), a Resistência por etapas até a pista e a variante liberada pela palavra
 nova, a versão parada, nada fora do tema e o teclado sempre usável. As palavras secretas ficam montadas
 aqui, para o teste não ter o texto inteiro.
+
+O cenário (.decor-distopia) fica atrás do jogo; o que aparece na frente (.ds-hud) é preso às partes dele.
+Nada do jogo pode sair do lugar com a escada.
 """
 
 ABERTURAS = ["AUREO", "AUDIO", "UNIAO", "OUVIA", "APOIE", "OUSEI"]
@@ -19,12 +22,15 @@ ANOTAR = """() => { window.__carimbos = []; window.__sons = [];
 CAMADA = "document.querySelector('.decor-distopia:not(.decor-out)')"
 NIVEL = f"(() => {{ const c = {CAMADA}; return [1, 2, 3, 4, 5, 6].filter(i => c.classList.contains('nv' + i)).length; }})()"
 MONITOR = f"{CAMADA}.querySelector('.ds-status').textContent"
+CAMERA = "document.querySelector('.ds-hud .ds-cam')"
+# nas telas sem o monitor e as placas, a tarja acima do tabuleiro (o texto que se lê nela)
+TARJA = "(document.querySelector('.ds-hud.ds-tarja') || { innerText: '' }).innerText.replace(/\\s+/g, ' ')"
 FICHA = f"{CAMADA}.querySelector('[data-ds-ficha]').textContent"
 
 
-def _abrir(t, tema="distopia", largura=390, altura=844, ficha=None):
+def _abrir(t, tema="distopia", largura=390, altura=844, ficha=None, **opcoes):
     """Jogo aberto no tema, com a ficha pedida e os carimbos e sons anotados."""
-    pg = t.pagina(t.contexto(largura=largura, altura=altura))
+    pg = t.pagina(t.contexto(largura=largura, altura=altura, **opcoes))
     pg.evaluate(f"""closeModal(); secrets.unlocked.push('{tema}'); store.set('secrets', secrets);
       {"store.set('cidadao', " + ficha + ");" if ficha else "store.del('cidadao');"}
       store.set('skin', '{tema}'); applySkin('{tema}')""")
@@ -49,6 +55,67 @@ def _teclado_usavel(t, pg, quando):
     t.igual(pg.evaluate("game.cur.replace(/ /g, '')"), "", f"{quando}: apagar funciona")
 
 
+def _aparece(pg, seletor):
+    """A peça pinta alguma coisa na tela? Fotografa o lugar dela com e sem ela: escondida atrás do tabuleiro,
+    do teclado ou fora da tela, as duas fotos saem iguais."""
+    caixa = pg.evaluate("""s => { const r = [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+      if (!r.length) return null;
+      const x = Math.max(0, Math.min(...r.map(a => a.left))), y = Math.max(0, Math.min(...r.map(a => a.top)));
+      const w = Math.min(innerWidth, Math.max(...r.map(a => a.right))) - x, h = Math.min(innerHeight, Math.max(...r.map(a => a.bottom))) - y;
+      return w >= 1 && h >= 1 ? { x, y, width: w, height: h } : null; }""", seletor)
+    if not caixa:
+        return False
+    com = pg.screenshot(clip=caixa)
+    esconder = pg.add_style_tag(content=f"{seletor} {{ visibility: hidden !important }}")
+    sem = pg.screenshot(clip=caixa)
+    esconder.evaluate("e => e.remove()")
+    return com != sem
+
+
+# o que precisa estar à vista em cada degrau: (nome, seletor nas telas largas, seletor nas demais)
+EFEITOS = {
+    1: [("câmera mirando", ".ds-hud .ds-cam:not(.c2)", None),
+        ("texto do monitor", ".decor-distopia .ds-status", ".ds-hud [data-ds-tarja-cam]"),
+        ("ficha do cidadão", ".decor-distopia .ds-plate.id", ".ds-hud [data-ds-tarja-ficha]")],
+    2: [("faixa do alto-falante", ".ds-hud .ds-falante", None)],
+    3: [("segunda câmera", ".ds-hud .ds-cam.c2", None)],
+    4: [("holofote", ".decor-distopia .ds-spot", ".decor-distopia .ds-spot, .ds-hud .ds-spot")],
+    5: [("faixas de alerta", ".decor-distopia .ds-hazard", None), ("sirene vermelha", ".decor-distopia .ds-siren.red", None)],
+    6: [("apagão", ".decor-distopia .ds-dark", None)],
+}
+# retângulos das partes do jogo
+LUGARES = """() => ['.topbar', '.brand', '#modes', '.bar', '#wrap', '#board', '#board .row:last-child', '#kb', "#kb .k[data-k='A']",
+  "#kb .k[data-k='B']"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, r.x, r.y, r.width, r.height].join(' '); })"""
+
+
+def teste_nada_do_jogo_sai_do_lugar_e_os_efeitos_aparecem(t):
+    """Do 1º ao 6º degrau, no celular e num computador com a escala em 125%: cabeçalho, modos, tabuleiro e
+    teclado ficam exatamente onde estavam (deslocamento de layout zero, inclusive quando o aviso das dicas
+    aparece no 5º palpite) e os efeitos de cada degrau aparecem de fato na tela, sem criar rolagem de lado."""
+    for largura, altura, escala in ((390, 844, 1), (1536, 696, 1.25)):
+        tela = f"{largura}×{altura}"
+        pg = _abrir(t, largura=largura, altura=altura, device_scale_factor=escala)
+        _partida(pg, ABERTURAS[5])                       # acerta no 6º: chega à Operação Vogal sem a resposta sob o tabuleiro
+        # o relógio do monitor anda sozinho; a faixa fica parada no meio para a foto
+        pg.add_style_tag(content="[data-ds-clock] { visibility: hidden !important } .ds-hud .ds-falante.on { animation: none !important; transform: none !important }")
+        pg.evaluate("""() => { window.__saltos = []; new PerformanceObserver(l => l.getEntries().forEach(e =>
+          __saltos.push((e.sources || []).map(s => s.node && (s.node.id || s.node.className || s.node.textContent)).join(', '))))
+          .observe({ type: 'layout-shift' }); }""")
+        antes = pg.evaluate(LUGARES)
+        for degrau, palavra in enumerate(ABERTURAS, 1):
+            t.palpitar(pg, palavra)
+            t.igual(pg.evaluate(NIVEL), degrau, f"{tela}: {degrau}º degrau")
+            t.igual(pg.evaluate(LUGARES), antes, f"{tela}, {degrau}º degrau: nada do jogo sai do lugar")
+            t.igual(pg.evaluate("__saltos"), [], f"{tela}, {degrau}º degrau: sem deslocamento de layout")
+            t.confere(pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"{tela}, {degrau}º degrau: sem rolagem de lado")
+            for nome, largo, estreito in EFEITOS[degrau]:
+                seletor = largo if largura >= 1280 or not estreito else estreito
+                t.confere(_aparece(pg, seletor), f"{tela}, {degrau}º degrau: {nome} à vista")
+            if degrau == 2:                              # a faixa já passou (parada no meio, taparia as câmeras)
+                pg.add_style_tag(content=".ds-hud .ds-trilho { display: none }")
+        t.confere([c for c in pg.evaluate("__carimbos") if "FUGIU" in c], f"{tela}: carimbo da fuga")
+
+
 def teste_escada_de_um_a_seis_e_a_quebra(t):
     """Cada palpite seguido com uma abertura tática sobe um degrau (câmera, faixa, segunda câmera e vogais
     rastreadas, holofote, último aviso com alarme e a Operação Vogal); errar o 6º dá DETIDO. Uma palavra fora
@@ -58,21 +125,20 @@ def teste_escada_de_um_a_seis_e_a_quebra(t):
     t.palpitar(pg, ABERTURAS[0])
     t.igual(pg.evaluate(NIVEL), 1, "1º degrau")
     t.igual(pg.evaluate(MONITOR), "PADRÃO SUSPEITO", "o monitor desconfia")
-    t.confere(pg.evaluate(f"getComputedStyle({CAMADA}.querySelector('.ds-head')).animationName") == "none", "a câmera para de girar e mira o tabuleiro")
+    t.confere(pg.evaluate(f"getComputedStyle({CAMERA}.querySelector('.ds-head')).animationName") == "none", "a câmera para de girar e mira o tabuleiro")
     t.igual(pg.evaluate("__carimbos"), ["INFRAÇÃO REGISTRADA ABERTURA VOCÁLICA"], "carimbo da infração na abertura")
     _teclado_usavel(t, pg, "1º degrau")
 
     t.palpitar(pg, ABERTURAS[1])
     t.igual(pg.evaluate(NIVEL), 2, "2º degrau")
-    t.confere(pg.evaluate(f"{CAMADA}.querySelector('.ds-falante.on') !== null"), "a faixa do alto-falante passa")
-    t.igual(pg.evaluate(f"{CAMADA}.querySelector('.ds-falante').textContent"), "CIDADÃO, MANTENHA AS CONSOANTES.", "fala da faixa")
+    t.confere(pg.evaluate("document.querySelector('.ds-hud .ds-falante.on') !== null"), "a faixa do alto-falante passa")
+    t.igual(pg.evaluate("document.querySelector('.ds-hud .ds-falante').textContent"), "CIDADÃO, MANTENHA AS CONSOANTES.", "fala da faixa")
     t.igual(pg.evaluate(FICHA), "SOB OBSERVAÇÃO", "a placa: sob observação")
-    t.confere(pg.evaluate("getComputedStyle(document.querySelector('.decor-distopia .ds-plate.id')).display") != "none",
-              "no celular, a placa do cidadão aparece")
+    t.confere("SOB OBSERVAÇÃO" in pg.evaluate(TARJA), "no celular, a tarja mostra a ficha do cidadão")
 
     t.palpitar(pg, ABERTURAS[2])
     t.igual(pg.evaluate(NIVEL), 3, "3º degrau")
-    pg.wait_for_function(f"getComputedStyle({CAMADA}.querySelector('.ds-cam.c2')).opacity === '1'", timeout=3000)
+    pg.wait_for_function("getComputedStyle(document.querySelector('.ds-hud .ds-cam.c2')).opacity === '1'", timeout=3000)
     t.confere(pg.evaluate("'dsRastreio' in document.documentElement.dataset"), "vogais rastreadas")
     etiqueta = "(k) => getComputedStyle(document.querySelector(`#kb .k[data-k='${k}']`), '::before').content"
     t.igual(pg.evaluate(etiqueta, "A"), '"◉"', "a vogal ganha a etiqueta (celular: só o sinal)")
@@ -261,15 +327,15 @@ def teste_resistencia_por_etapas_palavra_nova_e_variante(t):
     câmera quebrada com faísca, a placa riscada e a pichação com a pista. A palavra nova liga a variante
     Resistência na hora (com Desfazer), com cartazes e carimbos próprios e sem vigilância."""
     pg = _abrir(t, ficha="{n: 5, interrog: {suspeito: 'povo'}, resist: 0}")
-    visivel = f"(sel) => getComputedStyle({CAMADA}.querySelector(sel)).display !== 'none'"
+    visivel = "(sel) => getComputedStyle(document.querySelector(sel)).display !== 'none'"
     _partida(pg)
-    t.confere(not pg.evaluate(visivel, ".ds-pich.g1"), "antes da primeira partida, nada pichado")
+    t.confere(not pg.evaluate(visivel, ".decor-distopia .ds-pich.g1"), "antes da primeira partida, nada pichado")
     esperado = {
-        1: (".ds-pich.g1", "AS VOGAIS SÃO DO POVO"),
-        2: (".ds-pich.g2", "A, E, I, O, U LIVRES"),
-        3: (".ds-faisca", ""),
-        4: (".ds-plate.p1", ""),
-        5: (".ds-pich.g3", "_ I _ E _ _ A _ E"),
+        1: (".decor-distopia .ds-pich.g1", "AS VOGAIS SÃO DO POVO"),
+        2: (".decor-distopia .ds-pich.g2", "A, E, I, O, U LIVRES"),
+        3: (".ds-hud .ds-faisca", ""),
+        4: (".ds-hud .ds-setor", "SETOR 7"),
+        5: (".ds-hud .ds-pista", "_ I _ E _ _ A _ E"),
     }
     for etapa in range(1, 7):
         t.palpitar(pg, "PRATO")
@@ -280,15 +346,17 @@ def teste_resistencia_por_etapas_palavra_nova_e_variante(t):
         t.confere(pg.evaluate(f"{CAMADA}.classList.contains('rs{min(etapa, 5)}')"), f"etapa {etapa} no cenário")
         t.confere(pg.evaluate(visivel, sel), f"etapa {etapa}: {sel} à vista")
         if texto:
-            t.confere(texto in pg.evaluate(f"{CAMADA}.querySelector('{sel}').innerText.replace(/\\s+/g, ' ')"), f"etapa {etapa}: {texto}")
+            t.confere(texto in pg.evaluate(f"document.querySelector('{sel}').innerText.replace(/\\s+/g, ' ')"), f"etapa {etapa}: {texto}")
         if etapa == 2:
-            t.igual(pg.evaluate(f"getComputedStyle({CAMADA}.querySelector('.ds-cam')).animationName"), "ds-falha", "a câmera falha")
+            t.igual(pg.evaluate(f"getComputedStyle({CAMERA}).animationName"), "ds-falha", "a câmera falha")
         if etapa == 3:
             t.igual(pg.evaluate(MONITOR), "SEM SINAL", "câmera quebrada: sem sinal")
-            t.igual(pg.evaluate(f"getComputedStyle({CAMADA}.querySelector('.ds-cam .led')).opacity"), "0", "sem a luz de gravação")
+            t.igual(pg.evaluate(f"getComputedStyle({CAMERA}.querySelector('.led')).opacity"), "0", "sem a luz de gravação")
         if etapa == 4:
-            t.confere(pg.evaluate(f"getComputedStyle({CAMADA}.querySelector('.ds-plate.p1'), '::after').content") != "none", "placa riscada")
-    t.confere("ESCREVA O RESTO" in pg.evaluate(f"{CAMADA}.querySelector('.ds-pich.g3').textContent"), "a pista diz o que fazer")
+            t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('{sel}'), '::after').content") != "none", "placa riscada")
+            t.confere(_aparece(pg, sel), "a placa riscada à vista no celular")
+    t.confere("ESCREVA O RESTO" in pg.evaluate(TARJA), "a pista diz o que fazer")
+    t.confere(_aparece(pg, ".ds-hud .ds-pista"), "no celular, a pista à vista (não atrás do teclado)")
 
     pg.keyboard.type("LIBER" + "DADE")
     pg.wait_for_timeout(300)
@@ -324,14 +392,16 @@ def teste_versao_parada_mostra_textos_sem_movimento(t):
     pg = _abrir(t, ficha="{n: 5, interrog: {suspeito: 'povo'}, resist: 5}")
     pg.evaluate("a11y.motion = true; applyAccessibility()")
     _partida(pg)
-    animando = f"[...{CAMADA}.querySelectorAll('*')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).display !== 'none').length"
+    t.confere("_ I _ E _ _ A _ E" in pg.evaluate(TARJA), "a pista à vista no celular")
+    animando = f"[...{CAMADA}.querySelectorAll('*'), ...document.querySelectorAll('.ds-hud, .ds-hud *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).display !== 'none').length"
     for palavra in ABERTURAS[:5]:
         t.palpitar(pg, palavra)
     t.igual(pg.evaluate(NIVEL), 5, "5º degrau parado")
     t.igual(pg.evaluate(animando), 0, "nada se mexe no 5º degrau")
     t.confere("ÚLTIMO AVISO" in pg.evaluate("__carimbos"), "o carimbo aparece, parado")
-    t.confere(pg.evaluate(f"getComputedStyle({CAMADA}.querySelector('.ds-faisca')).display") == "none", "sem faísca")
-    t.confere(pg.evaluate(f"getComputedStyle({CAMADA}.querySelector('.ds-pich.g3')).display") != "none", "a pista continua no muro")
+    t.confere(pg.evaluate("getComputedStyle(document.querySelector('.ds-hud .ds-faisca')).display") == "none", "sem faísca")
+    t.confere("PALPITES" not in pg.evaluate(TARJA) and "ÚLTIMO AVISO" in pg.evaluate(TARJA), "na suspeita, a tarja mostra o degrau")
+
     t.palpitar(pg, ABERTURAS[5])
     t.confere("DETIDO" in " ".join(pg.evaluate("__carimbos")), "DETIDO parado")
     t.igual(pg.evaluate(animando), 0, "nada se mexe na Operação Vogal")
@@ -361,6 +431,15 @@ def teste_nada_fora_do_tema_distopia(t):
     pg.wait_for_function("shownThemeFx() === THEME_FX.neon", timeout=8000)
     pg.wait_for_timeout(800)
     t.confere(pg.evaluate("!('dsRastreio' in document.documentElement.dataset)"), "trocou de tema: etiquetas somem")
+    t.igual(pg.evaluate("document.querySelectorAll('.ds-hud').length"), 0, "trocou de tema: nada da Distopia sobre o jogo")
+    pg.evaluate("store.set('secrets', secrets); store.set('skin', 'distopia'); applySkin('distopia')")
+    pg.reload()
+    pg.wait_for_function("!!document.querySelector('.ds-hud.ds-tarja:not([hidden]) b') && document.querySelector('.ds-hud.ds-tarja b').textContent !== ''", timeout=8000)
+    t.igual(pg.evaluate("document.querySelectorAll('.ds-hud').length"), 3, "reabrindo no tema: as peças entram uma vez só")
+    pg.evaluate("store.set('skin', 'neon'); applySkin('neon')")
+    pg.wait_for_function("shownThemeFx() === THEME_FX.neon && !document.querySelector('.ds-hud')", timeout=8000)
+    pg.evaluate("closeModal(); setMode('classic')")
+    pg.wait_for_timeout(300)
     _teclado_usavel(t, pg, "depois de trocar de tema")
 
 
@@ -377,7 +456,8 @@ def teste_contraste_das_pecas_da_vigilancia(t):
     _partida(pg)
     for palavra in ABERTURAS[:3]:
         t.palpitar(pg, palavra)
-    pecas = [("#kb .k[data-k='A']", "::before"), (".decor-distopia .ds-plate.id em", ""), (".decor-distopia .ds-falante", "")]
+    pecas = [("#kb .k[data-k='A']", "::before"), (".decor-distopia .ds-plate.id em", ""), (".ds-hud .ds-falante b", ""),
+             (".ds-hud [data-ds-tarja-cam]", ""), (".ds-hud [data-ds-tarja-ficha]", "")]
     for sel, pseudo in pecas:
         r = pg.evaluate(contraste, [sel, pseudo])
         t.confere(r >= 4.5, f"{sel}{pseudo}: contraste {r:.2f}")

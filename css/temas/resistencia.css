@@ -65,7 +65,7 @@
     font-weight: 400;
   }
   .ds-resistencia .ds-cartaz.c1 {
-    left: calc(16.5rem + 4vw);
+    left: calc(50% - 362px);
     top: 25vh;
     background: #e0452b;
     color: #1a0d0a;
@@ -85,7 +85,7 @@
     color: #a8321f;
   }
   .ds-resistencia .ds-pich.g1 {
-    top: 54vh;
+    top: 47vh;
   }
   .ds-resistencia .ds-pich.g2 {
     top: 22vh;

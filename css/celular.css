@@ -243,7 +243,18 @@
   /* dicas: o toque (44 px) fica a pelo menos 16 px da fileira de cima do teclado (toque sem querer
      custa tentativa) */
   .hints {
+    position: relative;
     padding: 2px 0 var(--s4);
+  }
+  /* o motivo das dicas apagadas (e a conta das usadas) fica sobre esse respiro: aparecer não encolhe
+     o tabuleiro no meio da partida */
+  .hints .hint-note {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    line-height: 1.2;
+    pointer-events: none;
   }
   .hb {
     min-height: 42px;

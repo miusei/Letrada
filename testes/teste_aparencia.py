@@ -394,7 +394,8 @@ SECRETOS_NOVOS = (
     ("megacidade", [".mc-far", ".mc-near", ".mc-rail", ".car", ".sign.blade"], ".mc-rain", [".sign.holo", ".mc-ticker"]),
     ("distopia", [".ds-wall", ".ds-cam", ".ds-dust .mote", ".ds-hazard.top", ".ds-siren", ".ds-scan"], ".ds-dust", [".ds-mon", ".ds-plate.id"]),
 )
-ANIMANDO = """(tema) => [...document.querySelectorAll('.decor-' + tema + ' *')].filter(e => getComputedStyle(e).animationName !== 'none'
+# (na Distopia, as peças presas por cima do jogo, .ds-hud, também são cenário: as câmeras ficam nelas)
+ANIMANDO = """(tema) => [...document.querySelectorAll('.decor-' + tema + ' *, .ds-hud *')].filter(e => getComputedStyle(e).animationName !== 'none'
   && getComputedStyle(e).display !== 'none' && e.closest('[style*="display: none"]') === null).length"""
 
 
@@ -408,7 +409,8 @@ def teste_megacidade_e_distopia_com_cenario_no_celular_e_versao_parada(t):
         pg.evaluate(f"closeModal(); secrets.unlocked.push('{tema}'); store.set('skin', '{tema}'); setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
         pg.wait_for_selector(f".decor-{tema} {partes[0]}", state="attached", timeout=8000)
         visiveis = pg.evaluate("""([tema, partes]) => partes.filter(sel => {
-          const e = document.querySelector('.decor-' + tema + ' ' + sel); return e && getComputedStyle(e).display !== 'none'; })""", [tema, partes])
+          const e = document.querySelector('.decor-' + tema + ' ' + sel) || document.querySelector('.ds-hud ' + sel);
+          return e && getComputedStyle(e).display !== 'none'; })""", [tema, partes])
         t.igual(visiveis, partes, f"{tema}: partes do cenário à vista no celular")
         t.confere(pg.evaluate(ANIMANDO, tema) > 3, f"{tema}: o cenário se mexe")
         t.confere(pg.evaluate("getComputedStyle(document.documentElement).colorScheme") == "dark", f"{tema}: escuro")
@@ -423,7 +425,7 @@ def teste_megacidade_e_distopia_com_cenario_no_celular_e_versao_parada(t):
         t.igual(pg.evaluate(ANIMANDO, tema), 0, f"{tema}: parado, nada se mexe")
         t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('.decor-{tema}:not(.decor-out) {movel}')).display") == "none",
                   f"{tema}: parado, sem {movel}")
-        t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('.decor-{tema}:not(.decor-out) {partes[1]}')).display") != "none",
+        t.confere(pg.evaluate(f"getComputedStyle(document.querySelector('.decor-{tema}:not(.decor-out) {partes[1]}, .ds-hud {partes[1]}')).display") != "none",
                   f"{tema}: parado, o cenário continua bonito no lugar")
 
 

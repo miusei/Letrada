@@ -2,6 +2,8 @@
    Concreto aparente, faixas de alerta, sirene distante (só luz), poeira, câmera de vigilância,
    monitor e placas oficiais, com linhas de varredura e ruído leve. Nada pisca rápido.
    Só transform e opacity nas animações contínuas. Parado: tudo no lugar, sem poeira nem varredura.
+   O cenário (.decor-distopia) fica atrás do jogo; o que precisa aparecer na frente (.ds-hud: câmeras,
+   faixa, tarja e luz) é preso às partes do jogo em posição absoluta e nunca empurra nada.
    Vigilância (js/temas/distopia.js): degraus nv1…nv6 e etapas da Resistência rs1…rs5 na camada,
    etiqueta das vogais com :root[data-ds-rastreio]; a variante Resistência fica em resistencia.css. */
 
@@ -13,7 +15,8 @@
 }
 .decor-distopia.pausado *,
 .decor-distopia.pausado *::before,
-.decor-distopia.pausado *::after {
+.decor-distopia.pausado *::after,
+.ds-hud.pausado * {
   animation-play-state: paused;
 }
 
@@ -89,16 +92,73 @@
   height: 10px;
 }
 
-/* câmera de vigilância: vira devagar de um lado para o outro, com a luz de gravação */
-.decor-distopia .ds-cam {
-  top: 30vh;
-  right: 0;
-  width: 46px;
-  height: 28px;
+/* peças por cima do jogo: presas às partes dele, sem pegar toque e sem ocupar lugar */
+.ds-hud,
+.ds-hud * {
+  pointer-events: none;
+}
+.ds-hud,
+.ds-hud .ds-cam,
+.ds-hud .ds-faisca,
+.ds-hud .ds-trilho,
+.ds-hud .ds-falante,
+.ds-hud .ds-spot {
+  position: absolute;
+  display: block;
+}
+.ds-topo {
+  inset: 0;
+  z-index: var(--z-base);
+}
+
+/* câmeras de vigilância, no cabeçalho: viram devagar de um lado para o outro, com a luz de gravação
+   (no celular, pequenas, no vão entre o nome do jogo e os ícones) */
+.ds-hud .ds-cam {
+  top: calc(50% - 11px);
+  left: 150px;
+  width: 34px;
+  height: 21px;
+}
+.ds-hud .ds-cam.c2 {
+  right: 136px;
+  left: auto;
   transform: scaleX(-1);
 }
-.decor-distopia .ds-cam svg,
-.decor-distopia .ds-head {
+@media (max-width: 370px) {
+  .ds-hud .ds-cam {
+    top: calc(50% - 9px);
+    left: 150px;
+    width: 27px;
+    height: 17px;
+  }
+  .ds-hud .ds-cam.c2 {
+    right: 134px;
+    left: auto;
+  }
+}
+/* muito estreito: só uma câmera, encostada no nome */
+@media (max-width: 349px) {
+  .ds-hud .ds-cam {
+    left: 122px;
+  }
+  .ds-hud .ds-cam.c2 {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .ds-hud .ds-cam {
+    top: calc(50% - 21px);
+    left: calc(50% - 280px);
+    width: 68px;
+    height: 41px;
+  }
+  .ds-hud .ds-cam.c2 {
+    right: calc(50% - 280px);
+    left: auto;
+  }
+}
+.ds-hud .ds-cam svg,
+.ds-hud .ds-head {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -107,43 +167,43 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.decor-distopia .ds-cam .plate {
+.ds-hud .ds-cam .plate {
   fill: #3a3d42;
   stroke: #6f737a;
 }
-.decor-distopia .ds-cam .arm {
+.ds-hud .ds-cam .arm {
   fill: none;
   stroke: #767a81;
   stroke-width: 3;
 }
-.decor-distopia .ds-head {
+.ds-hud .ds-head {
   transform-origin: 21% 48%;
   animation: ds-pan 10s ease-in-out infinite alternate;
 }
-.decor-distopia .ds-cam .hood {
+.ds-hud .ds-cam .hood {
   fill: none;
   stroke: #8d9198;
   stroke-width: 2.5;
 }
-.decor-distopia .ds-cam .body {
+.ds-hud .ds-cam .body {
   fill: #474b51;
   stroke: #8d9198;
   stroke-width: 1.2;
 }
-.decor-distopia .ds-cam .front {
+.ds-hud .ds-cam .front {
   fill: #33363b;
   stroke: #8d9198;
   stroke-width: 1.2;
 }
-.decor-distopia .ds-cam .glass {
+.ds-hud .ds-cam .glass {
   fill: #0b0c0d;
   stroke: #a9adb3;
   stroke-width: 1;
 }
-.decor-distopia .ds-cam .glint {
+.ds-hud .ds-cam .glint {
   fill: rgba(255, 255, 255, 0.7);
 }
-.decor-distopia .ds-cam .led {
+.ds-hud .ds-cam .led {
   fill: #ff3b2f;
   animation: ds-rec 2s steps(1) infinite;
 }
@@ -164,27 +224,11 @@
   background: rgba(231, 226, 214, 0.32);
 }
 
-/* monitor e placas: só nas telas largas (três colunas), na parte de baixo da coluna da esquerda */
+/* monitor e placas: só nas telas largas (três colunas), na parte de baixo da coluna da esquerda
+   (abaixo disso, a tarja acima do tabuleiro faz o papel deles) */
 .decor-distopia .ds-mon,
 .decor-distopia .ds-plate {
   display: none;
-}
-/* no celular, uma placa pequena no pé da tela */
-.decor-distopia .ds-plate.p1 {
-  display: block;
-  left: 8px;
-  bottom: 16px;
-  padding: 3px 6px;
-  border: 1px solid rgba(201, 205, 210, 0.35);
-  border-radius: 2px;
-  background: #23262a;
-  font:
-    9px/1.2 "Special Elite",
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.12em;
-  color: #c9cdd2;
-  opacity: 0.75;
 }
 .decor-distopia .ds-plate b,
 .decor-distopia .ds-plate small,
@@ -201,21 +245,7 @@
   font-size: 0.8em;
   opacity: 0.8;
 }
-/* celular baixo: o teclado chega ao pé da tela e a placa ficaria espiando entre as teclas */
-@media (max-height: 700px) and (max-width: 1279px) {
-  .decor-distopia .ds-plate.p1 {
-    display: none;
-  }
-}
 @media (min-width: 1280px) {
-  .decor-distopia .ds-cam {
-    top: 62px;
-    right: auto;
-    left: 24vw;
-    width: 96px;
-    height: 58px;
-    transform: none;
-  }
   .decor-distopia .ds-mon {
     display: block;
     left: 3vw;
@@ -335,7 +365,10 @@
   .decor-distopia .ds-plate.id {
     left: calc(3vw + clamp(200px, 16vw, 250px) + 14px);
     bottom: calc(10vh + 150px);
-    padding: 8px 12px;
+    width: 164px;
+    height: 80px;
+    overflow: hidden;
+    padding: 6px 8px;
     text-align: center;
   }
   .decor-distopia .ds-plate.id b {
@@ -385,6 +418,7 @@
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.4 1.25'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .stamp.stamp-ds {
+  animation-name: ds-carimbao;
   width: 230px;
   height: 120px;
   margin: -60px 0 0 -115px;
@@ -490,6 +524,28 @@
   }
 }
 
+@keyframes ds-carimbao {
+  0% {
+    opacity: 0;
+    transform: scale(1.3) rotate(-22deg);
+  }
+  22%,
+  36% {
+    opacity: 1;
+    transform: scale(1) rotate(-9deg);
+  }
+  30% {
+    transform: scale(1.05) rotate(-9deg);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(1) rotate(-9deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96) rotate(-9deg);
+  }
+}
 @keyframes ds-siren {
   from {
     opacity: 0.15;
@@ -558,7 +614,7 @@
 @keyframes ds-negado {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(1.9) rotate(-18deg);
+    transform: translate(-50%, -50%) scale(1.3) rotate(-18deg);
   }
   20% {
     opacity: 1;
@@ -575,40 +631,47 @@
 }
 
 /* ---------- vigilância: a escada dentro da partida (nv1…nv6, cumulativas) ---------- */
-.decor-distopia .ds-cam.c2,
+.ds-hud .ds-cam.c2,
 .decor-distopia .ds-spot,
 .decor-distopia .ds-dark,
 .decor-distopia .ds-siren.red,
-.decor-distopia .ds-falante {
+.ds-hud .ds-spot,
+.ds-hud .ds-falante {
   opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.decor-distopia .ds-siren {
   transition: opacity 0.8s ease;
 }
 .decor-distopia .ds-siren.red {
   background: radial-gradient(circle, rgba(235, 50, 40, 0.7), rgba(190, 30, 30, 0.34) 40%, transparent 68%);
 }
-.decor-distopia .ds-head {
+.ds-hud .ds-head {
   transition: transform 0.8s ease;
 }
 /* 1: a câmera vira para o tabuleiro e o REC pisca mais rápido */
-.decor-distopia.nv1 .ds-head {
+.ds-hud.nv1 .ds-head {
   animation: none;
   transform: rotate(22deg);
 }
-.decor-distopia.nv1 .ds-cam .led,
+.ds-hud.nv1 .ds-cam .led,
 .decor-distopia.nv1 .ds-osd .rec {
   animation-duration: 0.8s;
 }
 .decor-distopia.nv1 .ds-status {
   color: #ef7458;
 }
-/* 2: a faixa do alto-falante atravessa o alto da tela */
-.decor-distopia .ds-falante {
-  top: 12px;
+/* 2: a faixa do alto-falante atravessa o cabeçalho (por cima, sem sair dele) */
+.ds-hud .ds-trilho {
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+.ds-hud .ds-falante {
+  top: calc(50% - 12px);
   left: 0;
-  padding: 4px 14px;
-  border: 1px solid rgba(208, 138, 42, 0.7);
-  border-radius: 2px;
-  background: #1c1d1f;
+  width: max-content;
+  min-width: 100%;
   font:
     13px/1.3 "Special Elite",
     ui-monospace,
@@ -616,26 +679,23 @@
   letter-spacing: 0.1em;
   color: #f0c878;
   white-space: nowrap;
-  transform: translateX(100vw);
+  transform: translateX(100%);
 }
-.decor-distopia .ds-falante b {
-  position: static;
+.ds-hud .ds-falante b {
+  display: inline-block;
+  padding: 3px 14px;
+  border: 1px solid rgba(208, 138, 42, 0.7);
+  border-radius: 2px;
+  background: #1c1d1f;
   font-weight: 400;
 }
-.decor-distopia .ds-falante.on {
+.ds-hud .ds-falante.on {
   opacity: 1;
   transition: none;
   animation: ds-fala 7.5s linear both;
 }
 /* 3: uma segunda câmera e as vogais rastreadas no teclado */
-.decor-distopia .ds-cam.c2 {
-  display: block;
-  top: 56vh;
-  right: auto;
-  left: 0;
-  transform: none;
-}
-.decor-distopia.nv3 .ds-cam.c2 {
+.ds-hud.nv3 .ds-cam.c2 {
   opacity: 1;
 }
 :root[data-skin="distopia"][data-ds-rastreio]
@@ -663,7 +723,8 @@
     font-size: 7px;
   }
 }
-/* 4: um holofote varre o tabuleiro (fica atrás das peças) */
+/* 4: um holofote varre o tabuleiro (atrás das peças; no celular, onde o tabuleiro cobre o cenário, uma
+   luz fraca passa também por cima dele) */
 .decor-distopia .ds-spot {
   left: calc(50% - 24vmin);
   top: calc(44% - 32vmin);
@@ -672,9 +733,32 @@
   border-radius: 50%;
   background: radial-gradient(ellipse, rgba(255, 238, 200, 0.3), rgba(255, 238, 200, 0.1) 45%, transparent 70%);
 }
-.decor-distopia.nv4 .ds-spot {
+.decor-distopia.nv4 .ds-spot:not(.foco) {
   opacity: 1;
   animation: ds-spot 5s ease-in-out infinite alternate;
+}
+.ds-luz {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-base);
+  overflow: hidden;
+}
+.ds-hud.ds-luz .ds-spot {
+  left: 20%;
+  top: 8%;
+  width: 60%;
+  height: 84%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 238, 200, 0.2), rgba(255, 238, 200, 0.08) 45%, transparent 70%);
+}
+.ds-hud.ds-luz.nv4 .ds-spot:not(.foco) {
+  opacity: 1;
+  animation: ds-luz 5s ease-in-out infinite alternate;
+}
+@media (min-width: 1280px) {
+  .ds-luz {
+    display: none;
+  }
 }
 /* 5: as faixas de alerta piscam devagar e a sirene fica vermelha */
 .decor-distopia.nv5 .ds-hazard {
@@ -697,10 +781,17 @@
 .decor-distopia.nv6 .ds-dark {
   opacity: 0.88;
 }
-.decor-distopia.nv6 .ds-spot {
+/* o holofote que varria some e o do meio acende (sem salto de um lugar para o outro) */
+.decor-distopia.nv6 .ds-spot:not(.foco),
+.ds-hud.ds-luz.nv6 .ds-spot:not(.foco) {
+  opacity: 0;
+}
+.decor-distopia.nv6 .ds-spot.foco {
   opacity: 1;
-  animation: none;
   transform: scale(1.15);
+}
+.ds-hud.ds-luz.nv6 .ds-spot.foco {
+  opacity: 1;
 }
 .decor-distopia.nv6 .ds-hazard,
 .decor-distopia.nv6 .ds-siren.red {
@@ -708,12 +799,12 @@
   opacity: 0;
 }
 .decor-distopia.nv6 .ds-plate,
-.decor-distopia.nv6 .ds-cam,
+.ds-hud.nv6 .ds-cam,
 .decor-distopia.nv6 .ds-pich {
   opacity: 0.3;
 }
 /* fugiu: as câmeras perdem o sinal; detido: o monitor avisa em vermelho */
-.decor-distopia.fugiu .ds-cam .led,
+.ds-hud.fugiu .ds-cam .led,
 .decor-distopia.fugiu .ds-osd .rec {
   animation: none;
   opacity: 0;
@@ -746,63 +837,144 @@
 .decor-distopia[data-ficha="foragido"] .ds-plate.id {
   border-color: rgba(240, 200, 120, 0.7);
 }
-/* no celular, com status, a placa do cidadão entra no lugar da placa do setor */
-@media (max-width: 1279px) {
-  .decor-distopia[data-ficha]:not([data-ficha=""]) .ds-plate.p1 {
-    display: none;
+
+/* ---------- tarja: nas telas sem o monitor e as placas, uma linha fina acima do tabuleiro ---------- */
+/* presa à linha da barra (entre os modos e o tabuleiro), sem ocupar lugar nela */
+.bar:has(> .ds-tarja) {
+  position: relative;
+}
+/* colunas de largura fixa: o texto muda sem nada andar de lugar */
+.ds-hud.ds-tarja {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: var(--z-base);
+  display: grid;
+  grid-template-columns: 6px minmax(0, 23fr) minmax(0, 18fr);
+  align-items: center;
+  column-gap: 6px;
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: #23262a;
+  font:
+    9px/12px "Special Elite",
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.06em;
+  color: #c9cdd2;
+  white-space: nowrap;
+  transform: translateY(-35%);
+}
+.ds-hud.ds-tarja[hidden] {
+  display: none;
+}
+.ds-tarja i {
+  grid-area: 1 / 1;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4a3d;
+  animation: ds-rec 2s steps(1) infinite;
+}
+.ds-tarja.nv1 i {
+  animation-duration: 0.8s;
+}
+.ds-tarja.fugiu i,
+.ds-tarja.rs3:not(.nv1) i {
+  animation: none;
+  opacity: 0.25;
+}
+.ds-tarja b {
+  grid-area: 1 / 2;
+}
+.ds-tarja em {
+  grid-area: 1 / 3;
+}
+.ds-tarja .ds-setor,
+.ds-tarja .ds-pista {
+  grid-area: 1 / 2 / 2 / -1;
+}
+.ds-tarja b,
+.ds-tarja em,
+.ds-tarja .ds-pista {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-style: normal;
+  font-weight: 400;
+}
+.ds-tarja.nv1 b {
+  color: #ef7458;
+}
+.ds-tarja em {
+  color: #f0c878;
+}
+.ds-tarja[data-ficha=""] em {
+  color: inherit;
+}
+.ds-tarja[data-ficha="suspeito"] em,
+.ds-tarja[data-ficha="inimigo"] em {
+  color: #ef7458;
+}
+.ds-tarja .ds-setor,
+.ds-tarja .ds-pista {
+  display: none;
+}
+/* na Resistência (sem suspeita na partida): a placa do setor riscada e, por fim, a pista */
+.ds-tarja.rs4:not(.nv1) :is(b, em),
+.ds-tarja.rs5:not(.nv1) .ds-setor {
+  display: none;
+}
+.ds-tarja.rs4:not(.nv1) .ds-setor {
+  position: relative;
+  text-decoration: none;
+}
+.ds-tarja.rs4:not(.rs5, .nv1) .ds-setor {
+  display: block;
+}
+.ds-tarja.rs4 .ds-setor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top right, transparent 44%, rgba(224, 85, 59, 0.9) 46% 54%, transparent 56%),
+    linear-gradient(to bottom right, transparent 44%, rgba(224, 85, 59, 0.9) 46% 54%, transparent 56%);
+}
+.ds-tarja.rs5:not(.nv1) .ds-pista {
+  display: block;
+  color: #ecdfc8;
+}
+.ds-tarja .ds-pista strong {
+  color: #ff8a70;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+/* tela alta: a linha da barra tem altura para duas linhas, o monitor em cima e a ficha embaixo */
+@media (min-height: 701px) {
+  .ds-hud.ds-tarja {
+    grid-template-columns: 6px minmax(0, 1fr);
+    grid-template-rows: 12px 12px;
+    width: calc(100% - 92px); /* "6 tentativas" fica à direita */
+    height: 24px;
+    transform: translateY(-50%);
   }
-  .decor-distopia[data-ficha]:not([data-ficha=""]) .ds-plate.id {
-    display: block;
-    left: 8px;
-    bottom: 16px;
-    padding: 3px 6px;
-    border: 1px solid rgba(201, 205, 210, 0.35);
-    border-radius: 2px;
-    background: #23262a;
-    font:
-      9px/1.2 "Special Elite",
-      ui-monospace,
-      monospace;
-    letter-spacing: 0.12em;
-    color: #c9cdd2;
-    opacity: 0.85;
+  .ds-tarja em {
+    grid-area: 2 / 2;
   }
-  .decor-distopia .ds-plate.id small,
-  .decor-distopia .ds-plate.id b {
-    display: inline;
-    margin-right: 0.4em;
-  }
-  .decor-distopia .ds-falante {
-    top: auto;
-    bottom: 14px;
+  .ds-tarja .ds-setor,
+  .ds-tarja .ds-pista {
+    grid-area: 1 / 2 / -1 / -1;
   }
 }
-/* celular: na etapa da placa riscada, a placa do setor volta (riscada) no lugar da do cidadão */
-@media (max-width: 1279px) {
-  .decor-distopia.rs4[data-ficha]:not([data-ficha=""]) .ds-plate.p1 {
-    display: block;
-  }
-  .decor-distopia.rs4[data-ficha]:not([data-ficha=""]) .ds-plate.id {
-    display: none;
-  }
-}
-@media (max-height: 700px) and (max-width: 1279px) {
-  .decor-distopia[data-ficha]:not([data-ficha=""]) .ds-plate.id {
-    display: none;
-  }
-  .decor-distopia .ds-falante {
-    top: 12px;
-    bottom: auto;
-  }
+/* coop, versus, relógio ou efeito na linha: ela é deles */
+.bar:has(#sb:not([hidden]), #clock:not([hidden]), #fx:not([hidden]), .info.room) .ds-tarja {
+  display: none;
 }
 @media (min-width: 1280px) {
-  .decor-distopia .ds-cam.c2 {
-    top: 62px;
-    left: auto;
-    right: 24vw;
-    width: 96px;
-    height: 58px;
-    transform: scaleX(-1);
+  .ds-hud.ds-tarja {
+    display: none;
   }
 }
 
@@ -828,11 +1000,10 @@
   font-weight: 400;
 }
 .decor-distopia.rs1 .ds-pich.g1,
-.decor-distopia.rs2 .ds-pich.g2,
-.decor-distopia.rs5 .ds-pich.g3 {
+.decor-distopia.rs2 .ds-pich.g2 {
   display: block;
 }
-/* celular: as duas pichações nas margens, de pé; a pista no pé da tela */
+/* celular: as duas pichações nas margens, de pé (a pista vai na tarja) */
 .decor-distopia .ds-pich.g1 {
   left: 3px;
   top: 30vh;
@@ -848,71 +1019,53 @@
     0 0 1px rgba(240, 200, 120, 0.9),
     0 0 6px rgba(240, 200, 120, 0.3);
 }
-.decor-distopia .ds-pich.g3 {
-  left: 8px;
-  right: 8px;
-  bottom: 14px;
-  text-align: center;
-  color: #ecdfc8;
-  text-shadow: 0 0 5px rgba(224, 85, 59, 0.55);
+/* celular alto: a margem ao lado do tabuleiro é estreita; a frase vai numa linha só, miúda */
+@media (max-width: 599px) and (min-height: 701px) {
+  .decor-distopia .ds-pich.g1,
+  .decor-distopia .ds-pich.g2 {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  .decor-distopia .ds-pich.g1 {
+    left: 1px;
+  }
+  .decor-distopia .ds-pich.g2 {
+    right: 1px;
+  }
+  .decor-distopia .ds-pich br {
+    display: none;
+  }
 }
 .decor-distopia .ds-pich.g3 small {
-  font-size: 9px;
-  letter-spacing: 0.1em;
   color: #e0553b;
 }
 .decor-distopia .ds-pich.g3 b {
   margin-top: 2px;
-  font-size: 18px;
   letter-spacing: 0.08em;
-}
-@media (max-width: 1279px) {
-  .decor-distopia.rs5 .ds-plate.p1,
-  .decor-distopia.rs5 .ds-plate.id,
-  .decor-distopia.rs5 .ds-falante {
-    display: none !important;
-  }
-}
-/* celular baixo: o pé da tela é do teclado; a pista sobe para a margem direita, de pé */
-@media (max-height: 700px) and (max-width: 1279px) {
-  .decor-distopia.rs5 .ds-pich.g2 {
-    display: none;
-  }
-  .decor-distopia .ds-pich.g3 {
-    left: auto;
-    right: 3px;
-    top: 38vh;
-    bottom: auto;
-    writing-mode: vertical-rl;
-  }
-  .decor-distopia .ds-pich.g3 small {
-    display: none;
-  }
-  .decor-distopia .ds-pich.g3 b {
-    font-size: 13px;
-  }
 }
 @media (min-width: 1280px) {
   .decor-distopia .ds-pich {
     font-size: clamp(16px, 1.3vw, 24px);
   }
   .decor-distopia .ds-pich.g1 {
-    left: calc(16.5rem + 4vw);
+    left: calc(50% - 362px);
     top: 36vh;
     writing-mode: horizontal-tb;
     transform: rotate(-6deg);
   }
   .decor-distopia .ds-pich.g2 {
-    left: auto;
-    right: calc(300px + 3.5vw);
+    right: auto;
+    left: calc(50% + 176px);
     top: 30vh;
     writing-mode: horizontal-tb;
     transform: rotate(5deg);
   }
-  .decor-distopia .ds-pich.g3 {
-    left: auto;
+  .decor-distopia.rs5 .ds-pich.g3 {
+    display: block;
     right: 3vw;
     bottom: 3vh;
+    color: #ecdfc8;
+    text-shadow: 0 0 5px rgba(224, 85, 59, 0.55);
     text-align: right;
     transform: rotate(-2deg);
   }
@@ -924,29 +1077,29 @@
   }
 }
 /* 2: a câmera falha de vez em quando */
-.decor-distopia.rs2 .ds-cam:not(.c2) {
+.ds-hud.rs2 .ds-cam:not(.c2) {
   animation: ds-falha 6s steps(1) infinite;
 }
 /* 3: a câmera quebra: cabeça caída, sem luz, com faísca */
-.decor-distopia .ds-faisca {
+.ds-hud .ds-faisca {
   display: none;
 }
-.decor-distopia.rs3 .ds-cam:not(.c2) {
+.ds-hud.rs3 .ds-cam:not(.c2) {
   animation: none;
 }
-.decor-distopia.rs3 .ds-cam:not(.c2) .ds-head {
+.ds-hud.rs3 .ds-cam:not(.c2) .ds-head {
   animation: none;
   transform: rotate(48deg);
 }
 .decor-distopia.rs3:not(.nv1) .ds-osd .rec,
-.decor-distopia.rs3 .ds-cam:not(.c2) .led {
+.ds-hud.rs3 .ds-cam:not(.c2) .led {
   animation: none;
   opacity: 0;
 }
-.decor-distopia.rs3 .ds-cam:not(.c2) .glass {
+.ds-hud.rs3 .ds-cam:not(.c2) .glass {
   fill: #2a2d31;
 }
-.decor-distopia.rs3 .ds-faisca {
+.ds-hud.rs3 .ds-faisca {
   display: block;
   left: 18%;
   top: 70%;
@@ -957,8 +1110,7 @@
   opacity: 0;
   animation: ds-faisca 3.4s steps(1) infinite;
 }
-/* 4: a placa oficial aparece riscada (a do setor no celular, a de monitoramento no computador) */
-.decor-distopia.rs4 .ds-plate.p1::after,
+/* 4: a placa de monitoramento aparece riscada (nas outras telas, a do setor, na tarja) */
 .decor-distopia.rs4 .ds-plate.p3::after {
   content: "";
   position: absolute;
@@ -966,11 +1118,6 @@
   background:
     linear-gradient(to top right, transparent 46%, rgba(224, 85, 59, 0.85) 47% 53%, transparent 54%),
     linear-gradient(to bottom right, transparent 46%, rgba(224, 85, 59, 0.85) 47% 53%, transparent 54%);
-}
-@media (min-width: 1280px) {
-  .decor-distopia.rs4 .ds-plate.p1::after {
-    content: none;
-  }
 }
 
 /* ---------- interrogatório (no cartão do recado, entre partidas) ---------- */
@@ -1074,10 +1221,18 @@
 
 @keyframes ds-fala {
   from {
-    transform: translateX(100vw);
+    transform: translateX(100%);
   }
   to {
     transform: translateX(-100%);
+  }
+}
+@keyframes ds-luz {
+  from {
+    transform: translateX(-30%);
+  }
+  to {
+    transform: translateX(30%);
   }
 }
 @keyframes ds-spot {
@@ -1140,13 +1295,14 @@
 :root[data-motion] .decor-distopia *,
 :root[data-motion] .decor-distopia *::before,
 :root[data-motion] .decor-distopia *::after,
+:root[data-motion] .ds-hud *,
 :root[data-motion] .ds-aviso,
 :root[data-motion] .stamp.stamp-ds,
 :root[data-motion] .ds-interrog * {
   animation: none !important;
 }
 :root[data-motion] .decor-distopia .ds-dust,
-:root[data-motion] .decor-distopia .ds-faisca {
+:root[data-motion] .ds-hud .ds-faisca {
   display: none;
 }
 :root[data-motion] .decor-distopia .ds-siren:not(.red) {
@@ -1155,31 +1311,32 @@
 :root[data-motion] .decor-distopia.nv5 .ds-siren:not(.red) {
   opacity: 0;
 }
-:root[data-motion] .decor-distopia:not(.nv1) .ds-head {
+:root[data-motion] .ds-hud:not(.nv1) .ds-head {
   transform: rotate(6deg);
 }
-:root[data-motion] .decor-distopia.rs3 .ds-cam:not(.c2) .ds-head {
+:root[data-motion] .ds-hud.rs3 .ds-cam:not(.c2) .ds-head {
   transform: rotate(48deg);
 }
-:root[data-motion] .decor-distopia .ds-falante.on {
-  left: 50%;
-  transform: translateX(-50%);
+:root[data-motion] .ds-hud .ds-falante.on {
+  text-align: center;
+  transform: none;
 }
 :root[data-motion] .ds-interrog .ds-fio {
   transform: rotate(6deg);
 }
 @media (prefers-reduced-motion: reduce) {
   .decor-distopia .ds-dust,
-  .decor-distopia .ds-faisca {
+  .ds-hud .ds-faisca {
     display: none;
   }
+  .ds-hud *,
   .ds-aviso,
   .stamp.stamp-ds,
   .ds-interrog * {
-    animation: none;
+    animation: none !important;
   }
-  .decor-distopia .ds-falante.on {
-    left: 50%;
-    transform: translateX(-50%);
+  .ds-hud .ds-falante.on {
+    text-align: center;
+    transform: none;
   }
 }

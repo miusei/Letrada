@@ -11,6 +11,9 @@
 // do resultado) e a escolha rebelde traz a Resistência aos poucos, até a pista de uma palavra nova.
 // A variante Resistência (js/temas/resistencia.js) usa este cenário com pichações, cartazes e
 // carimbos próprios, sem vigilância.
+// Nada do jogo se mexe com a escada: o que precisa ficar à vista vai em camadas presas por cima das partes
+// do jogo (distHud: câmeras e faixa no cabeçalho, tarja na linha acima do tabuleiro, luz sobre ele), todas
+// absolutas; o resto é o cenário, atrás.
 // Leve: CSS (transform e opacity) e um relógio de 1 s no monitor, que para com a aba escondida.
 // Parado ("Reduzir animações"): a parede, as placas e a câmera no lugar, sem poeira nem varredura;
 // a escada, a ficha e as pichações mostram os mesmos textos e carimbos, sem movimento.
@@ -32,6 +35,46 @@ const DIST_CAMERA = '<svg class="mount" viewBox="0 0 80 48"><rect class="plate" 
   + '<rect class="body" x="14" y="16" width="44" height="15" rx="3"/><path class="front" d="M58 17l9-3v20l-9-3z"/>'
   + '<circle class="glass" cx="63" cy="24" r="4.5"/><circle class="glint" cx="61.6" cy="22.6" r="1.2"/>'
   + '<circle class="led" cx="20" cy="23.5" r="1.8"/></svg></span>';
+
+/**
+ * Peças do cenário que ficam por cima do jogo, presas às partes dele (assim acompanham o layout sem
+ * empurrar nada): câmeras e faixa do alto-falante no cabeçalho; nas telas sem o monitor e as placas, a
+ * tarja na linha acima do tabuleiro; e a luz do holofote sobre o tabuleiro.
+ * @returns {HTMLElement[]} as que foram montadas
+ */
+function distHud(variant) {
+  const clue = variant ? 'VOGAIS LIVRES · CONSOANTES TAMBÉM' : 'ESCREVA O RESTO: <strong>_ I _ E _ _ A _ E</strong>';
+  return [
+    ['.topbar', 'ds-topo', `<span class="ds-cam">${DIST_CAMERA}<i class="ds-faisca"></i></span><span class="ds-cam c2">${DIST_CAMERA}</span>
+      <span class="ds-trilho"><span class="ds-falante"><b>CIDADÃO, MANTENHA AS CONSOANTES.</b></span></span>`],
+    ['.bar', 'ds-tarja', `<i></i><b data-ds-tarja-cam></b><em data-ds-tarja-ficha></em><s class="ds-setor">SETOR 7 · ZONA AUTORIZADA</s>
+      <span class="ds-pista">${clue}</span>`],
+    ['#wrap', 'ds-luz', '<i class="ds-spot"></i><i class="ds-spot foco"></i>'],
+  ].map(([host, cls, html]) => {
+    const parent = document.querySelector(host);
+    if (!parent) return null;
+    const el = document.createElement('span');
+    el.className = `ds-hud ${cls}`;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = html;
+    parent.append(el);
+    return el;
+  }).filter(Boolean);
+}
+
+/** Liga ou desliga uma classe de estado no cenário e nas peças por cima do jogo. */
+function distClass(st, name, on) {
+  [st.layer, ...st.hud].forEach(el => el.classList.toggle(name, on));
+}
+
+/** Peça por cima do jogo que casa com o seletor (ou null). */
+function distPiece(st, selector) {
+  for (const el of st.hud) {
+    const hit = el.matches(selector) ? el : el.querySelector(selector);
+    if (hit) return hit;
+  }
+  return null;
+}
 
 /** Hora de Brasília para o monitor: "26/12/2026 02:14:07". */
 function distClock() {
@@ -162,7 +205,12 @@ function distStampOn(text, { big = false, sub = '', note = '', cls = '' } = {}) 
   setTimeout(() => stamp.remove(), animationMs(big ? DIST_STAMP_MS + 500 : DIST_STAMP_MS));
 }
 
-/** Textos do monitor e da placa conforme o degrau e a ficha. */
+/** Um tabuleiro só, jogando sozinho (onde a tarja cabe na linha acima do tabuleiro). */
+function distSolo() {
+  return !!(game && !game.vs && !game.coop && !game.frase && !isOnline() && boardCount() === 1);
+}
+
+/** Textos do monitor, da placa e da tarja conforme o degrau e a ficha. */
 function distPaint(st) {
   const f = distFile(), layer = st.layer;
   const level = st.shown;
@@ -170,26 +218,33 @@ function distPaint(st) {
   if (level >= 2 && (DIST_RANK[status] || 0) < DIST_RANK.observacao) status = 'observacao';
   if (st.variant) status = '';
   layer.dataset.ficha = st.variant ? 'livre' : status;
+  let card = 'LIVRE';
+  if (!st.variant) card = [DIST_STATUS_TEXT[status], f.mentiroso ? 'MENTIROSO' : ''].filter(Boolean).join(' · ');
   const ficha = layer.querySelector('[data-ds-ficha]');
-  if (ficha) {
-    const text = st.variant ? 'LIVRE' : DIST_STATUS_TEXT[status] || '';
-    ficha.textContent = text + (!st.variant && f.mentiroso ? `${text ? ' · ' : ''}MENTIROSO` : '');
-  }
+  if (ficha) ficha.textContent = card;
+  let text = DIST_MONITOR[level];
+  if (st.variant || st.outcome === 'fugiu' || (!level && st.resist >= 3)) text = 'SEM SINAL';   // câmera quebrada ou sem sinal
+  else if (st.outcome === 'detido') text = 'DETIDO · OPERAÇÃO VOGAL';
+  else if (level === 4) text = `ROSTO RECONHECIDO · ${distWho()}`;
   const monitor = layer.querySelector('.ds-status');
-  if (monitor) {
-    let text = DIST_MONITOR[level];
-    if (st.variant || st.outcome === 'fugiu' || (!level && st.resist >= 3)) text = 'SEM SINAL';   // câmera quebrada ou sem sinal
-    else if (st.outcome === 'detido') text = 'DETIDO · OPERAÇÃO VOGAL';
-    else if (level === 4) text = `ROSTO RECONHECIDO · ${distWho()}`;
-    monitor.textContent = text;
-  }
+  if (monitor) monitor.textContent = text;
+  const tarja = distPiece(st, '.ds-tarja');
+  if (!tarja) return;
+  tarja.hidden = !distSolo();
+  tarja.dataset.ficha = layer.dataset.ficha;
+  tarja.querySelector('[data-ds-tarja-cam]').textContent = text;
+  tarja.querySelector('[data-ds-tarja-ficha]').textContent = card || `CIDADÃO ${distWho()}`;
 }
 
 /** Mostra um degrau no cenário (classes nv1…nv6, cumulativas) e nas teclas das vogais (a partir do 3º). */
 function distShow(st, level) {
   st.shown = level;
-  for (let i = 1; i <= DIST_TOP; i++) st.layer.classList.toggle(`nv${i}`, i <= level);
-  if (level < DIST_TOP) { st.outcome = ''; st.layer.classList.remove('fugiu', 'detido'); }
+  for (let i = 1; i <= DIST_TOP; i++) distClass(st, `nv${i}`, i <= level);
+  if (level < DIST_TOP) {
+    st.outcome = '';
+    distClass(st, 'fugiu', false);
+    distClass(st, 'detido', false);
+  }
   const root = document.documentElement;
   if (level >= 3) root.dataset.dsRastreio = '';
   else delete root.dataset.dsRastreio;
@@ -198,7 +253,7 @@ function distShow(st, level) {
 
 /** A faixa do alto-falante atravessa o alto da tela uma vez (parada: fica um tempo no lugar). */
 function distTalk(st) {
-  const band = st.layer.querySelector('.ds-falante');
+  const band = distPiece(st, '.ds-falante');
   if (!band) return;
   band.classList.remove('on');
   void band.offsetWidth;                                // recomeça a passagem
@@ -236,7 +291,7 @@ function distSyncGame(st) {
   clearTimeout(st.downTimer);
   st.outcome = '';
   st.resist = distResistStage(st);
-  for (let i = 1; i <= DIST_RESIST_LAST; i++) st.layer.classList.toggle(`rs${i}`, i <= st.resist);   // etapas, cumulativas
+  for (let i = 1; i <= DIST_RESIST_LAST; i++) distClass(st, `rs${i}`, i <= st.resist);   // etapas, cumulativas
   distShow(st, distLevelNow(st));
 }
 
@@ -280,7 +335,7 @@ function distFinale(st) {
     distStampOn('DETIDO', { big: true, sub: 'Operação Vogal', note: 'ficha encaminhada', cls: 'ds-detido' });
   }
   store.set(DIST_FILE, f);
-  st.layer.classList.add(st.outcome);
+  distClass(st, st.outcome, true);
   distPaint(st);
 }
 
@@ -398,13 +453,12 @@ THEME_FX.distopia = {
     const clue = variant ? '<b>VOGAIS LIVRES</b><small>CONSOANTES TAMBÉM</small>'
       : '<small>AS VOGAIS JÁ SÃO NOSSAS. ESCREVA O RESTO:</small><b>_ I _ E _ _ A _ E</b>';
     layer.innerHTML = `<span class="ds-wall"></span><span class="ds-stains"></span>
-      <span class="ds-pich g1">AS VOGAIS<br>SÃO DO POVO</span><span class="ds-pich g2">A, E, I, O, U<br>LIVRES</span>
+      <span class="ds-pich g1">AS VOGAIS <br>SÃO DO POVO</span><span class="ds-pich g2">A, E, I, O, U <br>LIVRES</span>
       <span class="ds-pich g3">${clue}</span>${posters}
       <span class="ds-beam"></span><span class="ds-siren"></span><span class="ds-siren red"></span>
       <span class="ds-hazard top"></span><span class="ds-hazard bottom"></span>
-      <span class="ds-cam">${DIST_CAMERA}<i class="ds-faisca"></i></span><span class="ds-cam c2">${DIST_CAMERA}</span>
       <span class="ds-dust">${dust}</span>
-      <span class="ds-dark"></span><span class="ds-spot"></span>
+      <span class="ds-dark"></span><span class="ds-spot"></span><span class="ds-spot foco"></span>
       <span class="ds-mon"><span class="ds-screen"><span class="ds-feed"></span>
         <span class="ds-osd"><b>CAM 03 · SETOR 7</b><em class="rec">● REC</em><small data-ds-clock></small></span>
         <span class="ds-bars"><i></i><i></i><i></i></span><small class="ds-status">ANALISANDO PALPITES…</small></span></span>
@@ -412,10 +466,9 @@ THEME_FX.distopia = {
       <span class="ds-plate p2"><b>TOQUE DE RECOLHER · 22H</b></span>
       <span class="ds-plate p3"><b>PALPITES SÃO MONITORADOS</b></span>
       <span class="ds-plate id"><small>CIDADÃO</small><b data-ds-who></b><em data-ds-ficha></em></span>
-      <span class="ds-falante"><b>CIDADÃO, MANTENHA AS CONSOANTES.</b></span>
       <span class="ds-noise"></span><span class="ds-scan"></span>`;
-    if (variant) layer.classList.add('ds-resistencia');
-    const st = { layer, variant, shown: 0, game: null, outcome: '', resist: 0, downTimer: 0, talkTimer: 0 };
+    const st = { layer, hud: distHud(variant), variant, shown: 0, game: null, outcome: '', resist: 0, downTimer: 0, talkTimer: 0 };
+    if (variant) distClass(st, 'ds-resistencia', true);
     distNow = st;
     distSyncGame(st);
     const board = document.querySelector('#board');
@@ -428,14 +481,16 @@ THEME_FX.distopia = {
     const run = () => {
       clearInterval(clockTimer);
       clockTimer = 0;
-      layer.classList.toggle('pausado', document.hidden);
+      distClass(st, 'pausado', document.hidden);
       if (!document.hidden && !motionReduced()) { tick(); clockTimer = setInterval(tick, 1000); }
     };
     run();
     document.addEventListener('visibilitychange', run);
     let checks = 0;
     const idTimer = distSignPlate(layer) ? 0 : setInterval(() => {
-      if (distSignPlate(layer) || ++checks >= DIST_ID_CHECKS) clearInterval(idTimer);
+      const found = distSignPlate(layer);
+      if (found) distPaint(st);
+      if (found || ++checks >= DIST_ID_CHECKS) clearInterval(idTimer);
     }, DIST_ID_CHECK_MS);
     return () => {
       clearInterval(clockTimer);
@@ -443,6 +498,7 @@ THEME_FX.distopia = {
       clearTimeout(st.downTimer);
       clearTimeout(st.talkTimer);
       if (follow) follow.disconnect();
+      st.hud.forEach(el => el.remove());
       document.removeEventListener('visibilitychange', run);
       if (distNow === st) {                             // outro cenário da Distopia já entrou: ele cuida das teclas
         distNow = null;
