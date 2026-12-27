@@ -1,7 +1,7 @@
 # Palavras que o jogo ACEITA como palpite, mas NUNCA usa como resposta (Clássico, Palavra do
 # dia, salas, torneios e a lista embutida de js/dados.js).
 #
-# Decisão do Raphael em 24/12/2026: são palavras comuns (pinto de galinha, "eu pinto", rola
+# Primeiro grupo, decisão do Raphael em 24/12/2026: são palavras comuns (pinto de galinha, "eu pinto", rola
 # de pássaro, fresco de comida) que também têm um sentido vulgar ou ofensivo. Recusar o palpite
 # atrapalharia quem joga; sortear como resposta, não.
 #
@@ -15,3 +15,22 @@
 # (veja guia/jogo.md, "Palavras ofensivas").
 
 ROLA ROLAS PICA PICAS PINTO FRESCO FRESCOS GOSTOSA GOSTOSAS
+
+# Respostas injustas: decisão do Raphael em 26/12/2026. São aceitas como palpite, mas quase ninguém
+# chutaria como resposta. Estrangeirismos do dia a dia (jeans, hobby) continuam nas respostas.
+
+# Gírias, contrações, interjeições e prefixos soltos
+QUALE TAVA HEIN EITA CARACA PSIU SEMI ANTI
+
+# Grafias e formas de Portugal ou antigas
+FACTO EXCEPTO REGISTO REGISTOS DESPORTO SARILHOS GAJO PORREIRO EQUIPA PARAGEM SECCAO BEBEDO
+BASEBOL ESQUECAS DEIXES ESTO DONDE
+
+# Palavras estrangeiras fora do uso comum no Brasil
+PERO VOUS NOIR BLANCO MODUS OPERANDI CORPUS KUNG FUHRER JEEP SHOP GOLF
+
+# Nomes de pessoas e de personagens (e restos das listas de origem)
+ANGEL ALONSO HELENE JUANITA JIMBO MILU DIDI CESARE MAGDA TOBIN HARI GITA MANOLO LAZARO SACHA GAGE
+FELDMAN BRAXTON NOBLE MARTINS ALMEIDA FAGUNDES NICOLAU PILATOS LUTERO HADJI HERMIONE JACO JERICO
+CAPULETO CALUM NANI RANI RANA SURI MATIAS AMIR RAMONA CATALINA JULIETA LISSA DIMA BABU MOGO PUNA
+ARGO SABRAS BENTA CHINO VULCANA VULCANO CHOI
