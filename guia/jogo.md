@@ -134,7 +134,8 @@ Três listas em `ferramentas/`, uma palavra só em uma delas (o teste de dados c
   salas, torneios, lista embutida). Decisão do Raphael em 24/12/2026: ROLA, ROLAS, PICA, PICAS,
   PINTO, FRESCO, FRESCOS, GOSTOSA e GOSTOSAS (pinto de galinha, "eu pinto", rola de pássaro…).
   Desde 26/12/2026 também guarda as respostas injustas (gírias como QUALÉ, formas de Portugal,
-  nomes de pessoas, palavras estrangeiras pouco usadas), em grupos comentados no arquivo.
+  nomes de pessoas, palavras estrangeiras pouco usadas) e assuntos pesados (PEDÓFILO, SUICIDA,
+  NAZISMO), em grupos comentados no arquivo.
 - `duvidosas.txt`: palavras comuns com sentido ofensivo secundário que ficaram no jogo como
   qualquer outra (decisão de 24/12/2026: só nomes de animais e insultos leves; DÉBIL, GOZAR, BURRA
   e PORCA foram para o bloqueio).
