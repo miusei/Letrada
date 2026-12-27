@@ -932,6 +932,7 @@ def teste_bloqueador_de_anuncios_avisa_uma_vez_e_depois_so_no_lugar_do_anuncio(t
     pg = t.pagina(t.contexto(largura=1280, altura=800))
     pg.evaluate("ADS.modais = true")       # anúncios nas janelas (desligados no jogo)
     pg.evaluate("closeModal(); delete window.adsbygoogle; ADS.slot = '123'; adState.last = {}")
+    pg.evaluate("store.set('stats', { classic: { ...emptyStats(), played: 3 } }); setMode('classic'); game.over = true")
     pg.evaluate("adBlocked = detectAdBlock(); if (adBlocked) showAdBlockNotice(); startSideAd()")
     t.confere("bloqueador" in t.texto_modal(pg), "aviso amigável")
     t.confere("só desta vez" in t.texto_modal(pg), "diz que não volta")
@@ -953,6 +954,21 @@ def teste_aviso_do_bloqueador_espera_a_partida_acabar(t):
     t.palpitar(pg, "TERMO" if pg.evaluate("game.L") == 5 else "A" * pg.evaluate("game.L"), esperar=400)
     pg.evaluate("delete window.adsbygoogle; ADS.slot = '123'; showAdBlockNotice()")
     t.confere(not pg.evaluate("isModalOpen()"), "no meio da partida, nada")
+
+
+def teste_aviso_do_bloqueador_so_depois_de_algumas_partidas(t):
+    """Quem acabou de chegar não vê o aviso, nem com o tabuleiro vazio; só com 3 partidas e a atual encerrada."""
+    pg = t.pagina()
+    jogadas = "n => store.set('stats', { classic: { ...emptyStats(), played: n } })"
+    pg.evaluate("closeModal(); setMode('classic'); delete window.adsbygoogle; ADS.slot = '123'")
+    pg.evaluate("showAdBlockNotice()")
+    t.confere(not pg.evaluate("isModalOpen()"), "primeira visita, tabuleiro vazio: nada")
+    pg.evaluate(jogadas, 3)
+    t.confere(not pg.evaluate("canShowAdBlockNotice()"), "já jogou, mas o tabuleiro está vazio: pode estar digitando")
+    pg.evaluate("game.over = true")
+    t.confere(pg.evaluate("canShowAdBlockNotice()"), "3 partidas e a de agora encerrada: pode")
+    pg.evaluate(jogadas, 2)
+    t.confere(not pg.evaluate("canShowAdBlockNotice()"), "com 2 partidas ainda não")
 
 
 def teste_bloqueador_que_esconde_elementos_ou_finge_o_script(t):

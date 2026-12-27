@@ -39,7 +39,8 @@ registro de apoios no painel: `painel.md`.
   de pagamento libera a mesma coisa; tabela `privado.apoios` guarda a origem).
   Recarregar a página para gerar anúncios novos é proibido (infla exibições).
   Bloqueador de anúncios (três sinais: script não carregou, isca escondida, unidade não processada): aviso amigável uma única
-  vez (`adblockAviso`), nunca no meio da partida; depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce
+  vez (`adblockAviso`), só com 3 partidas já terminadas (`AD_NOTICE_MIN_GAMES`) e a de agora encerrada
+  (`canShowAdBlockNotice`; tabuleiro vazio não serve, a pessoa pode estar digitando); depois só uma linha discreta onde estaria o anúncio. O Google só aceita CSP com nonce: o index.html usa um nonce
   fixo com 'strict-dynamic' e toda tag de script precisa dele (o teste de segurança confere).
 - Espaços reservados (`.ad-reservado`, 272 px: rótulo + unidade de 250 px, em `css/base.css`): o do
   painel lateral no computador já nasce reservado no `index.html` e os do texto "Sobre" são

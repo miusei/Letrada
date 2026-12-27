@@ -19,8 +19,8 @@
    - Nada troca sozinho: um lugar só pede anúncio novo quando a pessoa reabre a janela
      e depois de ADS.gapMs. Sem número de unidade (ADS.slot), nada aparece.
    - Cada espaço tem o seu bloco no AdSense (ADS.slots, em js/config.js); sem ele, usa ADS.slot.
-   - Com bloqueador de anúncios: um aviso amigável uma única vez (nunca no meio da partida) e,
-     depois, só uma linha discreta nos lugares onde estaria o anúncio. O jogo nunca trava.
+   - Com bloqueador de anúncios: um aviso amigável uma única vez (só depois de algumas partidas e nunca
+     no meio de uma) e, depois, só uma linha discreta nos lugares onde estaria o anúncio. O jogo nunca trava.
    ===================================================================== */
 
 const adState = { wanted: null, shown: null, last: {} };
@@ -34,6 +34,7 @@ const AD_CHECK_MS = 8000;              // depois de abrir, tempo para o script d
 const AD_NOTICE_RETRY_MS = 4000;
 const AD_PROCESS_MS = 6000;            // tempo para o Google marcar a unidade pedida
 const AD_NOTICE_TRIES = 150;
+const AD_NOTICE_MIN_GAMES = 3;           // o aviso do bloqueador só vem depois de conhecer o jogo
 const AD_PHONE_HEIGHT = 50;            // faixa 320×50: a única que cabe sem roubar o tabuleiro
 const AD_PHONE_CALM_MS = 2500;         // fim de partida sem janela e sem toque por este tempo (a janela de fim abre antes)
 // só no celular em pé e com altura de sobra (abaixo disso o espaço tiraria altura do tabuleiro)
@@ -224,12 +225,21 @@ function checkAdProcessed(box) {
   }, AD_PROCESS_MS);
 }
 
-/** Aviso amigável, uma única vez, quando não atrapalha (fora de janela e fora de partida em andamento). */
+/**
+ * Hora de mostrar o aviso do bloqueador: a pessoa já terminou algumas partidas e a de agora acabou
+ * de vez. Tabuleiro vazio não serve (ela pode estar digitando), nem o intervalo entre rodadas do
+ * versus, palavras do torneio ou palavras da frase (nextStepAction devolve null nessa).
+ */
+function canShowAdBlockNotice() {
+  if (isModalOpen() || !game || gamesPlayed(store.get('stats', {})) < AD_NOTICE_MIN_GAMES) return false;
+  const betweenRounds = game.mode === 'torneio' || (game.vs && !game.vs.matchOver);
+  return !betweenRounds && nextStepAction() !== null;
+}
+
+/** Aviso amigável, uma única vez, quando não atrapalha (veja canShowAdBlockNotice). */
 function showAdBlockNotice(tries = 0) {
   if (store.get('adblockAviso', false)) return;
-  // no Speedrun, cada palavra começa sem palpites: vale o cronômetro correndo
-  const playing = game && !game.over && (game.g.length > 0 || (game.corrida && game.corrida.fase === 'correndo'));
-  if (isModalOpen() || playing) {
+  if (!canShowAdBlockNotice()) {
     if (tries < AD_NOTICE_TRIES) setTimeout(() => showAdBlockNotice(tries + 1), AD_NOTICE_RETRY_MS);
     return;
   }
