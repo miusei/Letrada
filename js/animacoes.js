@@ -101,6 +101,8 @@ function playInvalidGuess() {
 function celebrateWin() {
   if (motionReduced()) return;
   const row = document.querySelector('#board .row.win') || $('#board');   // várias palavras: do meio do tabuleiro
+  const themed = shownThemeFx();
+  if (themed && themed.celebrate) { themed.celebrate(row); return; }      // o tema da tela comemora do jeito dele (aparencia.js)
   const wrap = $('#wrap');
   if (!row || !wrap) return;
   const box = row.getBoundingClientRect(), base = wrap.getBoundingClientRect();

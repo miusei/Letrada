@@ -313,3 +313,35 @@
     transform: rotate(var(--r));
   }
 }
+
+/* carimbo da vitória */
+:root[data-skin="fim-6x1"] .stamp-festa {
+  --fs-cor: light-dark(#a34a1c, #ffb98a);
+  --fs-raio: 14px;
+}
+/* casas de folhinha de calendário: a faixa do mês e os dois furos */
+:root[data-skin="fim-6x1"] .tile {
+  border-radius: 6px;
+}
+:root[data-skin="fim-6x1"] .row:not(.used) .tile:not(.ghost) {
+  background-image:
+    radial-gradient(circle at 26% 50%, light-dark(#fff7ef, #1b1420) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 74% 50%, light-dark(#fff7ef, #1b1420) 0 2px, transparent 2.6px),
+    linear-gradient(#e8804f 0 0);
+  background-size: 100% 17%;
+  background-repeat: no-repeat;
+}
+:root[data-skin="fim-6x1"] .tile:is(.c, .p, .a) {
+  background-image:
+    radial-gradient(circle at 26% 50%, rgba(255, 255, 255, 0.85) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 74% 50%, rgba(255, 255, 255, 0.85) 0 2px, transparent 2.6px),
+    linear-gradient(rgba(0, 0, 0, 0.24) 0 0);
+  background-origin: border-box;
+  background-size: 100% 17%;
+  background-repeat: no-repeat;
+}
+/* teclas de fim de tarde: o sol encosta na parte de baixo */
+:root[data-skin="fim-6x1"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 6px 6px 14px 14px;
+  background-image: linear-gradient(transparent 45%, light-dark(rgba(255, 176, 92, 0.5), rgba(255, 140, 80, 0.3)));
+}

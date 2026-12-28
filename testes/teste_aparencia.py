@@ -258,6 +258,35 @@ def teste_temas_tem_casas_proprias_e_as_cores_do_palpite(t):
     t.igual(t.erros, [], "sem erros")
 
 
+def teste_cada_festa_e_unica(t):
+    """Cada tema de festa tem teclas, carimbo e comemoração que nenhum outro tem; com Reduzir animações, nada voa."""
+    pg = t.pagina(t.contexto(largura=390, altura=844))
+    pg.evaluate("closeModal(); setMode('classic')")
+    pg.wait_for_function("shownThemeFx() === THEME_FX.papel", timeout=8000)   # a abertura já pôs o tema dela
+    festas = pg.evaluate("SKINS.filter(s => s.event).map(s => s.id)")
+    t.confere(len(festas) >= 13, f"todas as festas ({len(festas)})")
+    vistos = {}
+    for tema in festas:
+        pg.evaluate(f"a11y.motion = false; setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        pg.wait_for_selector(f".decor-{tema} > *", state="attached", timeout=8000)
+        pg.wait_for_timeout(300)
+        r = pg.evaluate("""(() => { const fx = shownThemeFx(), k = getComputedStyle(document.querySelector('#kb .k[data-k="Q"]'));
+          fx.celebrate(document.querySelector('#board .row'));
+          const voando = [...document.querySelectorAll('.festa-frente')].at(-1);
+          const saida = { teclas: k.borderRadius + k.backgroundImage + k.boxShadow + k.outline, carimbo: fx.stamp(3, 6).html,
+            pecas: [...new Set([...voando.children].map(i => i.innerHTML))].slice(0, 2).join(''), voando: voando.children.length,
+            frases: new Set([1, 3, 5, 6].map(n => fx.stamp(n, 6).html)).size };
+          document.querySelectorAll('.festa-frente').forEach(e => e.remove());
+          a11y.motion = true; fx.celebrate(document.querySelector('#board .row'));
+          saida.parado = document.querySelectorAll('.festa-frente').length; return saida; })()""")
+        for parte in ("teclas", "carimbo", "pecas"):
+            t.confere(r[parte] and (parte, r[parte]) not in vistos, f"{tema}: {parte} igual a {vistos.get((parte, r[parte]))}")
+            vistos[(parte, r[parte])] = tema
+        t.confere(r["voando"] > 10 and r["frases"] == 4, f"{tema}: comemora ({r['voando']} peças) e tem quatro frases")
+        t.igual(r["parado"], 0, f"{tema}: com Reduzir animações, nada voa")
+    t.igual(t.erros, [], "sem erros")
+
+
 def teste_terminal_dicas_sem_encostar(t):
     """No celular, a letra larga do Terminal não faz "Eliminar" encostar em "Nova partida"."""
     for largura in (360, 390, 430):

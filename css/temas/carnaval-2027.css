@@ -131,3 +131,28 @@
   );
   background-size: 20% 20%;
 }
+
+/* carimbo da vitória */
+:root[data-skin="carnaval-2027"] .stamp-festa {
+  --fs-cor: light-dark(#a3176a, #ff9fd0);
+  --fs-raio: 44px 12px 44px 12px;
+}
+/* teclas de abadá: uma cor por coluna, embaixo */
+:root[data-skin="carnaval-2027"] .k:not(.c, .p, .a, .mix) {
+  box-shadow: inset 0 -4px 0 var(--tecla, #ff4fa3);
+}
+:root[data-skin="carnaval-2027"] .k:nth-of-type(5n + 1) {
+  --tecla: #ff4fa3;
+}
+:root[data-skin="carnaval-2027"] .k:nth-of-type(5n + 2) {
+  --tecla: #ffc21f;
+}
+:root[data-skin="carnaval-2027"] .k:nth-of-type(5n + 3) {
+  --tecla: #2ec4b6;
+}
+:root[data-skin="carnaval-2027"] .k:nth-of-type(5n + 4) {
+  --tecla: #7b5cff;
+}
+:root[data-skin="carnaval-2027"] .k:nth-of-type(5n + 5) {
+  --tecla: #ff7a3d;
+}

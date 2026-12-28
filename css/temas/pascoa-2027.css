@@ -109,3 +109,21 @@
     14% 9%;
   background-repeat: repeat-x;
 }
+
+/* carimbo da vitória */
+:root[data-skin="pascoa-2027"] .stamp-festa {
+  --fs-cor: light-dark(#8d3f61, #ffc0d4);
+  --fs-raio: 50% 50% 48% 48% / 60% 60% 40% 40%;
+}
+/* teclas de cesta: fundo arredondado e trama de vime */
+:root[data-skin="pascoa-2027"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 8px 8px 20px 20px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    light-dark(rgba(150, 105, 50, 0.16), rgba(230, 190, 130, 0.12)) 0 4px,
+    transparent 4px 8px
+  );
+  background-position: 0 100%;
+  background-size: 100% 11px;
+  background-repeat: no-repeat;
+}

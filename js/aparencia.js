@@ -254,6 +254,7 @@ let soundOn = store.get('sound', true);
  *   words                 { PALAVRA: fn }: eventos de cenário ao digitar a palavra (themeWord)
  *   moment(name)          reação a um momento da partida: 'erro' (palpite recusado), 'palpite' (palpite
  *                         revelado), 'vitoria', 'derrota'
+ *   celebrate(row)        comemoração própria, no lugar do confete (celebrateWin); row = linha certa
  *   beforeEnd(next)       fim da partida, antes do resultado: devolver true quando o tema mostra algo
  *                         antes (o interrogatório da Distopia) e chama next() depois
  *   hint(kind)            uma dica foi pedida ('letter', 'elim', 'ctx') e vai funcionar: devolver true quando o
@@ -272,10 +273,12 @@ function loadThemeFx(id) {
       const el = Object.assign(document.createElement(tag), attrs, { onload: resolve, onerror: reject });
       document.head.append(el);
     });
-    themeFxFiles[id] = Promise.all([
+    // tema de festa: a base comum (festa.js) vem antes, porque o arquivo do tema já a usa
+    const base = SKINS.some(s => s.id === id && s.event) ? loadThemeFx('festa') : Promise.resolve();
+    themeFxFiles[id] = base.then(() => Promise.all([
       file('link', { rel: 'stylesheet', href: `css/temas/${id}.css` }),
       file('script', { src: `js/temas/${id}.js` }),
-    ]).catch(err => { delete themeFxFiles[id]; throw err; });   // sem internet: tenta de novo na próxima vez
+    ])).catch(err => { delete themeFxFiles[id]; throw err; });   // sem internet: tenta de novo na próxima vez
   }
   return themeFxFiles[id];
 }

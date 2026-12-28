@@ -53,6 +53,13 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   (Junina), pipa (Pais), fita no canto (Independência), bloco de montar (Crianças), bola de Natal (Natal 2027) e globo
   de espelhos (Ano Novo 2028); Dourado é placa de ouro e Realeza é brasão. Só forma, borda e desenho parado por cima:
   a cor de certa, em outra posição e ausente continua vindo de `--ok`, `--mid` e `--no`, e a letra não encosta no enfeite.
+- Cada festa é única por inteiro (pedido do Raphael): além das casas, teclas próprias (no fim do CSS dela), carimbo com
+  palavra e frases dela, comemoração no lugar do confete (`celebrate`: presentes no Natal, serpentinas e máscaras no
+  Carnaval, pintinhos na Páscoa, pipoca na Junina...) e um desenho no pé da tela, que no celular fica embaixo do teclado
+  (`.festa-pe`). O que é comum mora em `js/temas/festa.js` e `css/temas/festa.css`, baixados junto (`loadThemeFx`, para
+  todo tema com `event`): `THEME_FX.festa.create({ win, word, lines })`, com os movimentos em `FESTA_MOVES`. Festa nova:
+  desenhos, palavra, casas e teclas que nenhuma outra tenha; o teste "cada festa é única" confere. Os arquivos de tema
+  dividem o mesmo escopo: nome de constante não pode repetir entre eles. Festas não têm som próprio (ele dispensou).
 - Temas: Aparência mostra só o tema atual; a lista fica na janela `showThemes()` (cresce sem
   pesar Aparência). Temas de apoiador (`badge: 'Apoiador'`, como o Dourado) aparecem trancados
   para quem não tem: dá para ver a prévia, e tocar explica e leva ao apoio (`showSupporterLook`).

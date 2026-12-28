@@ -139,3 +139,56 @@
 :root[data-skin="criancas-2027"] .row:not(.used) .tile:is(.bd *)::before {
   display: none;
 }
+
+/* carimbo da vitória */
+:root[data-skin="criancas-2027"] .stamp-festa {
+  --fs-cor: light-dark(#1f5fa8, #a8d4ff);
+  --fs-raio: 22px;
+}
+/* teclas de brinquedo: grossas, coloridas embaixo, uma cor por coluna */
+:root[data-skin="criancas-2027"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 12px;
+  box-shadow:
+    inset 0 -6px 0 var(--tecla, #e4574c),
+    inset 0 2px 0 light-dark(#fff, rgba(255, 255, 255, 0.2));
+}
+:root[data-skin="criancas-2027"] .k:nth-of-type(5n + 1) {
+  --tecla: #e4574c;
+}
+:root[data-skin="criancas-2027"] .k:nth-of-type(5n + 2) {
+  --tecla: #f0b429;
+}
+:root[data-skin="criancas-2027"] .k:nth-of-type(5n + 3) {
+  --tecla: #22a06b;
+}
+:root[data-skin="criancas-2027"] .k:nth-of-type(5n + 4) {
+  --tecla: #3f8fe0;
+}
+:root[data-skin="criancas-2027"] .k:nth-of-type(5n + 5) {
+  --tecla: #9a68dd;
+}
+
+/* o trenzinho passeia devagar de um lado a outro */
+.decor-criancas-2027 .trem {
+  left: 0;
+  bottom: 6%;
+  width: 46%;
+  aspect-ratio: 210 / 60;
+  animation: toy-train 24s linear infinite;
+}
+@keyframes toy-train {
+  from {
+    transform: translateX(-130%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+:root[data-motion] .decor-criancas-2027 .trem {
+  left: 27%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-criancas-2027 .trem {
+    left: 27%;
+  }
+}

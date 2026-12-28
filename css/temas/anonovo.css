@@ -116,3 +116,34 @@
     transform: rotate(180deg);
   }
 }
+
+/* carimbo da vitória */
+:root[data-skin="anonovo"] .stamp-festa {
+  --fs-cor: #f6d978;
+  --fs-raio: 50%;
+  --fs-fundo: rgba(12, 18, 44, 0.94);
+}
+/* casas de céu: um fogo de artifício apagado, que acende em dourado quando a letra é revelada */
+:root[data-skin="anonovo"] .tile {
+  border-radius: 14px;
+}
+:root[data-skin="anonovo"] .row:not(.used) .tile:not(.f, .c, .p, .a, .ghost) {
+  background: repeating-conic-gradient(from 6deg, rgba(246, 201, 69, 0.32) 0 4deg, transparent 0 30deg);
+  background-origin: border-box;
+}
+:root[data-skin="anonovo"] .row:not(.used) .tile:not(.f, .c, .p, .a, .ghost)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: radial-gradient(circle, #101736 0 22%, transparent 24% 44%, #101736 62%);
+}
+:root[data-skin="anonovo"] .tile:is(.c, .p, .a) {
+  background-image: repeating-conic-gradient(from 4deg, rgba(255, 240, 180, 0.26) 0 5deg, transparent 0 24deg);
+  background-origin: border-box;
+}
+/* teclas em pílula, com um fio de luz */
+:root[data-skin="anonovo"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px rgba(246, 201, 69, 0.42);
+}

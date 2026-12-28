@@ -122,3 +122,26 @@
 :root[data-skin="natal-2027"] .row:not(.used) .tile:is(.bd *)::before {
   display: none;
 }
+
+/* carimbo da vitória */
+:root[data-skin="natal-2027"] .stamp-festa {
+  --fs-cor: light-dark(#8f1e17, #ffd98a);
+  --fs-raio: 50%;
+}
+/* teclas de embrulho: papel listrado e fita dourada embaixo */
+:root[data-skin="natal-2027"] .k:not(.c, .p, .a, .mix) {
+  background-image:
+    linear-gradient(#d4a12a 0 0),
+    repeating-linear-gradient(
+      135deg,
+      light-dark(rgba(179, 38, 30, 0.09), rgba(255, 160, 140, 0.09)) 0 5px,
+      transparent 5px 11px
+    );
+  background-position:
+    0 100%,
+    0 0;
+  background-size:
+    100% 4px,
+    100% 100%;
+  background-repeat: no-repeat;
+}

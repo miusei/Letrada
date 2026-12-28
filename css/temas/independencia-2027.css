@@ -68,3 +68,16 @@
   background-image: linear-gradient(135deg, #f2c230 0 11%, #fff 11% 13%, #0f5c34 13% 22%, transparent 22.5%);
   background-origin: border-box;
 }
+
+/* carimbo da vitória */
+:root[data-skin="independencia-2027"] .stamp-festa {
+  --fs-cor: light-dark(#17693f, #ffd95c);
+  --fs-raio: 6px;
+}
+/* teclas com o friso verde e amarelo */
+:root[data-skin="independencia-2027"] .k:not(.c, .p, .a, .mix) {
+  background-image: linear-gradient(#1e8750 0 50%, #f2c230 50%);
+  background-position: 0 100%;
+  background-size: 100% 6px;
+  background-repeat: no-repeat;
+}

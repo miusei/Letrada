@@ -13,7 +13,17 @@ function newYearDecorHtml() {
   return `${stars}${bursts}<span class="year">${year}</span>`;
 }
 
+/** Rastro de um fogo de artifício. */
+const FIREWORK_COLORS = ['#f6c945', '#ff7aa8', '#7fe3d0', '#c6a8ff', '#ffffff'];
+const rocketSvg = i => `<svg viewBox="-10 -10 20 20"><path d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2z" fill="${FIREWORK_COLORS[(i % 5 + i) % 5]}"/></svg>`;
+
 THEME_FX.anonovo = {
+  ...THEME_FX.festa.create({
+    win: [
+      { svg: rocketSvg, n: 120, move: 'estourar', size: [13, 26], far: 165, from: [[0.22, 0.24], [0.78, 0.2], [0.5, 0.36], [0.16, 0.6], [0.84, 0.56]] },
+    ],
+    word: 'Feliz ano!', lines: ['começou com tudo', 'ano de sorte', 'promessa cumprida', 'no último segundo'],
+  }),
   start(layer) {
     layer.innerHTML = newYearDecorHtml();
   },

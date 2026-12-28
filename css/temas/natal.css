@@ -275,3 +275,32 @@
 :where(:root[data-skin="natal"] #board) .tile {
   background-color: var(--bg);
 }
+
+/* carimbo da vitória */
+:root[data-skin="natal"] .stamp-festa {
+  --fs-cor: light-dark(#a32a1f, #ff9a8a);
+  --fs-raio: 16px;
+}
+/* casas de presente: vazias, só a fita e o laço; as reveladas já têm neve em cima */
+:root[data-skin="natal"] .row:not(.used) .tile:not(.f, .c, .p, .a, .ghost) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M12 11C5 12 2 2 7 2s5 9 5 9 0-9 5-9 2 10-5 9z' fill='%23c0392b'/%3E%3C/svg%3E"),
+    linear-gradient(light-dark(rgba(192, 57, 43, 0.3), rgba(255, 130, 110, 0.35)) 0 0),
+    linear-gradient(light-dark(rgba(192, 57, 43, 0.3), rgba(255, 130, 110, 0.35)) 0 0);
+  background-position:
+    50% 22%,
+    50% 0,
+    0 42%;
+  background-size:
+    52% 26%,
+    3px 100%,
+    100% 3px;
+  background-repeat: no-repeat;
+}
+/* teclas com neve acumulada em cima */
+:root[data-skin="natal"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 10px 10px var(--r-sm) var(--r-sm);
+  background-image:
+    radial-gradient(ellipse 60% 9px at 28% 0, light-dark(#fff, #dcebf5) 98%, transparent),
+    radial-gradient(ellipse 55% 7px at 78% 0, light-dark(#fff, #dcebf5) 98%, transparent);
+}

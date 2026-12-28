@@ -43,7 +43,22 @@ function christmasDecorHtml() {
     ${flakes}<span class="tree tree-l"></span><span class="tree tree-r"></span>`;
 }
 
+/** Peças da comemoração: presentes de laço e flocos. */
+const GIFT_COLORS = [['#c0392b', '#f6e3a1'], ['#2f7d4f', '#f3f0e6'], ['#2c6fa8', '#ffd76b']];
+const giftSvg = i => {
+  const [box, bow] = GIFT_COLORS[i % GIFT_COLORS.length];
+  return `<svg viewBox="0 0 40 40"><path d="M5 17h30v20H5zM3 11h34v7H3z" fill="${box}"/><path d="M17 11h6v26h-6z" fill="${bow}"/><path d="M20 11C10 12 8 2 14 3c4 1 6 8 6 8s2-7 6-8c6-1 4 9-6 8z" fill="${bow}"/></svg>`;
+};
+const snowSvg = () => '<svg viewBox="-12 -12 24 24"><path d="M0-11V11M-9.5-5.5l19 11M-9.5 5.5l19-11M-3-9l3 3 3-3M-3 9l3-3 3 3" fill="none" stroke="#9cc9e8" stroke-width="2" stroke-linecap="round"/></svg>';
+
 THEME_FX.natal = {
+  ...THEME_FX.festa.create({
+    win: [
+      { svg: giftSvg, n: 14, move: 'cair', size: [30, 48] },
+      { svg: snowSvg, n: 34, move: 'cair', size: [12, 24] },
+    ],
+    word: 'Boas festas', lines: ['milagre de Natal', 'presente adiantado', 'entrega no prazo', 'chegou na véspera'],
+  }),
   start(layer) {
     layer.innerHTML = christmasDecorHtml();
   },

@@ -102,3 +102,16 @@
 :root[data-skin="maes-2027"] .tile:is(.c, .p, .a):nth-child(even) {
   background-image: linear-gradient(225deg, rgba(255, 255, 255, 0.28), transparent 45%);
 }
+
+/* carimbo da vitória */
+:root[data-skin="maes-2027"] .stamp-festa {
+  --fs-cor: light-dark(#96385a, #ffb8cc);
+  --fs-raio: 60px 14px 60px 14px;
+}
+/* teclas de pétala, alternadas */
+:root[data-skin="maes-2027"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 18px 6px 18px 6px;
+}
+:root[data-skin="maes-2027"] .k:not(.c, .p, .a, .mix):nth-of-type(even) {
+  border-radius: 6px 18px 6px 18px;
+}

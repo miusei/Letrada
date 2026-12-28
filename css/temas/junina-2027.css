@@ -208,3 +208,31 @@
     transform: scale(0.92, 1.08) skewX(5deg);
   }
 }
+
+/* carimbo da vitória */
+:root[data-skin="junina-2027"] .stamp-festa {
+  --fs-cor: #ffc46b;
+  --fs-raio: 10px;
+  --fs-fundo: rgba(28, 18, 26, 0.95);
+}
+/* teclas de retalho de chita: costura em volta e uma cor por coluna */
+:root[data-skin="junina-2027"] .k:not(.c, .p, .a, .mix) {
+  border-radius: 4px;
+  outline: 1.5px dashed var(--tecla, #ff7580);
+  outline-offset: -4px;
+}
+:root[data-skin="junina-2027"] .k:nth-of-type(5n + 1) {
+  --tecla: #ff7580;
+}
+:root[data-skin="junina-2027"] .k:nth-of-type(5n + 2) {
+  --tecla: #f4b061;
+}
+:root[data-skin="junina-2027"] .k:nth-of-type(5n + 3) {
+  --tecla: #4cc9bb;
+}
+:root[data-skin="junina-2027"] .k:nth-of-type(5n + 4) {
+  --tecla: #c08be0;
+}
+:root[data-skin="junina-2027"] .k:nth-of-type(5n + 5) {
+  --tecla: #6ea6ff;
+}

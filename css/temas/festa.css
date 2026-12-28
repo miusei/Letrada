@@ -1,0 +1,62 @@
+/* Base dos temas de festa (js/temas/festa.js): a camada da comemoração, o carimbo e o desenho no pé da tela.
+   A cor e a forma de cada festa vêm das variáveis --fs-* e das regras do arquivo dela. */
+
+.festa-frente {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-janelas) - 1); /* por trás da janela de resultado */
+  overflow: hidden;
+  pointer-events: none;
+}
+.festa-frente i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+.festa-frente svg,
+.festa-pe svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.stamp.stamp-festa {
+  width: 176px;
+  height: 132px;
+  margin: -66px 0 0 -88px;
+  border: 4px double var(--fs-cor, var(--ok));
+  border-radius: var(--fs-raio, 50%);
+  background: var(--fs-fundo, color-mix(in srgb, var(--bg) 93%, transparent));
+  color: var(--fs-cor, var(--ok));
+}
+.stamp.stamp-festa b {
+  font-size: 27px;
+}
+.stamp.stamp-festa small {
+  margin: 0 0 5px;
+}
+.stamp.stamp-festa em {
+  display: block;
+  margin-top: 6px;
+  font:
+    500 13px/1.2 Lexend,
+    sans-serif;
+}
+
+/* desenho no pé da tela: no celular, embaixo do teclado; nas telas largas, no canto */
+.skin-decor .festa-pe {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(100vw, 430px);
+  aspect-ratio: 390 / 84;
+  translate: -50% 0;
+}
+@media (min-width: 1000px) {
+  .skin-decor .festa-pe {
+    left: 12px;
+    width: clamp(260px, 25vw, 430px);
+    translate: none;
+  }
+}
