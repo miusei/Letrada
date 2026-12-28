@@ -70,17 +70,18 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   deitada sobre a imagem por uma `matrix3d` calculada dos cantos em `CS_SCENES`), holofotes, poeira dourada e a faixa de recados nas
   telas largas. Casas como janelas de rolo (a letra digitada fica no marfim), sons próprios (`CS_SOUNDS`), eventos por
   palavra (`CS_EVENTS`; a roleta de 26 letras também é 3D), fichas caindo na vitória e luzes que caem na derrota.
-  - Sem vantagem para quem tem o tema (regra do Raphael, vale para qualquer tema): pedir uma dica cobra a tentativa e
-    pergunta (`csTakeHint`, por `hint` em `THEME_FX`): ficar com ela, igual à de qualquer tema, ou apostá-la (Revelar no
-    caça-níquel, Eliminar na roleta, em vermelho, preto ou verde). A aposta rende na média menos que a dica: 91% no
-    caça-níquel, 93% em vermelho ou preto e 85% no verde, pela tabela `CS_VALUE` (medida em bits de respostas cortadas)
-    e pelo teste "aposta equilibrada". Mexeu em prêmio, o teste confere. Fechar sem apostar é ficar com a dica.
+  - Quase sem vantagem para quem tem o tema (regra do Raphael, vale para qualquer tema): pedir uma dica cobra a
+    tentativa e pergunta (`csTakeHint`, por `hint` em `THEME_FX`) se a pessoa quer só a dica ou tentar um prêmio junto
+    (Revelar no caça-níquel, Eliminar na roleta, em vermelho, preto ou verde). A dica é sempre dela; não ganhou, fica só
+    com a dica (pedido do Raphael). Por isso os prêmios são raros ou pequenos: somam na média 9% ao valor da dica no
+    caça-níquel, 7% em vermelho ou preto e 10% no verde (`CS_VALUE` e `CS_BONUS`, em bits de respostas cortadas). Como
+    num cassino de verdade, o prêmio pequeno sai com frequência (1 em cada 4 giros) e o grande é raríssimo (0,1%). O
+    teste "prêmio pequeno na média" confere: mexeu em prêmio ou na fita, rode.
   - Nada aparece antes do resultado: o sorteio só acontece quando a pessoa joga, e `csSettle` é o único que entrega.
-  - O que veio de aposta se distingue da dica normal: `game.premios` marca letra e posição ('p' prêmio, 'c' consolo),
-    a tecla e a casa ganham `.premio-p`/`.premio-c`, e o detalhe diz "🎰 Prêmio" ou "🎰 Consolo". Sob o tabuleiro
-    as apostas viram uma linha só (`prizeNoteHtml`), que abre o detalhe ao tocar. Ao fechar o jogo,
+  - O prêmio se distingue da dica normal: `game.premios` marca letra e posição, a tecla e a casa ganham `.premio-p`, e o
+    detalhe diz "🎰 Prêmio". Quem ganhou vê uma linha só sob o tabuleiro (`prizeNoteHtml`), que abre as pistas ao tocar. Ao fechar o jogo,
     `csCelebrate` faz a entrega no teclado: bolinha quicando (roleta), fichas voando (caça-níquel), casa rodando letras.
-  - Só dá para apostar jogando sozinho (`csCanSpin`: fora Palavra do dia, torneio, online, coop, versus, Speedrun e
+  - Só há prêmio jogando sozinho (`csCanSpin`: fora Palavra do dia, torneio, online, coop, versus, Speedrun e
     várias palavras). Em qualquer modo, o botão do alto (`csLobbyButton`) abre os jogos só por diversão (`csOpenFun`),
     com o aviso "Não muda nada na sua partida": não tocam na partida, nas estatísticas nem no placar.
   - A experiência é de cassino, sem dinheiro nem nada parecido: só letras e tentativas, sem moeda, saldo ou compra.

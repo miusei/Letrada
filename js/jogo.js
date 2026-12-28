@@ -249,7 +249,7 @@ let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false,
    hints, maxH   dicas usadas e limite      rev, elim, ctx  efeitos das dicas
    over, won, reason   fim de jogo ('time' se acabou o relógio)
    giro          tema Cassino: última dica e a aposta dela {jogo, dica, aposta, paradas ou cor e letra, pago}
-   premios       o que saiu numa aposta do Cassino: {letra ou posição: 'p' prêmio | 'c' consolo}
+   premios       o que saiu de prêmio no Cassino: {letra ou posição: 'p'}
    log           pistas exibidas sob o tabuleiro
    anim, used    linha animando agora e linha recém-perdida (só visual)
    coop          {type: 'local'|'online', names, turn, room} em multijogador

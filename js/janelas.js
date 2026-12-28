@@ -449,16 +449,16 @@ function showGameEnd() {
 function renderGameLog() {
   const log = $('#log');
   if (!log || !game) return;
-  const plain = game.log.filter(t => !isPrizeNote(t));
-  log.innerHTML = plain.map(t => `<span>${escapeHtml(t)}</span>`).join('') + prizeNoteHtml() + lostAnswerHtml();
+  const hints = prizeNoteHtml() || game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('');
+  log.innerHTML = hints + lostAnswerHtml();
 }
 
-/** Pista que veio de uma aposta do tema Cassino (csSettle anota com 🎰 na frente). */
+/** Pista que é prêmio dos jogos do tema Cassino (csSettle anota com 🎰 na frente). */
 const isPrizeNote = text => text.startsWith('🎰');
 
 /**
- * As apostas da partida resumidas numa linha só ("🎰 2 reveladas · 10 fora · +1 tentativa"), para não encolher o
- * tabuleiro: as teclas e as casas já mostram quais letras são. Tocar mostra o detalhe.
+ * Quem ganhou prêmio vê uma linha só ("🎰 Prêmio: 1 revelada · 4 fora · +1 tentativa") no lugar de todas as pistas,
+ * para não encolher o tabuleiro: as teclas e as casas já mostram as letras. Tocar mostra o detalhe, com as dicas.
  */
 function prizeNoteHtml() {
   const notes = game.log.filter(isPrizeNote);
@@ -470,7 +470,7 @@ function prizeNoteHtml() {
     out ? `${out} fora` : '',
     back ? `+${back} ${back === 1 ? 'tentativa' : 'tentativas'}` : '',
   ].filter(Boolean).join(' · ');
-  return `<button class="log-premio" data-prize-note aria-label="Apostas: ${parts}. Ver detalhe">🎰 ${parts}</button>`;
+  return `<button class="log-premio" data-prize-note aria-label="Prêmio: ${parts}. Ver dicas e prêmios">🎰 Prêmio: ${parts}</button>`;
 }
 
 /** "A palavra era X · Ver significado" (só depois de perder, com uma palavra só e fora do online). */
@@ -492,7 +492,7 @@ function showAnswerMeaning() {
 }
 document.addEventListener('click', event => {
   if (event.target.closest && event.target.closest('#log [data-answer-meaning]')) showAnswerMeaning();
-  if (event.target.closest && event.target.closest('#log [data-prize-note]')) toast(game.log.filter(isPrizeNote).join(' | '), 5000);
+  if (event.target.closest && event.target.closest('#log [data-prize-note]')) toast(game.log.join(' | '), 5000);
 });
 
 /** No fim da Palavra do dia: a palavra entrou na coleção (e o lembrete de guardar, quando cabe). */

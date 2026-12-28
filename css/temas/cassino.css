@@ -311,8 +311,7 @@
   box-shadow: inset 0 0 0 1.5px rgba(246, 196, 83, 0.14);
 }
 
-/* o que veio de aposta tem outro desenho: prêmio com canto e aro de ouro; consolo com aro tracejado apagado.
-   A dica normal continua como em todos os temas */
+/* o que veio de prêmio tem outro desenho: canto e aro de ouro. A dica normal continua como em todos os temas */
 :root[data-skin="cassino"] #kb .k.premio-p {
   background-image:
     linear-gradient(225deg, #f6c453 0 11px, transparent 12px), linear-gradient(rgba(246, 196, 83, 0.2), transparent 70%);
@@ -320,19 +319,12 @@
     inset 0 0 0 2px #d9a53a,
     0 2px 0 rgba(0, 0, 0, 0.55);
 }
-:root[data-skin="cassino"] #kb .k.premio-c {
-  background-image: linear-gradient(225deg, #8d7a72 0 9px, transparent 10px);
-  box-shadow: inset 0 0 0 1.5px rgba(141, 122, 114, 0.55);
-}
 :root[data-skin="cassino"] #board .tile.ghost.premio-p {
   border: 2px solid #f6c453;
   background-image:
     linear-gradient(225deg, #f6c453 0 16%, transparent 17%), linear-gradient(rgba(246, 196, 83, 0.28), transparent);
   color: #ffe08a;
   opacity: 1;
-}
-:root[data-skin="cassino"] #board .tile.ghost.premio-c {
-  background-image: linear-gradient(225deg, #8d7a72 0 14%, transparent 15%);
 }
 
 /* textos soltos da coluna da direita: um fundo, porque atrás deles passam as máquinas */

@@ -405,7 +405,7 @@
   min-height: 0;
   padding: 0 0 4px;
 }
-/* resumo das apostas do tema Cassino: sempre uma linha só; o toque pega uma área maior que o desenho */
+/* resumo dos prêmios do tema Cassino: sempre uma linha só; o toque pega uma área maior que o desenho */
 .log-premio {
   position: relative;
   max-width: 100%;

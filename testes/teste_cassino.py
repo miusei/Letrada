@@ -57,28 +57,28 @@ def teste_cassino_cenario_e_versao_parada(t):
 def teste_cassino_sorteio_justo(t):
     """As chances da tabela são contadas na fita, somam 100% e batem com o que sai em muitos sorteios de verdade."""
     pg = _abrir(t)
-    t.igual(pg.evaluate("CS_ODDS.map(n => +n.toFixed(4))"), [0.8, 0.8, 0.8, 2.7, 9.6, 9.6, 18.9], "chances contadas nas 1.000 combinações")
+    t.igual(pg.evaluate("CS_ODDS.map(n => +n.toFixed(4))"), [0.1, 0.1, 0.1, 2.7, 2.7, 0.8, 0.8, 18.9], "chances contadas nas 1.000 combinações")
     t.confere(pg.evaluate("Math.abs(CS_ODDS.reduce((s, n) => s + n, 0) + CS_NOTHING - 100) < 1e-9"), "somam 100%")
     fora = pg.evaluate("""(() => { const N = 60000, n = CS_PRIZES.map(() => 0);
       for (let i = 0; i < N; i++) { const g = { jogo: 'rolos' }; csDrawGame(g); const p = csPrizeOf(g.paradas.map(k => CS_STRIP[k])); if (p >= 0) n[p]++; }
       // 5 desvios padrão: um sorteio honesto fica dentro praticamente sempre
       return n.map((q, i) => { const c = CS_ODDS[i] / 100; return Math.abs(q - N * c) > 5 * Math.sqrt(N * c * (1 - c)); }); })()""")
-    t.igual(fora, [False] * 7, "60 mil giros seguem a tabela")
+    t.igual(fora, [False] * 8, "60 mil giros seguem a tabela")
     fora = pg.evaluate("""(() => { const N = 52000, n = {}; for (let i = 0; i < N; i++) { const g = { jogo: 'roleta' }; csDrawGame(g, 'preto'); n[g.letra] = (n[g.letra] || 0) + 1; }
       return [...CS_ALPHABET].filter(ch => Math.abs((n[ch] || 0) - 2000) > 5 * Math.sqrt(2000)); })()""")
     t.igual(fora, [], "52 mil bolas: as 26 letras com a mesma chance, seja qual for a aposta")
     t.igual(pg.evaluate("CS_COLORS.map(c => [...CS_ALPHABET].filter(l => csColorOf(l) === c.id).length === c.homes && c.homes)"), [12, 12, 2], "12 vermelhas, 12 pretas e 2 verdes")
 
 
-def teste_cassino_aposta_equilibrada(t):
-    """Quem tem o tema não leva vantagem: em média, apostar rende menos que ficar com a dica (e não rende uma miséria)."""
+def teste_cassino_premio_pequeno_na_media(t):
+    """Quem tem o tema quase não leva vantagem: na média, os prêmios somam cerca de um décimo do valor da dica."""
     pg = _abrir(t)
-    r = pg.evaluate("""(() => { const v = g => g.reduce((s, k) => s + CS_VALUE[k], 0), perdeu = v(CS_LOST);
-      const rolos = CS_PRIZES.reduce((s, p, i) => s + CS_ODDS[i] / 100 * v(p.gives), 0) + CS_NOTHING / 100 * perdeu;
-      return [rolos / CS_VALUE.letter, ...CS_COLORS.map(c => (c.homes / 26 * v(c.gives) + (1 - c.homes / 26) * perdeu) / CS_VALUE.elim4)]; })()""")
+    r = pg.evaluate("""(() => { const v = (jogo, g) => g.reduce((s, k) => s + CS_BONUS[jogo][k], 0) / CS_VALUE[jogo];
+      return [CS_PRIZES.reduce((s, p, i) => s + CS_ODDS[i] / 100 * v('rolos', p.gives), 0), ...CS_COLORS.map(c => c.homes / 26 * v('roleta', c.gives)), 100 - CS_NOTHING]; })()""")
     for nome, x in zip(("caça-níquel", "vermelho", "preto", "verde"), r):
-        t.confere(0.8 < x < 1, f"{nome}: vale {x:.0%} da dica")
-    # em jogo de verdade: respostas cortadas (bits) apostando sempre e ficando sempre com a dica, na mesma situação
+        t.confere(0.03 < x < 0.11, f"{nome}: soma {x:.1%} ao valor da dica")
+    t.confere(20 < r[4] < 33, f"diverte: o caça-níquel premia {r[4]:.0f}% dos giros")
+    # em jogo de verdade: respostas cortadas (bits) jogando sempre e pegando sempre só a dica, na mesma situação
     for tipo, cor in (("letter", None), ("elim", "vermelho")):
         dica, aposta = pg.evaluate("""([tipo, cor]) => { const itens = WORD_SOURCES.classic.items.filter(x => x.n.length === 5); let a = 0, b = 0;
           const desenha = render, salva = saveGame; render = () => {}; saveGame = () => {};
@@ -88,22 +88,22 @@ def teste_cassino_aposta_equilibrada(t):
               const n0 = possibleAnswers(), giro = { jogo: tipo === 'elim' ? 'roleta' : 'rolos', dica: tipo, aposta: apostou, pago: false };
               if (apostou) csDrawGame(giro, cor);
               game.giro = giro; csSettle();
-              return Math.log2(n0 / Math.max(1, possibleAnswers())) + (game.blocked ? 0 : CS_VALUE.back); };
+              return Math.log2(n0 / Math.max(1, possibleAnswers())) + (game.blocked ? 0 : CS_BONUS.rolos.back); };
             a += mede(false); b += mede(true);
           }
           render = desenha; saveGame = salva; return [a / 260, b / 260]; }""", [tipo, cor])
-        t.confere(aposta < dica * 1.12, f"{tipo}: apostar {aposta:.2f} x dica {dica:.2f} bits")
+        t.confere(aposta < dica * 1.2, f"{tipo}: apostar {aposta:.2f} x dica {dica:.2f} bits")
 
 
 def teste_cassino_ficar_com_a_dica_e_igual_aos_outros_temas(t):
     pg = _abrir(t)
-    for tipo, botao, esperado in (("letter", "Ficar com a letra", [1, 1, 0]), ("elim", "Ficar com as 4 letras", [1, 0, 4])):
+    for tipo, esperado in (("letter", [1, 1, 0]), ("elim", [1, 0, 4])):
         for fechar in ("botão", "Esc"):
             pg.evaluate("newGame('classic')")
             _dica(pg, None, tipo)
             t.igual(pg.evaluate(ESTADO), [1, 0, 0], "cobrou a tentativa e ainda não mostrou nada")
             t.igual(pg.evaluate("'paradas' in game.giro || 'letra' in game.giro"), False, "nada foi sorteado antes da escolha")
-            pg.click(f"#md :text('{botao}')") if fechar == "botão" else pg.keyboard.press("Escape")
+            pg.click("#md [data-cs-ficar]") if fechar == "botão" else pg.keyboard.press("Escape")
             pg.wait_for_timeout(250)
             t.igual(pg.evaluate(ESTADO), esperado, f"{tipo}, {fechar}: a dica de sempre")
     pg.evaluate("setSkinColors('neon'); setSkinDecor('neon', true)")
@@ -122,7 +122,7 @@ def teste_cassino_por_diversao_nao_muda_nada(t):
         antes = pg.evaluate("JSON.stringify([game, store.get('stats', {}), store.get('conquistas', {})])")
         pg.click(".cs-entrada")
         t.confere("Só por diversão" in t.texto_modal(pg) and "Não muda nada na sua partida" in t.texto_modal(pg), f"{modo}: aviso claro")
-        t.confere("tentativa de volta" not in t.texto_modal(pg) and "Ficar com" not in t.texto_modal(pg), "não promete prêmio nem fala em dica")
+        t.confere("tentativa de volta" not in t.texto_modal(pg) and "Sua dica" not in t.texto_modal(pg), "não promete prêmio nem fala em dica")
         _girar(pg)
         pg.click("[data-cs-denovo]")
         pg.click("[data-cs-jogo='roleta']")
@@ -162,11 +162,11 @@ def teste_cassino_cada_aposta_entrega_o_que_promete(t):
     """Nada aparece antes do resultado, e cada prêmio entrega o que a tabela diz. ESTADO: tentativas gastas, reveladas, eliminadas."""
     pg = _abrir(t)
     casos = [(["sete"] * 3, 0, 2, 4), (["sino"] * 3, 0, 2, 0), (["ferradura"] * 3, 0, 1, 2), (["cereja"] * 3, 0, 1, 0), (["sete", "limao", "sete"], 1, 1, 4),
-             (["sino", "sino", "cereja"], 1, 1, 2), (["cereja", "cereja", "sete"], 1, 1, 0), (["sete", "sino", "limao"], 1, 0, 2)]
+             (["uva"] * 3, 1, 1, 2), (["limao"] * 3, 1, 1, 2), (["cereja", "cereja", "sete"], 1, 1, 1), (["sete", "sino", "limao"], 1, 1, 0)]
     for trio, perdidas, letras, eliminadas in casos:
         pg.evaluate("newGame('classic')")
         _dica(pg, trio)
-        t.confere("18,9%" in t.texto_modal(pg) and "0,8%" in t.texto_modal(pg), "as chances ficam à vista")
+        t.confere("73,8%" in t.texto_modal(pg) and "2,7%" in t.texto_modal(pg), "as chances ficam à vista")
         pg.click("#md .cs-girar")
         pg.wait_for_timeout(120)
         if pg.evaluate("document.querySelector('.cs-maquina').dataset.estado") == "girando":
@@ -176,13 +176,15 @@ def teste_cassino_cada_aposta_entrega_o_que_promete(t):
         t.confere(pg.evaluate("game.elim.every(ch => !game.ans.n.includes(ch))"), "só elimina letra que não está na palavra")
         pg.click("[data-cs-voltar]")
         t.confere(not pg.evaluate("isModalOpen()"), "volta ao jogo")
-    for letra, cor, esperado in (("B", "vermelho", [1, 0, 6]), ("C", "preto", [1, 0, 6]), ("C", "vermelho", [1, 0, 2]), ("A", "preto", [1, 0, 2]), ("N", "verde", [0, 1, 8]), ("B", "verde", [1, 0, 2])):
+    for letra, cor, esperado in (("B", "vermelho", [1, 0, 5]), ("C", "preto", [1, 0, 5]), ("C", "vermelho", [1, 0, 4]), ("A", "preto", [1, 0, 4]), ("N", "verde", [0, 0, 4]), ("B", "verde", [1, 0, 4])):
         pg.evaluate("newGame('classic')")
         _dica(pg, letra, "elim")
         t.confere(pg.evaluate("document.querySelector('#md .cs-girar').disabled"), "sem cor escolhida, não lança")
         _girar(pg, cor)
         t.igual(pg.evaluate(ESTADO), esperado, f"apostou {cor}, deu {letra}")
         t.confere(f"({letra})" in t.texto_modal(pg), "diz a letra em que caiu")
+        t.igual("Prêmio: " in t.texto_modal(pg), esperado != [1, 0, 4], "e só fala em prêmio quando saiu")
+        t.confere("Sua dica: sem" in t.texto_modal(pg), "a dica vem sempre")
         pg.click("[data-cs-voltar]")
 
 
@@ -198,16 +200,16 @@ def teste_cassino_premios_chegam_inteiros_em_muitas_partidas(t):
         const errado = csElimOptions().length, livre = csUnknown().length, giro = { jogo: n % 2 ? 'roleta' : 'rolos', dica: n % 2 ? 'elim' : 'letter', aposta: true, pago: false };
         csDrawGame(giro, ['vermelho', 'preto', 'verde'][n % 3]);
         if (n < 40) { if (n % 2) giro.letra = 'ANBC'[n % 4]; else giro.paradas = [0, 0, 0].map(() => CS_STRIP.indexOf(CS_PRIZES[n / 2 % 4].id)); }
-        const fim = csOutcome(giro), quer = k => fim.gives.filter(x => x.startsWith(k)).reduce((s, x) => s + (+x.slice(k.length) || 1), 0);
+        const fim = csOutcome(giro), base = n % 2 ? 'elim4' : 'letter', quer = k => [base, ...fim.gives].filter(x => x.startsWith(k)).reduce((s, x) => s + (+x.slice(k.length) || 1), 0);
         vistos.add(fim.title.replace(/ [(].[)]/, ''));
         game.giro = giro; const r = csSettle(), pos = Object.keys(game.rev);
         const certo = game.elim.length === Math.min(quer('elim'), errado) && pos.length === Math.min(quer('letter'), livre) && game.blocked === (quer('back') ? 0 : 1);
         const sobrou = !quer('elim') || errado; // sem nada para eliminar, sai outra ajuda no lugar
         if (!certo && sobrou) ruins.push([fim.title, fim.gives.join(), errado, livre, game.elim.length, pos.length, game.blocked]);
         if (game.elim.some(ch => ans.n.includes(ch)) || pos.some(i => game.rev[i] !== ans.n[i])) ruins.push(['letra trocada', ans.n]);
-        const marca = fim.won ? 'p' : 'c', ids = [...game.elim, ...pos];
-        if (Object.keys(game.premios || {}).length !== ids.length || ids.some(id => game.premios[id] !== marca)) ruins.push(['marca', fim.title]);
-        if (r.haul.keys.join() !== game.elim.join() || r.haul.tiles.map(String).sort().join() !== pos.sort().join() || r.haul.back !== !game.blocked) ruins.push(['animação', fim.title]);
+        const ids = fim.won ? [...r.haul.keys, ...r.haul.tiles].map(String).sort() : [];
+        if (Object.keys(game.premios || {}).sort().join() !== ids.join()) ruins.push(['marca', fim.title]);
+        if (sobrou && fim.won && (r.haul.keys.length + (n % 2 ? Math.min(4, errado) : 0) !== game.elim.length || r.haul.tiles.length + (n % 2 ? 0 : 1) !== pos.length || r.haul.back !== !game.blocked)) ruins.push(['animação', fim.title]);
         if (csSettle() !== null) ruins.push(['pagou duas vezes', fim.title]);
       }
       render = desenha; saveGame = salva; newGame('classic'); return [ruins.slice(0, 5), vistos.size]; })()""")
@@ -216,25 +218,25 @@ def teste_cassino_premios_chegam_inteiros_em_muitas_partidas(t):
 
 
 def teste_cassino_premio_diferente_da_dica_normal(t):
-    """Prêmio, consolo e dica normal se distinguem na tecla, na casa e na pista; o prêmio tem festa no teclado."""
+    """O prêmio e a dica normal se distinguem na tecla, na casa e na pista; só o prêmio tem festa no teclado."""
     pg = _abrir(t)
     classes = "[...document.querySelectorAll('#kb .k')].map(k => (k.className.match(/premio-./) || [''])[0]).filter(Boolean)"
-    for letra, marca, pista in (("B", "premio-p", "🎰 Prêmio · Sem"), ("C", "premio-c", "🎰 Consolo · Sem")):
+    for letra, marca in (("B", "premio-p"), ("C", "")):
         pg.evaluate("newGame('classic')")
         _dica(pg, letra, "elim")
         _girar(pg, "vermelho")
         pg.click("[data-cs-voltar]")
-        t.confere(pg.evaluate("document.querySelectorAll('.cs-quica').length") == (1 if marca == "premio-p" else 0), "a bolinha quica no teclado só no prêmio")
-        t.igual(pg.evaluate(classes), [marca] * (6 if marca == "premio-p" else 2), f"teclas marcadas: {marca}")
-        t.confere(pista in pg.evaluate("game.log.join()"), f"pista diz {pista}")
-        t.igual(pg.inner_text("#log"), "🎰 6 fora" if marca == "premio-p" else "🎰 2 fora", "no tabuleiro, só o resumo")
+        t.confere(pg.evaluate("document.querySelectorAll('.cs-quica').length") == (1 if marca else 0), "a bolinha quica no teclado só no prêmio")
+        t.igual(pg.evaluate(classes), [marca] * (1 if marca else 0), f"teclas marcadas: {marca}")
+        t.igual(pg.evaluate("game.log.map(x => x.split(' ').slice(0, 2).join(' ').slice(0, 9))[1] || ''"), "🎰 Prêmio" if marca else "", "o prêmio é anotado à parte")
+        t.igual("🎰 Prêmio: 1 fora" == pg.inner_text("#log"), bool(marca), "sob o tabuleiro, só quem ganhou vê o resumo")
         t.confere(pg.evaluate("[...document.querySelectorAll('#kb .k[class*=premio]')].every(k => k.classList.contains('a'))"), "e continuam apagadas como letra fora")
     pg.evaluate("newGame('classic')")
-    _dica(pg, ["cereja"] * 3)
+    _dica(pg, ["sino"] * 3)
     _girar(pg)
     pg.click("[data-cs-voltar]")
     t.confere("+1 tentativa" in pg.evaluate("document.body.textContent"), "tentativa de volta aparece na linha")
-    t.igual(pg.evaluate("document.querySelectorAll('#board .tile.ghost.premio-p').length"), 1, "a casa revelada tem a marca de prêmio")
+    t.igual(pg.evaluate("document.querySelectorAll('#board .tile.ghost.premio-p').length"), 1, "das duas casas reveladas, só a do prêmio tem a marca")
     pg.evaluate("newGame('classic')")
     _dica(pg, None, "elim")
     pg.click("[data-cs-ficar]")
@@ -260,7 +262,7 @@ def teste_cassino_premios_nao_encolhem_o_tabuleiro(t):
     _girar(pg)
     pg.click("[data-cs-voltar]")
     pg.wait_for_timeout(400)
-    t.igual(pg.inner_text("#log"), "🎰 2 reveladas · 10 fora · +1 tentativa", "duas apostas somadas numa linha")
+    t.igual(pg.inner_text("#log"), "🎰 Prêmio: 1 revelada · 5 fora · +1 tentativa", "dois prêmios somados numa linha")
     t.confere(pg.evaluate(altura) >= normal - 0.5, f"o tabuleiro não encolhe ({pg.evaluate(altura)} x {normal})")
     pg.click("[data-prize-note]")
     t.confere("2 letras" not in pg.inner_text("#log") and "Prêmio · Sem" in pg.inner_text("#toasts"), "tocar mostra o detalhe")

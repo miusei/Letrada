@@ -619,7 +619,7 @@ function flashKeys(letters) {
   }), 50);
 }
 
-/** Classe de uma tecla ou casa que veio de uma aposta: 'p' (prêmio) ou 'c' (consolo de quem perdeu). */
+/** Classe de uma tecla ou casa que saiu de prêmio no Cassino (`kind` 'p'). */
 const prizeClass = kind => (kind ? ` premio-${kind}` : '');
 
 /** Teclado na tela, com a cor de cada letra. */
@@ -627,12 +627,12 @@ function renderKeys() {
   const moves = captureKeyPositions();          // CAOS: as teclas voam até o lugar novo (efeitos.js)
   const boards = boardCount();
   if (boards > 1) { renderMultiKeys(boards); return animateKeyMoves(moves); }
-  const states = keyboardStates(), prizes = game.premios || {};   // letras que saíram numa aposta (tema Cassino)
+  const states = keyboardStates(), prizes = game.premios || {};   // letras que saíram de prêmio (tema Cassino)
   const key = ch => {
     if (ch === '>') return `<button class="k w" data-k="Enter" aria-label="Enviar palpite" title="Enviar (Enter)">${svgIcon('<path d="M20 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/>')}</button>`;
     if (ch === '<') return `<button class="k w" data-k="Backspace" aria-label="Apagar">${svgIcon('<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>')}</button>`;
     const s = states[ch] || '';
-    return `<button class="k ${s}${prizeClass(prizes[ch])}" data-k="${ch}" aria-label="${ch}${s ? ', ' + STATE_LABEL[s] : ''}${prizes[ch] ? ', saiu na aposta' : ''}">${ch}</button>`;
+    return `<button class="k ${s}${prizeClass(prizes[ch])}" data-k="${ch}" aria-label="${ch}${s ? ', ' + STATE_LABEL[s] : ''}${prizes[ch] ? ', saiu de prêmio' : ''}">${ch}</button>`;
   };
   $('#kb').innerHTML = keyboardRows().map((row, i) => {
     const pad = i === 1 ? '<span class="sp"></span>' : '';
