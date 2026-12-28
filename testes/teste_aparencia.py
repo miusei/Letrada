@@ -233,6 +233,55 @@ def teste_temas_de_data_tem_cenario_e_versao_parada(t):
     t.igual(t.erros, [], "sem erros nos cenários")
 
 
+def teste_temas_tem_casas_proprias_e_as_cores_do_palpite(t):
+    """Cada tema de data, o Dourado e a Realeza desenham as casas do seu jeito, sem mexer nas cores do palpite."""
+    pg = t.pagina(t.contexto(largura=390, altura=844))
+    pg.evaluate("closeModal(); setMode('classic'); game.ans = WORD_SOURCES.classic.items.find(x => x.n === 'CARTA')")
+    for palavra in ("CARRO", "TARDE"):
+        pg.keyboard.type(palavra)
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(2300)
+    pg.keyboard.type("LE")
+    vistos = {}
+    for tema in [tema for _, tema in DATAS_2027] + ["dourado", "realeza"]:
+        pg.evaluate(f"setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
+        pg.wait_for_selector(f".decor-{tema} > *", state="attached", timeout=8000)
+        pg.wait_for_timeout(350)
+        r = pg.evaluate("""(() => { const cor = v => { const d = document.createElement('i'); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+          const casas = ['.c', '.p', '.a'].map(q => getComputedStyle(document.querySelector('#board .tile' + q)));
+          const vazia = getComputedStyle([...document.querySelectorAll('#board .row:not(.used) .tile')].at(-1));
+          return { cores: casas.map((c, i) => c.backgroundColor === cor(['--ok', '--mid', '--no'][i])),
+            desenho: [casas[0], vazia].map(c => c.borderRadius + c.backgroundImage + c.clipPath + c.boxShadow).join('|') }; })()""")
+        t.igual(r["cores"], [True] * 3, f"{tema}: certa, em outra posição e ausente com a cor do tema")
+        t.confere(r["desenho"] not in vistos, f"{tema}: igual a {vistos.get(r['desenho'])}")
+        vistos[r["desenho"]] = tema
+    t.igual(t.erros, [], "sem erros")
+
+
+def teste_terminal_dicas_sem_encostar(t):
+    """No celular, a letra larga do Terminal não faz "Eliminar" encostar em "Nova partida"."""
+    for largura in (360, 390, 430):
+        pg = t.pagina(t.contexto(largura=largura, altura=844))
+        pg.evaluate("closeModal(); setMode('classic'); setSkinColors('terminal'); setSkinDecor('terminal', true)")
+        pg.wait_for_selector(".coderain", state="attached", timeout=8000)
+        pg.wait_for_timeout(500)
+        folga = pg.evaluate("(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return r('.hints .nova-link').left - r('#hElim').right; })()")
+        t.confere(folga >= 4, f"{largura}px: folga de {folga:.0f}px")
+
+
+def teste_tema_secreto_por_descobrir_e_so_interrogacao(t):
+    """Em Temas, o secreto que falta é um "???" sem nome nem cor, e tocar leva aos enigmas das conquistas."""
+    pg = t.pagina()
+    pg.evaluate("closeModal(); secrets.unlocked.push('neon'); store.set('secrets', secrets); showThemes()")
+    faltam = pg.evaluate("SKINS.filter(s => s.secret && !lookAvailable(s.id)).map(s => s.name)")
+    t.igual(pg.locator("#md .misterio").count(), len(faltam), "um cartão por tema secreto que falta")
+    html = pg.inner_html("#md")
+    t.igual([n for n in faltam if n in html], [], "nenhum nome escapa")
+    t.confere("Neon" in t.texto_modal(pg), "o descoberto aparece com o nome")
+    pg.locator("#md .misterio").first.click()
+    t.confere("???" in t.texto_modal(pg) and pg.query_selector("#md [data-painel='estatisticas-conquistas']") is not None, "leva às conquistas")
+
+
 def teste_tema_de_apoiador_trancado_leva_ao_apoio(t):
     """Quem não tem o Dourado vê o tema trancado: dá para ver como fica e tocar leva ao apoio."""
     pg = t.pagina()

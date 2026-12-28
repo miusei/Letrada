@@ -706,7 +706,18 @@
   margin: var(--s2) 0 0;
   color: var(--ink);
 }
-.pn-bloco.supporter-look {
+.pn-bloco/* tema secreto por descobrir: três casas apagadas e "???" */
+.look.misterio {
+  border-style: dashed;
+  color: var(--mute);
+}
+.look.misterio .swatch {
+  background: var(--key);
+}
+.look.misterio .swatch i {
+  border: 1.5px dashed var(--mute);
+}
+.supporter-look {
   border-radius: 0;
   background: none;
 }

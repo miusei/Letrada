@@ -98,3 +98,36 @@
     opacity: 0.8;
   }
 }
+
+/* casas de lantejoula: uma cor de confete por coluna e paetês nas casas reveladas */
+:root[data-skin="carnaval-2027"] .tile:nth-child(5n + 1) {
+  --casa-cor: light-dark(#b8257a, #ff6db4);
+}
+:root[data-skin="carnaval-2027"] .tile:nth-child(5n + 2) {
+  --casa-cor: light-dark(#8a6200, #e8bd36);
+}
+:root[data-skin="carnaval-2027"] .tile:nth-child(5n + 3) {
+  --casa-cor: light-dark(#0b7a6c, #3fd0c0);
+}
+:root[data-skin="carnaval-2027"] .tile:nth-child(5n + 4) {
+  --casa-cor: light-dark(#5b3fd6, #a792ff);
+}
+:root[data-skin="carnaval-2027"] .tile:nth-child(5n + 5) {
+  --casa-cor: light-dark(#b84a12, #ff9560);
+}
+:root[data-skin="carnaval-2027"] .row:not(.used) .tile:not(.c, .p, .a, .sel, .ghost) {
+  border-color: var(--casa-cor);
+}
+:root[data-skin="carnaval-2027"] .tile.f {
+  box-shadow: inset 0 -4px 0 var(--casa-cor);
+}
+:root[data-skin="carnaval-2027"] .tile:is(.c, .p, .a) {
+  background-origin: border-box;
+  background-image: radial-gradient(
+    circle at 38% 34%,
+    rgba(255, 255, 255, 0.3) 0 18%,
+    rgba(255, 255, 255, 0.08) 20% 44%,
+    transparent 47%
+  );
+  background-size: 20% 20%;
+}

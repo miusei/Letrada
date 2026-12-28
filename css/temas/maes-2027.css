@@ -87,3 +87,18 @@
     clip-path: none;
   }
 }
+
+/* casas em forma de pétala, uma para cada lado, como um canteiro */
+:root[data-skin="maes-2027"] .tile {
+  border-radius: 46% 12% 46% 12%;
+}
+:root[data-skin="maes-2027"] .tile:nth-child(even) {
+  border-radius: 12% 46% 12% 46%;
+}
+:root[data-skin="maes-2027"] .tile:is(.c, .p, .a) {
+  background-origin: border-box;
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.28), transparent 45%);
+}
+:root[data-skin="maes-2027"] .tile:is(.c, .p, .a):nth-child(even) {
+  background-image: linear-gradient(225deg, rgba(255, 255, 255, 0.28), transparent 45%);
+}

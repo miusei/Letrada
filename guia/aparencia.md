@@ -48,6 +48,11 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
 
 ### Temas
 
+- Todo tema tem casas próprias, não só outra cor de fundo (pedido do Raphael). As de data ficam no fim de cada
+  `css/temas/<id>.css`: lantejoula (Carnaval), ovo (Páscoa), pétala (Mães), envelope (Namorados), bandeirinha
+  (Junina), pipa (Pais), fita no canto (Independência), bloco de montar (Crianças), bola de Natal (Natal 2027) e globo
+  de espelhos (Ano Novo 2028); Dourado é placa de ouro e Realeza é brasão. Só forma, borda e desenho parado por cima:
+  a cor de certa, em outra posição e ausente continua vindo de `--ok`, `--mid` e `--no`, e a letra não encosta no enfeite.
 - Temas: Aparência mostra só o tema atual; a lista fica na janela `showThemes()` (cresce sem
   pesar Aparência). Temas de apoiador (`badge: 'Apoiador'`, como o Dourado) aparecem trancados
   para quem não tem: dá para ver a prévia, e tocar explica e leva ao apoio (`showSupporterLook`).
@@ -59,7 +64,8 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   `secrets.unlocked`. Digitar a palavra liga o tema na hora (na primeira vez e nas seguintes), com a
   troca em círculo e o aviso "Tema X ativado" com "Desfazer"; numa festa, vale como escolha da pessoa
   (`chooseLook`) e vence o tema da data. "Desfazer" devolve o que estava guardado antes
-  (`saveLookChoice`/`restoreLookChoice`); a partida não muda. Antes de liberar, não aparecem em Temas e a conquista secreta de cada um (grupo
+  (`saveLookChoice`/`restoreLookChoice`); a partida não muda. Antes de liberar, em Temas
+  cada um é só um cartão "???", sem nome, cor nem pista, que leva às conquistas secretas; a conquista de cada um (grupo
   Secretas, em `js/conquistas.js`) fica como ??? com o enigma (veja "Enigmas das secretas" em `jogo.md`); depois, o tema
   aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
   em textos para o jogador.

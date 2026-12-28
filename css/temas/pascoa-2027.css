@@ -88,3 +88,24 @@
     top: var(--y);
   }
 }
+
+/* as casas são ovos: vazios, por pintar; revelados, com as faixas pintadas em cima e embaixo da letra */
+:root[data-skin="pascoa-2027"] .tile {
+  border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
+}
+:root[data-skin="pascoa-2027"] .tile:is(.c, .p, .a) {
+  background-origin: border-box;
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.5) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.5) 75%),
+    linear-gradient(225deg, rgba(255, 255, 255, 0.5) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.5) 75%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.6) 0 32%, transparent 36%);
+  background-position:
+    0 16%,
+    0 16%,
+    50% 92%;
+  background-size:
+    20% 10%,
+    20% 10%,
+    14% 9%;
+  background-repeat: repeat-x;
+}

@@ -58,3 +58,37 @@
     top: var(--y);
   }
 }
+
+/* casas de envelope: vazias, com a aba fechada e o lacre de coração; reveladas, um coração no canto */
+:root[data-skin="namorados-2027"] .row:not(.used) .tile:not(.c, .p, .a, .sel, .ghost):not(.f) {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d4365f' d='M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z'/%3E%3C/svg%3E"),
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      light-dark(rgba(196, 43, 82, 0.4), rgba(255, 140, 165, 0.45)) 50%,
+      transparent calc(50% + 1px)
+    ),
+    linear-gradient(
+      to top left,
+      transparent calc(50% - 1px),
+      light-dark(rgba(196, 43, 82, 0.4), rgba(255, 140, 165, 0.45)) 50%,
+      transparent calc(50% + 1px)
+    );
+  background-position:
+    50% 54%,
+    0 0,
+    100% 0;
+  background-size:
+    26% 26%,
+    50% 50%,
+    50% 50%;
+  background-repeat: no-repeat;
+}
+:root[data-skin="namorados-2027"] .tile:is(.c, .p, .a) {
+  background-origin: border-box;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffffff' d='M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z'/%3E%3C/svg%3E");
+  background-position: 8% 8%;
+  background-size: 22% 22%;
+  background-repeat: no-repeat;
+}

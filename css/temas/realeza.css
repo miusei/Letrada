@@ -16,9 +16,9 @@
 .decor-realeza .crown {
   left: 50%;
   top: 46%;
-  width: min(60vw, 340px);
+  width: min(78vw, 420px);
   transform: translate(-50%, -50%);
-  opacity: calc(0.05 + 0.02 * var(--is-dark));
+  opacity: calc(0.2 + 0.06 * var(--is-dark));
 }
 .decor-realeza .crown svg {
   width: 100%;
@@ -117,4 +117,35 @@
   .decor-realeza .corner path {
     stroke-dashoffset: 0;
   }
+}
+
+/* veludo capitonê com coroinhas nas paredes, em todas as telas */
+.decor-realeza .velvet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%239a2f52' stroke-width='1.4'%3E%3Cpath d='M32 0l32 32-32 32L0 32z'/%3E%3C/g%3E%3Cg fill='%239a2f52'%3E%3Cpath d='M22 38l-2-11 7 5 5-9 5 9 7-5-2 11zM22 40h20v2.500H22z'/%3E%3Ccircle cx='32' r='3'/%3E%3Ccircle cx='32' cy='64' r='3'/%3E%3Ccircle cy='32' r='3'/%3E%3Ccircle cx='64' cy='32' r='3'/%3E%3C/g%3E%3C/svg%3E");
+  opacity: calc(0.2 + 0.2 * var(--is-dark));
+}
+/* casas de brasão: pontas arredondadas embaixo, moldura de ouro e a letra digitada em ouro sobre vinho */
+:root[data-skin="realeza"] .tile {
+  border-radius: 6px 6px 50% 50% / 6px 6px 26% 26%;
+}
+:root[data-skin="realeza"] .row:not(.used) .tile:not(.c, .p, .a, .ghost, .sel) {
+  border-color: light-dark(#a3700f, #b98f32);
+}
+:root[data-skin="realeza"] .row:not(.used) .tile:not(.f, .c, .p, .a, .ghost) {
+  background-color: light-dark(#fffaf6, #1f0f14);
+}
+:root[data-skin="realeza"] .row:not(.used) .tile.f:not(.c, .p, .a) {
+  background: linear-gradient(#8a2546, #5c1430);
+  color: #ffe2a0;
+}
+:root[data-skin="realeza"] .tile:is(.c, .p, .a) {
+  box-shadow:
+    inset 0 0 0 2px #d9ae45,
+    inset 0 0 0 3px rgba(0, 0, 0, 0.2);
+}
+:root[data-skin="realeza"] .k:not(.c, .p, .a) {
+  box-shadow: inset 0 -2px 0 light-dark(#c99b3c, #8a6726);
 }

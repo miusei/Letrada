@@ -508,17 +508,21 @@ function showThemes() {
   };
   const lockedCard = s => `<button class="look look-c locked" style="--lk:${safeColor(s.mark)}" data-look-preview="${s.id}" data-look-locked="${s.id}" title="${escapeHtml(s.desc)}">
       ${skinSwatch(s)}<b>${escapeHtml(s.name)}</b><small class="lock-line">${svgIcon('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}Para apoiadores</small></button>`;
+  // tema secreto por descobrir: só um "???", sem nome, cor nem pista (o enigma de cada um está em Conquistas)
+  const mysteryCard = () => `<button class="look look-c misterio" data-look-mystery title="Tema secreto: as pistas estão nas conquistas secretas">
+      <span class="swatch"><i></i><i></i><i></i></span><b>???</b><small class="lock-line">Ver as pistas</small></button>`;
   const mine = SKINS.filter(s => lookAvailable(s.id));
+  const unfound = SKINS.filter(s => s.secret && !lookAvailable(s.id));
   const forSupporters = SKINS.filter(s => s.badge === 'Apoiador' && !s.hidden && !lookAvailable(s.id));
   const groups = [
     ['basicos', 'Básicos', mine.filter(s => !s.exclusive && !s.event && !s.secret), skinCard],
     ['insignias', 'Das suas insígnias', mine.filter(s => s.exclusive && !s.event && !s.secret), skinCard],
     ['datas', 'Datas comemorativas', mine.filter(s => s.event), skinCard],
-    ['secretos', 'Secretos', mine.filter(s => s.secret), skinCard],
+    ['secretos', 'Secretos', [...mine.filter(s => s.secret), ...unfound], s => (unfound.includes(s) ? mysteryCard() : skinCard(s))],
     ['apoiadores', 'Para apoiadores', forSupporters, lockedCard],
   ].filter(([, , list]) => list.length);
   const lookGroups = groups.map(([id, title, list, card]) =>
-    panelSection(`${title} <span class="pn-qtd">${list.length}</span>`, `<div class="pn-grade looks">${list.map(card).join('')}</div>`, id)).join('');
+    panelSection(`${title} <span class="pn-qtd">${list.length}</span>`, `<div class="pn-grade looks">${list.map(s => card(s)).join('')}</div>`, id)).join('');
   const hint = matchMedia('(hover: hover)').matches ? 'Passe o mouse sobre um tema para ver como fica' : 'Segure o dedo sobre um tema para ver a tela com ele';
   openPanel({
     id: 'temas', title: 'Temas', back: 'Aparência', onBack: () => { clearLookPreview(); showAppearance(); }, keep: true, head: lookDemoHtml(),
@@ -527,6 +531,7 @@ function showThemes() {
   bindLookPreview();
   $('#md').onclick = e => {
     if (lookPreview.swallowClick) { lookPreview.swallowClick = false; return; }   // soltou o dedo depois de espiar
+    if (e.target.closest('[data-look-mystery]')) { clearLookPreview(); return showStats('conquistas'); }
     const el = e.target.closest('[data-look-skin],[data-look-locked]');
     if (!el) return;
     if (el.dataset.lookLocked) { clearLookPreview(); return showSupporterLook(el.dataset.lookLocked); }

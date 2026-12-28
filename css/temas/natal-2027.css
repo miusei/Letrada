@@ -96,3 +96,29 @@
     transform: rotate(5deg);
   }
 }
+
+/* casas de bola de Natal: redondas, com a presilha dourada no alto e o brilho do vidro */
+:root[data-skin="natal-2027"] .tile {
+  border-radius: 50%;
+}
+:root[data-skin="natal-2027"] .row:not(.used) .tile::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 39%;
+  width: 22%;
+  height: 7px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #a8740f, #f0cf6a 45%, #a8740f);
+  pointer-events: none;
+}
+:root[data-skin="natal-2027"] .tile:is(.c, .p, .a) {
+  background-origin: border-box;
+  background-image:
+    radial-gradient(ellipse 26% 16% at 31% 21%, rgba(255, 255, 255, 0.75), transparent),
+    radial-gradient(circle at 36% 30%, transparent 52%, rgba(0, 0, 0, 0.24) 78%);
+}
+/* várias palavras: casas pequenas, sem o enfeite de cima */
+:root[data-skin="natal-2027"] .row:not(.used) .tile:is(.bd *)::before {
+  display: none;
+}

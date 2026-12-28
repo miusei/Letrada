@@ -268,3 +268,46 @@
     display: none;
   }
 }
+
+/* papel de parede em leques art déco, em todas as telas */
+.decor-dourado .sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cg fill='none' stroke='%23c08a10' stroke-width='1.2'%3E%3Cpath d='M0 32a32 32 0 0 1 64 0M10 32a22 22 0 0 1 44 0M20 32a12 12 0 0 1 24 0'/%3E%3Cpath d='M-32 16a32 32 0 0 1 64 0M-22 16a22 22 0 0 1 44 0M32 16a32 32 0 0 1 64 0M42 16a22 22 0 0 1 44 0' transform='translate(0 -16)' opacity='.6'/%3E%3C/g%3E%3C/svg%3E");
+  opacity: 0.2;
+}
+/* casas de placa: moldura dupla de ouro e a letra digitada sobre folha de ouro */
+:root[data-skin="dourado"] .row:not(.used) .tile:not(.c, .p, .a, .ghost) {
+  background-color: light-dark(#fffaf0, #1c170c);
+  box-shadow:
+    inset 0 0 0 2px light-dark(#fffaf0, #1c170c),
+    inset 0 0 0 3px light-dark(#dcb552, #7d6325);
+}
+:root[data-skin="dourado"] .row:not(.used) .tile:not(.c, .p, .a, .ghost, .sel) {
+  border-color: light-dark(#a3760f, #b98f32);
+}
+:root[data-skin="dourado"] .row:not(.used) .tile.f:not(.c, .p, .a) {
+  background-image: linear-gradient(150deg, #e2b54a, #fff3c4 38%, #e9c25c 62%, #cf9a26);
+  color: #2e2310;
+}
+:root[data-skin="dourado"] .row:not(.used) .tile.sel:not(.c, .p, .a) {
+  box-shadow: inset 0 -5px 0 light-dark(#a3760f, #f0cb6a);
+}
+:root[data-skin="dourado"] .tile:is(.c, .p, .a) {
+  box-shadow:
+    inset 0 0 0 2px #d9ae45,
+    inset 0 0 0 3px rgba(0, 0, 0, 0.22);
+}
+:root[data-skin="dourado"] .k:not(.c, .p, .a) {
+  background-image: linear-gradient(light-dark(rgba(255, 252, 235, 0.75), rgba(255, 220, 130, 0.12)), transparent 60%);
+  box-shadow: inset 0 0 0 1px light-dark(#cda344, #6f5820);
+}
+/* computador em três colunas (css/computador.css): os botões ficam no alto da coluna da esquerda,
+   então o medalhão desce para o vão livre embaixo deles, com o agradecimento inteiro à vista */
+@media (min-width: 1280px) and (max-width: 1719.98px) and (min-height: 600px) {
+  .decor-dourado .medal {
+    top: 54%;
+    left: max(6vw, 84px);
+  }
+}

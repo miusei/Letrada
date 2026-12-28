@@ -88,3 +88,54 @@
     transform: translate(78vw, 0) rotate(-4deg);
   }
 }
+
+/* casas de blocos de montar: uma cor por coluna e dois pinos no alto */
+:root[data-skin="criancas-2027"] .tile:nth-child(5n + 1) {
+  --casa-cor: light-dark(#c8372d, #ff8078);
+}
+:root[data-skin="criancas-2027"] .tile:nth-child(5n + 2) {
+  --casa-cor: light-dark(#8a6200, #ecc04a);
+}
+:root[data-skin="criancas-2027"] .tile:nth-child(5n + 3) {
+  --casa-cor: light-dark(#0b7a5c, #4fd0a4);
+}
+:root[data-skin="criancas-2027"] .tile:nth-child(5n + 4) {
+  --casa-cor: light-dark(#1f6fc4, #74b4ff);
+}
+:root[data-skin="criancas-2027"] .tile:nth-child(5n + 5) {
+  --casa-cor: light-dark(#7a45c9, #bb95ff);
+}
+:root[data-skin="criancas-2027"] .row:not(.used) .tile:not(.c, .p, .a, .sel, .ghost) {
+  border-color: var(--casa-cor);
+}
+:root[data-skin="criancas-2027"] .tile.f {
+  box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--casa-cor) 55%, transparent);
+}
+:root[data-skin="criancas-2027"] .tile:is(.c, .p, .a) {
+  --casa-cor: var(--no);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -5px 0 rgba(0, 0, 0, 0.2);
+}
+:root[data-skin="criancas-2027"] .tile.c {
+  --casa-cor: var(--ok);
+}
+:root[data-skin="criancas-2027"] .tile.p {
+  --casa-cor: var(--mid);
+}
+:root[data-skin="criancas-2027"] .row:not(.used) .tile::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 14%;
+  right: 14%;
+  height: 5px;
+  background:
+    linear-gradient(var(--casa-cor) 0 0) 0 0 / 36% 100% no-repeat,
+    linear-gradient(var(--casa-cor) 0 0) 100% 0 / 36% 100% no-repeat;
+  pointer-events: none;
+}
+/* várias palavras: casas pequenas, sem o enfeite de cima */
+:root[data-skin="criancas-2027"] .row:not(.used) .tile:is(.bd *)::before {
+  display: none;
+}

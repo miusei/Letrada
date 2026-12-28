@@ -9,3 +9,14 @@
   opacity: 0.22;
   pointer-events: none;
 }
+
+/* a letra de terminal é mais larga: no celular, "Nova partida" fica só com o ícone, sem encostar em Eliminar */
+@media (max-width: 460px) {
+  :root[data-skin="terminal"] .nova-tx {
+    display: none;
+  }
+  :root[data-skin="terminal"] .nova-link svg {
+    width: 20px;
+    height: 20px;
+  }
+}
