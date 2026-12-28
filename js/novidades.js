@@ -15,6 +15,15 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-28 01',
+    titulo: 'Temas com casas próprias',
+    itens: [
+      'Nos temas das datas comemorativas de 2027, as casas do tabuleiro ganham forma própria. O primeiro é o Carnaval, em fevereiro.',
+      'O Dourado, dos apoiadores, ganhou placas e letras em folha de ouro.',
+      'No Terminal, os botões de dica não encostam mais em "Nova partida" no celular.',
+    ],
+  },
+  {
     data: '2026-12-26 01',
     titulo: 'Sobrevivência no Speedrun',
     itens: [
