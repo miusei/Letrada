@@ -15,6 +15,9 @@
    Depende de: util.js, config.js, jogo.js; as telas (tela.js e vizinhos) chamam este arquivo.
    ===================================================================== */
 
+// Hash da biblioteca de login (SRI): se o arquivo vier adulterado de fora, o navegador recusa.
+// Trocou a versão em SUPABASE_JS_URLS? Gere o novo com: openssl dgst -sha384 -binary supabase.js | openssl base64 -A
+const SUPABASE_JS_SRI = 'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';
 const SUPABASE_JS_URLS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
   'https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
@@ -47,6 +50,8 @@ function loadScriptFrom(urls) {
   return urls.reduce((attempt, url) => attempt.catch(() => new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = url;
+    script.integrity = SUPABASE_JS_SRI;
+    script.crossOrigin = 'anonymous';
     script.onload = resolve;
     script.onerror = reject;
     document.head.append(script);

@@ -229,7 +229,7 @@ document.addEventListener('keydown', event => {
 
 /** Retoma a partida salva quando possível; senão começa uma nova. */
 function startApp() {
-  const saved = store.get('game', null);
+  const saved = sanitizeIncomingGame(store.get('game', null));
   // O jogo abre na Palavra do dia enquanto a de hoje não foi jogada; depois, no último modo usado.
   // Quem estava no meio de uma partida (ou recarregou para atualizar) continua de onde parou.
   const midGame = saved && !saved.over && saved.mode === mode && saved.g && (saved.g.length > 0 || !!(saved.frase && saved.frase.feitas.length));

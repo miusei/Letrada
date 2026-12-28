@@ -268,6 +268,29 @@ const availableRows = () => game.rows - game.blocked;
 const currentTurn = () => (game.coop ? game.coop.turn : 0);
 /** Nome do jogador pelo índice. */
 const playerName = i => (game.coop && game.coop.names[i]) || `Jogador ${i + 1}`;
+
+/**
+ * Deixa seguro um estado de partida vindo de fora (adversário no online ou do armazenamento):
+ * limita o tamanho (senão um valor enorme trava a tela) e garante que o que vira classe no HTML
+ * (avaliações, prêmios, de quem é cada linha) só tenha os valores esperados. Devolve o próprio g.
+ * Não é a única defesa: a tela também só desenha classes conhecidas.
+ */
+function sanitizeIncomingGame(g) {
+  if (!g || typeof g !== 'object') return g;
+  g.L = Math.min(Math.max(parseInt(g.L, 10) || 5, 1), 12);
+  g.rows = Math.min(Math.max(parseInt(g.rows, 10) || 6, 1), 24);
+  const limpaLinha = linha => (Array.isArray(linha) ? linha.slice(0, g.L).map(s => (s === 'c' || s === 'p' || s === 'a' ? s : 'a')) : linha);
+  if (Array.isArray(g.e)) g.e = g.e.slice(0, g.rows).map(limpaLinha);
+  if (Array.isArray(g.eb)) g.eb = g.eb.map(b => (Array.isArray(b) ? b.slice(0, g.rows).map(limpaLinha) : b));
+  if (Array.isArray(g.who)) g.who = g.who.slice(0, g.rows).map(x => (x | 0 ? 1 : 0));
+  if (g.premios && typeof g.premios === 'object') {
+    for (const k of Object.keys(g.premios)) if (g.premios[k] !== 'p' && g.premios[k] !== 'c') delete g.premios[k];
+  } else if (g.premios !== undefined) {
+    g.premios = undefined;
+  }
+  if (g.coop && typeof g.coop === 'object') g.coop.turn = g.coop.turn | 0 ? 1 : 0;
+  return g;
+}
 /** Tempo extra da acessibilidade. */
 const timeMultiplier = () => (a11y.extra ? EXTRA_TIME_FACTOR : 1);
 

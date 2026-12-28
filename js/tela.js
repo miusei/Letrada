@@ -402,7 +402,7 @@ function renderTimer() {
   const low = !game.over && left <= Math.min(10, total * 0.3);
   clock.textContent = formatClock(left);
   clock.classList.toggle('low', low);
-  bar.className = 'tbar' + (low ? ' low' : '') + (game.coop && t.kind !== 'game' ? ' p' + game.coop.turn : '');
+  bar.className = 'tbar' + (low ? ' low' : '') + (game.coop && t.kind !== 'game' ? ' p' + (game.coop.turn | 0) : '');
   bar.firstElementChild.style.width = (game.over ? 0 : (left / total) * 100) + '%';
   if (t.kind === 'dm') {
     [0, 1].forEach(i => {
@@ -468,11 +468,12 @@ function lostRowHtml(r) {
 function playedRowHtml(r, letters, evals = game.e[r]) {
   let cls = 'row';
   if (r === game.anim) cls += ' flip';
-  if (game.coop && game.who) cls += ' by p' + game.who[r];
+  if (game.coop && game.who) cls += ' by p' + (game.who[r] | 0);
   let cells = '';
   for (let i = 0; i < game.L; i++) {
     const state = evals[i], ch = state === 'c' && letters[i] ? letters[i] : game.g[r][i];   // na Palavra do dia, a resposta só chega no fim
-    cells += `<div class="tile ${state}" style="--i:${i}" data-r="${r}" role="gridcell" aria-label="${escapeHtml(ch)}, ${STATE_LABEL[state] || ''}">${escapeHtml(ch)}</div>`;
+    const stateClass = state === 'c' || state === 'p' || state === 'a' ? state : '';
+    cells += `<div class="tile ${stateClass}" style="--i:${i}" data-r="${r}" role="gridcell" aria-label="${escapeHtml(ch)}, ${STATE_LABEL[state] || ''}">${escapeHtml(ch)}</div>`;
   }
   return `<div class="${cls}" role="row" aria-label="Palpite ${r + 1}: ${escapeHtml(game.g[r])}">${cells}</div>`;
 }
@@ -480,7 +481,7 @@ function playedRowHtml(r, letters, evals = game.e[r]) {
 /** Linha em edição: casas tocáveis, seleção e letras reveladas por dica (pontilhadas). */
 function editingRowHtml(letters, b = 0) {
   let cls = 'row edit';
-  if (game.coop) cls += ' cur p' + game.coop.turn;
+  if (game.coop) cls += ' cur p' + (game.coop.turn | 0);
   const typed = [...(game.cur || '')], selected = cursorIndex();
   let cells = '';
   for (let i = 0; i < game.L; i++) {
@@ -620,7 +621,7 @@ function flashKeys(letters) {
 }
 
 /** Classe de uma tecla ou casa que saiu de prêmio no Cassino (`kind` 'p'). */
-const prizeClass = kind => (kind ? ` premio-${kind}` : '');
+const prizeClass = kind => (kind === 'p' || kind === 'c' ? ` premio-${kind}` : '');
 
 /** Teclado na tela, com a cor de cada letra. */
 function renderKeys() {

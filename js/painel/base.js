@@ -5,6 +5,8 @@
    O dono (privado.admins) vê tudo; a equipe vê só o que o cargo permite.
    ===================================================================== */
 
+// Hash da biblioteca (SRI): o navegador recusa o arquivo se vier adulterado de fora.
+const SUPABASE_SRI = 'sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';
 const URLS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
   'https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js',
@@ -242,7 +244,7 @@ const pedirMotivo = (titulo, obrigatorio, texto = '') => confirmar({ titulo, tex
 /** Carrega a biblioteca do Supabase, tentando cada endereço. */
 function carregar(urls) {
   return urls.reduce((p, url) => p.catch(() => new Promise((ok, erro) => {
-    const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = erro; document.head.append(s);
+    const s = document.createElement('script'); s.src = url; s.integrity = SUPABASE_SRI; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = erro; document.head.append(s);
   })), Promise.reject());
 }
 

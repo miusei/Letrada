@@ -790,6 +790,7 @@ const MESSAGE_HANDLERS = {
   /** Convidado: novo estado da partida. */
   state(m) {
     if (myIndex !== 1 || !m.G || !m.G.ans) return;
+    sanitizeIncomingGame(m.G);
     if (isReconnecting()) onReconnected();
     const previous = game && game.coop && game.mode === m.G.mode ? game : null;
     const previousTurn = previous ? previous.coop.turn : -1;
