@@ -198,6 +198,7 @@ def teste_cassino_premios_chegam_inteiros_em_muitas_partidas(t):
         const ans = randomItem(itens), g = Array.from({ length: n % 4 }, () => randomItem(itens).n);
         Object.assign(game, { ans, g, e: g.map(w => evaluate(w, ans.n)), rev: {}, elim: [], log: [], premios: undefined, blocked: 1, over: false });
         const errado = csElimOptions().length, livre = csUnknown().length, giro = { jogo: n % 2 ? 'roleta' : 'rolos', dica: n % 2 ? 'elim' : 'letter', aposta: true, pago: false };
+        if (!(n % 2 ? errado : livre)) continue;   // sem nada a dar, a dica nem é cobrada (teste próprio)
         csDrawGame(giro, ['vermelho', 'preto', 'verde'][n % 3]);
         if (n < 40) { if (n % 2) giro.letra = 'ANBC'[n % 4]; else giro.paradas = [0, 0, 0].map(() => CS_STRIP.indexOf(CS_PRIZES[n / 2 % 4].id)); }
         const fim = csOutcome(giro), base = n % 2 ? 'elim4' : 'letter', quer = k => [base, ...fim.gives].filter(x => x.startsWith(k)).reduce((s, x) => s + (+x.slice(k.length) || 1), 0);
@@ -215,6 +216,15 @@ def teste_cassino_premios_chegam_inteiros_em_muitas_partidas(t):
       render = desenha; saveGame = salva; newGame('classic'); return [ruins.slice(0, 5), vistos.size]; })()""")
     t.igual(problemas[0], [], "todas as entregas conferem")
     t.confere(problemas[1] >= 10, f"passou por prêmios bem variados ({problemas[1]})")
+
+
+def teste_cassino_dica_sem_nada_a_dar_nao_cobra(t):
+    """Com todas as posições já conhecidas, Revelar só avisa, como nos outros temas: não abre o jogo nem gasta tentativa."""
+    pg = _abrir(t)
+    pg.evaluate("newGame('classic'); game.rev = Object.fromEntries([...game.ans.n].map((ch, i) => [i, ch])); useHint('letter')")
+    pg.wait_for_timeout(900)
+    t.igual(pg.evaluate("[game.blocked || 0, isModalOpen(), !!game.giro]"), [0, False, False], "nada cobrado")
+    t.confere("já são conhecidas" in pg.inner_text("#toasts"), "e o aviso aparece")
 
 
 def teste_cassino_premio_diferente_da_dica_normal(t):

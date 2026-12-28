@@ -739,6 +739,7 @@ const csOpenFun = (which = 'rolos') => csOpenGame({ jogo: which }, true);
 /** Pediram uma dica: cobra a tentativa e pergunta se a pessoa quer tentar um prêmio junto. Devolve se assumiu. */
 function csTakeHint(kind) {
   if (kind === 'ctx' || !csCanSpin(game)) return false;   // a pista do tema não tem o que apostar
+  if (!(kind === 'elim' ? csElimOptions() : csUnknown()).length) return false;   // nada a dar: o jogo avisa e não cobra
   csSettle();                                   // uma dica anterior ainda por entregar (não deveria sobrar)
   game.giro = { jogo: kind === 'elim' ? 'roleta' : 'rolos', dica: kind, aposta: false, pago: false };
   chargeHint();
