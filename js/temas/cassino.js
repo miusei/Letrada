@@ -236,6 +236,55 @@ function csChipRain(count, ms = 3600) {
   }
 }
 
+/**
+ * A festa do prêmio grande (777 no caça-níquel, verde na roleta): toma a tela por uns segundos.
+ * Raios de luz girando, o "JACKPOT!" entrando com impacto, uma chuva de moedas e uma fonte que
+ * jorra do pé da tela. Com "Reduzir animações", só um selo parado por um instante. `sub` é a
+ * etiqueta curta (ex.: "777" ou "VERDE"). Não pega toques: o jogo continua embaixo.
+ */
+function csJackpot(sub = '') {
+  document.querySelectorAll('.cs-jackpot').forEach(el => el.remove());   // nunca duas festas ao mesmo tempo
+  const box = csFront(5200, 'cs-jackpot');
+  const etiqueta = `<b class="cs-jp-palavra">JACKPOT!</b>${sub ? `<em class="cs-jp-sub">${sub}</em>` : ''}`;
+  if (motionReduced()) {
+    const selo = csEl('cs-jp-selo');
+    selo.innerHTML = etiqueta;
+    box.append(selo);
+    return;
+  }
+  const raios = csEl('cs-jp-raios');
+  const brilho = csEl('cs-jp-brilho');
+  const titulo = csEl('cs-jp-titulo');
+  titulo.innerHTML = etiqueta;
+  box.append(raios, brilho, titulo);
+  raios.animate([{ transform: 'translate(-50%,-50%) rotate(0)' }, { transform: 'translate(-50%,-50%) rotate(90deg)' }],
+    { duration: 9000, easing: 'linear' });
+  brilho.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 0.6, offset: 0.8 }, { opacity: 0 }], { duration: 5000, fill: 'both' });
+  const meio = 'translate(-50%, -50%)';
+  titulo.animate([
+    { transform: `${meio} scale(2.6) rotate(-8deg)`, opacity: 0 },
+    { transform: `${meio} scale(.88) rotate(2deg)`, opacity: 1, offset: 0.16 },
+    { transform: `${meio} scale(1.06) rotate(-1deg)`, offset: 0.26 },
+    { transform: `${meio} scale(1) rotate(0)`, offset: 0.36 },
+    { transform: `${meio} scale(1)`, opacity: 1, offset: 0.84 },
+    { transform: `${meio} scale(1.3)`, opacity: 0 },
+  ], { duration: 5000, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'both' });
+  // fonte de moedas: jorra do pé da tela para cima e cai, em duas ondas
+  const jato = csNarrow() ? 30 : 60;
+  for (let i = 0; i < jato; i++) {
+    const size = csBetween(22, 48), moeda = csEl('cs-jp-moeda', `width:${size}px;height:${size}px;font-size:${size * 0.5}px`, 'L');
+    box.append(moeda);
+    const sobe = csBetween(40, 95), lado = csBetween(-48, 48), giro = csBetween(-720, 720);
+    moeda.animate([
+      { transform: 'translate(-50%, 0) rotateY(0)', opacity: 1, offset: 0 },
+      { transform: `translate(calc(-50% + ${lado}vw), -${sobe}vh) rotateY(${giro}deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(calc(-50% + ${lado * 1.4}vw), 12vh) rotateY(${giro * 1.6}deg)`, opacity: 1, offset: 0.98 },
+      { transform: `translate(calc(-50% + ${lado * 1.4}vw), 12vh)`, opacity: 0 },
+    ], { duration: csBetween(1800, 2800), delay: Math.random() * 1400 + (i % 2) * 300, easing: 'cubic-bezier(.2,.6,.5,1)', fill: 'both' });
+  }
+  csChipRain(csNarrow() ? 40 : 70, 4600);
+}
+
 /** Um dado de seis lados (cubo em CSS 3D). */
 function csDie() {
   const pips = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -702,7 +751,8 @@ function csOpenGame(spin, fun = false) {
     led.textContent = fun ? title : text;
     playSound(big ? 'jackpot' : won ? 'premio' : 'nada');
     vibrate(big ? [60, 60, 60, 60, 160] : won ? 60 : 15);
-    if (won) csChipRain(big ? 110 : 26, big ? 4600 : 3000);
+    if (big) csJackpot(spin.jogo === 'roleta' ? 'VERDE' : '777');
+    else if (won) csChipRain(26, 3000);
     panel.querySelector('.cs-botoes').innerHTML = `${fun ? '<button class="cs-girar" data-cs-denovo>Jogar de novo</button>' : ''}<button class="${fun ? 'cs-ficar' : 'cs-girar'}" data-cs-voltar>Voltar ao jogo</button>`;
     panel.querySelector('.cs-botoes button').focus({ preventScroll: true });
   };

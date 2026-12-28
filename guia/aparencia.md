@@ -94,6 +94,8 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   - O prêmio se distingue da dica normal: `game.premios` marca letra e posição, a tecla e a casa ganham `.premio-p`, e o
     detalhe diz "🎰 Prêmio". Quem ganhou vê uma linha só sob o tabuleiro (`prizeNoteHtml`), que abre as pistas ao tocar. Ao fechar o jogo,
     `csCelebrate` faz a entrega no teclado: bolinha quicando (roleta), fichas voando (caça-níquel), casa rodando letras.
+    O prêmio grande (777 ou verde) chama ainda a festa de tela cheia `csJackpot` (raios, "JACKPOT!" e fonte de
+    moedas; parada, só um selo), em vez da chuva simples dos prêmios pequenos.
   - Só há prêmio jogando sozinho (`csCanSpin`: fora Palavra do dia, torneio, online, coop, versus, Speedrun e
     várias palavras). Em qualquer modo, o botão do alto (`csLobbyButton`) abre os jogos só por diversão (`csOpenFun`),
     com o aviso "Não muda nada na sua partida": não tocam na partida, nas estatísticas nem no placar.

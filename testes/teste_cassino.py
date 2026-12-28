@@ -70,6 +70,31 @@ def teste_cassino_sorteio_justo(t):
     t.igual(pg.evaluate("CS_COLORS.map(c => [...CS_ALPHABET].filter(l => csColorOf(l) === c.id).length === c.homes && c.homes)"), [12, 12, 2], "12 vermelhas, 12 pretas e 2 verdes")
 
 
+def teste_cassino_premio_grande_tem_festa(t):
+    """O prêmio grande (777 no caça-níquel, verde na roleta) chama a festa de tela cheia; o pequeno, não.
+    Com Reduzir animações, a festa vira só um selo parado."""
+    pg = _abrir(t)
+    pg.evaluate("newGame('classic')")
+    _dica(pg, ["sete"] * 3)                       # três setes = prêmio grande
+    pg.click("#md .cs-girar")
+    pg.wait_for_selector(".cs-jackpot", timeout=12000)
+    t.confere("JACKPOT" in pg.inner_text(".cs-jackpot"), "o prêmio grande toma a tela com JACKPOT")
+    pg.wait_for_timeout(300)
+    t.confere(pg.evaluate("document.querySelectorAll('.cs-jp-moeda').length") > 10, "chove moeda")
+    pg.click("[data-cs-voltar]")
+    pg.evaluate("document.querySelectorAll('.cs-frente').forEach(e => e.remove()); newGame('classic')")
+    _dica(pg, ["cereja", "cereja", "sete"])       # duas cerejas = prêmio pequeno
+    pg.click("#md .cs-girar")
+    pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
+    t.igual(pg.evaluate("document.querySelectorAll('.cs-jackpot').length"), 0, "prêmio pequeno não toma a tela")
+    pg.click("[data-cs-voltar]")
+    pg.evaluate("a11y.motion = true; applyAccessibility(); newGame('classic')")
+    _dica(pg, ["sete"] * 3)
+    pg.click("#md .cs-girar")
+    pg.wait_for_selector(".cs-jp-selo", timeout=12000)
+    t.igual(pg.evaluate("document.querySelectorAll('.cs-jp-moeda').length"), 0, "parado: selo sem moedas voando")
+
+
 def teste_cassino_premio_pequeno_na_media(t):
     """Quem tem o tema quase não leva vantagem: na média, os prêmios somam cerca de um décimo do valor da dica."""
     pg = _abrir(t)

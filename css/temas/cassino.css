@@ -1190,3 +1190,104 @@
     animation: none;
   }
 }
+
+/* A festa do prêmio grande (csJackpot em js/temas/cassino.js): toma a tela por uns segundos.
+   Tudo por cima do jogo, sem pegar toques (.cs-frente). Só transform/opacity, para rodar liso. */
+.cs-jackpot {
+  display: grid;
+  place-items: center;
+}
+/* escurece um pouco o fundo para o dourado saltar */
+.cs-jackpot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(40, 10, 4, 0.5), rgba(10, 3, 6, 0.78) 80%);
+}
+/* raios de luz girando atrás do título */
+.cs-jp-raios {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 230vmax;
+  height: 230vmax;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(246, 196, 83, 0.22) 0 6deg, transparent 6deg 16deg);
+  -webkit-mask: radial-gradient(circle, #000 0 62%, transparent 72%);
+  mask: radial-gradient(circle, #000 0 62%, transparent 72%);
+}
+/* clarão quente no centro */
+.cs-jp-brilho {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 90vmin;
+  height: 90vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 230, 150, 0.85), rgba(246, 196, 83, 0.3) 40%, transparent 70%);
+}
+.cs-jp-titulo {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.cs-jp-palavra,
+.cs-jp-selo .cs-jp-palavra {
+  display: block;
+  font:
+    700 clamp(56px, 16vw, 150px)/0.9 Fraunces,
+    Georgia,
+    serif;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff6d0 8%, #f6c453 42%, #b67e12 70%, #f6c453 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 0 #7a4e06) drop-shadow(0 0 22px rgba(246, 196, 83, 0.8));
+  text-transform: uppercase;
+}
+.cs-jp-sub {
+  display: block;
+  margin-top: 0.2em;
+  font:
+    700 clamp(22px, 6vw, 46px)/1 Lexend,
+    sans-serif;
+  font-style: normal;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #fff6df;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+/* moedas da fonte: nascem no pé da tela, no centro */
+.cs-jp-moeda {
+  position: absolute;
+  left: 50%;
+  bottom: -6vh;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 34%, #fff6df 0 18%, transparent 20%),
+    radial-gradient(circle, #f6c453 0 60%, #b67e12 62% 74%, #8a5e0d 76%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  font-family: Fraunces, Georgia, serif;
+  font-style: normal;
+  font-weight: 700;
+  color: #8a5e0d;
+}
+/* versão parada ("Reduzir animações"): só o selo, por um instante */
+.cs-jp-selo {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  padding: 18px 34px;
+  border: 4px double #f6c453;
+  border-radius: 20px;
+  background: rgba(20, 6, 10, 0.92);
+  text-align: center;
+}
