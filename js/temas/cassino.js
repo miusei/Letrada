@@ -403,23 +403,41 @@ const CS_SYMBOLS = {
 const csSymbol = id => `<svg viewBox="0 0 64 64" aria-hidden="true">${CS_SYMBOLS[id]}</svg>`;
 
 /** A fita de cada rolo: 10 casas, igual nos três. */
-const CS_STRIP = ['sete', 'cereja', 'limao', 'uva', 'sino', 'cereja', 'uva', 'ferradura', 'cereja', 'limao'];
+const CS_STRIP = ['sete', 'cereja', 'sino', 'sete', 'uva', 'cereja', 'sete', 'ferradura', 'cereja', 'uva', 'limao', 'sino'];
 /**
  * Quanto valem a dica e cada prêmio que vem junto com ela, em bits: quanto cortam das respostas possíveis, na média
  * de 1.500 situações de 5 letras com 0, 1 e 2 palpites (possibleAnswers). A tentativa vale o que um palpite corta.
  */
 const CS_VALUE = { rolos: 2.6, roleta: 2.2 };
-const CS_BONUS = { rolos: { letter: 1.9, back: 3, elim1: 0.5, elim2: 0.9, elim4: 1.5 }, roleta: { back: 3, elim1: 0.35 } };
-/** Os prêmios, além da dica, do maior para o menor: `n` símbolos iguais entre os três. */
+const CS_BONUS = { rolos: { letter: 1.9, letter2: 3, back: 3, elim1: 0.5, elim2: 0.9, elim4: 1.5 }, roleta: { back: 3, elim1: 0.35 } };
+/** Os prêmios. `gives` é o bônus da rodada 1 (além da dica garantida); `aposta` é o pagamento quando a
+ * pessoa aposta a dica garantida por um giro a mais (ganha ~metade das vezes; perder = fica sem nada).
+ * `[]` em `gives` = não paga na rodada 1 (só vale apostando). A ordem decide o primeiro que casar (csPrizeOf). */
 const CS_PRIZES = [
-  { id: 'sete', n: 3, name: 'Três setes', text: 'Mais 1 letra, a tentativa de volta e 4 erradas fora', gives: ['letter', 'back', 'elim4'] },
-  { id: 'sino', n: 3, name: 'Três sinos', text: 'Mais 1 letra e a tentativa de volta', gives: ['letter', 'back'] },
-  { id: 'ferradura', n: 3, name: 'Três ferraduras', text: 'A tentativa de volta e 2 erradas fora', gives: ['back', 'elim2'] },
-  { id: 'cereja', n: 3, name: 'Três cerejas', text: 'A tentativa de volta', gives: ['back'] },
-  { id: 'sete', n: 2, name: 'Dois setes', text: '4 letras erradas fora', gives: ['elim4'] },
-  { id: 'uva', n: 3, name: 'Três uvas', text: '2 letras erradas fora', gives: ['elim2'] },
-  { id: 'limao', n: 3, name: 'Três limões', text: '2 letras erradas fora', gives: ['elim2'] },
-  { id: 'cereja', n: 2, name: 'Duas cerejas', text: '1 letra errada fora', gives: ['elim1'] },
+  { id: 'sete', n: 3, name: 'Três setes', text: 'Mais 1 letra, a tentativa de volta e 2 erradas fora', gives: ['letter', 'back', 'elim2'],
+    apostaText: '2 letras, mais 1 letra, a tentativa de volta e 4 erradas fora', aposta: ['letter2', 'letter', 'back', 'elim4'] },
+  { id: 'sino', n: 3, name: 'Três sinos', text: 'Mais 1 letra e a tentativa de volta', gives: ['letter', 'back'],
+    apostaText: '2 letras e a tentativa de volta', aposta: ['letter2', 'back'] },
+  { id: 'cereja', n: 3, name: 'Três cerejas', text: '2 letras erradas fora', gives: ['elim2'],
+    apostaText: '1 letra e 4 erradas fora', aposta: ['letter', 'elim4'] },
+  { id: 'uva', n: 3, name: 'Três uvas', text: '2 letras erradas fora', gives: ['elim2'],
+    apostaText: '1 letra e 4 erradas fora', aposta: ['letter', 'elim4'] },
+  { id: 'ferradura', n: 3, name: 'Três ferraduras', text: '2 letras erradas fora', gives: ['elim2'],
+    apostaText: '1 letra e 4 erradas fora', aposta: ['letter', 'elim4'] },
+  { id: 'limao', n: 3, name: 'Três limões', text: '2 letras erradas fora', gives: ['elim2'],
+    apostaText: '1 letra e 4 erradas fora', aposta: ['letter', 'elim4'] },
+  { id: 'sete', n: 2, name: 'Dois setes', text: '1 letra errada fora', gives: ['elim1'],
+    apostaText: '1 letra e a tentativa de volta', aposta: ['letter', 'back'] },
+  { id: 'cereja', n: 2, name: 'Duas cerejas', text: '1 letra errada fora', gives: ['elim1'],
+    apostaText: '1 letra e 4 erradas fora', aposta: ['letter', 'elim4'] },
+  { id: 'sino', n: 2, name: 'Dois sinos', text: '', gives: [],
+    apostaText: '1 letra e 4 erradas fora', aposta: ['letter', 'elim4'] },
+  { id: 'uva', n: 2, name: 'Duas uvas', text: '', gives: [],
+    apostaText: '1 letra e 2 erradas fora', aposta: ['letter', 'elim2'] },
+  { id: 'ferradura', n: 2, name: 'Duas ferraduras', text: '', gives: [],
+    apostaText: '1 letra e 2 erradas fora', aposta: ['letter', 'elim2'] },
+  { id: 'limao', n: 2, name: 'Dois limões', text: '', gives: [],
+    apostaText: '1 letra e 2 erradas fora', aposta: ['letter', 'elim2'] },
 ];
 /** O prêmio de três símbolos (posição em CS_PRIZES) ou -1. */
 const csPrizeOf = trio => CS_PRIZES.findIndex(p => trio.filter(id => id === p.id).length === p.n);
@@ -430,7 +448,7 @@ const CS_ODDS = (() => {
   CS_STRIP.forEach(a => CS_STRIP.forEach(b => CS_STRIP.forEach(c => { const i = csPrizeOf([a, b, c]); if (i >= 0) count[i]++; })));
   return count.map(n => n * 100 / CS_STRIP.length ** 3);
 })();
-const CS_NOTHING = 100 - CS_ODDS.reduce((sum, n) => sum + n, 0);
+const CS_NOTHING = 100 - CS_PRIZES.reduce((sum, p, i) => sum + (p.gives.length ? CS_ODDS[i] : 0), 0);
 const csPercent = n => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 const CS_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -495,6 +513,7 @@ const CS_GIVE = {
     const free = csUnknown();
     return free.length ? csReveal(free[csRandomInt(free.length)]) : '';
   },
+  letter2: () => [CS_GIVE.letter(), CS_GIVE.letter()].filter(Boolean).join(' e '),
   elim1: () => csRemove(csElimOptions().slice(0, 1)),
   elim2: () => csRemove(csElimOptions().slice(0, 2)),
   elim4: () => csRemove(csElimOptions().slice(0, 4)),
@@ -511,19 +530,21 @@ function csGive(gives) {
 /** Roleta: 12 casas vermelhas, 12 pretas e 2 verdes (A e N). */
 const csColorOf = letter => { const i = CS_ALPHABET.indexOf(letter) % 13; return i === 0 ? 'verde' : i % 2 ? 'vermelho' : 'preto'; };
 const CS_COLORS = [
-  { id: 'vermelho', name: 'Vermelho', homes: 12, gives: ['elim1'], text: 'Mais 1 letra errada fora' },
-  { id: 'preto', name: 'Preto', homes: 12, gives: ['elim1'], text: 'Mais 1 letra errada fora' },
-  { id: 'verde', name: 'Verde', homes: 2, gives: ['back'], text: 'A tentativa de volta' },
+  { id: 'vermelho', name: 'Vermelho', homes: 12, gives: ['elim1'], text: 'Mais 1 letra errada fora', aposta: ['letter', 'elim4'], apostaText: '1 letra e 4 erradas fora' },
+  { id: 'preto', name: 'Preto', homes: 12, gives: ['elim1'], text: 'Mais 1 letra errada fora', aposta: ['letter', 'elim4'], apostaText: '1 letra e 4 erradas fora' },
+  { id: 'verde', name: 'Verde', homes: 2, gives: ['back'], text: 'A tentativa de volta', aposta: ['letter2', 'back', 'elim4'], apostaText: '2 letras, a tentativa de volta e 4 erradas fora' },
 ];
 
 /** O resultado de uma jogada já sorteada: ganhou? foi o prêmio maior? o que sai e como contar. */
-function csOutcome({ jogo, paradas, cor, letra }) {
+function csOutcome({ jogo, paradas, cor, letra, allin }) {
   if (jogo === 'roleta') {
-    const won = csColorOf(letra) === cor;
-    return { won, big: won && cor === 'verde', prize: -1, gives: won ? CS_COLORS.find(c => c.id === cor).gives : [], title: `Deu ${csColorOf(letra)} (${letra})${won ? ', você acertou!' : ''}` };
+    const c = CS_COLORS.find(x => x.id === cor), won = c && csColorOf(letra) === cor;
+    const gives = won ? (allin ? c.aposta : c.gives) : [];
+    return { won: !!won, big: !!won && cor === 'verde', prize: -1, gives, title: `Deu ${csColorOf(letra)} (${letra})${won ? ', você acertou!' : ''}` };
   }
   const prize = csPrizeOf(paradas.map(i => CS_STRIP[i])), p = CS_PRIZES[prize];
-  return { won: !!p, big: prize === 0, prize, gives: p ? p.gives : [], title: p ? `${p.name}!` : 'Não combinou' };
+  const gives = p ? (allin ? p.aposta : p.gives) : [];
+  return { won: gives.length > 0, big: gives.length > 0 && prize === 0, prize, gives, title: p && p.gives.length ? `${p.name}!` : p && allin ? `${p.name}!` : 'Não combinou' };
 }
 
 /** Sorteia a jogada. */
@@ -542,14 +563,21 @@ function csSettle() {
   spin.pago = true;
   if (game.over) { saveGame(); return null; }
   const result = spin.aposta ? csOutcome(spin) : { won: false, big: false, prize: -1, gives: [], title: '' };
+  const vazio = () => { csHaul = { kind: '', keys: [], tiles: [], notes: [], back: false, color: spin.cor || 'ouro' }; };
   const deliver = (kind, gives) => {
     csHaul = { kind, keys: [], tiles: [], notes: [], back: false, color: spin.cor || 'ouro' };
     const got = csGive(gives);
     if (csHaul.notes.length) game.log.push((kind ? '🎰 Prêmio · ' : '') + csHaul.notes.join(' + '));
     return got;
   };
-  const parts = [`Sua dica: ${deliver('', [spin.dica === 'elim' ? 'elim4' : 'letter'])}`];
-  if (result.won) parts.push(`Prêmio: ${deliver('p', result.gives)}`);
+  const parts = [];
+  if (spin.allin) {                               // a dica garantida foi apostada por um giro a mais
+    if (result.won) parts.push(`Prêmio: ${deliver('p', result.gives)}`);
+    else { vazio(); parts.push('apostou a dica e ficou sem nada'); }
+  } else {
+    parts.push(`Sua dica: ${deliver('', [spin.dica === 'elim' ? 'elim4' : 'letter'])}`);
+    if (result.won) parts.push(`Prêmio: ${deliver('p', result.gives)}`);
+  }
   if (result.title) parts.unshift(result.title);
   result.text = parts.join('. ').replace('!.', '!');
   result.haul = csHaul;
@@ -639,12 +667,24 @@ function csCelebrate(haul) {
   }
 }
 
-const csOddsHtml = fun => `<table class="cs-tabela"><caption>${fun ? 'Chances' : 'Prêmios, além da dica'}</caption><tbody>${CS_PRIZES.map((p, i) =>
-  `<tr data-premio="${i}"><th scope="row"><span class="cs-trio">${csSymbol(p.id).repeat(p.n)}</span><span class="cs-so-leitor">${p.name}</span></th><td>${fun ? p.name : p.text}</td><td>${csPercent(CS_ODDS[i])}</td></tr>`).join('')}
-  <tr><th scope="row">Outros</th><td>${fun ? 'Não combinou' : 'Só a dica'}</td><td>${csPercent(CS_NOTHING)}</td></tr></tbody></table>`;
-const csWheelRulesHtml = fun => `<table class="cs-tabela"><caption>${fun ? 'Chances' : 'Prêmios, além da dica'}</caption><tbody>${CS_COLORS.map(c =>
-  `<tr><th scope="row"><i class="cs-cor ${c.id}"></i>${c.name}</th><td>${fun ? `${c.homes} casas em 26` : c.text}</td><td>${csPercent(c.homes * 100 / 26)}</td></tr>`).join('')}
-  ${fun ? '' : '<tr><th scope="row">Errou</th><td colspan="2">Só a dica</td></tr>'}</tbody></table>`;
+/** Tabela de prêmios do caça-níquel. modo: 'fun' (só chances), 'normal' (bônus além da dica) ou
+ * 'aposta' (o que sai ao apostar a dica garantida). */
+const csOddsHtml = (modo = 'normal') => {
+  const aposta = modo === 'aposta', fun = modo === 'fun';
+  const linhas = CS_PRIZES.map((p, i) => [p, i]).filter(([p]) => fun || (aposta ? p.aposta.length : p.gives.length));
+  const legenda = aposta ? 'Se apostar a dica' : fun ? 'Chances' : 'Prêmios, além da dica';
+  const fora = aposta ? 'Perde a dica' : fun ? 'Não combinou' : 'Só a dica';
+  return `<table class="cs-tabela"><caption>${legenda}</caption><tbody>${linhas.map(([p, i]) =>
+    `<tr data-premio="${i}"><th scope="row"><span class="cs-trio">${csSymbol(p.id).repeat(p.n)}</span><span class="cs-so-leitor">${p.name}</span></th><td>${fun ? p.name : aposta ? p.apostaText : p.text}</td><td>${csPercent(CS_ODDS[i])}</td></tr>`).join('')}
+    <tr><th scope="row">Outros</th><td>${fora}</td><td>${csPercent(aposta ? 100 - linhas.reduce((n, [, i]) => n + CS_ODDS[i], 0) : CS_NOTHING)}</td></tr></tbody></table>`;
+};
+const csWheelRulesHtml = (modo = 'normal') => {
+  const aposta = modo === 'aposta', fun = modo === 'fun';
+  const legenda = aposta ? 'Se apostar a dica' : fun ? 'Chances' : 'Prêmios, além da dica';
+  return `<table class="cs-tabela"><caption>${legenda}</caption><tbody>${CS_COLORS.map(c =>
+    `<tr><th scope="row"><i class="cs-cor ${c.id}"></i>${c.name}</th><td>${fun ? `${c.homes} casas em 26` : aposta ? c.apostaText : c.text}</td><td>${csPercent(c.homes * 100 / 26)}</td></tr>`).join('')}
+    ${fun ? '' : `<tr><th scope="row">Errou</th><td colspan="2">${aposta ? 'Perde a dica' : 'Só a dica'}</td></tr>`}</tbody></table>`;
+};
 
 /** Um pedaço da fita com `size` casas depois da linha; a casa `stop` fica na posição 1 (a da linha, no fim do giro). */
 const csStripHtml = (stop, size) => Array.from({ length: size + 2 }, (_, i) => csSymbol(CS_STRIP[(stop - 1 + i + CS_STRIP.length) % CS_STRIP.length])).join('');
@@ -719,16 +759,16 @@ function csOpenGame(spin, fun = false) {
       ${g.stage()}
       <p class="cs-led" role="status">${fun ? (wheel ? 'Em que cor a bola vai parar?' : 'Boa sorte!') : g.invite}</p>
       <div class="cs-botoes">${fun ? '' : `<button class="cs-ficar" data-cs-ficar autofocus>Só a dica</button>`}<button class="cs-girar" data-cs-girar${wheel ? ' disabled' : ''}${fun ? ' autofocus' : ''}>${wheel ? 'Escolha uma cor' : g.play}</button></div>
-      ${g.rules(fun)}
+      ${g.rules(fun ? 'fun' : 'normal')}
     </div>
     ${wheel ? '' : '<button class="cs-alavanca" data-cs-girar tabindex="-1" aria-hidden="true"><i></i></button>'}
   </div>`);
   playSound('chegada');
   const panel = $('#md .cs-maquina'), led = panel.querySelector('.cs-led');
-  let haul = null;                              // o que saiu na aposta, para a festa no tabuleiro quando o jogo fechar
+  let haul = null, rodando = false;                // o que entregar na festa do tabuleiro; se um giro está em andamento
 
   if (!fun) {
-    // fechou (X, Esc ou toque fora): a dica é dela; se jogou, com o prêmio que foi sorteado
+    // fechou (X, Esc ou toque fora): a dica é dela; se jogou, com o que foi sorteado (ou nada, se apostou a dica e perdeu)
     const leave = () => {
       if ($('#ov').classList.contains('on') && panel.isConnected) return;
       watch.disconnect();
@@ -741,22 +781,53 @@ function csOpenGame(spin, fun = false) {
     watch.observe($('#md'), { childList: true });
   }
 
-  const finish = () => {
-    if (!panel.isConnected || (!fun && (spin.pago || game !== played))) return;
-    const result = fun ? csOutcome(spin) : csSettle(), { won, big, prize, title, text } = result;
-    haul = result.haul;
-    panel.dataset.estado = won ? 'ganhou' : 'nada';
-    if (big) panel.classList.add('sorte-grande');
-    if (prize >= 0) panel.querySelector(`[data-premio="${prize}"]`).classList.add('saiu');
-    led.textContent = fun ? title : text;
-    playSound(big ? 'jackpot' : won ? 'premio' : 'nada');
-    vibrate(big ? [60, 60, 60, 60, 160] : won ? 60 : 15);
-    if (big) csJackpot(spin.jogo === 'roleta' ? 'VERDE' : '777');
-    else if (won) csChipRain(26, 3000);
-    panel.querySelector('.cs-botoes').innerHTML = `${fun ? '<button class="cs-girar" data-cs-denovo>Jogar de novo</button>' : ''}<button class="${fun ? 'cs-ficar' : 'cs-girar'}" data-cs-voltar>Voltar ao jogo</button>`;
-    panel.querySelector('.cs-botoes button').focus({ preventScroll: true });
+  const botoes = html => {
+    panel.querySelector('.cs-botoes').innerHTML = html;
+    panel.querySelector('.cs-botoes button')?.focus({ preventScroll: true });
   };
-  /** Aposta: a ficha vai para a cor escolhida e a bola fica liberada. */
+  const trocaRegras = modo => { const t = panel.querySelector('.cs-tabela'); if (t) t.outerHTML = g.rules(modo); };
+
+  /** Mostra o resultado do giro e decide os botões: ganhou/aposta terminada → entrega; perdeu a rodada 1 → oferece apostar a dica. */
+  const reveal = () => {
+    const out = csOutcome(spin);
+    panel.dataset.estado = out.won ? 'ganhou' : 'nada';
+    if (out.big) panel.classList.add('sorte-grande');
+    if (out.prize >= 0 && out.won) panel.querySelector(`[data-premio="${out.prize}"]`)?.classList.add('saiu');
+    playSound(out.big ? 'jackpot' : out.won ? 'premio' : 'nada');
+    vibrate(out.big ? [60, 60, 60, 60, 160] : out.won ? 60 : 15);
+    if (out.big) csJackpot(spin.jogo === 'roleta' ? 'VERDE' : '777');
+    else if (out.won) csChipRain(26, 3000);
+    if (fun) {
+      led.textContent = out.title;
+      botoes('<button class="cs-girar" data-cs-denovo>Jogar de novo</button><button class="cs-ficar" data-cs-voltar>Voltar ao jogo</button>');
+      return;
+    }
+    // perdeu a rodada 1 e ainda não apostou a dica: ficar com ela ou apostá-la por um giro a mais (tudo ou nada)
+    if (!spin.allin && !out.won) {
+      led.textContent = `${out.title} A dica revelada ainda é sua: fique com ela ou aposte por um giro a mais.`;
+      trocaRegras('aposta');
+      botoes('<button class="cs-ficar" data-cs-ficar-dica autofocus>Ficar com a dica</button><button class="cs-girar" data-cs-aposta>Apostar a dica</button>');
+      return;
+    }
+    const r = csSettle();                          // ganhou a rodada 1, ou a aposta da dica terminou
+    haul = r.haul;
+    led.textContent = r.text;
+    botoes('<button class="cs-girar" data-cs-voltar>Voltar ao jogo</button>');
+  };
+
+  const play = (allin = false) => {
+    if (rodando || (!allin && panel.dataset.estado !== 'pronta') || panel.querySelector('.cs-girar')?.disabled) return;
+    rodando = true;
+    if (allin) { spin.allin = true; panel.classList.remove('sorte-grande'); }
+    panel.dataset.estado = 'girando';
+    csDrawGame(spin, panel.querySelector('.cs-aposta[aria-pressed="true"]')?.dataset.csCor);
+    if (!fun) { spin.aposta = true; saveGame(); }  // guardado antes de girar: recarregar ou fechar não muda o resultado
+    panel.querySelectorAll('.cs-aposta, .cs-botoes button, .cs-aba').forEach(b => { b.disabled = true; });
+    panel.querySelectorAll('.saiu').forEach(e => e.classList.remove('saiu'));
+    led.textContent = allin ? 'Tudo ou nada…' : 'Girando…';
+    setTimeout(() => { rodando = false; reveal(); }, g.run(panel, spin));
+  };
+  /** Aposta a cor na roleta: a ficha vai para a cor escolhida e a bola fica liberada. */
   const bet = button => {
     panel.querySelectorAll('.cs-aposta').forEach(b => b.setAttribute('aria-pressed', b === button));
     const go = panel.querySelector('.cs-girar');
@@ -764,19 +835,12 @@ function csOpenGame(spin, fun = false) {
     go.textContent = g.play;
     playSound('key');
   };
-  const play = () => {
-    if (panel.dataset.estado !== 'pronta' || panel.querySelector('.cs-girar').disabled) return;
-    panel.dataset.estado = 'girando';
-    csDrawGame(spin, panel.querySelector('.cs-aposta[aria-pressed="true"]')?.dataset.csCor);
-    if (!fun) { spin.aposta = true; saveGame(); }  // guardado antes de girar: recarregar ou fechar não muda o resultado
-    panel.querySelectorAll('.cs-aposta, .cs-botoes button, .cs-aba').forEach(b => { b.disabled = true; });
-    led.textContent = 'Girando…';
-    setTimeout(finish, g.run(panel, spin));
-  };
   $('#md').onclick = e => {
     const color = e.target.closest('[data-cs-cor]'), tab = e.target.closest('[data-cs-jogo]');
     if (color && !color.disabled) bet(color);
     else if (tab && !tab.disabled) csOpenFun(tab.dataset.csJogo);
+    else if (e.target.closest('[data-cs-ficar-dica]')) { const r = csSettle(); haul = r.haul; led.textContent = r.text; botoes('<button class="cs-girar" data-cs-voltar>Voltar ao jogo</button>'); }
+    else if (e.target.closest('[data-cs-aposta]')) play(true);
     else if (e.target.closest('[data-cs-girar]')) play();
     else if (e.target.closest('[data-cs-denovo]')) csOpenFun(spin.jogo);
     else if (e.target.closest('[data-cs-ficar], [data-cs-voltar]')) closeModal();

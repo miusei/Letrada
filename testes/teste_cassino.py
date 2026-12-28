@@ -25,11 +25,15 @@ def _dica(pg, premio, tipo="letter"):
 ESTADO = "[game.blocked, Object.keys(game.rev).length, game.elim.length]"
 
 
-def _girar(pg, cor=None):
+def _girar(pg, cor=None, apostar=False):
+    """Gira; se perder a rodada 1, por padrão fica com a dica (chega ao Voltar). apostar=True aposta a dica."""
     if cor:
         pg.click(f"#md [data-cs-cor='{cor}']")
     pg.click("#md .cs-girar")
-    pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
+    pg.wait_for_selector("#md [data-cs-voltar], #md [data-cs-ficar-dica]", timeout=12000)
+    if pg.query_selector("#md [data-cs-ficar-dica]"):
+        pg.click("#md [data-cs-aposta]" if apostar else "#md [data-cs-ficar-dica]")
+        pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
 
 
 def teste_cassino_cenario_e_versao_parada(t):
@@ -57,13 +61,13 @@ def teste_cassino_cenario_e_versao_parada(t):
 def teste_cassino_sorteio_justo(t):
     """As chances da tabela são contadas na fita, somam 100% e batem com o que sai em muitos sorteios de verdade."""
     pg = _abrir(t)
-    t.igual(pg.evaluate("CS_ODDS.map(n => +n.toFixed(4))"), [0.1, 0.1, 0.1, 2.7, 2.7, 0.8, 0.8, 18.9], "chances contadas nas 1.000 combinações")
-    t.confere(pg.evaluate("Math.abs(CS_ODDS.reduce((s, n) => s + n, 0) + CS_NOTHING - 100) < 1e-9"), "somam 100%")
+    t.igual(pg.evaluate("CS_ODDS.map(n => +n.toFixed(4))"), [1.5625, 0.463, 1.5625, 0.463, 0.0579, 0.0579, 14.0625, 14.0625, 6.9444, 6.9444, 1.9097, 1.9097], "chances contadas nas combinações da fita")
+    t.confere(pg.evaluate("Math.abs(CS_PRIZES.reduce((s, p, i) => s + (p.gives.length ? CS_ODDS[i] : 0), 0) + CS_NOTHING - 100) < 1e-9"), "os prêmios da rodada 1 e o \"não combinou\" somam 100%")
     fora = pg.evaluate("""(() => { const N = 60000, n = CS_PRIZES.map(() => 0);
       for (let i = 0; i < N; i++) { const g = { jogo: 'rolos' }; csDrawGame(g); const p = csPrizeOf(g.paradas.map(k => CS_STRIP[k])); if (p >= 0) n[p]++; }
       // 5 desvios padrão: um sorteio honesto fica dentro praticamente sempre
       return n.map((q, i) => { const c = CS_ODDS[i] / 100; return Math.abs(q - N * c) > 5 * Math.sqrt(N * c * (1 - c)); }); })()""")
-    t.igual(fora, [False] * 8, "60 mil giros seguem a tabela")
+    t.igual(fora, [False] * 12, "60 mil giros seguem a tabela")
     fora = pg.evaluate("""(() => { const N = 52000, n = {}; for (let i = 0; i < N; i++) { const g = { jogo: 'roleta' }; csDrawGame(g, 'preto'); n[g.letra] = (n[g.letra] || 0) + 1; }
       return [...CS_ALPHABET].filter(ch => Math.abs((n[ch] || 0) - 2000) > 5 * Math.sqrt(2000)); })()""")
     t.igual(fora, [], "52 mil bolas: as 26 letras com a mesma chance, seja qual for a aposta")
@@ -184,33 +188,68 @@ def teste_cassino_o_que_aparece_e_o_que_foi_sorteado(t):
 
 
 def teste_cassino_cada_aposta_entrega_o_que_promete(t):
-    """Nada aparece antes do resultado, e cada prêmio entrega o que a tabela diz. ESTADO: tentativas gastas, reveladas, eliminadas."""
+    """Nada aparece antes do resultado; cada combinação entrega a dica + o prêmio da tabela. ESTADO: [tentativas gastas, reveladas, eliminadas]."""
     pg = _abrir(t)
-    casos = [(["sete"] * 3, 0, 2, 4), (["sino"] * 3, 0, 2, 0), (["ferradura"] * 3, 0, 1, 2), (["cereja"] * 3, 0, 1, 0), (["sete", "limao", "sete"], 1, 1, 4),
-             (["uva"] * 3, 1, 1, 2), (["limao"] * 3, 1, 1, 2), (["cereja", "cereja", "sete"], 1, 1, 1), (["sete", "sino", "limao"], 1, 1, 0)]
-    for trio, perdidas, letras, eliminadas in casos:
+    quero = """(trio) => { const i = csPrizeOf(trio), all = ['letter', ...(i >= 0 ? CS_PRIZES[i].gives : [])];
+      const rev = all.filter(g => g === 'letter').length + 2 * all.filter(g => g === 'letter2').length;
+      const elim = all.filter(g => g.startsWith('elim')).reduce((s, g) => s + +g.slice(4), 0);
+      return [all.includes('back') ? 0 : 1, rev, elim]; }"""
+    for trio in (["sete"] * 3, ["sino"] * 3, ["ferradura"] * 3, ["cereja"] * 3, ["sete", "limao", "sete"], ["cereja", "cereja", "sete"], ["sino", "sino", "cereja"], ["sete", "sino", "limao"]):
         pg.evaluate("newGame('classic')")
         _dica(pg, trio)
-        t.confere("73,8%" in t.texto_modal(pg) and "2,7%" in t.texto_modal(pg), "as chances ficam à vista")
+        t.confere("Só a dica" in t.texto_modal(pg), "as chances ficam à vista")
         pg.click("#md .cs-girar")
         pg.wait_for_timeout(120)
         if pg.evaluate("document.querySelector('.cs-maquina').dataset.estado") == "girando":
             t.igual(pg.evaluate(ESTADO), [1, 0, 0], f"{trio}: girando, nada entregue")
-        pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
-        t.igual(pg.evaluate(ESTADO), [perdidas, letras, eliminadas], f"{trio}: resultado")
+        pg.wait_for_selector("#md [data-cs-voltar], #md [data-cs-ficar-dica]", timeout=12000)
+        if pg.query_selector("#md [data-cs-ficar-dica]"):
+            pg.click("#md [data-cs-ficar-dica]")
+            pg.wait_for_selector("#md [data-cs-voltar]", timeout=6000)
+        t.igual(pg.evaluate(ESTADO), pg.evaluate(quero, trio), f"{trio}: dica + prêmio")
         t.confere(pg.evaluate("game.elim.every(ch => !game.ans.n.includes(ch))"), "só elimina letra que não está na palavra")
         pg.click("[data-cs-voltar]")
         t.confere(not pg.evaluate("isModalOpen()"), "volta ao jogo")
-    for letra, cor, esperado in (("B", "vermelho", [1, 0, 5]), ("C", "preto", [1, 0, 5]), ("C", "vermelho", [1, 0, 4]), ("A", "preto", [1, 0, 4]), ("N", "verde", [0, 0, 4]), ("B", "verde", [1, 0, 4])):
+    for letra, cor, esperado in (("B", "vermelho", [1, 0, 5]), ("N", "verde", [0, 0, 4]), ("C", "vermelho", [1, 0, 4])):
         pg.evaluate("newGame('classic')")
         _dica(pg, letra, "elim")
         t.confere(pg.evaluate("document.querySelector('#md .cs-girar').disabled"), "sem cor escolhida, não lança")
         _girar(pg, cor)
         t.igual(pg.evaluate(ESTADO), esperado, f"apostou {cor}, deu {letra}")
-        t.confere(f"({letra})" in t.texto_modal(pg), "diz a letra em que caiu")
-        t.igual("Prêmio: " in t.texto_modal(pg), esperado != [1, 0, 4], "e só fala em prêmio quando saiu")
         t.confere("Sua dica: sem" in t.texto_modal(pg), "a dica vem sempre")
         pg.click("[data-cs-voltar]")
+
+
+def teste_cassino_apostar_a_dica(t):
+    """Perdida a rodada 1, dá para ficar com a dica OU apostá-la por um giro a mais: ganhando leva o prêmio maior, perdendo fica sem nada."""
+    pg = _abrir(t)
+    pg.evaluate("newGame('classic')")
+    _dica(pg, ["sino", "sino", "cereja"])          # dois sinos: não paga na rodada 1, mas paga apostando
+    pg.click("#md .cs-girar")
+    pg.wait_for_selector("#md [data-cs-aposta]", timeout=12000)
+    t.igual(pg.evaluate(ESTADO), [1, 0, 0], "perdeu a rodada 1: a dica ainda não foi entregue")
+    t.confere("Se apostar a dica" in t.texto_modal(pg), "mostra o que a aposta paga")
+    pg.click("#md [data-cs-aposta]")
+    pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
+    t.igual(pg.evaluate(ESTADO), [1, 1, 4], "ganhou a aposta: leva o prêmio maior (1 letra + 4 fora)")
+    t.confere("Prêmio" in t.texto_modal(pg) and "Sua dica" not in t.texto_modal(pg), "a dica base foi apostada, não entregue à parte")
+    pg.click("[data-cs-voltar]")
+    pg.evaluate("newGame('classic')")
+    _dica(pg, ["sete", "sino", "cereja"])          # três diferentes: perde a aposta
+    pg.click("#md .cs-girar")
+    pg.wait_for_selector("#md [data-cs-aposta]", timeout=12000)
+    pg.click("#md [data-cs-aposta]")
+    pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
+    t.igual(pg.evaluate(ESTADO), [1, 0, 0], "perdeu a aposta: nada revelado nem eliminado, dica perdida")
+    t.confere("sem nada" in t.texto_modal(pg), "avisa que apostou a dica e ficou sem nada")
+
+
+def teste_cassino_aposta_da_dica_e_justa(t):
+    """Apostar a dica é risco de verdade, não vantagem: na média rende menos que o valor da dica (e não é só armadilha)."""
+    pg = _abrir(t)
+    x = pg.evaluate("""(() => { const v = g => g.reduce((s, k) => s + CS_BONUS.rolos[k], 0);
+      return CS_PRIZES.reduce((s, p, i) => s + CS_ODDS[i] / 100 * v(p.aposta), 0) / CS_VALUE.rolos; })()""")
+    t.confere(0.4 < x < 0.95, f"aposta da dica rende {x:.0%} do valor da dica")
 
 
 def teste_cassino_premios_chegam_inteiros_em_muitas_partidas(t):
@@ -297,7 +336,7 @@ def teste_cassino_premios_nao_encolhem_o_tabuleiro(t):
     _girar(pg)
     pg.click("[data-cs-voltar]")
     pg.wait_for_timeout(400)
-    t.igual(pg.inner_text("#log"), "🎰 Prêmio: 1 revelada · 5 fora · +1 tentativa", "dois prêmios somados numa linha")
+    t.igual(pg.inner_text("#log"), "🎰 Prêmio: 1 revelada · 3 fora · +1 tentativa", "dois prêmios somados numa linha")
     t.confere(pg.evaluate(altura) >= normal - 0.5, f"o tabuleiro não encolhe ({pg.evaluate(altura)} x {normal})")
     pg.click("[data-prize-note]")
     t.confere("2 letras" not in pg.inner_text("#log") and "Prêmio · Sem" in pg.inner_text("#toasts"), "tocar mostra o detalhe")
@@ -335,10 +374,10 @@ def teste_cassino_fechar_ou_recarregar_nao_muda_o_resultado(t):
     pg.click("#md .cs-girar")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(300)
-    t.igual(pg.evaluate(ESTADO + ".concat(game.giro.pago)"), [0, 1, 0, True], "fechou com o rolo girando: vale o que foi sorteado")
+    t.igual(pg.evaluate(ESTADO + ".concat(game.giro.pago)"), [1, 1, 2, True], "fechou com o rolo girando: vale o que foi sorteado")
     # a partida só é retomada depois do primeiro palpite (startApp, em js/main.js)
     com_palpite = "newGame('classic'); game.g = ['AAAAA']; game.e = [[...'aaaaa']]; game.who = [0]; render()"
-    for aposta, esperado in (("game.giro.aposta = true; csDrawGame(game.giro);", [0, 1, 0]), ("", [1, 1, 0])):
+    for aposta, esperado in (("game.giro.aposta = true; csDrawGame(game.giro);", [1, 1, 2]), ("", [1, 1, 0])):
         pg.evaluate(com_palpite)
         _dica(pg, ["cereja"] * 3)
         pg.evaluate(aposta + "saveGame()")

@@ -86,10 +86,17 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   - Quase sem vantagem para quem tem o tema (regra do Raphael, vale para qualquer tema): pedir uma dica cobra a
     tentativa e pergunta (`csTakeHint`, por `hint` em `THEME_FX`) se a pessoa quer só a dica ou tentar um prêmio junto
     (Revelar no caça-níquel, Eliminar na roleta, em vermelho, preto ou verde). A dica é sempre dela; não ganhou, fica só
-    com a dica (pedido do Raphael). Por isso os prêmios são raros ou pequenos: somam na média 9% ao valor da dica no
+    com a dica (pedido do Raphael). Por isso os prêmios são raros ou pequenos: somam na média ~10% ao valor da dica no
     caça-níquel, 7% em vermelho ou preto e 10% no verde (`CS_VALUE` e `CS_BONUS`, em bits de respostas cortadas). Como
-    num cassino de verdade, o prêmio pequeno sai com frequência (1 em cada 4 giros) e o grande é raríssimo (0,1%). O
+    num cassino de verdade, algum prêmio sai em cerca de 1 a cada 3 giros e o grande (777) é raríssimo (~1,6%). O
     teste "prêmio pequeno na média" confere: mexeu em prêmio ou na fita, rode.
+  - Apostar a dica (pedido do Raphael): se o giro do caça-níquel ou da roleta não paga na rodada 1, a pessoa pode
+    **Ficar com a dica** (`data-cs-ficar-dica`, entrega a dica garantida) ou **Apostar a dica** (`data-cs-aposta`,
+    `play(true)`) por mais um giro, tudo ou nada. Na aposta vale só o resultado (`csOutcome({allin:true})` usa
+    `CS_PRIZES[i].aposta`): ganhou, leva um prêmio maior e **não** recebe a dica base à parte; perdeu, fica sem nada.
+    `csSettle` sabe por `spin.allin`. É risco de verdade, sem vantagem: rende na média ~75% do valor da dica
+    (teste "aposta da dica é justa"). `CS_PRIZES` traz, por combinação, `gives` (rodada 1) e `aposta` (tudo ou nada);
+    `csOddsHtml`/`csWheelRulesHtml` recebem o modo (`fun`/`normal`/`aposta`) e mostram a tabela certa.
   - Nada aparece antes do resultado: o sorteio só acontece quando a pessoa joga, e `csSettle` é o único que entrega.
   - O prêmio se distingue da dica normal: `game.premios` marca letra e posição, a tecla e a casa ganham `.premio-p`, e o
     detalhe diz "🎰 Prêmio". Quem ganhou vê uma linha só sob o tabuleiro (`prizeNoteHtml`), que abre as pistas ao tocar. Ao fechar o jogo,
@@ -101,8 +108,8 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
     com o aviso "Não muda nada na sua partida": não tocam na partida, nas estatísticas nem no placar.
   - A experiência é de cassino, sem dinheiro nem nada parecido: só letras e tentativas, sem moeda, saldo ou compra.
   - Justo e aleatório (pedido do Raphael): `csRandomInt` usa `crypto.getRandomValues` sem viés; cada rolo para sozinho
-    numa das 10 casas de `CS_STRIP`, a mesma fita que se vê girando, e o prêmio é o que cair; a tabela (`CS_ODDS`) é
-    contada nas 1.000 combinações, não escrita à mão. Mudou a fita, a tabela muda sozinha. Nada de "quase ganhou"
+    numa das 12 casas de `CS_STRIP`, a mesma fita que se vê girando, e o prêmio é o que cair; a tabela (`CS_ODDS`) é
+    contada nas combinações da fita (12³), não escrita à mão. Mudou a fita, a tabela muda sozinha. Nada de "quase ganhou"
     forjado nem de chance que muda conforme a pessoa joga.
   - O resultado é guardado em `game.giro` antes de girar: recarregar ou fechar não perde nem repete.
   - Nunca vender giro, dar giro a quem paga nem dar giro a mais por anúncio: seria vantagem de quem tem o tema, e prêmio
