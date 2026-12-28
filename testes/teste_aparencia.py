@@ -262,13 +262,13 @@ def teste_cada_festa_e_unica(t):
     """Cada tema de festa tem teclas, carimbo e comemoração que nenhum outro tem; com Reduzir animações, nada voa."""
     pg = t.pagina(t.contexto(largura=390, altura=844))
     pg.evaluate("closeModal(); setMode('classic')")
-    pg.wait_for_function("shownThemeFx() === THEME_FX.papel", timeout=8000)   # a abertura já pôs o tema dela
+    pg.evaluate("store.set('looks', SKINS.map(s => s.id))")
     festas = pg.evaluate("SKINS.filter(s => s.event).map(s => s.id)")
     t.confere(len(festas) >= 13, f"todas as festas ({len(festas)})")
     vistos = {}
     for tema in festas:
-        pg.evaluate(f"a11y.motion = false; setSkinColors('{tema}'); setSkinDecor('{tema}', true)")
-        pg.wait_for_selector(f".decor-{tema} > *", state="attached", timeout=8000)
+        pg.evaluate(f"a11y.motion = false; chooseLook('{tema}'); applySkin('{tema}')")   # escolha guardada: nada volta ao tema padrão
+        pg.wait_for_function(f"THEME_FX['{tema}'] && shownThemeFx() === THEME_FX['{tema}']", timeout=8000)
         pg.wait_for_timeout(300)
         r = pg.evaluate("""(() => { const fx = shownThemeFx(), k = getComputedStyle(document.querySelector('#kb .k[data-k="Q"]'));
           fx.celebrate(document.querySelector('#board .row'));
