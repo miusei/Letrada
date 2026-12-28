@@ -101,7 +101,7 @@ def teste_tema_que_nasceu_escuro_e_sempre_escuro(t):
     pg = t.pagina()
     pg.evaluate("store.set('theme', 'light'); applyTheme('light')")
     escuro = "getComputedStyle(document.documentElement).colorScheme"
-    for tema in ("terminal", "neon", "anonovo", "megacidade", "distopia"):
+    for tema in ("terminal", "neon", "anonovo", "megacidade", "distopia", "cassino"):
         pg.evaluate(f"setSkinColors('{tema}')")
         t.igual(pg.evaluate(escuro), "dark", f"{tema} sempre escuro")
     pg.evaluate("setSkinColors('prancheta')")

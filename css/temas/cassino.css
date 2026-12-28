@@ -1,0 +1,900 @@
+/* Cenário do tema Cassino (secreto): baixado só por quem usa o tema.
+   Salão de Las Vegas renderizado em 3D (img/temas) com lâmpadas cintilando, holofotes, poeira dourada
+   e faixa de recados; tabuleiro e teclado como peças de máquina; o caça-níquel
+   das dicas (dentro da janela comum do jogo) e as peças soltas dos eventos (.cs-frente).
+   Só transform e opacity nas animações contínuas; nada pisca rápido. */
+
+.decor-cassino {
+  background: #16060c;
+}
+.decor-cassino.pausado *,
+.decor-cassino.pausado *::before,
+.decor-cassino.pausado *::after {
+  animation-play-state: paused !important;
+}
+/* a caixa da imagem cobre a tela inteira, como background-size: cover, para os brilhos ficarem no lugar */
+.decor-cassino .cs-cena {
+  --w: max(100vw, 177.78vh);
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: calc(var(--w) * 0.5625);
+  margin: calc(var(--w) * -0.28125) 0 0 calc(var(--w) * -0.5);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  animation: cs-camera 46s ease-in-out infinite alternate;
+}
+.decor-cassino .cs-cena.alta {
+  --w: max(100vw, 51.137vh);
+  height: calc(var(--w) * 1.95556);
+  margin: calc(var(--w) * -0.97778) 0 0 calc(var(--w) * -0.5);
+}
+.decor-cassino .cs-cena.pronta {
+  opacity: 1;
+}
+.decor-cassino .cs-cena img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.decor-cassino .cs-cintila {
+  inset: 0;
+  animation: cs-reveza 1.65s ease-in-out var(--d) infinite alternate;
+}
+/* o meio do salão mais escuro, para o jogo ficar na frente */
+.decor-cassino .cs-penumbra {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 34% 62% at 50% 54%, rgba(16, 4, 9, 0.72), rgba(16, 4, 9, 0.3) 72%, transparent),
+    linear-gradient(rgba(16, 4, 9, 0.62), rgba(16, 4, 9, 0.12) 20%, transparent 64%, rgba(16, 4, 9, 0.5));
+}
+.decor-cassino .cs-poeira {
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 226, 150, 0.95), rgba(255, 190, 90, 0) 70%);
+  opacity: 0;
+  animation: cs-poeira var(--t) linear var(--d) infinite;
+}
+
+/* holofotes varrendo o teto */
+.decor-cassino .cs-feixe {
+  top: -10vh;
+  left: 12vw;
+  width: 24vw;
+  height: 120vh;
+  background: linear-gradient(rgba(255, 214, 140, 0.26), rgba(255, 214, 140, 0) 80%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  animation: cs-feixe 13s ease-in-out infinite alternate;
+}
+.decor-cassino .cs-feixe.b {
+  left: 64vw;
+  background: linear-gradient(rgba(255, 70, 150, 0.26), rgba(255, 70, 150, 0) 80%);
+  animation-duration: 17s;
+  animation-direction: alternate-reverse;
+}
+
+.decor-cassino .cs-faixa {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .decor-cassino .cs-faixa {
+    z-index: 3;
+    display: block;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 24px;
+    overflow: hidden;
+    border-top: 1px solid rgba(246, 196, 83, 0.5);
+    background: #0f0408;
+    font:
+      600 12px/24px Lexend,
+      sans-serif;
+    letter-spacing: 0.06em;
+    color: #ff8f6b;
+    white-space: nowrap;
+  }
+  .decor-cassino .cs-faixa span {
+    position: static;
+    display: inline-block;
+    animation: cs-faixa 90s linear infinite;
+  }
+}
+
+/* momentos: vitória (tudo aceso), derrota (as luzes caem e voltam) e o evento das luzes */
+.decor-cassino.cs-festa .cs-penumbra {
+  animation: cs-clareia 4s ease both;
+}
+.decor-cassino.cs-fim::after,
+.decor-cassino.cs-apagao::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #0b0306;
+  animation: cs-cai 4.2s ease both;
+}
+.decor-cassino.cs-apagao::after {
+  animation: cs-apaga 2.6s ease both;
+}
+
+/* ---------- jogo ----------
+   Casas como janelas de rolo, com moldura dourada e sombra de cilindro; a letra digitada fica no
+   marfim do rolo. As cores de estado seguem --ok, --mid e --no (o alto contraste troca as duas primeiras). */
+:root[data-skin="cassino"] #board .tile {
+  border: 2px solid #b5832c;
+  border-radius: calc(var(--t, 56px) * 0.14);
+  background-image: linear-gradient(rgba(0, 0, 0, 0.5), transparent 30% 70%, rgba(0, 0, 0, 0.5));
+  background-origin: border-box;
+  box-shadow: inset 0 0 0 1px rgba(255, 233, 168, 0.18);
+}
+:root[data-skin="cassino"] #board .tile:not(.c):not(.p):not(.a) {
+  background-color: rgba(42, 13, 23, 0.92);
+}
+:root[data-skin="cassino"] #board .tile.f:not(.c):not(.p):not(.a) {
+  border-color: #f6c453;
+  background-color: #fff3d8;
+  background-image: linear-gradient(rgba(94, 50, 10, 0.42), transparent 28% 72%, rgba(94, 50, 10, 0.42));
+  color: #8f1022;
+}
+:root[data-skin="cassino"] #board .tile.sel {
+  border-color: var(--pc, #fff1d6);
+}
+:root[data-skin="cassino"] #board .tile.c,
+:root[data-skin="cassino"] #board .tile.p,
+:root[data-skin="cassino"] #board .tile.a {
+  background-image: linear-gradient(
+    rgba(0, 0, 0, 0.22),
+    rgba(255, 255, 255, 0.16) 30%,
+    transparent 70%,
+    rgba(0, 0, 0, 0.22)
+  );
+}
+:root[data-skin="cassino"] #board .tile.c {
+  border-color: color-mix(in srgb, var(--ok) 45%, #fff3c4);
+}
+:root[data-skin="cassino"] #board .tile.p {
+  border-color: color-mix(in srgb, var(--mid) 45%, #fff8e0);
+}
+:root[data-skin="cassino"] #board .tile.a {
+  border-color: #75604f;
+}
+/* lâmpadas em volta do tabuleiro */
+:root[data-skin="cassino"] #board {
+  position: relative;
+}
+:root[data-skin="cassino"] #board::before,
+:root[data-skin="cassino"] #board::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  pointer-events: none;
+  border: 4px dotted #ffe39a;
+  border-radius: 12px;
+  opacity: 0.85;
+}
+:root[data-skin="cassino"] #board::after {
+  border: 4px solid rgba(122, 20, 40, 0.75);
+  z-index: -1;
+}
+
+/* teclas: botões de máquina, com aro e luz por dentro */
+:root[data-skin="cassino"] #kb .k {
+  border-radius: 10px;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.16), transparent 42%, rgba(0, 0, 0, 0.22));
+  box-shadow:
+    inset 0 0 0 1.5px rgba(246, 196, 83, 0.5),
+    0 2px 0 rgba(0, 0, 0, 0.55);
+}
+:root[data-skin="cassino"] #kb .k.c,
+:root[data-skin="cassino"] #kb .k.p {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 246, 214, 0.75),
+    0 2px 0 rgba(0, 0, 0, 0.55);
+}
+:root[data-skin="cassino"] #kb .k.a {
+  box-shadow: inset 0 0 0 1.5px rgba(246, 196, 83, 0.14);
+}
+
+/* textos soltos da coluna da direita: um fundo, porque atrás deles passam as máquinas */
+:root[data-skin="cassino"] .tips .kbhelp,
+:root[data-skin="cassino"] .tips .tip-report {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(22, 6, 12, 0.86);
+}
+
+/* textos soltos sobre a imagem: fundo escuro com folga desenhada pela sombra, para não mexer no tamanho */
+:root[data-skin="cassino"] .bar > *:not(:empty),
+:root[data-skin="cassino"] .nova-link,
+:root[data-skin="cassino"] .hint-note:not(:empty) {
+  width: fit-content;
+  border-radius: 4px;
+  background: rgba(16, 4, 9, 0.88);
+  box-shadow: 0 0 0 6px rgba(16, 4, 9, 0.88);
+}
+
+:root[data-skin="cassino"] .nova-link {
+  padding-inline: 10px;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+/* palpite recusado: o rolo emperra (tranco para baixo, sem piscar) */
+#board .row.cs-trava .tile,
+#board .row.cs-trava.bad .tile,
+#board .row.cs-trava.bad .tile.f {
+  animation:
+    cs-trava 0.4s cubic-bezier(0.3, 0.7, 0.3, 1),
+    bad-tile 0.9s ease;
+}
+
+/* carimbo da vitória: letreiro de prêmio */
+.stamp.stamp-cs {
+  width: 252px;
+  height: 116px;
+  margin: -58px 0 0 -126px;
+  border: 5px dotted #ffe39a;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 0, #d3203f, #6d0d22 78%);
+  box-shadow:
+    0 0 0 4px #a8740f,
+    0 0 44px rgba(246, 196, 83, 0.7);
+  color: #fff6df;
+  animation: cs-stamp 1.75s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.stamp.stamp-cs small,
+.stamp.stamp-cs em {
+  display: block;
+  margin: 0;
+  font:
+    600 12px/1.2 Lexend,
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #ffe1a6;
+}
+.stamp.stamp-cs b {
+  display: block;
+  margin: 5px 0 6px;
+  font:
+    700 38px/1 Fraunces,
+    Georgia,
+    serif;
+  color: #ffd86b;
+  text-shadow:
+    0 2px 0 #5a0a18,
+    0 0 16px rgba(255, 216, 107, 0.7);
+}
+
+/* ---------- o caça-níquel (dentro da janela do jogo) ---------- */
+.ov:has(.cs-maquina) {
+  align-items: center;
+}
+.md:has(.cs-maquina) {
+  width: min(100%, 420px);
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.md:has(.cs-maquina) > .x {
+  top: 18px;
+  right: 46px;
+  z-index: 2;
+  background: rgba(22, 6, 12, 0.7);
+  color: #fff1d6;
+}
+.cs-maquina {
+  --cs-cel: clamp(64px, 20vw, 84px);
+  --cs-folga: calc(var(--cs-cel) * 0.3);
+  position: relative;
+  padding: 0 34px 6px 0;
+  text-align: center;
+  color: #fff1d6;
+}
+.cs-topo {
+  position: relative;
+  padding: 12px 14px 10px;
+  border: 3px solid #f6c453;
+  border-bottom: 0;
+  border-radius: 90px 90px 0 0 / 60px 60px 0 0;
+  background: radial-gradient(ellipse at 50% 100%, #e32a4a, #7a0f26 80%);
+}
+.md .cs-topo h2 {
+  margin: 5px 0;
+  font:
+    700 34px/1 Fraunces,
+    Georgia,
+    serif;
+  text-align: center;
+  color: #ffe08a;
+  text-shadow:
+    0 2px 0 #5a0a18,
+    0 0 18px rgba(255, 216, 107, 0.65);
+}
+.cs-lampadas {
+  display: flex;
+  justify-content: space-around;
+  padding: 0 34px;
+}
+.cs-lampadas i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff0b8;
+  box-shadow: 0 0 8px #ffc84a;
+  animation: cs-reveza 0.9s ease-in-out infinite alternate;
+}
+.cs-lampadas i:nth-child(even) {
+  animation-direction: alternate-reverse;
+}
+.cs-corpo {
+  padding: 16px 16px 18px;
+  border: 3px solid #f6c453;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(90deg, #4a0b1b, #8f1730 18% 82%, #4a0b1b);
+}
+/* roleta: sobre o feltro, sem alavanca */
+.cs-maquina.cs-de-roleta {
+  padding-right: 0;
+}
+.md:has(.cs-de-roleta) > .x {
+  right: 12px;
+}
+.cs-pano {
+  position: relative;
+  height: calc(var(--rp) * 2 + 22px);
+  --rp: min(35vw, 21vh, 140px);
+  border: 4px solid #d9a53a;
+  border-radius: 14px;
+  background: radial-gradient(circle, #1c8a56, #0a4229);
+}
+.cs-pano .cs-roleta {
+  --r: var(--rp);
+  top: 50%;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+}
+.cs-pano .cs-bola {
+  width: 11px;
+  height: 11px;
+  left: calc(50% - 5.5px);
+  top: calc(50% - 5.5px);
+}
+.cs-regras {
+  margin-top: 14px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-align: left;
+}
+.cs-regras p {
+  margin: 0;
+  font-weight: 600;
+}
+.cs-regras ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.cs-visor {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border: 4px solid #d9a53a;
+  border-radius: 14px;
+  background: #12050a;
+}
+.cs-rolo {
+  position: relative;
+  flex: 1;
+  height: calc(var(--cs-cel) * 1.6);
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff6e2;
+}
+/* sombra de cilindro */
+.cs-rolo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(70, 34, 6, 0.72), transparent 32% 68%, rgba(70, 34, 6, 0.72));
+}
+.cs-fita {
+  display: block;
+}
+.cs-fita svg {
+  display: block;
+  width: 100%;
+  height: var(--cs-cel);
+  padding: 5px;
+}
+.cs-maquina svg text {
+  font-family: Lexend, sans-serif;
+  font-weight: 700;
+}
+.cs-linha {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: #ff3b3b;
+  opacity: 0.45;
+}
+.cs-maquina[data-estado="ganhou"] .cs-linha {
+  opacity: 1;
+  box-shadow: 0 0 12px #ff3b3b;
+}
+.cs-maquina[data-estado="ganhou"] .cs-visor {
+  border-color: #ffe39a;
+  box-shadow: 0 0 34px rgba(255, 216, 107, 0.75);
+}
+.cs-maquina .cs-led {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin: 12px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #12050a;
+  font:
+    600 0.9375rem/1.3 Lexend,
+    sans-serif;
+  color: #ffc861;
+}
+.cs-maquina[data-estado="ganhou"] .cs-led {
+  color: #8dffb8;
+}
+.cs-botoes {
+  display: grid;
+  gap: 8px;
+}
+.cs-girar,
+.cs-mais {
+  min-height: 50px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(#ffe08a, #f0a92a);
+  box-shadow: 0 4px 0 #8a5608;
+  font:
+    700 1.125rem/1.2 Lexend,
+    sans-serif;
+  color: #3a1a02;
+  cursor: pointer;
+}
+.cs-mais {
+  min-height: 44px;
+  background: #2b0814;
+  box-shadow: inset 0 0 0 2px #f6c453;
+  font-size: 0.9375rem;
+  color: #ffe39a;
+}
+.cs-girar:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #8a5608;
+}
+.cs-girar:disabled {
+  opacity: 0.55;
+}
+.cs-girar:focus-visible,
+.cs-mais:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+/* alavanca do lado direito: gira também com o toque nela */
+.cs-alavanca {
+  position: absolute;
+  right: 0;
+  top: 104px;
+  width: 38px;
+  height: 150px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(#e9c06a, #8a5608) 0 100% / 22px 46px no-repeat;
+  cursor: pointer;
+}
+.cs-alavanca i {
+  position: absolute;
+  left: 14px;
+  bottom: 22px;
+  width: 8px;
+  height: 104px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f7f0e4, #8d8478);
+  transform-origin: 50% 100%;
+}
+.cs-alavanca i::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: -12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #ff9aa8, #d3202f 45%, #7a0c1a);
+}
+.cs-maquina[data-estado="girando"] .cs-alavanca i {
+  animation: cs-puxa 0.7s ease both;
+}
+/* tabela de prêmios (também na janela que oferece mais um giro) */
+.cs-tabela {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: left;
+}
+.cs-tabela caption {
+  padding-bottom: 4px;
+  font-weight: 600;
+  text-align: left;
+}
+.cs-tabela th,
+.cs-tabela td {
+  padding: 4px 6px 4px 0;
+  border-top: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+  font-weight: 500;
+}
+.cs-tabela td:last-child {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.cs-tabela .saiu > * {
+  background: rgba(255, 216, 107, 0.24);
+}
+.cs-trio {
+  display: flex;
+}
+.cs-trio svg {
+  width: 21px;
+  height: 21px;
+}
+.cs-so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cs-maquina.sorte-grande .cs-topo h2 {
+  animation: cs-pulsa 0.8s ease-in-out 5 alternate;
+}
+
+/* celular deitado: a tabela vai para o lado dos rolos */
+@media (max-height: 480px) and (min-width: 600px) {
+  .md:has(.cs-maquina) {
+    width: min(100%, 640px);
+  }
+  .cs-maquina {
+    --cs-cel: 62px;
+  }
+  .cs-topo {
+    padding-block: 4px;
+  }
+  .md .cs-topo h2 {
+    margin: 0;
+    font-size: 24px;
+  }
+  .cs-lampadas {
+    display: none;
+  }
+  .cs-corpo {
+    display: grid;
+    grid-template: auto auto 1fr / 1.1fr 1fr;
+    column-gap: 16px;
+    padding: 10px 14px;
+  }
+  .cs-corpo > * {
+    grid-column: 1;
+  }
+  .cs-corpo > .cs-tabela,
+  .cs-corpo > .cs-regras {
+    grid-area: 1 / 2 / 4 / 3;
+    margin-top: 0;
+  }
+  .cs-maquina .cs-led {
+    min-height: 40px;
+    margin: 8px 0;
+  }
+  .cs-alavanca {
+    top: 52px;
+  }
+}
+
+/* ---------- peças soltas por cima do jogo ---------- */
+.cs-frente {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-efeitos);
+  overflow: hidden;
+  pointer-events: none;
+}
+.cs-ficha {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--c) 0 50%, #fff6df 52% 57%, transparent 58%),
+    repeating-conic-gradient(#fff6df 0 20deg, var(--c) 20deg 60deg);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+  font-family: Fraunces, Georgia, serif;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff6df;
+}
+.cs-mesa {
+  perspective: 900px;
+}
+.cs-mesa .cs-carta,
+.cs-mesa .cs-bolinha {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+}
+/* a roleta do evento, no meio da tela */
+.cs-giro-roleta {
+  background: radial-gradient(circle, rgba(16, 4, 9, 0.82), rgba(16, 4, 9, 0.4));
+}
+.cs-roleta {
+  --r: min(43vw, 36vh, 300px);
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  border-radius: 50%;
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.75);
+}
+.cs-roleta img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cs-bola {
+  position: absolute;
+  left: calc(50% - 8px);
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #cfd3da 70%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.6);
+  transform: translateY(calc(var(--r) * -0.5));
+}
+.cs-dado {
+  --m: 34px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 68px;
+  transform-style: preserve-3d;
+}
+.cs-dado b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  place-items: center;
+  padding: 9px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ee3a50, #a50f24);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+.cs-dado u {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.cs-dado u.on {
+  background: #fff;
+}
+.cs-carta {
+  width: 86px;
+  height: 122px;
+  margin: -61px 0 0 -43px;
+  border-radius: 9px;
+  background: #fffaf0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  color: #17090e;
+  font-style: normal;
+  transform-origin: 50% 130%;
+}
+.cs-carta.verm {
+  color: #c01f33;
+}
+.cs-carta b {
+  position: absolute;
+  left: 9px;
+  top: 5px;
+  font:
+    700 26px/1.1 Fraunces,
+    Georgia,
+    serif;
+}
+.cs-carta small {
+  position: absolute;
+  left: 10px;
+  top: 34px;
+  font-size: 16px;
+  line-height: 1;
+}
+.cs-carta em {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 50px;
+  font-style: normal;
+  line-height: 1;
+}
+.cs-bolinha {
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 34% 28%,
+    #fff 0 6%,
+    color-mix(in srgb, var(--c) 60%, #fff) 14%,
+    var(--c) 58%,
+    #000 130%
+  );
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.cs-bolinha b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fffaf0;
+  font:
+    700 20px/1 Lexend,
+    sans-serif;
+  color: #17090e;
+}
+
+@keyframes cs-camera {
+  from {
+    transform: scale(1.01);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+@keyframes cs-poeira {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  25%,
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), -42vh);
+  }
+}
+@keyframes cs-feixe {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+@keyframes cs-reveza {
+  from {
+    opacity: 0.28;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes cs-faixa {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes cs-clareia {
+  20%,
+  70% {
+    opacity: 0.35;
+  }
+}
+@keyframes cs-cai {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  30%,
+  60% {
+    opacity: 0.8;
+  }
+}
+@keyframes cs-apaga {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  24%,
+  56% {
+    opacity: 0.94;
+  }
+}
+@keyframes cs-trava {
+  30% {
+    transform: translateY(9px);
+  }
+  55% {
+    transform: translateY(-4px);
+  }
+  78% {
+    transform: translateY(2px);
+  }
+}
+@keyframes cs-puxa {
+  40% {
+    transform: scaleY(-0.55);
+  }
+}
+@keyframes cs-pulsa {
+  to {
+    transform: scale(1.1);
+  }
+}
+@keyframes cs-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-14deg);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.12) rotate(3deg);
+  }
+  32%,
+  84% {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06) rotate(-2deg);
+  }
+}
+
+/* parado: o salão aceso e quieto, sem holofotes; a máquina mostra o resultado direto */
+:root[data-motion] .decor-cassino *,
+:root[data-motion] .decor-cassino *::before,
+:root[data-motion] .decor-cassino *::after,
+:root[data-motion] .cs-maquina * {
+  animation: none;
+}
+:root[data-motion] .decor-cassino .cs-feixe,
+.decor-cassino.quieto .cs-feixe {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-maquina * {
+    animation: none;
+  }
+}

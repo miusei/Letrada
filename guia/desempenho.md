@@ -34,6 +34,8 @@ Abrir rápido e sem pular. Índice geral em `../GUIA.md`.
   falhando, o desfoque do reflexo parado e o visor do jogo sem nenhuma animação. A
   vigilância da Distopia, na mesma medida: 60 qps em todos os degraus, na Resistência e na variante, e o
   gasto de processador dentro da variação entre medidas. Teste "megacidade e distopia baixados só quando usados".
+  O Cassino é uma imagem pronta (290 KB deitada ou 216 KB em pé, só uma delas, baixada só por quem usa o tema) com
+  três folhas de brilhos por cima, dois holofotes e a poeira.
 - Cópia guardada (`sw.js`): cada arquivo é conferido com o site (`cache: 'no-cache'`); o que não
   mudou volta como 304 e não baixa de novo.
 - Pacote da abertura: o `index.html` carrega só duas tags, `pacote/letrada.css` e

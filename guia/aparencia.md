@@ -63,6 +63,24 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   Secretas, em `js/conquistas.js`) fica como ??? com o enigma (veja "Enigmas das secretas" em `jogo.md`); depois, o tema
   aparece no grupo Secretos e a conquista ganha o nome. As palavras não entram no guia, nas Novidades nem
   em textos para o jogador.
+- Cassino (secreto, sempre escuro; `js/temas/cassino.js` e `css/temas/cassino.css`, prefixo `cs-`): salão de Las Vegas
+  renderizado em 3D para o jogo (`img/temas/cassino-larga.webp` e `-alta.webp`, conforme a tela; os arquivos da cena
+  não ficam no repositório). Por cima da imagem, só luz (`csScene`): lâmpadas cintilando em três turnos, nas posições
+  em % da própria imagem (`CS_SCENES`), holofotes, poeira dourada, a câmera avançando devagar e a faixa de recados nas
+  telas largas. Casas como janelas de rolo (a letra digitada fica no marfim), sons próprios (`CS_SOUNDS`), eventos por
+  palavra (`CS_EVENTS`; a roleta de 26 letras também é 3D), fichas caindo na vitória e luzes que caem na derrota.
+  - Jogos das dicas (`CS_GAMES`): jogando sozinho, Revelar e Tema dão um giro no caça-níquel, e Eliminar dá uma bola
+    na roleta, que testa na palavra a letra em que cair. A dica vale do mesmo jeito; nada se aposta nem se perde. Fora
+    da Palavra do dia, torneio, online, coop, versus, Speedrun e várias palavras (`csCanSpin`). O tema recebe a dica
+    por `themeMoment('dica', tipo)`.
+  - Justo e aleatório (pedido do Raphael): `csRandomInt` usa `crypto.getRandomValues` sem viés; cada rolo para sozinho
+    numa das 10 casas de `CS_STRIP`, a mesma fita que se vê girando, e o prêmio é o que cair; a tabela (`CS_ODDS`) é
+    contada nas 1.000 combinações, não escrita à mão. Mudou a fita, a tabela muda sozinha. Nada de "quase ganhou"
+    forjado nem de chance que muda conforme a pessoa joga.
+  - O resultado é sorteado e guardado em `game.giro` antes de girar: recarregar ou fechar não perde nem repete.
+  - Mais giros vendo anúncio (até `CS_EXTRA_MAX` por partida) só com `ADS.recompensa` ligado: `anuncios.md`.
+  - Nunca vender giro nem dar giro a quem paga (nem a quem comprou o "sem anúncios"): prêmio sorteado pago é caixa de
+    recompensa, proibida para menores pela Lei 15.211/2025.
 - Megacidade (secreto, sempre escuro): noite cyberpunk numa cidade sem fim, com excesso de luz e magenta, ciano e
   amarelo brigando. Céu sem vazio: névoa colorida (magenta e ciano) parada, com megatorres ao fundo e a lua atrás da
   névoa. Duas camadas de prédios em SVG com

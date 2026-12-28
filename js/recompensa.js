@@ -162,7 +162,7 @@ function finishRewardOffer(offer, outcome) {
   clearTimeout(offer.timer);
   if (rewardAdShowing) rewardAdEnded();
   if (rewardDialogOpen(offer)) closeModal();
-  if (outcome === 'dismissed') return toast(REWARD_DISMISSED, 3000);
+  if (outcome === 'dismissed') return toast(offer.dismissedText, 3000);
   if (outcome === 'none') toast(REWARD_NO_AD, 3000);
   offer.use();
 }
@@ -238,20 +238,36 @@ function requestRewardAd(offer) {
  */
 function useHintWithReward(kind, use) {
   if (!rewardEnabled() || animating || !rewardAvailable(kind) || !hintWouldWork(kind)) return false;
-  if (rewardOffer && !rewardOffer.done) {
-    if (rewardDialogOpen(rewardOffer) || rewardOffer.clicked) return true;   // a oferta já está na tela
-    cancelRewardOffer(rewardOffer);       // "Agora não" antes: um adBreak novo para a oportunidade nova
-  }
-  const offer = { id: Date.now().toString(36), kind, use, showAd: null };
-  rewardOffer = offer;
   const points = game.vs && game.vs.cfg.fmt === 'points';
   const cost = points ? `${Math.abs(VERSUS_POINTS.hint)} pontos` : '1 tentativa';
+  offerReward({
+    kind, use, title: 'Mais uma dica?', text: `Ver um anúncio curto para ${REWARD_ASK_TEXT[kind]}?`,
+    note: `<p class="note">A dica grátis de hoje já foi usada. Ela continua custando ${cost}.</p>`,
+  });
+  return true;
+}
+
+/**
+ * Abre a oferta de um anúncio com recompensa: a janela de confirmação e o pedido ao Google.
+ * @param {object} o
+ * @param {string} o.kind nome curto da recompensa (letter, elim, ctx ou giro)
+ * @param {string} o.title título   @param {string} o.text pergunta   @param {string} o.note HTML de apoio
+ * @param {string} [o.dismissed] aviso de quem fecha o anúncio antes do fim
+ * @param {() => void} o.use entrega a recompensa
+ */
+function offerReward({ kind, title, text, note, dismissed, use }) {
+  if (rewardOffer && !rewardOffer.done) {
+    if (rewardDialogOpen(rewardOffer) || rewardOffer.clicked) return;        // a oferta já está na tela
+    cancelRewardOffer(rewardOffer);       // "Agora não" antes: um adBreak novo para a oportunidade nova
+  }
+  const offer = { id: Date.now().toString(36), kind, use, dismissedText: dismissed || REWARD_DISMISSED, showAd: null };
+  rewardOffer = offer;
   // no cartão da confirmação curta (css/paineis.css), mas fica aberta enquanto o anúncio carrega e passa
   openModal(`<div class="cf recompensa" data-reward="${offer.id}">
     <i class="cf-ic" aria-hidden="true">${svgIcon(DIALOG_ICONS.bulb)}</i>
-    <h2 class="cf-titulo">Mais uma dica?</h2>
-    <p class="cf-tx" id="cfTexto">Ver um anúncio curto para ${REWARD_ASK_TEXT[kind]}?</p>
-    <div class="cf-extra"><p class="note">A dica grátis de hoje já foi usada. Ela continua custando ${cost}.</p>
+    <h2 class="cf-titulo">${title}</h2>
+    <p class="cf-tx" id="cfTexto">${text}</p>
+    <div class="cf-extra">${note}
       <p class="note recompensa-espera" role="status" hidden>Carregando o anúncio…</p></div>
     <div class="cf-btns"><button class="btn" data-keep>Agora não</button><button class="btn pri" data-reward-yes autofocus>Ver anúncio</button></div>
   </div>`, false, 'confirmar');
@@ -265,7 +281,6 @@ function useHintWithReward(kind, use) {
     offer.timer = setTimeout(() => rewardFallback(offer), REWARD_READY_MS);
   };
   requestRewardAd(offer);
-  return true;
 }
 
 /**

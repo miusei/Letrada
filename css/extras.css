@@ -175,6 +175,11 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     0 0 12px -3px rgba(45, 156, 255, 0.6);
 }
+.pc[data-look="cassino"] {
+  background:
+    radial-gradient(circle, #ffe39a 0 1.4px, transparent 2px) 0 0 / 10px 5px repeat-x,
+    linear-gradient(135deg, color-mix(in srgb, var(--lkc) 12%, transparent), transparent 60%);
+}
 .pc[data-look="resistencia"] {
   background:
     repeating-linear-gradient(-45deg, #e0452b 0 6px, #1e1a1a 6px 12px) top / 100% 4px no-repeat,
@@ -693,6 +698,25 @@
 :root[data-skin="megacidade"] .brand {
   color: #f5e400;
   text-shadow: 0 0 10px rgba(255, 42, 109, 0.55);
+}
+:root[data-skin="cassino"] {
+  --bg: #16060c;
+  --ink: #fff1d6;
+  --mute: #d3b294;
+  --line: #47202a;
+  --surf: #230b14;
+  --key: #3a1420;
+  --ok: #1fae62;
+  --mid: #f2b632;
+  --no: #4a3a40;
+  --face: #2a0d17;
+  --shade: rgba(0, 0, 0, 0.7);
+  --on-ok: #04140a;
+  --on-mid: #1f1400;
+}
+:root[data-skin="cassino"] .brand {
+  color: #f6c453;
+  text-shadow: 0 0 12px rgba(255, 59, 107, 0.6);
 }
 :root[data-skin="distopia"] {
   --bg: #141516;

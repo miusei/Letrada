@@ -51,6 +51,7 @@ const SKINS = [
   { id: 'neon', name: 'Neon', mark: '#ff2fa3', desc: 'Letreiro de madrugada, rosa e ciano', sample: ['#19d3c5', '#ffb21a', '#4a3f6b', '#120d22'], exclusive: true, hidden: true, secret: true, fx: 'neon', dark: true },
   { id: 'sepia', name: 'Sépia', mark: '#7a5230', desc: 'Fotografia antiga, tons de café com leite', sample: ['#667e37', '#c08a2e', '#7d756d', '#f1e6d2'], exclusive: true, hidden: true, secret: true, fx: 'sepia' },
   { id: 'megacidade', name: 'Megacidade', mark: '#f5e400', desc: 'Chuva sobre prédios sem fim, letreiros que falham e teclas de vidro', sample: ['#2ee86f', '#f5e400', '#2a3350', '#070a14'], exclusive: true, hidden: true, secret: true, fx: 'megacidade', dark: true },
+  { id: 'cassino', name: 'Cassino', mark: '#e0263a', desc: 'Salão de Las Vegas: roleta de letras, néon e jogos que sorteiam bônus nas dicas', sample: ['#1fae62', '#f2b632', '#4a3a40', '#16060c'], exclusive: true, hidden: true, secret: true, fx: 'cassino', dark: true },
   { id: 'resistencia', name: 'Resistência', mark: '#e0452b', desc: 'O mesmo concreto, pichado: cartazes, câmeras quebradas e carimbos de liberdade', sample: ['#4fae6a', '#f0b429', '#423a37', '#151314'], exclusive: true, hidden: true, secret: true, fx: 'resistencia', dark: true },
   { id: 'distopia', name: 'Distopia', mark: '#d08a2a', desc: 'Concreto, câmeras de vigilância e carimbos oficiais', sample: ['#7f9c55', '#d08a2a', '#403d39', '#141516'], exclusive: true, hidden: true, secret: true, fx: 'distopia', dark: true },
 ];
@@ -251,8 +252,8 @@ let soundOn = store.get('sound', true);
  *   sound(kind, kit)      sons próprios ('key', 'erase', 'enter', 'error', 'win'); devolver false
  *                         usa o som comum. kit = { ctx, t, tone, noise } (veja playSound)
  *   words                 { PALAVRA: fn }: eventos de cenário ao digitar a palavra (themeWord)
- *   moment(name)          reação a um momento da partida: 'erro' (palpite recusado), 'palpite' (palpite
- *                         revelado), 'vitoria', 'derrota'
+ *   moment(name, detalhe) reação a um momento da partida: 'erro' (palpite recusado), 'palpite' (palpite
+ *                         revelado), 'vitoria', 'derrota', 'dica' (dica usada; vem com o tipo dela)
  *   beforeEnd(next)       fim da partida, antes do resultado: devolver true quando o tema mostra algo
  *                         antes (o interrogatório da Distopia) e chama next() depois
  *   stamp(tries, rows)    carimbo próprio da vitória: { cls, html } (showStamp, em tela.js)
@@ -283,11 +284,11 @@ function shownThemeFx() {
   return (layer && THEME_FX[layer.dataset.kind]) || null;
 }
 
-/** Avisa o tema da tela de um momento da partida ('erro', 'palpite', 'vitoria', 'derrota'), se ele reage a isso. */
-function themeMoment(name) {
+/** Avisa o tema da tela de um momento da partida ('erro', 'palpite', 'vitoria', 'derrota', 'dica'), se ele reage a isso. */
+function themeMoment(name, detail) {
   const fx = shownThemeFx();
   if (!fx || !fx.moment) return;
-  try { fx.moment(name); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
+  try { fx.moment(name, detail); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
 }
 
 /** Alguma palavra aceita nesta partida começa assim? */

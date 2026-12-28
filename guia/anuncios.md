@@ -97,6 +97,9 @@ A regra (ideia do Raphael: o primeiro uso do dia grátis):
   que não pode ser resgatada);
 - sem anúncio disponível, a dica sai por nossa conta ("Sem anúncio agora; esta é por nossa conta"):
   ninguém fica preso. Anúncio fechado antes do fim: a dica não sai, com um aviso gentil;
+- tema Cassino: "Mais um giro" (caça-níquel) e "Mais uma bola" (roleta) usam a mesma oferta (`offerReward`, com `kind: 'giro'`), até 2 por
+  partida. O Google aceita prêmio sorteado se as chances aparecerem antes do anúncio, inclusive a de não ganhar nada:
+  a tabela ou as regras vão na própria confirmação (`rules` em `CS_GAMES`) e não pode sair de lá;
 - durante o anúncio a confirmação continua aberta por baixo, então o cronômetro para, e o som do
   jogo é desligado;
 - fora: Palavra do dia e torneio (não têm dicas), online (a disputa e o ranking não misturam

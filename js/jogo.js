@@ -248,6 +248,7 @@ let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false,
    blocked       linhas perdidas (dica ou tempo da jogada)
    hints, maxH   dicas usadas e limite      rev, elim, ctx  efeitos das dicas
    over, won, reason   fim de jogo ('time' se acabou o relógio)
+   giro          tema Cassino: última jogada das dicas {jogo, paradas ou letra, pago, extras}
    log           pistas exibidas sob o tabuleiro
    anim, used    linha animando agora e linha recém-perdida (só visual)
    coop          {type: 'local'|'online', names, turn, room} em multijogador
@@ -663,6 +664,7 @@ const SECRETS = {
   NEON: () => { unlockSecretLook('neon'); return true; },
   SEPIA: () => { unlockSecretLook('sepia'); return true; },
   CYBERPUNK: () => { unlockSecretLook('megacidade'); return true; },
+  JACKPOT: () => { unlockSecretLook('cassino'); return true; },
   DISTOPIA: () => { unlockSecretLook('distopia'); return true; },
   LIBERDADE: () => { unlockSecretLook('resistencia'); return true; },
 };
@@ -1102,11 +1104,11 @@ function useHint(kind, fromRemote) {
     game.log.push(prefix + game.ans.ctx);
     effect = 'Dica do tema';
   }
-  completeHint(effect, player, prefix, before);
+  completeHint(effect, player, prefix, before, kind);
 }
 
 /** Depois do efeito da dica: mostra quanto ajudou, conta e cobra (tentativa ou pontos). */
-function completeHint(effect, player, prefix, before) {
+function completeHint(effect, player, prefix, before, kind) {
   if (effect && !game.vs) {                // quanto a dica ajudou: respostas que ainda servem
     const after = possibleAnswers();
     const fmt = n => n.toLocaleString('pt-BR');
@@ -1130,6 +1132,7 @@ function completeHint(effect, player, prefix, before) {
   render(); syncState();
   game.used = -1;
   saveGame();
+  themeMoment('dica', kind);
 }
 
 /* =====================================================================

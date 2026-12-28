@@ -138,6 +138,7 @@ def teste_temas_secretos_megacidade_e_distopia(t):
     pg = t.pagina()
     for palavra, tema, nome, conquista, titulo in (
             ("CYBER" + "PUNK", "megacidade", "Megacidade", "s-megacidade", "Chuva de néon"),
+            ("JACK" + "POT", "cassino", "Cassino", "s-cassino", "Noite de sorte"),
             ("DIS" + "TOPIA", "distopia", "Distopia", "s-distopia", "Cidadão monitorado")):
         pg.evaluate("closeModal(); setMode('classic'); showThemes()")
         pg.wait_for_timeout(200)
