@@ -89,9 +89,11 @@ function csScene(layer) {
   const draw = () => {
     scene = CS_SCENES[tall.matches ? 'alta' : 'larga'];
     box.classList.toggle('alta', tall.matches);
+    box.classList.remove('pronta');             // girou o aparelho: some até a imagem nova carregar
     box.innerHTML = `<img class="cs-foto" src="${scene.src}" alt="" decoding="async"><span class="cs-palco">${csLive(scene)}</span>${[0, 1].map(turn => csGlints(scene.glints, turn)).join('')}`;
     fit();
-    box.querySelector('.cs-foto').decode().catch(() => {}).then(() => box.classList.add('pronta'));   // aparece inteira, sem carregar em faixas
+    const photo = box.querySelector('.cs-foto');
+    photo.decode().catch(() => {}).then(() => { if (photo.isConnected) box.classList.add('pronta'); });   // aparece inteira, sem carregar em faixas
   };
   draw();
   tall.addEventListener('change', draw);
