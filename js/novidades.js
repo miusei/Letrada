@@ -15,6 +15,14 @@
 
 const NOVIDADES = [
   {
+    data: '2026-12-28 02',
+    titulo: 'Cada festa do seu jeito',
+    itens: [
+      'Os temas das datas comemorativas ganharam teclado, cenário, carimbo e comemoração próprios.',
+      'O primeiro é o Ano Novo, no dia 31. O Natal e o Fim da 6x1 também mudaram.',
+    ],
+  },
+  {
     data: '2026-12-28 01',
     titulo: 'Temas com casas próprias',
     itens: [
