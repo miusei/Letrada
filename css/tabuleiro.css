@@ -405,6 +405,26 @@
   min-height: 0;
   padding: 0 0 4px;
 }
+/* resumo das apostas do tema Cassino: sempre uma linha só; o toque pega uma área maior que o desenho */
+.log-premio {
+  position: relative;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid #d9a53a;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, #d9a53a 22%, var(--bg));
+  font: inherit;
+  font-size: var(--t-sm);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: visible;
+  cursor: pointer;
+}
+.log-premio::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
 .log span {
   font-size: var(--t-sm);
   background: color-mix(in srgb, var(--ok) 14%, var(--bg));

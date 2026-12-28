@@ -248,7 +248,8 @@ let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false,
    blocked       linhas perdidas (dica ou tempo da jogada)
    hints, maxH   dicas usadas e limite      rev, elim, ctx  efeitos das dicas
    over, won, reason   fim de jogo ('time' se acabou o relógio)
-   giro          tema Cassino: última jogada das dicas {jogo, paradas ou letra, pago, extras}
+   giro          tema Cassino: última dica e a aposta dela {jogo, dica, aposta, paradas ou cor e letra, pago}
+   premios       o que saiu numa aposta do Cassino: {letra ou posição: 'p' prêmio | 'c' consolo}
    log           pistas exibidas sob o tabuleiro
    anim, used    linha animando agora e linha recém-perdida (só visual)
    coop          {type: 'local'|'online', names, turn, room} em multijogador
@@ -1072,6 +1073,7 @@ function useHint(kind, fromRemote) {
   const blocked = hintBlockReason(fromRemote);
   if (blocked) return reply(blocked);
   if (isGuest()) return sendMessage({ t: 'hint', kind });
+  if (!fromRemote && themeHint(kind)) return;             // Cassino: o jogo decide o que a dica entrega
 
   const letters = displayLetters(game.ans.w), player = currentTurn();
   const prefix = game.vs ? `${playerName(player)}: ` : '';
@@ -1104,18 +1106,22 @@ function useHint(kind, fromRemote) {
     game.log.push(prefix + game.ans.ctx);
     effect = 'Dica do tema';
   }
-  completeHint(effect, player, prefix, before, kind);
+  completeHint(effect, player, prefix, before);
 }
 
 /** Depois do efeito da dica: mostra quanto ajudou, conta e cobra (tentativa ou pontos). */
-function completeHint(effect, player, prefix, before, kind) {
+function completeHint(effect, player, prefix, before) {
   if (effect && !game.vs) {                // quanto a dica ajudou: respostas que ainda servem
     const after = possibleAnswers();
     const fmt = n => n.toLocaleString('pt-BR');
     if (after < before) toast(`${effect} · de ${fmt(before)} para ${fmt(after)} ${after === 1 ? 'resposta possível' : 'respostas possíveis'}`);
     else toast(effect);
   } else if (effect) announce(prefix + effect);
+  chargeHint(player);
+}
 
+/** Conta a dica e cobra: uma tentativa ou, no versus por pontos, pontos. */
+function chargeHint(player = currentTurn()) {
   game.hints++;
   vibrate(20);
   if (game.vs) {
@@ -1132,7 +1138,6 @@ function completeHint(effect, player, prefix, before, kind) {
   render(); syncState();
   game.used = -1;
   saveGame();
-  themeMoment('dica', kind);
 }
 
 /* =====================================================================

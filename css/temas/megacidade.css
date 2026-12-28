@@ -966,6 +966,10 @@
 :root[data-skin="megacidade"] #board .tile:not(.c):not(.p):not(.a) {
   background-color: rgba(8, 10, 26, 0.84);
 }
+/* tentativa gasta (dica ou tempo): sem sinal, com as listras de sempre */
+:root[data-skin="megacidade"] #board .row.used .tile {
+  background: repeating-linear-gradient(-45deg, #0b1020 0 6px, #2a3350 6px 12px);
+}
 :root[data-skin="megacidade"] #board .row.edit .tile:not(.f):not(.sel) {
   --mc-borda: rgba(0, 229, 255, 0.72);
 }

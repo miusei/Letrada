@@ -65,22 +65,34 @@ Visual, temas, janelas e telas. Índice geral em `../GUIA.md`.
   em textos para o jogador.
 - Cassino (secreto, sempre escuro; `js/temas/cassino.js` e `css/temas/cassino.css`, prefixo `cs-`): salão de Las Vegas
   renderizado em 3D para o jogo (`img/temas/cassino-larga.webp` e `-alta.webp`, conforme a tela; os arquivos da cena
-  não ficam no repositório). Por cima da imagem, só luz (`csScene`): lâmpadas cintilando em três turnos, nas posições
-  em % da própria imagem (`CS_SCENES`), holofotes, poeira dourada, a câmera avançando devagar e a faixa de recados nas
+  não ficam no repositório). Por cima da imagem, só luz (`csScene`): lâmpadas cintilando em dois turnos, nas posições
+  em % da própria imagem (`CS_SCENES`), máquinas que jogam sozinhas, letreiros acendendo e a roleta da mesa girando (`csLive`: cada peça é
+  deitada sobre a imagem por uma `matrix3d` calculada dos cantos em `CS_SCENES`), holofotes, poeira dourada e a faixa de recados nas
   telas largas. Casas como janelas de rolo (a letra digitada fica no marfim), sons próprios (`CS_SOUNDS`), eventos por
   palavra (`CS_EVENTS`; a roleta de 26 letras também é 3D), fichas caindo na vitória e luzes que caem na derrota.
-  - Jogos das dicas (`CS_GAMES`): jogando sozinho, Revelar e Tema dão um giro no caça-níquel, e Eliminar dá uma bola
-    na roleta, que testa na palavra a letra em que cair. A dica vale do mesmo jeito; nada se aposta nem se perde. Fora
-    da Palavra do dia, torneio, online, coop, versus, Speedrun e várias palavras (`csCanSpin`). O tema recebe a dica
-    por `themeMoment('dica', tipo)`.
+  - Sem vantagem para quem tem o tema (regra do Raphael, vale para qualquer tema): pedir uma dica cobra a tentativa e
+    pergunta (`csTakeHint`, por `hint` em `THEME_FX`): ficar com ela, igual à de qualquer tema, ou apostá-la (Revelar no
+    caça-níquel, Eliminar na roleta, em vermelho, preto ou verde). A aposta rende na média menos que a dica: 91% no
+    caça-níquel, 93% em vermelho ou preto e 85% no verde, pela tabela `CS_VALUE` (medida em bits de respostas cortadas)
+    e pelo teste "aposta equilibrada". Mexeu em prêmio, o teste confere. Fechar sem apostar é ficar com a dica.
+  - Nada aparece antes do resultado: o sorteio só acontece quando a pessoa joga, e `csSettle` é o único que entrega.
+  - O que veio de aposta se distingue da dica normal: `game.premios` marca letra e posição ('p' prêmio, 'c' consolo),
+    a tecla e a casa ganham `.premio-p`/`.premio-c`, e o detalhe diz "🎰 Prêmio" ou "🎰 Consolo". Sob o tabuleiro
+    as apostas viram uma linha só (`prizeNoteHtml`), que abre o detalhe ao tocar. Ao fechar o jogo,
+    `csCelebrate` faz a entrega no teclado: bolinha quicando (roleta), fichas voando (caça-níquel), casa rodando letras.
+  - Só dá para apostar jogando sozinho (`csCanSpin`: fora Palavra do dia, torneio, online, coop, versus, Speedrun e
+    várias palavras). Em qualquer modo, o botão do alto (`csLobbyButton`) abre os jogos só por diversão (`csOpenFun`),
+    com o aviso "Não muda nada na sua partida": não tocam na partida, nas estatísticas nem no placar.
+  - A experiência é de cassino, sem dinheiro nem nada parecido: só letras e tentativas, sem moeda, saldo ou compra.
   - Justo e aleatório (pedido do Raphael): `csRandomInt` usa `crypto.getRandomValues` sem viés; cada rolo para sozinho
     numa das 10 casas de `CS_STRIP`, a mesma fita que se vê girando, e o prêmio é o que cair; a tabela (`CS_ODDS`) é
     contada nas 1.000 combinações, não escrita à mão. Mudou a fita, a tabela muda sozinha. Nada de "quase ganhou"
     forjado nem de chance que muda conforme a pessoa joga.
-  - O resultado é sorteado e guardado em `game.giro` antes de girar: recarregar ou fechar não perde nem repete.
-  - Mais giros vendo anúncio (até `CS_EXTRA_MAX` por partida) só com `ADS.recompensa` ligado: `anuncios.md`.
-  - Nunca vender giro nem dar giro a quem paga (nem a quem comprou o "sem anúncios"): prêmio sorteado pago é caixa de
-    recompensa, proibida para menores pela Lei 15.211/2025.
+  - O resultado é guardado em `game.giro` antes de girar: recarregar ou fechar não perde nem repete.
+  - Nunca vender giro, dar giro a quem paga nem dar giro a mais por anúncio: seria vantagem de quem tem o tema, e prêmio
+    sorteado pago é caixa de recompensa, proibida para menores pela Lei 15.211/2025. O anúncio com recompensa das dicas
+    (`anuncios.md`), quando ligar, vale igual em todos os temas, antes da escolha.
+  - Fluidez: `csEaseOff` mede os quadros e, em aparelho que não acompanha, põe `.leve` (menos efeitos).
 - Megacidade (secreto, sempre escuro): noite cyberpunk numa cidade sem fim, com excesso de luz e magenta, ciano e
   amarelo brigando. Céu sem vazio: névoa colorida (magenta e ciano) parada, com megatorres ao fundo e a lua atrás da
   névoa. Duas camadas de prédios em SVG com

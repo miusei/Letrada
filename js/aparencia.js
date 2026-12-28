@@ -252,10 +252,12 @@ let soundOn = store.get('sound', true);
  *   sound(kind, kit)      sons próprios ('key', 'erase', 'enter', 'error', 'win'); devolver false
  *                         usa o som comum. kit = { ctx, t, tone, noise } (veja playSound)
  *   words                 { PALAVRA: fn }: eventos de cenário ao digitar a palavra (themeWord)
- *   moment(name, detalhe) reação a um momento da partida: 'erro' (palpite recusado), 'palpite' (palpite
- *                         revelado), 'vitoria', 'derrota', 'dica' (dica usada; vem com o tipo dela)
+ *   moment(name)          reação a um momento da partida: 'erro' (palpite recusado), 'palpite' (palpite
+ *                         revelado), 'vitoria', 'derrota'
  *   beforeEnd(next)       fim da partida, antes do resultado: devolver true quando o tema mostra algo
  *                         antes (o interrogatório da Distopia) e chama next() depois
+ *   hint(kind)            uma dica foi pedida ('letter', 'elim', 'ctx') e vai funcionar: devolver true quando o
+ *                         tema assume a cobrança (chargeHint) e a entrega dela (os jogos do Cassino)
  *   stamp(tries, rows)    carimbo próprio da vitória: { cls, html } (showStamp, em tela.js)
  * Regra: todo tema animado tem versão parada e bonita para "Reduzir animações" (motionReduced, em animacoes.js).
  */
@@ -284,11 +286,17 @@ function shownThemeFx() {
   return (layer && THEME_FX[layer.dataset.kind]) || null;
 }
 
-/** Avisa o tema da tela de um momento da partida ('erro', 'palpite', 'vitoria', 'derrota', 'dica'), se ele reage a isso. */
-function themeMoment(name, detail) {
+/** Avisa o tema da tela de um momento da partida ('erro', 'palpite', 'vitoria', 'derrota'), se ele reage a isso. */
+function themeMoment(name) {
   const fx = shownThemeFx();
   if (!fx || !fx.moment) return;
-  try { fx.moment(name, detail); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
+  try { fx.moment(name); } catch (e) { /* enfeite: nunca atrapalha a partida */ }
+}
+
+/** O tema da tela assume esta dica? (só uma que funcionaria: hintWouldWork, em recompensa.js) */
+function themeHint(kind) {
+  const fx = shownThemeFx();
+  return !!(fx && fx.hint && hintWouldWork(kind) && fx.hint(kind));
 }
 
 /** Alguma palavra aceita nesta partida começa assim? */

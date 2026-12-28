@@ -1,12 +1,11 @@
 // Efeito do tema Cassino (secreto): baixado só por quem usa o tema (veja THEME_FX em aparencia.js).
 // Por dentro de um cassino clássico de Las Vegas, renderizado em 3D: caça-níqueis dos dois lados, mármore,
 // lustres de cristal, letreiros e mesas. Em cima da imagem, só luz: lâmpadas que cintilam no lugar certo,
-// holofotes, poeira dourada, a câmera avançando bem devagar e a faixa de recados (telas largas).
+// holofotes, poeira dourada e a faixa de recados (telas largas).
 // Só dele: casas como janelas de rolo, teclas como botões acesos (css/temas/cassino.css), sons sintetizados,
 // eventos por palavra (CS_EVENTS), chuva de fichas na vitória e as luzes caindo na derrota.
-// Os jogos: jogando sozinho, cada dica dá um giro no caça-níquel ou uma bola na roleta (CS_GAMES). É só um extra:
-// a dica vale do mesmo jeito, nada se aposta nem se perde, e as chances ficam à vista. Fora: Palavra do dia,
-// torneio, online, coop, versus, Speedrun e várias palavras (csCanSpin).
+// Os jogos (CS_GAMES): jogando sozinho, a pessoa pode apostar a dica no caça-níquel ou na roleta, sem ganhar mais
+// na média; em qualquer modo, pelo botão do alto, eles são só visuais.
 // Leve: animação contínua só com transform e opacity; tudo para com a aba escondida.
 // Parado ("Reduzir animações"): o salão aceso e quieto, e a máquina mostra o resultado direto.
 
@@ -14,31 +13,124 @@
    Imagem renderizada em 3D para o tema (img/temas/cassino-*.webp), em pé ou deitada conforme a tela. Por cima
    dela, na mesma caixa (as posições são em % da imagem), as lâmpadas cintilam em três turnos. */
 const CS_SCENES = {
-  larga: { src: 'img/temas/cassino-larga.webp', glints: [[7.8, 12.8, 15], [7.9, 22.9, 15], [7.9, 18.9, 15], [90.2, 10.3, 14], [90.2, 17.1, 14], [88.7, 24.1, 14], [12.2, 23.4, 14], [13.5, 11.7, 14], [85.9, 11.1, 14], [84.5, 24.5, 14], [16.3, 23.9, 14], [17.6, 12.4, 14], [81.8, 11.8, 14], [80.4, 25.0, 14], [20.3, 24.3, 14], [21.5, 13.1, 14], [77.7, 12.5, 14], [76.4, 25.4, 14], [24.1, 24.8, 13], [25.3, 13.7, 13], [73.9, 13.2, 13], [72.6, 25.9, 13], [72.6, 21.7, 13], [72.6, 15.5, 13], [27.8, 25.2, 13], [29.0, 14.4, 13], [29.0, 19.9, 13], [31.3, 15.6, 12], [64.0, 15.6, 12], [32.2, 20.8, 12], [63.5, 20.8, 12], [40.4, 17.1, 12], [33.2, 25.7, 11], [63.1, 25.7, 11], [40.2, 22.3, 11], [69.9, 22.3, 11], [35.4, 30.2, 11], [64.6, 30.2, 11], [57.1, 19.3, 11], [43.2, 20.1, 11], [39.4, 27.0, 11], [37.4, 30.7, 11], [67.6, 27.0, 11], [31.1, 24.2, 10], [58.7, 24.2, 10], [61.7, 28.2, 10], [37.8, 25.9, 10], [33.3, 23.0, 10], [65.5, 23.3, 10], [48.4, 28.0, 8], [48.5, 31.3, 8], [54.1, 28.7, 8], [73.1, 35.8, 8], [73.1, 31.7, 8], [27.5, 30.7, 8], [27.5, 35.8, 8], [27.5, 33.8, 8], [71.8, 29.8, 8], [48.7, 34.3, 7], [71.1, 35.8, 7], [29.5, 35.9, 7], [30.1, 29.9, 7], [69.8, 29.9, 7], [69.2, 35.9, 7], [53.5, 31.9, 7], [31.5, 35.9, 7]] },
-  alta: { src: 'img/temas/cassino-alta.webp', glints: [[0.2, 25.7, 7], [0.3, 29.5, 7], [5.8, 26.6, 7], [83.1, 26.6, 7], [7.9, 30.1, 7], [82.0, 30.1, 7], [27.3, 27.6, 7], [10.1, 33.4, 6], [81.1, 33.4, 6], [26.8, 31.1, 6], [97.1, 31.1, 6], [15.5, 36.5, 6], [84.5, 36.5, 6], [66.8, 29.1, 6], [34.0, 29.6, 6], [29.4, 32.0, 6], [96.3, 32.0, 6], [24.8, 34.3, 6], [20.2, 36.9, 6], [91.7, 34.3, 6], [87.1, 36.9, 6], [5.2, 32.4, 6], [70.5, 32.4, 6], [14.5, 35.2, 6], [77.7, 35.2, 6], [21.0, 33.6, 5], [10.4, 31.6, 5], [70.7, 31.6, 5], [86.7, 31.8, 5], [46.3, 35.1, 5], [46.6, 37.2, 5], [59.7, 35.5, 5], [47.0, 39.3, 5], [1.4, 40.4, 5], [3.0, 36.3, 5], [96.9, 36.3, 5], [95.4, 40.4, 5], [58.3, 37.7, 5], [6.1, 40.4, 5], [7.7, 36.4, 5], [92.3, 36.4, 5], [90.8, 40.5, 5], [10.8, 40.5, 5], [12.3, 36.5, 5], [86.2, 40.5, 5], [15.4, 40.5, 5], [50.0, 41.4, 5], [37.7, 36.2, 5], [81.7, 40.6, 5], [19.9, 40.6, 5], [78.7, 36.6, 5], [21.4, 38.6, 5], [77.3, 40.6, 5], [77.3, 38.6, 5], [62.3, 36.4, 5], [55.8, 39.7, 5], [52.6, 41.5, 5], [41.4, 38.3, 5], [47.2, 40.1, 5], [51.0, 38.8, 5], [43.1, 37.4, 5], [55.0, 37.5, 5], [29.7, 38.9, 5], [65.7, 38.9, 5], [30.2, 40.2, 5], [65.5, 40.2, 5]] },
+  larga: {
+    src: 'img/temas/cassino-larga.webp', w: 1920, h: 1080, first: 0,
+    machines: [{ reels: [[173, 561], [386, 558], [389, 679], [174, 696]], top: [[172, 421], [385, 433], [388, 543], [173, 544]] }, { reels: [[1534, 558], [1747, 561], [1746, 696], [1531, 679]], top: [[1535, 433], [1748, 421], [1747, 544], [1532, 543]] }, { reels: [[361, 554], [511, 552], [514, 645], [364, 656]], top: [[361, 448], [511, 455], [514, 540], [363, 541]] }, { reels: [[1409, 552], [1559, 554], [1556, 656], [1406, 645]], top: [[1409, 455], [1559, 448], [1557, 541], [1406, 540]] }, { reels: [[476, 549], [590, 548], [593, 624], [478, 631]], top: [[476, 464], [590, 469], [593, 539], [478, 539]] }, { reels: [[1330, 548], [1444, 549], [1442, 631], [1327, 624]], top: [[1330, 469], [1444, 464], [1442, 539], [1327, 539]] }, { reels: [[553, 546], [645, 546], [648, 610], [555, 615]], top: [[552, 475], [645, 478], [647, 538], [555, 538]] }, { reels: [[1275, 546], [1367, 546], [1365, 615], [1272, 610]], top: [[1275, 478], [1368, 475], [1365, 538], [1273, 538]] }],
+    signs: [[0, [[138, 104], [567, 146], [567, 284], [139, 257]]], [1, [[1384, 136], [1745, 100], [1744, 268], [1384, 290]]], [2, [[521, 315], [734, 323], [734, 396], [522, 392]]], [3, [[1176, 323], [1410, 315], [1410, 391], [1176, 397]]]],
+    wheel: [[1355, 759], [1707, 759], [2105, 880], [1565, 880]],
+    glints: [[7.8, 12.8, 15], [7.9, 22.9, 15], [7.9, 18.9, 15], [90.2, 10.3, 14], [90.2, 17.1, 14], [88.7, 24.1, 14], [12.2, 23.4, 14], [13.5, 11.7, 14], [85.9, 11.1, 14], [84.5, 24.5, 14], [16.3, 23.9, 14], [17.6, 12.4, 14], [81.8, 11.8, 14], [80.4, 25.0, 14], [20.3, 24.3, 14], [21.5, 13.1, 14], [77.7, 12.5, 14], [76.4, 25.4, 14], [24.1, 24.8, 13], [25.3, 13.7, 13], [73.9, 13.2, 13], [72.6, 25.9, 13], [72.6, 21.7, 13], [72.6, 15.5, 13], [27.8, 25.2, 13], [29.0, 14.4, 13], [29.0, 19.9, 13], [31.3, 15.6, 12], [64.0, 15.6, 12], [32.2, 20.8, 12], [63.5, 20.8, 12], [40.4, 17.1, 12], [33.2, 25.7, 11], [63.1, 25.7, 11], [40.2, 22.3, 11], [69.9, 22.3, 11], [35.4, 30.2, 11], [64.6, 30.2, 11], [57.1, 19.3, 11], [43.2, 20.1, 11], [39.4, 27.0, 11], [37.4, 30.7, 11], [67.6, 27.0, 11], [31.1, 24.2, 10], [58.7, 24.2, 10], [61.7, 28.2, 10], [37.8, 25.9, 10], [33.3, 23.0, 10], [65.5, 23.3, 10], [48.4, 28.0, 8], [48.5, 31.3, 8], [54.1, 28.7, 8], [73.1, 35.8, 8], [73.1, 31.7, 8], [27.5, 30.7, 8], [27.5, 35.8, 8], [27.5, 33.8, 8], [71.8, 29.8, 8], [48.7, 34.3, 7], [71.1, 35.8, 7], [29.5, 35.9, 7], [30.1, 29.9, 7], [69.8, 29.9, 7], [69.2, 35.9, 7], [53.5, 31.9, 7], [31.5, 35.9, 7]],
+  },
+  alta: {
+    src: 'img/temas/cassino-alta.webp', w: 900, h: 1760, first: 2,
+    machines: [{ reels: [[-87, 890], [40, 889], [43, 974], [-84, 981]], top: [[-88, 796], [39, 801], [43, 878], [-85, 879]] }, { reels: [[860, 889], [987, 890], [984, 981], [857, 974]], top: [[861, 801], [988, 796], [985, 879], [857, 878]] }, { reels: [[-2, 887], [100, 886], [104, 958], [1, 963]], top: [[-2, 808], [100, 812], [103, 877], [0, 878]] }, { reels: [[800, 886], [902, 887], [899, 963], [796, 958]], top: [[800, 812], [902, 808], [900, 878], [797, 877]] }],
+    signs: [[2, [[-37, 631], [199, 639], [199, 721], [-36, 715]]], [3, [[689, 639], [950, 630], [949, 715], [689, 721]]]],
+    wheel: [[888, 1123], [1279, 1123], [1721, 1258], [1122, 1258]],
+    glints: [[0.2, 25.7, 7], [0.3, 29.5, 7], [5.8, 26.6, 7], [83.1, 26.6, 7], [7.9, 30.1, 7], [82.0, 30.1, 7], [27.3, 27.6, 7], [10.1, 33.4, 6], [81.1, 33.4, 6], [26.8, 31.1, 6], [97.1, 31.1, 6], [15.5, 36.5, 6], [84.5, 36.5, 6], [66.8, 29.1, 6], [34.0, 29.6, 6], [29.4, 32.0, 6], [96.3, 32.0, 6], [24.8, 34.3, 6], [20.2, 36.9, 6], [91.7, 34.3, 6], [87.1, 36.9, 6], [5.2, 32.4, 6], [70.5, 32.4, 6], [14.5, 35.2, 6], [77.7, 35.2, 6], [21.0, 33.6, 5], [10.4, 31.6, 5], [70.7, 31.6, 5], [86.7, 31.8, 5], [46.3, 35.1, 5], [46.6, 37.2, 5], [59.7, 35.5, 5], [47.0, 39.3, 5], [1.4, 40.4, 5], [3.0, 36.3, 5], [96.9, 36.3, 5], [95.4, 40.4, 5], [58.3, 37.7, 5], [6.1, 40.4, 5], [7.7, 36.4, 5], [92.3, 36.4, 5], [90.8, 40.5, 5], [10.8, 40.5, 5], [12.3, 36.5, 5], [86.2, 40.5, 5], [15.4, 40.5, 5], [50.0, 41.4, 5], [37.7, 36.2, 5], [81.7, 40.6, 5], [19.9, 40.6, 5], [78.7, 36.6, 5], [21.4, 38.6, 5], [77.3, 40.6, 5], [77.3, 38.6, 5], [62.3, 36.4, 5], [55.8, 39.7, 5], [52.6, 41.5, 5], [41.4, 38.3, 5], [47.2, 40.1, 5], [51.0, 38.8, 5], [43.1, 37.4, 5], [55.0, 37.5, 5], [29.7, 38.9, 5], [65.7, 38.9, 5], [30.2, 40.2, 5], [65.5, 40.2, 5]],
+  },
 };
 
+/** Altura da imagem (%) que as folhas de lâmpadas cobrem: embaixo não há nenhuma, e folha menor pesa menos. */
+const CS_GLINT_AREA = 60;
 /** Um turno de lâmpadas: vários brilhos num elemento só (uma animação para todos). Cada brilho é [x %, y %, raio px]. */
-const csGlints = (list, turn) => `<span class="cs-cintila" style="--d:${(-turn * 1.1).toFixed(1)}s;background:${list.filter((_, i) => i % 3 === turn)
-  .map(([x, y, r]) => `radial-gradient(circle ${r}px at ${x}% ${y}%,rgba(255,244,214,.95),rgba(255,196,96,.4) 34%,transparent)`).join()}"></span>`;
+const csGlints = (list, turn) => `<span class="cs-cintila" style="height:${CS_GLINT_AREA}%;--d:${(-turn * 1.3).toFixed(1)}s;background:${list.filter(([, y], i) => i % 2 === turn && y < CS_GLINT_AREA)
+  .map(([x, y, r]) => `radial-gradient(circle ${r}px at ${x}% ${(y * 100 / CS_GLINT_AREA).toFixed(1)}%,rgba(255,244,214,.95),rgba(255,196,96,.4) 34%,transparent)`).join()}"></span>`;
 
-/** Põe na camada a imagem certa para a tela e troca quando ela gira. Devolve o que desliga isso. */
+/** matrix3d que deita um retângulo w×h (px) sobre quatro pontos da imagem (sentido horário, do alto à esquerda). */
+function csMatrix(w, h, [[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) {
+  const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3;
+  const det = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / det, k = (dx1 * sy - sx * dy1) / det;
+  return `matrix3d(${[(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h,
+    0, 0, 1, 0, x0, y0, 0, 1].map(n => n.toFixed(7)).join()})`;
+}
+
+const CS_SIGN_COLORS = ['#ff2a5c', '#ffa11f', '#19dccf', '#a24dff'];
+const csPlace = (cls, w, h, quad, html = '', style = '') =>
+  `<span class="${cls}" style="width:${w}px;height:${h}px;transform:${csMatrix(w, h, quad)};${style}">${html}</span>`;
+/** Três símbolos ao acaso, para os rolos das máquinas do salão. */
+const csTrio = () => Array.from({ length: 3 }, () => csSymbol(randomItem(Object.keys(CS_SYMBOLS)))).join('');
+
+/** Quanto de cada máquina (%) fica atrás da que está na frente dela, da primeira à quarta fila. */
+const CS_HIDDEN = [0, 35, 48, 57];
+
+/** O que se mexe em cima da imagem: rolos e topos das máquinas, letreiros e a roleta da mesa. */
+const csLive = scene => scene.machines.map((m, i) => {
+  // as máquinas vêm em pares (esquerda e direita), de perto para longe; a da frente tapa um pedaço da de trás,
+  // e a moldura tapa o alto das telas
+  const hidden = CS_HIDDEN[Math.floor(i / 2) + scene.first], cut = top => `clip-path:inset(${top}% ${i % 2 ? hidden : 0}% 0 ${i % 2 ? 0 : hidden}%)`;
+  return csPlace('cs-tela', 760, 560, m.reels, Array.from({ length: 4 }, () => `<span class="cs-col"><span class="cs-tira">${csTrio()}</span></span>`).join(''), cut(21))
+    + (hidden ? '' : csPlace('cs-raios', 660, 460, m.top, '<i></i>', cut(19)));   // só nas duas da frente, para ficar leve
+}).join('')
+  + scene.signs.map(([color, quad], i) => csPlace('cs-letreiro', 420, 160, quad, `<i></i><i class="b"></i>${i < 2 ? '<b></b>' : ''}`, `--n:${CS_SIGN_COLORS[color]};--d:${(-i * 0.9).toFixed(1)}s`)).join('')
+  + csPlace('cs-mesa-roleta', 640, 640, scene.wheel, '<img src="img/temas/cassino-prato.webp" alt=""><i></i>');
+
+/** Uma máquina do salão joga sozinha: as quatro colunas giram e param em símbolos novos. */
+function csAttract(screen) {
+  screen.querySelectorAll('.cs-tira').forEach((strip, i) => {
+    const next = csTrio();
+    strip.innerHTML = next + csTrio() + csTrio() + strip.innerHTML;
+    strip.animate([{ transform: 'translateY(-75%)' }, { transform: 'translateY(1.5%)', offset: 0.94 }, { transform: 'none' }],
+      { duration: 1000 + i * 320, easing: 'cubic-bezier(.3,.2,.3,1)' }).onfinish = () => { strip.innerHTML = next; };
+  });
+}
+
+/** Um clarão de cristal numa lâmpada qualquer. */
+function csTwinkle(box, [x, y, r]) {
+  const star = csEl('cs-estrela', `left:${x}%;top:${y}%;--s:${csBetween(1.6, 3.4) * r + 26}px`);
+  box.append(star);
+  star.animate([{ transform: 'scale(0) rotate(0)', opacity: 0 }, { transform: 'scale(1) rotate(35deg)', opacity: 1, offset: 0.4 }, { transform: 'scale(0) rotate(80deg)', opacity: 0 }],
+    { duration: csBetween(700, 1300) }).onfinish = () => star.remove();
+}
+
+/** Monta o salão certo para a tela, troca quando ela gira e mantém as máquinas jogando. Devolve o que desliga tudo. */
 function csScene(layer) {
   const box = layer.querySelector('.cs-cena'), tall = window.matchMedia('(max-aspect-ratio: 4/5)');
+  let scene = null;
+  const fit = () => { const stage = box.querySelector('.cs-palco'); if (stage) stage.style.transform = `scale(${box.offsetWidth / scene.w})`; };
   const draw = () => {
-    const scene = CS_SCENES[tall.matches ? 'alta' : 'larga'];
+    scene = CS_SCENES[tall.matches ? 'alta' : 'larga'];
     box.classList.toggle('alta', tall.matches);
-    box.innerHTML = `<img src="${scene.src}" alt="" decoding="async">${[0, 1, 2].map(turn => csGlints(scene.glints, turn)).join('')}`;
-    const img = box.querySelector('img');
-    img.decode().catch(() => {}).then(() => box.classList.add('pronta'));   // aparece inteira, sem carregar em faixas
+    box.innerHTML = `<img class="cs-foto" src="${scene.src}" alt="" decoding="async"><span class="cs-palco">${csLive(scene)}</span>${[0, 1].map(turn => csGlints(scene.glints, turn)).join('')}`;
+    fit();
+    box.querySelector('.cs-foto').decode().catch(() => {}).then(() => box.classList.add('pronta'));   // aparece inteira, sem carregar em faixas
   };
   draw();
   tall.addEventListener('change', draw);
-  return () => tall.removeEventListener('change', draw);
+  const watch = new ResizeObserver(fit);
+  watch.observe(box);
+  const every = (ms, fn) => setInterval(() => { if (!document.hidden) fn(); }, ms);
+  const timers = motionReduced() ? [] : [
+    every(1500, () => {
+      csAttract(randomItem([...box.querySelectorAll('.cs-tela')]));
+      if (Math.random() < 0.3 && !isModalOpen() && navigator.userActivation?.hasBeenActive) playSound('salao');
+    }),
+    every(csNarrow() ? 420 : 240, () => csTwinkle(box, randomItem(scene.glints))),
+  ];
+  return () => {
+    timers.forEach(clearInterval);
+    watch.disconnect();
+    tall.removeEventListener('change', draw);
+  };
+}
+
+const CS_SLOW_FRAME = 27;                       // ms por quadro (uns 37 por segundo) a partir de que o salão fica mais leve
+/** Mede a fluidez depois que o salão aparece; em aparelho que não acompanha, desliga os efeitos mais caros. */
+function csEaseOff(layer) {
+  let frame = 0, count = 0, start = 0;
+  const step = now => {
+    if (document.hidden) { count = 0; start = 0; }
+    else if (!start) start = now;
+    else if (++count === 60) {
+      if ((now - start) / count > CS_SLOW_FRAME) layer.classList.add('leve');
+      return;
+    }
+    frame = requestAnimationFrame(step);
+  };
+  const wait = setTimeout(() => { frame = requestAnimationFrame(step); }, 2500);
+  return () => { clearTimeout(wait); cancelAnimationFrame(frame); };
 }
 
 /** Poeira dourada no ar, na luz dos lustres. */
-const csDust = () => Array.from({ length: csNarrow() ? 9 : 18 }, () =>
+const csDust = () => Array.from({ length: csNarrow() ? 8 : 12 }, () =>
   `<i class="cs-poeira" style="left:${rand(2, 98)}%;top:${rand(20, 100)}%;--s:${rand(3, 9)}px;--t:${rand(11, 22)}s;--d:-${rand(0, 22)}s;--x:${rand(-60, 60)}px"></i>`).join('');
 
 /** A roleta (também em 3D): a bacia parada e o prato com as 26 letras, que gira. */
@@ -69,6 +161,16 @@ const CS_SOUNDS = {
     for (let i = 0; i < 14; i++) tone(2300 + Math.random() * 1500, 0.07, 0.022, 'triangle', 1.4 + i * 0.06 + Math.random() * 0.03);
   },
   derrota({ tone }) { [392, 370, 349, 262].forEach((f, i) => tone(f, i === 3 ? 0.7 : 0.24, 0.06, 'triangle', 0.7 + i * 0.24, i === 3 ? 247 : 0)); },
+  // o salão ao longe: uma máquina tocando ou fichas batendo, bem baixinho
+  salao({ tone, noise }) {
+    if (Math.random() < 0.5) {
+      const base = randomItem([523, 587, 659, 784]);
+      [1, 1.25, 1.5, 2, 1.5, 2].forEach((k, i) => tone(base * k, 0.16, 0.007, 'triangle', i * 0.11));
+    } else {
+      [0, 0.09, 0.15, 0.27, 0.33].forEach(at => tone(2500 + Math.random() * 900, 0.05, 0.006, 'triangle', at));
+      noise(0.4, 0.012, 900, 0.6, 0.05);
+    }
+  },
   chegada({ tone }) { [659, 880, 1109].forEach((f, i) => tone(f, 0.22, 0.045, 'triangle', i * 0.09)); },
   // os três rolos: um tique por símbolo, cada vez mais espaçado
   giro({ tone, noise }) {
@@ -223,10 +325,13 @@ function csFlash(el, cls, ms) {
   setTimeout(() => el.classList.remove(cls), ms);
 }
 
-/* ---------- Os jogos das dicas: caça-níquel (Revelar e Tema) e roleta (Eliminar) ----------
-   Justos de propósito: o acaso vem do gerador do navegador para criptografia, cada rolo para sozinho numa
-   casa da fita (a mesma que se vê girando), a bola tem a mesma chance em cada letra, e o prêmio é o que cair.
-   Nada olha o placar, a conta ou as jogadas anteriores. A tabela de chances é contada a partir da fita. */
+/* ---------- Os jogos: caça-níquel e roleta ----------
+   Quem pede uma dica escolhe: fica com ela, como em qualquer tema, ou a aposta (Revelar no caça-níquel, Eliminar
+   na roleta). Apostar nunca é melhor na média: o tema não dá vantagem a quem o tem (CS_VALUE e o teste "aposta
+   equilibrada"). Fora do jogo sozinho, e a qualquer hora pelo botão do alto, os jogos são só visuais (csOpenFun).
+   Justos: o acaso vem do gerador do navegador para criptografia, cada rolo para sozinho numa casa da fita (a
+   mesma que se vê girando), a bola tem a mesma chance em cada letra, e o prêmio é o que cair. O sorteio só
+   acontece quando a pessoa joga. Sem dinheiro nem nada parecido: só letras e tentativas. */
 
 /** Número inteiro de 0 a n-1, todos com a mesma chance (descarta a sobra que favoreceria os primeiros). */
 function csRandomInt(n) {
@@ -246,16 +351,23 @@ const csSymbol = id => `<svg viewBox="0 0 64 64" aria-hidden="true">${CS_SYMBOLS
 
 /** A fita de cada rolo: 10 casas, igual nos três. */
 const CS_STRIP = ['sete', 'cereja', 'sino', 'ferradura', 'cereja', 'limao', 'sete', 'sino', 'cereja', 'ferradura'];
-/** Os prêmios, do maior para o menor: `n` símbolos iguais entre os três. */
+/**
+ * Quanto vale cada ajuda, em bits: quanto ela corta das respostas possíveis, na média de 2.100 situações de 5
+ * letras com 0, 1 e 2 palpites (medido com possibleAnswers). A tentativa vale o que um palpite costuma cortar.
+ */
+const CS_VALUE = { letter: 2.8, letter2: 4.8, back: 3, elim2: 1.4, elim4: 2.4, elim6: 3.2, elim8: 3.9 };
+/** Os prêmios da aposta, do maior para o menor: `n` símbolos iguais entre os três. */
 const CS_PRIZES = [
-  { id: 'sete', n: 3, name: 'Três setes', text: 'Tentativa de volta e mais uma letra', gives: ['back', 'letter'] },
-  { id: 'sino', n: 3, name: 'Três sinos', text: 'Tentativa de volta e menos 4 letras', gives: ['back', 'elim4'] },
-  { id: 'ferradura', n: 3, name: 'Três ferraduras', text: 'Tentativa de volta e menos 2 letras', gives: ['back', 'elim2'] },
-  { id: 'cereja', n: 3, name: 'Três cerejas', text: 'Tentativa de volta', gives: ['back'] },
-  { id: 'sete', n: 2, name: 'Dois setes', text: 'Menos 4 letras no teclado', gives: ['elim4'] },
-  { id: 'sino', n: 2, name: 'Dois sinos', text: 'Menos 3 letras no teclado', gives: ['elim3'] },
-  { id: 'cereja', n: 2, name: 'Duas cerejas', text: 'Menos 2 letras no teclado', gives: ['elim2'] },
+  { id: 'sete', n: 3, name: 'Três setes', text: '2 letras reveladas, a tentativa de volta e 4 letras erradas fora', gives: ['letter2', 'back', 'elim4'] },
+  { id: 'sino', n: 3, name: 'Três sinos', text: '2 letras reveladas e a tentativa de volta', gives: ['letter2', 'back'] },
+  { id: 'ferradura', n: 3, name: 'Três ferraduras', text: '1 letra, a tentativa de volta e 2 erradas fora', gives: ['letter', 'back', 'elim2'] },
+  { id: 'cereja', n: 3, name: 'Três cerejas', text: '1 letra e a tentativa de volta', gives: ['letter', 'back'] },
+  { id: 'sete', n: 2, name: 'Dois setes', text: '1 letra e 4 erradas fora', gives: ['letter', 'elim4'] },
+  { id: 'sino', n: 2, name: 'Dois sinos', text: '1 letra e 2 erradas fora', gives: ['letter', 'elim2'] },
+  { id: 'cereja', n: 2, name: 'Duas cerejas', text: '1 letra (a dica de volta)', gives: ['letter'] },
 ];
+/** O que sobra para quem perde a aposta. */
+const CS_LOST = ['elim2'];
 /** O prêmio de três símbolos (posição em CS_PRIZES) ou -1. */
 const csPrizeOf = trio => CS_PRIZES.findIndex(p => trio.filter(id => id === p.id).length === p.n);
 
@@ -272,10 +384,9 @@ const CS_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const CS_WHEEL_TILT = -17.19;                   // no desenho do prato, onde está o A (graus, a partir do alto)
 const CS_STOPS = [1100, 1700, 2400];            // quando cada rolo para
 const CS_BALL_MS = 4300;
-const CS_OPEN_DELAY = 750;                      // deixa ver o efeito da dica antes de o jogo chegar
-const CS_EXTRA_MAX = 2;                         // jogadas a mais por partida, vendo anúncio (quando estiver ligado)
+const CS_OPEN_DELAY = 650;                      // deixa ver a tentativa sendo gasta antes de o jogo chegar
 
-/** Só jogando sozinho, fora do que vale ranking ou disputa. */
+/** Dá para apostar a dica? Só jogando sozinho, fora do que vale ranking ou disputa. */
 const csCanSpin = g => !!g && !g.over && !g.coop && !g.vs && !g.arb && !g.xa && !g.corrida && !g.tor
   && g.mode !== 'daily' && g.mode !== 'torneio' && !isOnline();
 
@@ -287,19 +398,36 @@ function csElimOptions() {
 /** Posições que a pessoa ainda não conhece. */
 const csUnknown = () => { const known = knownPositions(); return [...Array(game.L).keys()].filter(i => !known.has(i)); };
 
+/**
+ * O que a entrega em andamento já soltou, para marcar e animar: `kind` é '' (a dica de sempre), 'p' (prêmio) ou
+ * 'c' (o consolo de quem perdeu a aposta).
+ */
+let csHaul = { kind: '', keys: [], tiles: [], notes: [], back: false };
+const CS_LABELS = { '': '', p: '🎰 Prêmio · ', c: '🎰 Consolo · ' };
+/** Anota o que saiu; csSettle junta tudo numa pista só, para um prêmio grande não encolher o tabuleiro. */
+const csLog = text => csHaul.notes.push(text);
+/** Marca letras (ou posições) que vieram de uma aposta: a tecla e a casa ficam com outro desenho. */
+function csMark(ids) {
+  if (csHaul.kind) game.premios = { ...game.premios, ...Object.fromEntries(ids.map(id => [id, csHaul.kind])) };
+}
+
 /** Mostra a letra de uma posição, como a dica Revelar. */
 function csReveal(i) {
   game.rev[i] = game.ans.n[i];
   const text = `${i + 1}ª letra: ${displayLetters(game.ans.w)[i]}`;
-  game.log.push(text);
+  csLog(text);
+  csMark([i]);
+  csHaul.tiles.push(i);
   return text;
 }
 /** Tira letras do teclado, como a dica Eliminar. */
 function csRemove(letters) {
   if (!letters.length) return '';
   game.elim.push(...letters);
-  game.log.push(`Sem ${letters.join(', ')}`);
-  flashKeys(letters);
+  csLog(`Sem ${letters.join(', ')}`);
+  csMark(letters);
+  csHaul.keys.push(...letters);
+  if (!csHaul.kind) flashKeys(letters);
   return `sem ${letters.join(', ')}`;
 }
 
@@ -308,64 +436,173 @@ const CS_GIVE = {
   back() {
     if (!game.blocked) return '';
     game.blocked--;
+    csHaul.back = true;
+    csLog('tentativa de volta');
     return 'tentativa de volta';
   },
   letter() {
     const free = csUnknown();
     return free.length ? csReveal(free[csRandomInt(free.length)]) : '';
   },
-  elim4: () => csRemove(csElimOptions().slice(0, 4)),
-  elim3: () => csRemove(csElimOptions().slice(0, 3)),
+  letter2: () => [CS_GIVE.letter(), CS_GIVE.letter()].filter(Boolean).join(' e '),
   elim2: () => csRemove(csElimOptions().slice(0, 2)),
+  elim4: () => csRemove(csElimOptions().slice(0, 4)),
+  elim6: () => csRemove(csElimOptions().slice(0, 6)),
+  elim8: () => csRemove(csElimOptions().slice(0, 8)),
 };
 
-/** Paga o caça-níquel. */
-function csPayReels({ paradas }) {
-  const prize = CS_PRIZES[csPrizeOf(paradas.map(i => CS_STRIP[i]))];
-  if (!prize) return '';
-  const got = prize.gives.map(k => CS_GIVE[k]()).filter(Boolean);
-  // sem o que dar (tudo já eliminado, por exemplo), vale o primeiro bônus que ainda servir
-  if (!got.length) got.push(CS_GIVE.back() || CS_GIVE.elim2() || CS_GIVE.letter());
-  return `${prize.name}: ${got.filter(Boolean).join(' e ')}`;
+/** Entrega uma lista de ajudas e devolve o texto do que saiu. */
+function csGive(gives) {
+  const got = gives.map(k => CS_GIVE[k]()).filter(Boolean);
+  // sem o que dar (tudo já eliminado, por exemplo), vale a primeira ajuda que ainda servir
+  if (!got.length) got.push(CS_GIVE.elim2() || CS_GIVE.letter() || CS_GIVE.back());
+  return got.filter(Boolean).join(', ');
 }
 
-/** Paga a roleta: a letra que caiu é testada na palavra. */
-function csPayWheel({ letra }) {
-  const spot = csUnknown().find(i => game.ans.n[i] === letra);
-  if (spot !== undefined) return `Caiu ${letra}, e tem na palavra! ${csReveal(spot)}`;
-  if (csElimOptions().includes(letra)) { csRemove([letra]); return `Caiu ${letra}: não tem na palavra, saiu do teclado`; }
-  return '';
+/** Roleta: 12 casas vermelhas, 12 pretas e 2 verdes (A e N). */
+const csColorOf = letter => { const i = CS_ALPHABET.indexOf(letter) % 13; return i === 0 ? 'verde' : i % 2 ? 'vermelho' : 'preto'; };
+const CS_COLORS = [
+  { id: 'vermelho', name: 'Vermelho', homes: 12, gives: ['elim6'], text: '6 letras erradas fora' },
+  { id: 'preto', name: 'Preto', homes: 12, gives: ['elim6'], text: '6 letras erradas fora' },
+  { id: 'verde', name: 'Verde', homes: 2, gives: ['elim8', 'back', 'letter'], text: '8 erradas fora, a tentativa de volta e 1 letra' },
+];
+
+/** O resultado de uma jogada já sorteada: ganhou? foi o prêmio maior? o que sai e como contar. */
+function csOutcome({ jogo, paradas, cor, letra }) {
+  if (jogo === 'roleta') {
+    const won = csColorOf(letra) === cor;
+    return { won, big: won && cor === 'verde', prize: -1, gives: won ? CS_COLORS.find(c => c.id === cor).gives : CS_LOST, title: `Deu ${csColorOf(letra)} (${letra})${won ? ', você acertou!' : ''}` };
+  }
+  const prize = csPrizeOf(paradas.map(i => CS_STRIP[i])), p = CS_PRIZES[prize];
+  return { won: !!p, big: prize === 0, prize, gives: p ? p.gives : CS_LOST, title: p ? `${p.name}!` : 'Não combinou' };
 }
 
-/** Paga a jogada guardada na partida (uma vez só) e devolve o texto do resultado ('' = nada). */
+/** Sorteia a jogada. */
+function csDrawGame(spin, color) {
+  if (spin.jogo === 'roleta') Object.assign(spin, { cor: color, letra: CS_ALPHABET[csRandomInt(26)] });
+  else spin.paradas = [0, 1, 2].map(() => csRandomInt(CS_STRIP.length));
+}
+
+/**
+ * Entrega a dica guardada na partida, uma vez só: a de sempre, se ela não foi apostada, ou o resultado da
+ * aposta. É aqui, e só aqui, que alguma letra aparece. Devolve null se não havia o que entregar.
+ */
 function csSettle() {
   const spin = game && game.giro;
-  if (!spin || spin.pago) return '';
+  if (!spin || spin.pago) return null;
   spin.pago = true;
-  const text = game.over ? '' : (spin.jogo === 'roleta' ? csPayWheel : csPayReels)(spin);
-  if (text) render();
+  if (game.over) { saveGame(); return null; }
+  const result = spin.aposta ? csOutcome(spin) : { won: false, big: false, prize: -1, gives: [spin.dica === 'elim' ? 'elim4' : 'letter'], title: 'Sua dica' };
+  csHaul = { kind: spin.aposta ? (result.won ? 'p' : 'c') : '', keys: [], tiles: [], notes: [], back: false, color: spin.cor || 'ouro' };
+  result.text = `${result.title}${/[!]$/.test(result.title) ? '' : ':'} ${csGive(result.gives)}`;
+  if (csHaul.notes.length) game.log.push(CS_LABELS[csHaul.kind] + csHaul.notes.join(' + '));
+  result.haul = csHaul;
+  render();
   saveGame();
-  return text;
+  return result;
+}
+/** Entrega sem o jogo na tela (ficou com a dica, fechou, recarregou, trocou de tema) e conta num aviso. */
+function csSettleQuietly() {
+  const result = csSettle();
+  if (!result) return;
+  toast(result.text, 3200);
+  csCelebrate(result.haul);
 }
 
-/** Sorteia e guarda na partida antes de girar: recarregar ou fechar não perde nem repete o sorteio. */
-function csNewSpin(which, extra = false) {
-  const drawn = which === 'roleta' ? { letra: CS_ALPHABET[csRandomInt(26)] } : { paradas: [0, 1, 2].map(() => csRandomInt(CS_STRIP.length)) };
-  game.giro = { jogo: which, ...drawn, pago: false, extras: ((game.giro && game.giro.extras) || 0) + (extra ? 1 : 0) };
-  saveGame();
+const CS_HIT_COLORS = { ouro: '#f6c453', vermelho: '#e0203a', preto: '#f4efe6', verde: '#17b765' };
+const csCenter = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; };
+
+/** Estouro de faíscas onde um prêmio cai. */
+function csBurst(box, { x, y }, color, count = 9) {
+  for (let i = 0; i < count; i++) {
+    const a = i / count * Math.PI * 2 + Math.random(), far = csBetween(24, 58);
+    const bit = csEl('cs-faisca', `left:${x}px;top:${y}px;background:${color}`);
+    box.append(bit);
+    bit.animate([{ transform: 'scale(1.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * far}px, ${Math.sin(a) * far}px) scale(0)`, opacity: 0 }], { duration: csBetween(380, 640), easing: 'ease-out', fill: 'both' });
+  }
 }
 
-const csOddsHtml = () => `<table class="cs-tabela"><caption>Prêmios e chances</caption><tbody>${CS_PRIZES.map((p, i) =>
-  `<tr data-premio="${i}"><th scope="row"><span class="cs-trio">${csSymbol(p.id).repeat(p.n)}</span><span class="cs-so-leitor">${p.name}</span></th><td>${p.text}</td><td>${csPercent(CS_ODDS[i])}</td></tr>`).join('')}
-  <tr><th scope="row">Outros</th><td>Fica só com a dica</td><td>${csPercent(CS_NOTHING)}</td></tr></tbody></table>`;
-const csWheelRulesHtml = () => `<div class="cs-regras"><p>Cada letra tem a mesma chance: 1 em 26.</p><ul>
-  <li><b>Está na palavra:</b> aparece no lugar certo.</li><li><b>Não está:</b> sai do teclado.</li><li><b>Você já sabia:</b> não ganha nada.</li></ul></div>`;
+/**
+ * A entrega na tela, depois que o jogo fecha. Prêmio da roleta: a bolinha quica de tecla em tecla, e cada uma vira
+ * na cor apostada. Prêmio do caça-níquel: fichas voam até as teclas, que giram como rolos. Letra revelada: a casa
+ * roda as letras até parar na certa. Tentativa de volta: a linha acende. Consolo: as teclas só caem, sem festa.
+ */
+function csCelebrate(haul) {
+  if (!haul || !haul.kind || motionReduced()) return;
+  const box = csFront(4200), color = CS_HIT_COLORS[haul.color], lost = haul.kind === 'c', wheel = haul.color !== 'ouro';
+  const keys = haul.keys.map(ch => document.querySelector(`#kb [data-k="${ch}"]`)).filter(Boolean);
+  const gap = lost ? 90 : wheel ? 230 : 130, from = { x: window.innerWidth / 2, y: window.innerHeight * 0.2 };
+  const lit = { background: color, color: '#17090e', opacity: 1 };
+  keys.forEach((key, i) => {
+    const at = lost ? i * gap : 320 + i * gap;
+    if (lost) {
+      key.animate([{ opacity: 1, transform: 'none' }, { transform: 'translateY(7px) rotate(5deg)', offset: 0.5 }, { transform: 'none' }], { duration: 420, delay: at, fill: 'backwards' });
+      return;
+    }
+    key.animate(wheel
+      ? [{ ...lit, transform: 'none' }, { ...lit, transform: 'translateY(5px) rotateX(180deg)', offset: 0.45 }, { transform: 'rotateX(360deg)' }]
+      : [{ ...lit, transform: 'none' }, { ...lit, transform: 'rotateX(720deg) scale(1.12)', offset: 0.75 }, { transform: 'rotateX(1080deg)' }],
+    { duration: wheel ? 520 : 760, delay: at, easing: 'ease-out' });
+    const spot = csCenter(key);
+    if (!wheel) {
+      const chip = csEl('cs-ficha cs-voa', '--c:#e0a83a', 'L');
+      box.append(chip);
+      chip.animate([{ transform: `translate(${from.x}px, ${from.y}px) scale(1.5)`, opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translate(${spot.x}px, ${spot.y}px) scale(.6) rotate(540deg)`, opacity: 1 }],
+        { duration: 320, delay: at - 320, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'backwards' }).onfinish = () => chip.remove();
+    }
+    setTimeout(() => { csBurst(box, spot, color); playSound('key'); }, at);
+  });
+  if (wheel && !lost && keys.length) {
+    const spots = keys.map(csCenter), ball = csEl('cs-quica'), total = 320 + (spots.length - 1) * gap, frames = [{ transform: `translate(${from.x}px, ${from.y}px)`, offset: 0, easing: 'ease-in' }];
+    spots.forEach((p, i) => {
+      frames.push({ transform: `translate(${p.x}px, ${p.y}px)`, offset: (320 + i * gap) / (total + 260), easing: 'ease-out' });
+      const next = spots[i + 1] || { x: p.x + 60, y: p.y };
+      frames.push({ transform: `translate(${(p.x + next.x) / 2}px, ${Math.min(p.y, next.y) - 46}px)`, offset: (320 + (i + 0.5) * gap) / (total + 260), easing: 'ease-in' });
+    });
+    box.append(ball);
+    ball.animate([...frames, { transform: `translate(${window.innerWidth + 40}px, ${spots.at(-1).y}px)`, offset: 1 }], { duration: total + 260, fill: 'both' });
+  }
+  const after = lost ? 0 : 320 + keys.length * gap;
+  haul.tiles.forEach((i, n) => {
+    const tile = document.querySelector(`#board .row.edit .tile[data-i="${i}"]`);
+    if (!tile) return;
+    const r = tile.getBoundingClientRect(), reel = csEl('cs-letras', `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;font-size:${r.width * 0.5}px;line-height:${r.height}px`);
+    const letters = Array.from({ length: 12 }, () => CS_ALPHABET[csRandomInt(26)]);
+    reel.innerHTML = `<b>${[game.ans.n[i], ...letters].join('<br>')}</b>`;
+    box.append(reel);
+    reel.firstChild.animate([{ transform: 'translateY(-92.3%)' }, { transform: 'none' }], { duration: 1000 + n * 350, delay: after, easing: 'cubic-bezier(.2,.6,.2,1)', fill: 'backwards' }).onfinish = () => {
+      reel.remove();
+      csBurst(box, csCenter(tile), CS_HIT_COLORS.ouro, 16);
+      playSound('trava');
+    };
+  });
+  if (haul.back) {
+    const row = document.querySelectorAll('#board .row')[availableRows() - 1];
+    if (row) {
+      const r = row.getBoundingClientRect(), sign = csEl('cs-volta', `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`, '+1 tentativa');
+      box.append(sign);
+      sign.animate([{ transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.1)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -50%)', opacity: 1, offset: 0.75 }, { transform: 'translate(-50%, -110%)', opacity: 0 }], { duration: 1900, delay: after, fill: 'both' });
+      [...row.children].forEach((tile, i) => tile.animate([{ transform: 'none' }, { transform: 'rotateX(180deg) scale(1.06)', background: '#f6c453', offset: 0.5 }, { transform: 'rotateX(360deg)' }], { duration: 620, delay: after + i * 80 }));
+    }
+  }
+}
 
-/** A fita de um rolo, girando de cima para baixo até a casa sorteada (a segunda daqui). */
-function csReel(stop, reel) {
-  const turns = 2 + reel, size = turns * CS_STRIP.length;
-  const at = i => CS_STRIP[(stop - 1 + i + CS_STRIP.length) % CS_STRIP.length];
-  return `<span class="cs-rolo"><span class="cs-fita" data-n="${size}">${Array.from({ length: size + 2 }, (_, i) => csSymbol(at(i))).join('')}</span></span>`;
+const csOddsHtml = fun => `<table class="cs-tabela"><caption>${fun ? 'Chances' : 'Se apostar a letra'}</caption><tbody>${CS_PRIZES.map((p, i) =>
+  `<tr data-premio="${i}"><th scope="row"><span class="cs-trio">${csSymbol(p.id).repeat(p.n)}</span><span class="cs-so-leitor">${p.name}</span></th><td>${fun ? p.name : p.text}</td><td>${csPercent(CS_ODDS[i])}</td></tr>`).join('')}
+  <tr><th scope="row">Outros</th><td>${fun ? 'Não combinou' : 'Perde a letra: só 2 erradas fora'}</td><td>${csPercent(CS_NOTHING)}</td></tr></tbody></table>`;
+const csWheelRulesHtml = fun => `<table class="cs-tabela"><caption>${fun ? 'Chances' : 'Se apostar as 4 letras'}</caption><tbody>${CS_COLORS.map(c =>
+  `<tr><th scope="row"><i class="cs-cor ${c.id}"></i>${c.name}</th><td>${fun ? `${c.homes} casas em 26` : c.text}</td><td>${csPercent(c.homes * 100 / 26)}</td></tr>`).join('')}
+  ${fun ? '' : '<tr><th scope="row">Errou</th><td colspan="2">só 2 erradas fora</td></tr>'}</tbody></table>`;
+
+/** Um pedaço da fita com `size` casas depois da linha; a casa `stop` fica na posição 1 (a da linha, no fim do giro). */
+const csStripHtml = (stop, size) => Array.from({ length: size + 2 }, (_, i) => csSymbol(CS_STRIP[(stop - 1 + i + CS_STRIP.length) % CS_STRIP.length])).join('');
+/** Um rolo parado numa casa qualquer. */
+const csReel = stop => `<span class="cs-rolo"><span class="cs-fita" data-casa="${stop}">${csStripHtml(stop, 1)}</span></span>`;
+/** Onde os rolos esperam: um trio qualquer sem prêmio, para a máquina parada não parecer ganhadora. */
+function csIdleStops() {
+  let stops;
+  do stops = [0, 1, 2].map(() => csRandomInt(CS_STRIP.length)); while (csPrizeOf(stops.map(i => CS_STRIP[i])) >= 0);
+  return stops;
 }
 const csStripAt = i => `translateY(calc(var(--cs-cel) * ${-i} + var(--cs-folga)))`;
 
@@ -383,136 +620,148 @@ function csSpinWheel(box, index) {
   ball.animate([{ transform: pose(rest + 2520, 0.86) }, { transform: pose(rest + 330, 0.86), offset: 0.72 }, { transform: pose(rest + 60, 0.55), offset: 0.9 }, { transform: pose(rest, 0.5) }], { duration, easing });
 }
 
-/** O que muda de um jogo para o outro. `run` começa a jogada e devolve quanto ela dura (ms). */
+/** O que muda de um jogo para o outro. `run` começa a jogada (já sorteada) e devolve quanto ela dura (ms). */
 const CS_GAMES = {
   rolos: {
-    title: 'Jackpot', invite: 'Sua dica ganhou um giro!', button: 'Girar', busy: 'Girando…', none: 'Nada desta vez. A dica continua valendo', again: 'Mais um giro',
-    rules: csOddsHtml,
-    stage: spin => `<div class="cs-visor" aria-hidden="true">${spin.paradas.map(csReel).join('')}<i class="cs-linha"></i></div>`,
-    ready(panel) { panel.querySelectorAll('.cs-fita').forEach(s => { s.style.transform = csStripAt(+s.dataset.n); }); },
-    run(panel) {
-      const still = motionReduced();
+    title: 'Jackpot', name: 'Caça-níquel', invite: 'Uma letra revelada é sua. Quer apostar?', keep: 'Ficar com a letra', play: 'Apostar e girar', playFun: 'Girar', rules: csOddsHtml,
+    stage: () => `<div class="cs-visor" aria-hidden="true">${csIdleStops().map(csReel).join('')}<i class="cs-linha"></i></div>`,
+    run(panel, spin) {
+      const still = motionReduced(), total = CS_STRIP.length;
       panel.querySelectorAll('.cs-fita').forEach((strip, i) => {
-        if (!still) {
-          strip.animate([{ transform: csStripAt(+strip.dataset.n), easing: 'cubic-bezier(.3,.1,.35,1)' }, { transform: csStripAt(0.72), offset: 0.93 }, { transform: csStripAt(1) }],
-            { duration: CS_STOPS[i], fill: 'both' });
-          setTimeout(() => { if (panel.isConnected) playSound('trava'); }, CS_STOPS[i] * 0.93);
-        }
-        strip.style.transform = csStripAt(1);
+        // a fita continua de onde estava: o tamanho do giro é o que falta até a casa sorteada, mais umas voltas
+        const stop = spin.paradas[i], size = ((+strip.dataset.casa - stop + 1) % total + total) % total + total * (2 + i);
+        strip.innerHTML = csStripHtml(stop, size);
+        if (still) return;
+        strip.animate([{ transform: csStripAt(size), easing: 'cubic-bezier(.3,.1,.35,1)' }, { transform: csStripAt(0.72), offset: 0.93 }, { transform: csStripAt(1) }], { duration: CS_STOPS[i] });
+        setTimeout(() => { if (panel.isConnected) playSound('trava'); }, CS_STOPS[i] * 0.93);
       });
       if (!still) playSound('giro');
       return still ? 250 : CS_STOPS[2] + 180;
     },
-    won: spin => csPrizeOf(spin.paradas.map(i => CS_STRIP[i])),
   },
   roleta: {
-    title: 'Roleta', invite: 'Sua dica vale uma bola!', button: 'Lançar a bola', busy: 'Girando…', none: '', again: 'Mais uma bola',
-    rules: csWheelRulesHtml,
-    stage: () => `<div class="cs-pano" aria-hidden="true"><span class="cs-roleta">${csWheel()}</span></div>`,
-    ready() { /* o prato já aparece parado */ },
+    title: 'Roleta', name: 'Roleta', invite: '4 letras erradas fora são suas. Quer apostar numa cor?', keep: 'Ficar com as 4 letras', play: 'Apostar e lançar', playFun: 'Lançar a bola', rules: csWheelRulesHtml,
+    stage: () => `<div class="cs-pano" aria-hidden="true"><span class="cs-roleta">${csWheel()}</span></div>
+      <div class="cs-apostas" role="group" aria-label="Cor da aposta">${CS_COLORS.map(c => `<button class="cs-aposta ${c.id}" data-cs-cor="${c.id}" aria-pressed="false">${c.name}</button>`).join('')}</div>`,
     run(panel, spin) {
       csSpinWheel(panel, CS_ALPHABET.indexOf(spin.letra));
       if (motionReduced()) return 250;
       playSound('roleta');
       return CS_BALL_MS + 150;
     },
-    won: () => -1,
   },
 };
 
-/** Dá para oferecer mais uma jogada vendo um anúncio? (só com o anúncio com recompensa ligado: recompensa.js) */
-const csMoreSpins = () => csCanSpin(game) && rewardScope() && ((game.giro && game.giro.extras) || 0) < CS_EXTRA_MAX
-  && (csElimOptions().length > 0 || csUnknown().length > 0);
-
-/** Pede um anúncio por mais uma jogada: as chances aparecem antes, como o Google exige em prêmio sorteado. */
-function csOfferSpin(which) {
-  const g = CS_GAMES[which];
-  document.querySelectorAll('.cs-frente').forEach(el => el.remove());   // nada caindo por cima das chances
-  offerReward({
-    kind: 'giro',
-    title: `${g.again}?`,
-    text: 'Ver um anúncio curto para jogar de novo? O resultado é sorteado e pode não sair nada.',
-    note: g.rules(),
-    dismissed: 'Tudo bem. A jogada só sai com o anúncio até o fim',
-    use: () => { if (csCanSpin(game)) { csNewSpin(which, true); csOpenGame(true); } },
-  });
-}
-
-/** O jogo na tela, com o resultado já sorteado (game.giro). `auto`: começa sozinho (depois do anúncio). */
-function csOpenGame(auto = false) {
-  const played = game, spin = game.giro, g = CS_GAMES[spin.jogo];
+/**
+ * O jogo na tela. Com a dica de uma partida (`spin` é o game.giro), a pessoa escolhe entre ficar com ela e
+ * apostar; `fun` é só visual: nada da partida muda, e isso fica escrito no alto.
+ */
+function csOpenGame(spin, fun = false) {
+  const played = game, g = CS_GAMES[spin.jogo], wheel = spin.jogo === 'roleta';
   const lamps = `<span class="cs-lampadas">${'<i></i>'.repeat(11)}</span>`;
+  const tabs = Object.entries(CS_GAMES).map(([id, other]) => `<button class="cs-aba" data-cs-jogo="${id}" aria-pressed="${id === spin.jogo}">${other.name}</button>`).join('');
   openModal(`<div class="cs-maquina cs-de-${spin.jogo}" data-estado="pronta">
     <div class="cs-topo">${lamps}<h2>${g.title}</h2>${lamps}</div>
     <div class="cs-corpo">
-      ${g.stage(spin)}
-      <p class="cs-led" role="status">${g.invite}</p>
-      <div class="cs-botoes"><button class="cs-girar" data-cs-girar autofocus>${g.button}</button></div>
-      ${g.rules()}
+      ${fun ? `<div class="cs-diversao"><b>Só por diversão</b><span>Não muda nada na sua partida.</span></div><div class="cs-abas" role="group" aria-label="Jogo">${tabs}</div>` : ''}
+      ${g.stage()}
+      <p class="cs-led" role="status">${fun ? (wheel ? 'Em que cor a bola vai parar?' : 'Boa sorte!') : g.invite}</p>
+      <div class="cs-botoes">${fun ? '' : `<button class="cs-ficar" data-cs-ficar autofocus>${g.keep}</button>`}<button class="cs-girar" data-cs-girar${wheel ? ' disabled' : ''}${fun ? ' autofocus' : ''}>${wheel ? 'Escolha uma cor' : fun ? g.playFun : g.play}</button></div>
+      ${g.rules(fun)}
     </div>
-    ${spin.jogo === 'rolos' ? '<button class="cs-alavanca" data-cs-girar tabindex="-1" aria-hidden="true"><i></i></button>' : ''}
+    ${wheel ? '' : '<button class="cs-alavanca" data-cs-girar tabindex="-1" aria-hidden="true"><i></i></button>'}
   </div>`);
   playSound('chegada');
   const panel = $('#md .cs-maquina'), led = panel.querySelector('.cs-led');
-  g.ready(panel);
+  let haul = null;                              // o que saiu na aposta, para a festa no tabuleiro quando o jogo fechar
 
-  // fechou antes da hora (X, Esc ou toque fora): a jogada é paga do mesmo jeito, com um aviso
-  const leave = () => {
-    if ($('#ov').classList.contains('on') && panel.isConnected) return;
-    watch.disconnect();
-    if (game !== played || spin.pago) return;
-    toast(csSettle() || `Nada ${spin.jogo === 'roleta' ? `na roleta (caiu ${spin.letra})` : 'no caça-níquel'} desta vez`, 2600);
-  };
-  const watch = new MutationObserver(leave);
-  watch.observe($('#ov'), { attributes: true, attributeFilter: ['class'] });
-  watch.observe($('#md'), { childList: true });
+  if (!fun) {
+    // fechou (X, Esc ou toque fora): sem aposta, a dica é dela; já apostada, vale o que foi sorteado
+    const leave = () => {
+      if ($('#ov').classList.contains('on') && panel.isConnected) return;
+      watch.disconnect();
+      if (game !== played) return;
+      if (!spin.pago) csSettleQuietly();
+      else csCelebrate(haul);
+    };
+    const watch = new MutationObserver(leave);
+    watch.observe($('#ov'), { attributes: true, attributeFilter: ['class'] });
+    watch.observe($('#md'), { childList: true });
+  }
 
   const finish = () => {
-    if (!panel.isConnected || spin.pago || game !== played) return;
-    const revealed = Object.keys(game.rev).length;
-    const text = csSettle(), prize = g.won(spin);
-    const big = !!text && (prize === 0 || (spin.jogo === 'roleta' && Object.keys(game.rev).length > revealed));
-    panel.dataset.estado = text ? 'ganhou' : 'nada';
+    if (!panel.isConnected || (!fun && (spin.pago || game !== played))) return;
+    const result = fun ? csOutcome(spin) : csSettle(), { won, big, prize, title, text } = result;
+    haul = result.haul;
+    panel.dataset.estado = won ? 'ganhou' : 'nada';
     if (big) panel.classList.add('sorte-grande');
     if (prize >= 0) panel.querySelector(`[data-premio="${prize}"]`).classList.add('saiu');
-    led.textContent = text || g.none || `Caiu ${spin.letra}, que você já conhecia. A dica continua valendo`;
-    playSound(big ? 'jackpot' : text ? 'premio' : 'nada');
-    vibrate(big ? [60, 60, 60, 60, 160] : text ? 60 : 15);
-    if (text) csChipRain(big ? 110 : 26, big ? 4600 : 3000);
-    panel.querySelector('.cs-botoes').innerHTML = `<button class="cs-girar" data-cs-voltar>Voltar ao jogo</button>${csMoreSpins()
-      ? `<button class="cs-mais" data-cs-mais>▶\uFE0E ${g.again} (anúncio)</button>` : ''}`;
-    panel.querySelector('[data-cs-voltar]').focus({ preventScroll: true });
+    led.textContent = fun ? title : text;
+    playSound(big ? 'jackpot' : won ? 'premio' : 'nada');
+    vibrate(big ? [60, 60, 60, 60, 160] : won ? 60 : 15);
+    if (won) csChipRain(big ? 110 : 26, big ? 4600 : 3000);
+    panel.querySelector('.cs-botoes').innerHTML = `${fun ? '<button class="cs-girar" data-cs-denovo>Jogar de novo</button>' : ''}<button class="${fun ? 'cs-ficar' : 'cs-girar'}" data-cs-voltar>Voltar ao jogo</button>`;
+    panel.querySelector('.cs-botoes button').focus({ preventScroll: true });
+  };
+  /** Aposta: a ficha vai para a cor escolhida e a bola fica liberada. */
+  const bet = button => {
+    panel.querySelectorAll('.cs-aposta').forEach(b => b.setAttribute('aria-pressed', b === button));
+    const go = panel.querySelector('.cs-girar');
+    go.disabled = false;
+    go.textContent = fun ? g.playFun : g.play;
+    playSound('key');
   };
   const play = () => {
-    if (panel.dataset.estado !== 'pronta') return;
+    if (panel.dataset.estado !== 'pronta' || panel.querySelector('.cs-girar').disabled) return;
     panel.dataset.estado = 'girando';
-    panel.querySelector('.cs-girar').disabled = true;
-    led.textContent = g.busy;
+    csDrawGame(spin, panel.querySelector('.cs-aposta[aria-pressed="true"]')?.dataset.csCor);
+    if (!fun) { spin.aposta = true; saveGame(); }  // guardado antes de girar: recarregar ou fechar não muda o resultado
+    panel.querySelectorAll('.cs-aposta, .cs-botoes button, .cs-aba').forEach(b => { b.disabled = true; });
+    led.textContent = 'Girando…';
     setTimeout(finish, g.run(panel, spin));
   };
   $('#md').onclick = e => {
-    if (e.target.closest('[data-cs-girar]')) play();
-    else if (e.target.closest('[data-cs-voltar]')) closeModal();
-    else if (e.target.closest('[data-cs-mais]')) csOfferSpin(spin.jogo);
+    const color = e.target.closest('[data-cs-cor]'), tab = e.target.closest('[data-cs-jogo]');
+    if (color && !color.disabled) bet(color);
+    else if (tab && !tab.disabled) csOpenFun(tab.dataset.csJogo);
+    else if (e.target.closest('[data-cs-girar]')) play();
+    else if (e.target.closest('[data-cs-denovo]')) csOpenFun(spin.jogo);
+    else if (e.target.closest('[data-cs-ficar], [data-cs-voltar]')) closeModal();
   };
-  if (auto) setTimeout(() => { if (panel.isConnected) play(); }, 500);
 }
 
-/** Depois de uma dica: sorteia, guarda e traz o jogo dela. */
-function csHintSpin(kind) {
-  if (!csCanSpin(game)) return;
-  csSettle();                                   // uma jogada anterior ainda por pagar (não deveria sobrar)
-  csNewSpin(kind === 'elim' ? 'roleta' : 'rolos');
+/** Joga por jogar, em qualquer modo e a qualquer hora: não toca na partida, nas estatísticas nem no placar. */
+const csOpenFun = (which = 'rolos') => csOpenGame({ jogo: which }, true);
+
+/** Pediram uma dica: cobra a tentativa e pergunta se a pessoa fica com ela ou aposta. Devolve se assumiu. */
+function csTakeHint(kind) {
+  if (kind === 'ctx' || !csCanSpin(game)) return false;   // a pista do tema não tem o que apostar
+  csSettle();                                   // uma dica anterior ainda por entregar (não deveria sobrar)
+  game.giro = { jogo: kind === 'elim' ? 'roleta' : 'rolos', dica: kind, aposta: false, pago: false };
+  chargeHint();
   const played = game;
   setTimeout(() => {
     if (game !== played || played.giro.pago) return;
-    // já abriu outra janela, acabou a partida ou trocou de tema: paga sem o jogo na tela
-    if (isModalOpen() || played.over || shownThemeFx() !== THEME_FX.cassino) { const text = csSettle(); if (text) toast(text, 2600); return; }
-    csOpenGame();
+    // já abriu outra janela, acabou a partida ou trocou de tema: entrega a dica sem perguntar
+    if (isModalOpen() || played.over || shownThemeFx() !== THEME_FX.cassino) csSettleQuietly();
+    else csOpenGame(played.giro);
   }, CS_OPEN_DELAY);
+  return true;
 }
 
-/** Recarregou no meio de um giro: o prêmio já sorteado sai agora (espera a partida abrir e as janelas fecharem). */
+/** Botão do salão no alto da tela, só com o tema em uso. Devolve o que o tira. */
+function csLobbyButton() {
+  const button = document.createElement('button');
+  button.className = 'ib cs-entrada';
+  button.setAttribute('aria-label', 'Jogar no cassino por diversão');
+  button.title = 'Cassino, só por diversão';
+  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="13" height="13" rx="3"/><path d="M19 9l2 1.2a2 2 0 0 1 .7 2.7l-4.300 7.400a2 2 0 0 1-2.700.7L10.500 18.600"/><path d="M6.700 6.700h.01M12.300 6.700h.01M9.500 9.500h.01M6.700 12.300h.01M12.300 12.300h.01"/></svg>';
+  button.addEventListener('click', () => csOpenFun());
+  document.querySelector('#bStats')?.before(button);
+  return () => button.remove();
+}
+
+/** Recarregou com uma dica por entregar: ela (ou o resultado da aposta) sai agora (espera a partida abrir e as janelas fecharem). */
 function csPayPending(tries = 0) {
   const pending = csCanSpin(game) && game.giro && !game.giro.pago;
   if (game && !pending) return;
@@ -520,8 +769,7 @@ function csPayPending(tries = 0) {
     if (tries < 40) setTimeout(() => csPayPending(tries + 1), 800);
     return;
   }
-  const text = csSettle();
-  if (text) toast(text, 2600);
+  csSettleQuietly();
 }
 
 THEME_FX.cassino = {
@@ -536,10 +784,12 @@ THEME_FX.cassino = {
     const pause = () => layer.classList.toggle('pausado', document.hidden);
     pause();
     document.addEventListener('visibilitychange', pause);
-    const unscene = csScene(layer);
+    const unscene = csScene(layer), unbutton = csLobbyButton(), uneasy = motionReduced() ? () => {} : csEaseOff(layer);
     csPayPending();
     return () => {
       unscene();
+      unbutton();
+      uneasy();
       document.removeEventListener('visibilitychange', pause);
       document.querySelectorAll('.cs-frente').forEach(el => el.remove());
     };
@@ -550,8 +800,7 @@ THEME_FX.cassino = {
     play(kit);
     return true;
   },
-  moment(name, detail) {
-    if (name === 'dica') { csHintSpin(detail); return; }
+  moment(name) {
     if (name === 'derrota') playSound('derrota');
     if (motionReduced()) return;
     const layer = document.querySelector('.decor-cassino:not(.decor-out)');
@@ -559,6 +808,7 @@ THEME_FX.cassino = {
     if (name === 'derrota') csFlash(layer, 'cs-fim', 4200);
     if (name === 'vitoria') { csFlash(layer, 'cs-festa', 4000); csChipRain(80, 4200); }
   },
+  hint: csTakeHint,
   stamp(tries, rows) {
     const luck = tries === 1 ? 'na primeira jogada' : tries <= 3 ? 'mão de mestre' : tries < rows ? 'a casa paga' : 'na última ficha';
     return { cls: 'stamp-cs', html: `<div><small>tentativa ${tries} de ${rows}</small><b>JACKPOT</b><em>${luck}</em></div>` };

@@ -449,7 +449,28 @@ function showGameEnd() {
 function renderGameLog() {
   const log = $('#log');
   if (!log || !game) return;
-  log.innerHTML = game.log.map(t => `<span>${escapeHtml(t)}</span>`).join('') + lostAnswerHtml();
+  const plain = game.log.filter(t => !isPrizeNote(t));
+  log.innerHTML = plain.map(t => `<span>${escapeHtml(t)}</span>`).join('') + prizeNoteHtml() + lostAnswerHtml();
+}
+
+/** Pista que veio de uma aposta do tema Cassino (csSettle anota com 🎰 na frente). */
+const isPrizeNote = text => text.startsWith('🎰');
+
+/**
+ * As apostas da partida resumidas numa linha só ("🎰 2 reveladas · 10 fora · +1 tentativa"), para não encolher o
+ * tabuleiro: as teclas e as casas já mostram quais letras são. Tocar mostra o detalhe.
+ */
+function prizeNoteHtml() {
+  const notes = game.log.filter(isPrizeNote);
+  if (!notes.length) return '';
+  const ids = Object.keys(game.premios || {}), shown = ids.filter(id => /^\d+$/.test(id)).length, out = ids.length - shown;
+  const back = notes.join().split('tentativa de volta').length - 1;
+  const parts = [
+    shown ? `${shown} ${shown === 1 ? 'revelada' : 'reveladas'}` : '',
+    out ? `${out} fora` : '',
+    back ? `+${back} ${back === 1 ? 'tentativa' : 'tentativas'}` : '',
+  ].filter(Boolean).join(' · ');
+  return `<button class="log-premio" data-prize-note aria-label="Apostas: ${parts}. Ver detalhe">🎰 ${parts}</button>`;
 }
 
 /** "A palavra era X · Ver significado" (só depois de perder, com uma palavra só e fora do online). */
@@ -471,6 +492,7 @@ function showAnswerMeaning() {
 }
 document.addEventListener('click', event => {
   if (event.target.closest && event.target.closest('#log [data-answer-meaning]')) showAnswerMeaning();
+  if (event.target.closest && event.target.closest('#log [data-prize-note]')) toast(game.log.filter(isPrizeNote).join(' | '), 5000);
 });
 
 /** No fim da Palavra do dia: a palavra entrou na coleção (e o lembrete de guardar, quando cabe). */

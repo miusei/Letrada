@@ -1,33 +1,33 @@
-"""Cassino (tema secreto): cenário, versão parada, eventos por palavra, sons, vitória e o caça-níquel das dicas
-(prêmios, onde ele não aparece, resultado que não se perde nem se repete e o giro a mais vendo anúncio).
+"""Cassino (tema secreto): cenário, versão parada, eventos por palavra, sons, vitória, a aposta das dicas (sorteio
+justo, equilíbrio, nada antes do resultado, nada que se perca ou repita) e os jogos só por diversão.
 A palavra secreta fica montada em teste_segredos_e_novidades.py."""
-
-from teste_recompensa import ANUNCIO_FALSO
 
 LIGAR = """closeModal(); setMode('classic'); secrets.unlocked.push('cassino'); store.set('secrets', secrets);
   store.set('skin', 'cassino'); setSkinColors('cassino'); setSkinDecor('cassino', true)"""
 PRONTO = "THEME_FX.cassino && shownThemeFx() === THEME_FX.cassino && !document.querySelector('.decor-out')"
 
 
-def _abrir(t, falso=False, **opcoes):
-    ctx = t.contexto(**opcoes)
-    if falso:
-        ctx.add_init_script(ANUNCIO_FALSO)
-    pg = t.pagina(ctx)
+def _abrir(t, **opcoes):
+    pg = t.pagina(t.contexto(**opcoes))
     pg.evaluate(LIGAR)
     pg.wait_for_function(PRONTO, timeout=8000)
     return pg
 
 
 def _dica(pg, premio, tipo="letter"):
-    """Usa uma dica com o sorteio combinado (três símbolos ou a letra da roleta) e espera o jogo."""
-    pg.evaluate("""(r) => { const fila = Array.isArray(r) ? r.map(id => CS_STRIP.indexOf(id)) : [CS_ALPHABET.indexOf(r)];
-      window.__sorteio = window.__sorteio || csRandomInt; csRandomInt = n => (fila.length ? fila.shift() : window.__sorteio(n)); }""", premio)
+    """Pede uma dica e espera o jogo; se for apostada, sai o combinado (três símbolos ou a letra da roleta)."""
     pg.evaluate(f"useHint('{tipo}')")
     pg.wait_for_selector("#md .cs-maquina", timeout=6000)
+    pg.evaluate("""(r) => { window.__sorteia = window.__sorteia || csDrawGame;
+      csDrawGame = (spin, cor) => { window.__sorteia(spin, cor); if (Array.isArray(r)) spin.paradas = r.map(id => CS_STRIP.indexOf(id)); else if (r) spin.letra = r; }; }""", premio)
 
 
-def _girar(pg):
+ESTADO = "[game.blocked, Object.keys(game.rev).length, game.elim.length]"
+
+
+def _girar(pg, cor=None):
+    if cor:
+        pg.click(f"#md [data-cs-cor='{cor}']")
     pg.click("#md .cs-girar")
     pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
 
@@ -47,7 +47,7 @@ def teste_cassino_cenario_e_versao_parada(t):
         pg.wait_for_timeout(150)
         t.confere(pg.evaluate("""(() => { const r = document.querySelector('.decor-cassino .cs-cena').getBoundingClientRect();
           return r.left <= 0.5 && r.top <= 0.5 && r.right >= innerWidth - 0.5 && r.bottom >= innerHeight - 0.5; })()"""), f"a imagem cobre {largura}x{altura}")
-    t.confere(pg.evaluate("[...document.querySelectorAll('.cs-cintila')].length === 3 && document.querySelector('.cs-cintila').style.background.includes('gradient')"), "lâmpadas cintilando")
+    t.confere(pg.evaluate("[...document.querySelectorAll('.cs-cintila')].length === 2 && document.querySelector('.cs-cintila').style.background.includes('gradient')"), "lâmpadas cintilando")
     pg.evaluate("a11y.motion = true; applyAccessibility(); setSkinDecor('cassino', true)")
     pg.wait_for_function(PRONTO, timeout=8000)
     t.igual(pg.evaluate("[...document.querySelectorAll('.decor-cassino *')].filter(e => getComputedStyle(e).animationName !== 'none' && getComputedStyle(e).display !== 'none').length"), 0, "parado")
@@ -60,20 +60,84 @@ def teste_cassino_sorteio_justo(t):
     t.igual(pg.evaluate("CS_ODDS.map(n => +n.toFixed(4))"), [0.8, 0.8, 0.8, 2.7, 9.6, 9.6, 18.9], "chances contadas nas 1.000 combinações")
     t.confere(pg.evaluate("Math.abs(CS_ODDS.reduce((s, n) => s + n, 0) + CS_NOTHING - 100) < 1e-9"), "somam 100%")
     fora = pg.evaluate("""(() => { const N = 60000, n = CS_PRIZES.map(() => 0);
-      for (let i = 0; i < N; i++) { csNewSpin('rolos'); const p = csPrizeOf(game.giro.paradas.map(k => CS_STRIP[k])); if (p >= 0) n[p]++; }
+      for (let i = 0; i < N; i++) { const g = { jogo: 'rolos' }; csDrawGame(g); const p = csPrizeOf(g.paradas.map(k => CS_STRIP[k])); if (p >= 0) n[p]++; }
       // 5 desvios padrão: um sorteio honesto fica dentro praticamente sempre
       return n.map((q, i) => { const c = CS_ODDS[i] / 100; return Math.abs(q - N * c) > 5 * Math.sqrt(N * c * (1 - c)); }); })()""")
     t.igual(fora, [False] * 7, "60 mil giros seguem a tabela")
-    fora = pg.evaluate("""(() => { const N = 52000, n = {}; for (let i = 0; i < N; i++) { csNewSpin('roleta'); n[game.giro.letra] = (n[game.giro.letra] || 0) + 1; }
+    fora = pg.evaluate("""(() => { const N = 52000, n = {}; for (let i = 0; i < N; i++) { const g = { jogo: 'roleta' }; csDrawGame(g, 'preto'); n[g.letra] = (n[g.letra] || 0) + 1; }
       return [...CS_ALPHABET].filter(ch => Math.abs((n[ch] || 0) - 2000) > 5 * Math.sqrt(2000)); })()""")
-    t.igual(fora, [], "52 mil bolas: as 26 letras com a mesma chance")
+    t.igual(fora, [], "52 mil bolas: as 26 letras com a mesma chance, seja qual for a aposta")
+    t.igual(pg.evaluate("CS_COLORS.map(c => [...CS_ALPHABET].filter(l => csColorOf(l) === c.id).length === c.homes && c.homes)"), [12, 12, 2], "12 vermelhas, 12 pretas e 2 verdes")
+
+
+def teste_cassino_aposta_equilibrada(t):
+    """Quem tem o tema não leva vantagem: em média, apostar rende menos que ficar com a dica (e não rende uma miséria)."""
+    pg = _abrir(t)
+    r = pg.evaluate("""(() => { const v = g => g.reduce((s, k) => s + CS_VALUE[k], 0), perdeu = v(CS_LOST);
+      const rolos = CS_PRIZES.reduce((s, p, i) => s + CS_ODDS[i] / 100 * v(p.gives), 0) + CS_NOTHING / 100 * perdeu;
+      return [rolos / CS_VALUE.letter, ...CS_COLORS.map(c => (c.homes / 26 * v(c.gives) + (1 - c.homes / 26) * perdeu) / CS_VALUE.elim4)]; })()""")
+    for nome, x in zip(("caça-níquel", "vermelho", "preto", "verde"), r):
+        t.confere(0.8 < x < 1, f"{nome}: vale {x:.0%} da dica")
+    # em jogo de verdade: respostas cortadas (bits) apostando sempre e ficando sempre com a dica, na mesma situação
+    for tipo, cor in (("letter", None), ("elim", "vermelho")):
+        dica, aposta = pg.evaluate("""([tipo, cor]) => { const itens = WORD_SOURCES.classic.items.filter(x => x.n.length === 5); let a = 0, b = 0;
+          const desenha = render, salva = saveGame; render = () => {}; saveGame = () => {};
+          for (let i = 0; i < 260; i++) {
+            const ans = randomItem(itens), g = randomItem(itens).n, e = evaluate(g, ans.n);
+            const mede = apostou => { Object.assign(game, { ans, g: [g], e: [e], rev: {}, elim: [], log: [], blocked: 1, over: false });
+              const n0 = possibleAnswers(), giro = { jogo: tipo === 'elim' ? 'roleta' : 'rolos', dica: tipo, aposta: apostou, pago: false };
+              if (apostou) csDrawGame(giro, cor);
+              game.giro = giro; csSettle();
+              return Math.log2(n0 / Math.max(1, possibleAnswers())) + (game.blocked ? 0 : CS_VALUE.back); };
+            a += mede(false); b += mede(true);
+          }
+          render = desenha; saveGame = salva; return [a / 260, b / 260]; }""", [tipo, cor])
+        t.confere(aposta < dica * 1.12, f"{tipo}: apostar {aposta:.2f} x dica {dica:.2f} bits")
+
+
+def teste_cassino_ficar_com_a_dica_e_igual_aos_outros_temas(t):
+    pg = _abrir(t)
+    for tipo, botao, esperado in (("letter", "Ficar com a letra", [1, 1, 0]), ("elim", "Ficar com as 4 letras", [1, 0, 4])):
+        for fechar in ("botão", "Esc"):
+            pg.evaluate("newGame('classic')")
+            _dica(pg, None, tipo)
+            t.igual(pg.evaluate(ESTADO), [1, 0, 0], "cobrou a tentativa e ainda não mostrou nada")
+            t.igual(pg.evaluate("'paradas' in game.giro || 'letra' in game.giro"), False, "nada foi sorteado antes da escolha")
+            pg.click(f"#md :text('{botao}')") if fechar == "botão" else pg.keyboard.press("Escape")
+            pg.wait_for_timeout(250)
+            t.igual(pg.evaluate(ESTADO), esperado, f"{tipo}, {fechar}: a dica de sempre")
+    pg.evaluate("setSkinColors('neon'); setSkinDecor('neon', true)")
+    pg.wait_for_function("shownThemeFx() === THEME_FX.neon", timeout=8000)
+    pg.evaluate("newGame('classic'); useHint('elim')")
+    t.igual(pg.evaluate(ESTADO), [1, 0, 4], "em outro tema: a mesma dica, na hora")
+
+
+def teste_cassino_por_diversao_nao_muda_nada(t):
+    """O botão do alto abre os jogos em qualquer modo, com o aviso, sem tocar na partida nem nas estatísticas."""
+    pg = _abrir(t, largura=360, altura=740)
+    t.igual(pg.evaluate("document.documentElement.scrollWidth"), 360, "o botão cabe no cabeçalho")
+    for modo in ("classic", "daily"):
+        pg.evaluate(f"closeModal(); setMode('{modo}'); closeModal()")
+        pg.wait_for_timeout(200)
+        antes = pg.evaluate("JSON.stringify([game, store.get('stats', {}), store.get('conquistas', {})])")
+        pg.click(".cs-entrada")
+        t.confere("Só por diversão" in t.texto_modal(pg) and "Não muda nada na sua partida" in t.texto_modal(pg), f"{modo}: aviso claro")
+        t.confere("tentativa de volta" not in t.texto_modal(pg) and "Ficar com" not in t.texto_modal(pg), "não promete prêmio nem fala em dica")
+        _girar(pg)
+        pg.click("[data-cs-denovo]")
+        pg.click("[data-cs-jogo='roleta']")
+        _girar(pg, "verde")
+        t.confere("Deu " in t.texto_modal(pg), "a roleta diz o que deu")
+        pg.click("[data-cs-voltar]")
+        t.igual(pg.evaluate("JSON.stringify([game, store.get('stats', {}), store.get('conquistas', {})])"), antes, f"{modo}: nada mudou")
+    pg.evaluate("setSkinColors('neon'); setSkinDecor('neon', true)")
+    pg.wait_for_selector(".cs-entrada", state="detached", timeout=8000)
 
 
 def teste_cassino_o_que_aparece_e_o_que_foi_sorteado(t):
     """A linha do meio dos rolos mostra as casas sorteadas, e a bola para em cima da letra que saiu."""
     pg = _abrir(t)
-    pg.evaluate("useHint('letter')")
-    pg.wait_for_selector("#md .cs-maquina")
+    _dica(pg, None)
     _girar(pg)
     t.confere(pg.evaluate("""[...document.querySelectorAll('.cs-fita')].every((f, i) => {
       const janela = f.parentElement.getBoundingClientRect(), meio = janela.top + janela.height / 2;
@@ -84,7 +148,7 @@ def teste_cassino_o_que_aparece_e_o_que_foi_sorteado(t):
     for letra in "AHRZ":
         pg.evaluate("newGame('classic')")
         _dica(pg, letra, "elim")
-        _girar(pg)
+        _girar(pg, "preto")
         erro = pg.evaluate("""(() => { const p = document.querySelector('.cs-pano .cs-roleta').getBoundingClientRect(), b = document.querySelector('.cs-pano .cs-bola').getBoundingClientRect();
           const dx = b.left + b.width / 2 - p.left - p.width / 2, dy = b.top + b.height / 2 - p.top - p.height / 2;
           const bola = Math.atan2(dx, -dy) * 180 / Math.PI, m = new DOMMatrix(getComputedStyle(document.querySelector('.cs-pano .cs-prato')).transform);
@@ -94,58 +158,158 @@ def teste_cassino_o_que_aparece_e_o_que_foi_sorteado(t):
         pg.click("[data-cs-voltar]")
 
 
-def teste_cassino_cada_premio_entrega_o_que_promete(t):
+def teste_cassino_cada_aposta_entrega_o_que_promete(t):
+    """Nada aparece antes do resultado, e cada prêmio entrega o que a tabela diz. ESTADO: tentativas gastas, reveladas, eliminadas."""
     pg = _abrir(t)
-    casos = [(["sete"] * 3, 0, 2, 0), (["sino"] * 3, 0, 1, 4), (["ferradura"] * 3, 0, 1, 2), (["cereja"] * 3, 0, 1, 0), (["sete", "limao", "sete"], 1, 1, 4),
-             (["sino", "sino", "cereja"], 1, 1, 3), (["cereja", "cereja", "sete"], 1, 1, 2), (["ferradura", "ferradura", "limao"], 1, 1, 0), (["sete", "sino", "limao"], 1, 1, 0)]
-    estado = "[game.blocked, Object.keys(game.rev).length, game.elim.length]"
+    casos = [(["sete"] * 3, 0, 2, 4), (["sino"] * 3, 0, 2, 0), (["ferradura"] * 3, 0, 1, 2), (["cereja"] * 3, 0, 1, 0), (["sete", "limao", "sete"], 1, 1, 4),
+             (["sino", "sino", "cereja"], 1, 1, 2), (["cereja", "cereja", "sete"], 1, 1, 0), (["sete", "sino", "limao"], 1, 0, 2)]
     for trio, perdidas, letras, eliminadas in casos:
         pg.evaluate("newGame('classic')")
         _dica(pg, trio)
-        t.igual(pg.evaluate(estado), [1, 1, 0], f"{trio}: só a dica antes de girar")
         t.confere("18,9%" in t.texto_modal(pg) and "0,8%" in t.texto_modal(pg), "as chances ficam à vista")
-        _girar(pg)
-        t.igual(pg.evaluate(estado), [perdidas, letras, eliminadas], f"{trio}: resultado")
+        pg.click("#md .cs-girar")
+        pg.wait_for_timeout(120)
+        if pg.evaluate("document.querySelector('.cs-maquina').dataset.estado") == "girando":
+            t.igual(pg.evaluate(ESTADO), [1, 0, 0], f"{trio}: girando, nada entregue")
+        pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
+        t.igual(pg.evaluate(ESTADO), [perdidas, letras, eliminadas], f"{trio}: resultado")
         t.confere(pg.evaluate("game.elim.every(ch => !game.ans.n.includes(ch))"), "só elimina letra que não está na palavra")
-        t.confere(not pg.evaluate("!!document.querySelector('[data-cs-mais]')"), "sem anúncio ligado, nada de jogada a mais")
         pg.click("[data-cs-voltar]")
         t.confere(not pg.evaluate("isModalOpen()"), "volta ao jogo")
+    for letra, cor, esperado in (("B", "vermelho", [1, 0, 6]), ("C", "preto", [1, 0, 6]), ("C", "vermelho", [1, 0, 2]), ("A", "preto", [1, 0, 2]), ("N", "verde", [0, 1, 8]), ("B", "verde", [1, 0, 2])):
+        pg.evaluate("newGame('classic')")
+        _dica(pg, letra, "elim")
+        t.confere(pg.evaluate("document.querySelector('#md .cs-girar').disabled"), "sem cor escolhida, não lança")
+        _girar(pg, cor)
+        t.igual(pg.evaluate(ESTADO), esperado, f"apostou {cor}, deu {letra}")
+        t.confere(f"({letra})" in t.texto_modal(pg), "diz a letra em que caiu")
+        pg.click("[data-cs-voltar]")
 
 
-def teste_cassino_roleta_testa_a_letra_na_palavra(t):
+def teste_cassino_premios_chegam_inteiros_em_muitas_partidas(t):
+    """600 apostas sorteadas de verdade, em situações variadas: entrega exatamente o prometido (ou tudo o que ainda
+    existia para dar), só letra errada sai, só letra certa aparece, e o que foi entregue é o que está no jogo."""
     pg = _abrir(t)
-    pg.evaluate("newGame('classic')")
-    letra = pg.evaluate("game.ans.n[2]")
-    _dica(pg, letra, "elim")
-    _girar(pg)
-    t.confere(letra in pg.evaluate("Object.values(game.rev).join('')") and "tem na palavra" in t.texto_modal(pg), "está na palavra: aparece no lugar")
-    pg.click("[data-cs-voltar]")
-    pg.evaluate("newGame('classic')")
-    _dica(pg, "Y", "elim")
-    _girar(pg)
-    t.confere(pg.evaluate("game.elim.includes('Y') && game.elim.length === 5"), "não está: sai do teclado, além das 4 da dica")
-    pg.click("[data-cs-voltar]")
-    pg.evaluate("newGame('classic')")
-    ja = pg.evaluate("csElimOptions()[0]")
-    _dica(pg, ja, "elim")
-    _girar(pg)
-    t.confere("já conhecia" in t.texto_modal(pg) and pg.evaluate("game.elim.length") == 4, "já conhecida: não ganha nada")
+    problemas = pg.evaluate("""(() => { const itens = WORD_SOURCES.classic.items.filter(x => x.n.length === 5), ruins = [], vistos = new Set();
+      const desenha = render, salva = saveGame; render = () => {}; saveGame = () => {};
+      for (let n = 0; n < 600; n++) {
+        const ans = randomItem(itens), g = Array.from({ length: n % 4 }, () => randomItem(itens).n);
+        Object.assign(game, { ans, g, e: g.map(w => evaluate(w, ans.n)), rev: {}, elim: [], log: [], premios: undefined, blocked: 1, over: false });
+        const errado = csElimOptions().length, livre = csUnknown().length, giro = { jogo: n % 2 ? 'roleta' : 'rolos', dica: n % 2 ? 'elim' : 'letter', aposta: true, pago: false };
+        csDrawGame(giro, ['vermelho', 'preto', 'verde'][n % 3]);
+        if (n < 40) { if (n % 2) giro.letra = 'ANBC'[n % 4]; else giro.paradas = [0, 0, 0].map(() => CS_STRIP.indexOf(CS_PRIZES[n / 2 % 4].id)); }
+        const fim = csOutcome(giro), quer = k => fim.gives.filter(x => x.startsWith(k)).reduce((s, x) => s + (+x.slice(k.length) || 1), 0);
+        vistos.add(fim.title.replace(/ [(].[)]/, ''));
+        game.giro = giro; const r = csSettle(), pos = Object.keys(game.rev);
+        const certo = game.elim.length === Math.min(quer('elim'), errado) && pos.length === Math.min(quer('letter'), livre) && game.blocked === (quer('back') ? 0 : 1);
+        const sobrou = !quer('elim') || errado; // sem nada para eliminar, sai outra ajuda no lugar
+        if (!certo && sobrou) ruins.push([fim.title, fim.gives.join(), errado, livre, game.elim.length, pos.length, game.blocked]);
+        if (game.elim.some(ch => ans.n.includes(ch)) || pos.some(i => game.rev[i] !== ans.n[i])) ruins.push(['letra trocada', ans.n]);
+        const marca = fim.won ? 'p' : 'c', ids = [...game.elim, ...pos];
+        if (Object.keys(game.premios || {}).length !== ids.length || ids.some(id => game.premios[id] !== marca)) ruins.push(['marca', fim.title]);
+        if (r.haul.keys.join() !== game.elim.join() || r.haul.tiles.map(String).sort().join() !== pos.sort().join() || r.haul.back !== !game.blocked) ruins.push(['animação', fim.title]);
+        if (csSettle() !== null) ruins.push(['pagou duas vezes', fim.title]);
+      }
+      render = desenha; saveGame = salva; newGame('classic'); return [ruins.slice(0, 5), vistos.size]; })()""")
+    t.igual(problemas[0], [], "todas as entregas conferem")
+    t.confere(problemas[1] >= 10, f"passou por prêmios bem variados ({problemas[1]})")
 
 
-def teste_cassino_fechar_ou_recarregar_nao_perde_nem_repete_o_giro(t):
+def teste_cassino_premio_diferente_da_dica_normal(t):
+    """Prêmio, consolo e dica normal se distinguem na tecla, na casa e na pista; o prêmio tem festa no teclado."""
+    pg = _abrir(t)
+    classes = "[...document.querySelectorAll('#kb .k')].map(k => (k.className.match(/premio-./) || [''])[0]).filter(Boolean)"
+    for letra, marca, pista in (("B", "premio-p", "🎰 Prêmio · Sem"), ("C", "premio-c", "🎰 Consolo · Sem")):
+        pg.evaluate("newGame('classic')")
+        _dica(pg, letra, "elim")
+        _girar(pg, "vermelho")
+        pg.click("[data-cs-voltar]")
+        t.confere(pg.evaluate("document.querySelectorAll('.cs-quica').length") == (1 if marca == "premio-p" else 0), "a bolinha quica no teclado só no prêmio")
+        t.igual(pg.evaluate(classes), [marca] * (6 if marca == "premio-p" else 2), f"teclas marcadas: {marca}")
+        t.confere(pista in pg.evaluate("game.log.join()"), f"pista diz {pista}")
+        t.igual(pg.inner_text("#log"), "🎰 6 fora" if marca == "premio-p" else "🎰 2 fora", "no tabuleiro, só o resumo")
+        t.confere(pg.evaluate("[...document.querySelectorAll('#kb .k[class*=premio]')].every(k => k.classList.contains('a'))"), "e continuam apagadas como letra fora")
+    pg.evaluate("newGame('classic')")
+    _dica(pg, ["cereja"] * 3)
+    _girar(pg)
+    pg.click("[data-cs-voltar]")
+    t.confere("+1 tentativa" in pg.evaluate("document.body.textContent"), "tentativa de volta aparece na linha")
+    t.igual(pg.evaluate("document.querySelectorAll('#board .tile.ghost.premio-p').length"), 1, "a casa revelada tem a marca de prêmio")
+    pg.evaluate("newGame('classic')")
+    _dica(pg, None, "elim")
+    pg.click("[data-cs-ficar]")
+    pg.wait_for_timeout(200)
+    t.confere(not pg.evaluate(classes) and "🎰" not in pg.inner_text("#log") and "Sem" in pg.inner_text("#log"), "dica normal: sem marca nenhuma")
+
+
+def teste_cassino_premios_nao_encolhem_o_tabuleiro(t):
+    """O maior prêmio possível ocupa a mesma linha de uma dica normal; tocar no resumo mostra o detalhe."""
+    pg = _abrir(t)
+    altura = "document.querySelector('#board .tile').getBoundingClientRect().height"
+    pg.evaluate("newGame('classic')")
+    _dica(pg, None, "elim")
+    pg.click("[data-cs-ficar]")
+    pg.wait_for_timeout(400)
+    normal = pg.evaluate(altura)
+    pg.evaluate("newGame('classic')")
+    _dica(pg, "B", "elim")
+    _girar(pg, "vermelho")
+    pg.click("[data-cs-voltar]")
+    pg.wait_for_timeout(400)
+    _dica(pg, ["sete"] * 3)
+    _girar(pg)
+    pg.click("[data-cs-voltar]")
+    pg.wait_for_timeout(400)
+    t.igual(pg.inner_text("#log"), "🎰 2 reveladas · 10 fora · +1 tentativa", "duas apostas somadas numa linha")
+    t.confere(pg.evaluate(altura) >= normal - 0.5, f"o tabuleiro não encolhe ({pg.evaluate(altura)} x {normal})")
+    pg.click("[data-prize-note]")
+    t.confere("2 letras" not in pg.inner_text("#log") and "Prêmio · Sem" in pg.inner_text("#toasts"), "tocar mostra o detalhe")
+
+
+def teste_cassino_tentativa_gasta_aparece(t):
+    """A linha perdida fica listrada (no Cassino e na Megacidade, que também a escondiam)."""
+    pg = _abrir(t)
+    pg.evaluate("useHint('elim')")
+    listrada = "getComputedStyle(document.querySelector('#board .row.used .tile')).backgroundImage.includes('repeating')"
+    t.confere(pg.evaluate(listrada), "Cassino: linha gasta à vista")
+    pg.keyboard.press("Escape")
+    pg.evaluate("closeModal(); newGame('classic'); setSkinColors('megacidade'); setSkinDecor('megacidade', true)")
+    pg.wait_for_function("THEME_FX.megacidade && shownThemeFx() === THEME_FX.megacidade", timeout=8000)
+    pg.evaluate("useHint('elim')")
+    t.confere(pg.evaluate(listrada), "Megacidade: linha gasta à vista")
+
+
+def teste_cassino_salao_se_mexe(t):
+    """As máquinas do salão jogam sozinhas, em cima das da imagem; parado, ficam quietas."""
+    pg = _abrir(t, largura=1600, altura=900)
+    t.igual(pg.evaluate("['.cs-tela', '.cs-raios', '.cs-letreiro', '.cs-mesa-roleta'].map(s => document.querySelectorAll('.cs-palco ' + s).length)"), [8, 2, 4, 1], "peças do salão")
+    antes = pg.evaluate("document.querySelector('.cs-tela').innerHTML")
+    pg.evaluate("csAttract(document.querySelector('.cs-tela'))")
+    pg.wait_for_function("(a) => { const e = document.querySelector('.cs-tela'); return e.querySelectorAll('svg').length === 12 && e.innerHTML !== a; }", arg=antes, timeout=6000)
+    pg.evaluate("a11y.motion = true; applyAccessibility(); setSkinDecor('cassino', true)")
+    pg.wait_for_function(PRONTO, timeout=8000)
+    pg.wait_for_timeout(1900)
+    t.igual(pg.evaluate("document.querySelectorAll('.cs-estrela').length + document.getAnimations().filter(a => a.effect.target.closest('.decor-cassino')).length"), 0, "parado: nada roda")
+
+
+def teste_cassino_fechar_ou_recarregar_nao_muda_o_resultado(t):
     pg = _abrir(t)
     _dica(pg, ["cereja"] * 3)
+    pg.click("#md .cs-girar")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(300)
-    t.igual(pg.evaluate("[game.blocked, game.giro.pago]"), [0, True], "fechou sem girar: o prêmio sai do mesmo jeito")
+    t.igual(pg.evaluate(ESTADO + ".concat(game.giro.pago)"), [0, 1, 0, True], "fechou com o rolo girando: vale o que foi sorteado")
     # a partida só é retomada depois do primeiro palpite (startApp, em js/main.js)
-    pg.evaluate("newGame('classic'); game.g = ['AAAAA']; game.e = [[...'aaaaa']]; game.who = [0]; render()")
-    _dica(pg, ["cereja"] * 3)
-    pg.reload()
-    pg.wait_for_function(PRONTO, timeout=10000)
-    pg.wait_for_function("game.giro && game.giro.pago", timeout=6000)
-    t.igual(pg.evaluate("game.blocked"), 0, "recarregou: o prêmio guardado sai uma vez")
-    t.confere(not pg.evaluate("isModalOpen()"), "e a máquina não volta para girar de novo")
+    com_palpite = "newGame('classic'); game.g = ['AAAAA']; game.e = [[...'aaaaa']]; game.who = [0]; render()"
+    for aposta, esperado in (("game.giro.aposta = true; csDrawGame(game.giro);", [0, 1, 0]), ("", [1, 1, 0])):
+        pg.evaluate(com_palpite)
+        _dica(pg, ["cereja"] * 3)
+        pg.evaluate(aposta + "saveGame()")
+        pg.reload()
+        pg.wait_for_function(PRONTO, timeout=10000)
+        pg.wait_for_function("game.giro && game.giro.pago", timeout=6000)
+        t.igual(pg.evaluate(ESTADO), esperado, "recarregou " + ("depois de apostar: o sorteado" if aposta else "sem apostar: a dica de sempre"))
+        t.confere(not pg.evaluate("isModalOpen()"), "e não joga de novo")
 
 
 def teste_cassino_sem_maquina_fora_do_jogo_sozinho(t):
@@ -157,25 +321,7 @@ def teste_cassino_sem_maquina_fora_do_jogo_sozinho(t):
     pg.wait_for_function("shownThemeFx() === THEME_FX.neon", timeout=8000)
     pg.evaluate("newGame('classic'); useHint('letter')")
     pg.wait_for_timeout(1200)
-    t.confere(not pg.evaluate("isModalOpen() || !!game.giro"), "outro tema: a dica é a de sempre")
-
-
-def teste_cassino_giro_a_mais_com_anuncio(t):
-    """Com o anúncio com recompensa ligado: as chances aparecem antes do anúncio e são no máximo 2 giros a mais."""
-    pg = _abrir(t, falso=True)
-    pg.evaluate("ADS.recompensa = true; render()")
-    _dica(pg, ["sete", "sino", "limao"])
-    _girar(pg)
-    for n in (1, 2):
-        pg.click("[data-cs-mais]")
-        pg.wait_for_selector("#md [data-reward-yes]")
-        texto = t.texto_modal(pg)
-        t.confere("pode não sair nada" in texto and "0,8%" in texto and "18,9%" in texto, "chances à vista antes do anúncio")
-        pg.click("#md [data-reward-yes]")
-        pg.wait_for_selector("#md [data-cs-voltar]", timeout=12000)
-        t.igual(pg.evaluate("game.giro.extras"), n, f"giro a mais {n}")
-    t.confere(not pg.evaluate("!!document.querySelector('[data-cs-mais]')"), "acabaram os giros a mais")
-    t.igual(pg.evaluate("window.__anuncios.breaks.filter(b => b === 'reward:dica-giro').length"), 2, "um anúncio por giro")
+    t.confere(not pg.evaluate("isModalOpen() || !!game.giro"), "outro tema: nada de cassino")
 
 
 def teste_cassino_eventos_sons_erro_e_vitoria(t):
