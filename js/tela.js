@@ -775,22 +775,6 @@ const ICON_TOUR_STEPS = [
 const ICON_TOUR_KEY = 'tourIcones';
 let iconTourStep = -1;
 
-/**
- * Primeira visita: quando o "Como jogar" fecha, começa o tour (uma vez só: pular ou
- * terminar não traz de volta). Se outra janela abrir em seguida ou a pessoa entrar numa
- * sala, o tour não aparece.
- */
-function armIconTour() {
-  if (store.get(ICON_TOUR_KEY, false)) return;
-  const overlay = $('#ov');
-  const watcher = new MutationObserver(() => {
-    if (overlay.classList.contains('on')) return;
-    watcher.disconnect();
-    setTimeout(() => { if (!isModalOpen() && !isOnline() && !store.get(ICON_TOUR_KEY, false)) startIconTour(); }, 350);
-  });
-  watcher.observe(overlay, { attributes: true, attributeFilter: ['class'] });
-}
-
 /** Mostra o primeiro passo do tour e marca como visto (não volta, mesmo recarregando). */
 function startIconTour() {
   store.set(ICON_TOUR_KEY, true);

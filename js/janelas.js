@@ -537,6 +537,11 @@ function showRoundEnd() {
   if (v.matchOver && isOnline()) updateRematchUI();
 }
 
+/** Link do jogo para o fim de todo compartilhamento (só em http/https), para quem recebe chegar ao jogo. */
+function shareLink() {
+  return /^https?:$/.test(location.protocol) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
+}
+
 /** Texto para compartilhar com os quadradinhos coloridos. */
 function shareText() {
   if (game.frase) return phraseShareText();
@@ -545,17 +550,16 @@ function shareText() {
   const score = `${game.won ? game.g.length : 'X'}/${availableRows()}${game.hard ? '*' : ''}`;   // * = modo difícil
   const hints = game.hints ? ` · 💡${game.hints}` : '';
   if (game.mode === 'daily') {
-    const link = /^https?:$/.test(location.protocol) ? '\n' + location.origin + location.pathname.replace(/index\.html$/, '') : '';
-    return `Letrada · Palavra do dia ${dailyLabel(game.day)}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + link;
+    return `Letrada · Palavra do dia ${dailyLabel(game.day)}${game.deco ? ' ' + game.deco : ''} · ${score}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + shareLink();
   }
   if (isMulti()) {
     const boards = boardCount(), words = ` · ${solvedCount()}/${boards} palavras`;
     const line = b => r => (boardEvals(b)[r] ? boardEvals(b)[r].map(s => squares[s]).join('') : '⬜'.repeat(game.L));
     const pair = (b1, b2) => game.g.map((_, r) => line(b1)(r) + '  ' + line(b2)(r)).join('\n');
     const grid = boards === 2 ? pair(0, 1) : pair(0, 1) + '\n\n' + pair(2, 3);
-    return `Letrada · ${modeName(game.mode)}${players}${words} · ${score}\n` + grid;
+    return `Letrada · ${modeName(game.mode)}${players}${words} · ${score}\n` + grid + shareLink();
   }
-  return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n');
+  return `Letrada · ${modeName(game.mode)}${players} · ${score}${hints}\n` + game.e.map(r => r.map(s => squares[s]).join('')).join('\n') + shareLink();
 }
 
 /** No celular, o compartilhamento do sistema (WhatsApp, mensagens…); no computador, copiar é melhor. */
@@ -565,7 +569,9 @@ const prefersSystemShare = () => typeof navigator.share === 'function' && matchM
 async function shareResult() {
   const text = shareText();
   if (prefersSystemShare()) {
-    try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }   // cancelou: nada a fazer
+    // o link vai no campo url (o app de mensagens monta a prévia dele); sai do texto para não aparecer duas vezes
+    const tail = shareLink(), body = tail ? text.slice(0, -tail.length) : text;
+    try { await navigator.share(tail ? { text: body, url: tail.trim() } : { text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }   // cancelou: nada a fazer
   }
   try {
     await navigator.clipboard.writeText(text);

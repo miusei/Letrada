@@ -260,7 +260,7 @@ function startApp() {
   }
 
   const firstVisit = !store.get('seen', false);
-  if (firstVisit) { store.set('seen', true); showHelp(); armIconTour(); }   // fechou o Como jogar: tour dos ícones (tela.js)
+  if (firstVisit) { store.set('seen', true); showHelp(); }   // na estreia, só as regras — sem empilhar o tour dos ícones
   maybeShowNews(firstVisit);
   // recarregou no meio de uma sala online: volta para ela; senão, um link de sala entra direto (convites.js)
   if (!resumeOnlineSession()) openRoomFromLink();

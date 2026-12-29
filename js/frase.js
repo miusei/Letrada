@@ -249,5 +249,5 @@ function phraseShareText() {
   const f = game.frase, squares = { c: '🟩', p: '🟨', a: '⬛' };
   const done = f.feitas.length;
   const lines = f.feitas.map(w => `${w.g}/${ATTEMPTS_BY_LENGTH[w.e[0].length]} ${w.e[w.e.length - 1].map(s => squares[s]).join('')}`);
-  return `Letrada · Frase${f.dificil ? ' (difícil)' : ''} · ${done}/${f.alvos.length} palavras · ${f.palpites} palpites${game.hints ? ` · 💡${game.hints}` : ''}\n${lines.join('\n')}`;
+  return `Letrada · Frase${f.dificil ? ' (difícil)' : ''} · ${done}/${f.alvos.length} palavras · ${f.palpites} palpites${game.hints ? ` · 💡${game.hints}` : ''}\n${lines.join('\n')}` + shareLink();
 }

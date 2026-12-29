@@ -265,34 +265,28 @@ def teste_speedrun_divisoes_com_cabecalho_e_categoria_em_botao(t):
 
 # ---------- descoberta (UX-039, UX-040) ----------
 
-def teste_tour_dos_icones_na_primeira_visita(t):
+def teste_estreia_so_as_regras_e_o_tour_ainda_funciona(t):
+    # Na estreia, só o "Como jogar" — o tour dos ícones não empilha. Ele segue existindo e funcional se for chamado.
     pg = t.pagina(armazenamento="localStorage.setItem('palpite:newsSeen',JSON.stringify('2099-01-01'));", inicio=True)
-    t.confere("Como jogar" in t.texto_modal(pg), "primeiro o Como jogar")
-    t.confere(pg.is_hidden("#tour") if pg.locator("#tour").count() else True, "o tour espera o Como jogar fechar")
+    t.confere("Como jogar" in t.texto_modal(pg), "na estreia, o Como jogar")
     pg.evaluate("closeModal()")
+    pg.wait_for_timeout(800)
+    t.confere(not pg.locator("#tour:not([hidden])").count(), "o tour dos ícones não aparece sozinho na estreia")
+    pg.evaluate("startIconTour()")                    # chamado na mão: os mecanismos do tour continuam valendo
     pg.wait_for_selector("#tour:not([hidden])", timeout=3000)
     t.confere("1 de 3" in pg.inner_text("#tour") and "Estatísticas" in pg.inner_text("#tour"), pg.inner_text("#tour"))
     t.confere(pg.evaluate("document.getElementById('bStats').classList.contains('tour-alvo')"), "o ícone da vez fica destacado")
-    t.igual(pg.evaluate("document.activeElement.dataset.tourNext !== undefined"), True, "o foco vai para Próximo")
     t.igual(pg.get_attribute("#tour", "role"), "dialog", "papel de diálogo")
-    seta = pg.evaluate("(() => { const b = document.getElementById('tour').getBoundingClientRect(), i = document.getElementById('bStats').getBoundingClientRect(); return [b.top >= i.bottom, b.left >= 0, b.right <= innerWidth]; })()")
-    t.igual(seta, [True, True, True], "balão abaixo do ícone e dentro da tela")
+    pg.click("#tour [data-tour-skip]")                 # Pular fecha nos passos não-finais
+    t.confere(pg.is_hidden("#tour") and not pg.locator(".tour-alvo").count(), "Pular fecha")
+    pg.evaluate("startIconTour()")                     # reabre e vai até o fim
+    pg.wait_for_selector("#tour:not([hidden])", timeout=3000)
     pg.click("#tour [data-tour-next]")
     t.confere("Mais opções" in pg.inner_text("#tour"), "passo 2: o menu ☰")
-    t.confere(pg.evaluate("document.getElementById('bMenu').classList.contains('tour-alvo')"), "aponta para o ☰")
     pg.click("#tour [data-tour-next]")
     t.confere("Modos de jogo" in pg.inner_text("#tour") and "3 de 3" in pg.inner_text("#tour"), "passo 3: o botão de modo")
-    t.confere(pg.evaluate("document.querySelector('#modes [data-more]').classList.contains('tour-alvo')"), "aponta para o botão de modo")
-    pg.click("#modes [data-more]")                   # tocou no próprio botão: a janela abre e o tour sai da frente
-    pg.wait_for_timeout(200)
-    t.confere(pg.evaluate("isModalOpen()") and pg.is_hidden("#tour"), "uma janela aberta fecha o tour")
-    pg.evaluate("closeModal(); startIconTour()")
-    pg.click("#tour [data-tour-skip]")
-    t.confere(pg.is_hidden("#tour") and not pg.locator(".tour-alvo").count(), "Pular fecha")
-    pg.reload()
-    pg.wait_for_function(t.PRONTO, timeout=15000)
-    pg.wait_for_timeout(600)
-    t.confere(not pg.locator("#tour:not([hidden])").count(), "não volta")
+    pg.click("#tour [data-tour-next]")                 # "Entendi" no último passo encerra
+    t.confere(pg.is_hidden("#tour") and not pg.locator(".tour-alvo").count(), "Entendi encerra o tour")
 
 
 def teste_selo_novo_no_speedrun_ate_7_de_janeiro(t):

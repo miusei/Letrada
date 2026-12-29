@@ -138,7 +138,7 @@ def teste_aviso_e_promocao_flutuam_sem_mudar_o_tabuleiro(t):
 def teste_espaco_de_anuncio_do_celular(t):
     """Altura fixa abaixo do teclado, vazio durante a partida, só em tela alta e nunca para quem tem "sem anúncios"."""
     pg = t.pagina(t.contexto(largura=390, altura=844))
-    pg.evaluate("ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
+    pg.evaluate("ADS.celular = true; ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
     t.confere(pg.is_visible("#phoneAd"), "tela alta com anúncios: o espaço existe")
     altura = pg.evaluate(CAIXA + "('#phoneAd')")["h"]
     kb = pg.evaluate(CAIXA + "('#kb')")
@@ -167,7 +167,7 @@ def teste_espaco_de_anuncio_do_celular(t):
     pg.evaluate("store.set('semAnuncios', false); ADS.celular = false; syncPhoneAd()")
     t.confere(pg.is_hidden("#phoneAd"), "ADS.celular desligado: sem o espaço")
     baixo = t.pagina(t.contexto(largura=360, altura=640))
-    baixo.evaluate("ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
+    baixo.evaluate("ADS.celular = true; ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
     t.confere(baixo.is_hidden("#phoneAd"), "tela baixa: o espaço não tira altura do tabuleiro")
 
 

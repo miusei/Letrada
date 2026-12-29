@@ -622,7 +622,7 @@ function raceShareText() {
   const result = c.perdida ? `parou em ${c.divs.length}/${RACE_CATS[c.cat].palavras}` : limit ? plural(c.divs.length, 'palavra', 'palavras') : raceClock(c.fimMs);
   const squares = c.divs.map(square).join('') + (c.perdida ? '❌' : '');
   return `Letrada · Speedrun · ${raceCatName(c.cat, c.len, c.pular)}\n⏱️ ${result}${c.novoRecorde ? ' · novo recorde!' : ''}\n`
-    + `Recorde: ${racePbText(c.cat, record.pb)}${squares ? `\n${squares}` : ''}`;
+    + `Recorde: ${racePbText(c.cat, record.pb)}${squares ? `\n${squares}` : ''}` + shareLink();
 }
 
 /** Compartilhar a Sobrevivência: um quadradinho por acerto (muitos viram "×N") e o que encerrou. */
@@ -630,7 +630,7 @@ function survivalShareText() {
   const c = game.corrida, n = c.divs.length, record = raceRecord(raceKey(c.cat, c.len, c.pular));
   const squares = (n > 20 ? `🟩×${n}` : '🟩'.repeat(n)) + (c.desistiu ? '🏳️' : c.perdida ? '❌' : '');
   return `Letrada · Speedrun · ${raceCatName(c.cat, c.len, c.pular)}\n⏱️ ${raceSurvivalText(n, n ? c.divs[n - 1].ms : 0)}${c.novoRecorde ? ' · novo recorde!' : ''}\n`
-    + `Recorde: ${racePbText(c.cat, record.pb)}\n${squares}`;
+    + `Recorde: ${racePbText(c.cat, record.pb)}\n${squares}` + shareLink();
 }
 
 /** Copia o texto (ou mostra para copiar à mão). */

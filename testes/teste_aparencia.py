@@ -794,7 +794,7 @@ def teste_megacidade_telao_e_letreiros_no_espaco_livre(t):
         caso = f"{largura}x{altura}{' com anúncio' if anuncio else ''}"
         pg = t.pagina(t.contexto(largura=largura, altura=altura, rapido=False))
         if anuncio:
-            pg.evaluate("ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
+            pg.evaluate("ADS.celular = true; ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
         pg.evaluate("closeModal(); newGame('classic'); setSkinColors('neon'); setSkinDecor('neon', true)")
         pg.wait_for_timeout(300)
         antes = pg.evaluate("['#board', '#kb', '.modes'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })")
@@ -920,7 +920,7 @@ def teste_megacidade_versao_parada_com_telao(t):
     for largura, altura in ((390, 844), (1366, 768)):
         pg = t.pagina(t.contexto(largura=largura, altura=altura, rapido=False))
         if largura < 700:            # com o espaço do anúncio: telão de pé e letreiros nas faixas dos lados
-            pg.evaluate("ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
+            pg.evaluate("ADS.celular = true; ADS.slot = '123'; window.adsbygoogle = { push() {} }; adsChecked = true; render()")
         pg.evaluate("a11y.motion = true; applyAccessibility(); " + MEGA_ABRIR)
         pg.wait_for_function(MEGA_PRONTA, timeout=8000)
         pg.wait_for_timeout(700)
