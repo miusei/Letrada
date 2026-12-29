@@ -229,8 +229,11 @@ for (const rules of [coopRules, versusRules]) {      // fonte salva que não exi
 }
 
 /** Opções de acessibilidade. */
+const a11ySalvo = store.get('a11y', {});
 // eslint-disable-next-line prefer-const -- reatribuída nos arquivos da tela (tela.js a servicos.js)
-let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false, vib: true, ...store.get('a11y', {}) };
+let a11y = { cb: false, sym: false, text: 'normal', motion: false, extra: false, vib: true, ...a11ySalvo };
+// Sem escolha salva de Alto contraste, segue a preferência do sistema (prefers-contrast). A escolha manual sempre vence.
+if (a11ySalvo.cb === undefined && typeof matchMedia === 'function' && matchMedia('(prefers-contrast: more)').matches) a11y.cb = true;
 
 /* =====================================================================
    ESTADO DA PARTIDA

@@ -41,6 +41,7 @@
 <link rel="stylesheet" href="pacote/letrada.css">
 </head>
 <body>
+<a class="skip" href="#wrap">Pular para o jogo</a>
 
 <div class="app">
 <header class="topbar">
@@ -56,7 +57,7 @@
 <div class="bar"><div class="sb" id="sb" hidden></div><div class="lens" id="lens" role="group" aria-label="Tamanho da palavra"></div><div class="info" id="info"></div><div class="fx-chip" id="fx" role="status" hidden></div><div class="clock" id="clock" hidden></div><div class="tbar" id="tbar" hidden><i></i></div></div>
 
 <div class="linha-extra" id="linhaExtra"><section class="cr" id="corrida" aria-label="Speedrun" hidden></section></div>
-<main class="wrap" id="wrap"><div id="board" role="grid" aria-label="Tabuleiro"></div></main>
+<main class="wrap" id="wrap" tabindex="-1"><div id="board" role="grid" aria-label="Tabuleiro"></div></main>
 
 <div class="log" id="log" aria-live="polite"></div>
 <div class="hints" id="hints">
@@ -130,6 +131,7 @@
 </article>
 
 <div class="upd" id="upd" role="status" hidden></div><div class="toasts" id="toasts"></div><div class="conn" id="conn" role="status" hidden></div><div class="sr" id="sr" aria-live="polite"></div><div class="tip" id="tip" role="status" hidden></div>
+<button type="button" class="to-top" id="toTop" aria-label="Voltar ao topo" title="Voltar ao topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button>
 <div class="ov" id="ov"><div class="md" role="dialog" aria-modal="true" id="md"></div><div class="md-ad" id="mdAd" hidden></div></div>
 
 <!-- Scripts do jogo num arquivo só, encolhido ("defer": baixa enquanto a página é lida e roda no fim). É gerado

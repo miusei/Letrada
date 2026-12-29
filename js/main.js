@@ -362,6 +362,36 @@ window.addEventListener('online', syncOfflineBadge);
 window.addEventListener('offline', syncOfflineBadge);
 syncOfflineBadge();
 
+/** Botão "Voltar ao topo": aparece ao rolar abaixo da área do jogo e some se o anúncio estiver à vista, para nunca cobri-lo. */
+const toTopBtn = $('#toTop');
+if (toTopBtn) {
+  let pedido = false;
+  const atualizarToTop = () => {
+    pedido = false;
+    let mostra = window.scrollY > window.innerHeight * 0.6;
+    if (mostra && typeof isModalOpen === 'function' && isModalOpen()) mostra = false;
+    if (mostra) {
+      const ad = document.getElementById('phoneAd');            // anúncio do celular, abaixo do teclado
+      if (ad) {
+        const r = ad.getBoundingClientRect();
+        if (r.top < window.innerHeight && r.bottom > window.innerHeight * 0.55) mostra = false;
+      }
+    }
+    toTopBtn.classList.toggle('show', mostra);
+  };
+  window.addEventListener('scroll', () => {
+    if (pedido) return;
+    pedido = true;
+    requestAnimationFrame(atualizarToTop);
+  }, { passive: true });
+  toTopBtn.addEventListener('click', () => {
+    const suave = !(a11y.motion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches));
+    window.scrollTo({ top: 0, behavior: suave ? 'smooth' : 'auto' });
+    $('#wrap')?.focus?.({ preventScroll: true });
+  });
+  atualizarToTop();
+}
+
 applyAccessibility();
 renderSupportButton();
 new ResizeObserver(fitBoard).observe($('#wrap'));

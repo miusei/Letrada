@@ -8,6 +8,28 @@
    :root[data-skin=…], venha de que arquivo vier (os cenários em css/temas chegam depois).
    As cores ficam em --cb-* (css/base.css). O teste "alto contraste vale em todos os temas"
    (testes/teste_aparencia.py) confere cada tema. */
+/* Link "Pular para o jogo": fora da tela até receber foco pelo teclado (Tab), aí aparece no topo. */
+.skip {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: var(--z-alertas);
+  transform: translateY(-160%);
+  background: var(--ok);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: var(--r-md);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.4);
+  transition: transform 0.18s ease;
+}
+.skip:focus {
+  transform: translateY(0);
+  outline: 3px solid var(--mid);
+  outline-offset: 2px;
+}
+
 :root[data-cb],
 :root[data-cb][data-skin] {
   --ok: var(--cb-ok) !important;

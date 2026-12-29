@@ -1113,3 +1113,47 @@ button.tam-chip:hover {
   place-items: center;
   height: 100%;
 }
+
+/* Botão "Voltar ao topo": flutua no canto ao rolar para baixo (quem mostra/esconde é o main.js). */
+.to-top {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: var(--z-avisos);
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0.2s ease;
+}
+.to-top svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.to-top.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.to-top:focus-visible {
+  outline: 3px solid var(--mid);
+  outline-offset: 2px;
+}
