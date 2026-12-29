@@ -28,6 +28,14 @@ secao({
     for (const c of v.contas_vencendo || []) {             // só o dono recebe (contas a pagar, aba Apoios)
       pendencias.push(['contas', c.lancar ? `${c.nome} venceu e falta lançar como pago (${reais(c.valor)})` : `${c.nome} ${quandoRenova(c.dias, false)} (${reais(c.valor)})`]);
     }
+    if (v.dono) {   // plano grátis perto do teto: avisa qual serviço é (detalhe em Sistema → Limites grátis)
+      const [{ data: s }, uso] = await Promise.all([chamar('admin_sistema'), usoDasSalas()]);
+      if (s && !s.erro) {
+        for (const l of limitesProximos(s, uso)) {
+          pendencias.push(['sistema', `${l.servico}: ${l.alvo} em ${l.pct}% do limite grátis (${l.detalhe})`]);
+        }
+      }
+    }
     mostrar(`${cabecalho('Visão geral', 'O que está acontecendo no Letrada agora e o que precisa de você.')}
       ${bloco('Precisa de atenção', pendencias.length
         ? `<ul class="todo">${pendencias.map(([ir, texto]) => `<li><button data-ir="${ir}">${esc(texto)}${icone('<path d="M9 6l6 6-6 6"/>')}</button></li>`).join('')}</ul>`

@@ -50,19 +50,38 @@ async function usoDasSalas() {
   }
 }
 
+/** As linhas de limite do plano grátis, por serviço — uma fonte só para a barra (Sistema) e o aviso (Resumo). */
+function linhasDeLimite(s, uso) {
+  const hoje = uso && uso.dias && uso.dias[0] ? uso.dias[0] : {};
+  const n = k => Number(hoje[k] || 0);
+  const linhas = [
+    { servico: 'Supabase', nome: 'Banco (Supabase)', alvo: 'o banco', usado: s.banco_bytes, limite: LIMITE_BANCO_GRATIS, detalhe: `${tamanho(s.banco_bytes)} de 500 MB` },
+    { servico: 'Supabase', nome: 'Contas ativas no mês (Supabase)', alvo: 'as contas ativas no mês', usado: s.usuarios_mes || 0, limite: LIMITES.usuariosMes },
+  ];
+  if (uso) {
+    linhas.push({ servico: 'Cloudflare', nome: 'Pedidos hoje ao servidor de salas', alvo: 'os pedidos de hoje ao servidor de salas', usado: n('listas') + n('conexoes'), limite: LIMITES.pedidosDia });
+    linhas.push({ servico: 'Cloudflare', nome: 'Pedidos hoje às salas (Durable Objects)', alvo: 'os pedidos de hoje às salas (Durable Objects)', usado: n('listas') + n('conexoes') + Math.ceil(n('mensagens') / 20) + n('salas'), limite: LIMITES.pedidosDia });
+  }
+  return linhas;
+}
+
+/** Serviços cujo uso passou do limiar (0 a 1) do plano grátis; cada item diz qual serviço é (para o aviso do Resumo). */
+function limitesProximos(s, uso, limiar = 0.8) {
+  return linhasDeLimite(s, uso)
+    .filter(l => l.limite && l.usado / l.limite >= limiar)
+    .map(l => ({ servico: l.servico, alvo: l.alvo, pct: Math.round((100 * l.usado) / l.limite),
+      detalhe: l.detalhe || `${Math.round(l.usado).toLocaleString('pt-BR')} de ${l.limite.toLocaleString('pt-BR')}` }));
+}
+
 /** Bloco "Limites grátis": quanto do plano grátis de cada servidor está em uso. */
 function limitesHtml(s, uso) {
   const hoje = uso && uso.dias && uso.dias[0] ? uso.dias[0] : {};
   const n = k => Number(hoje[k] || 0);
-  const pedidosWorker = n('listas') + n('conexoes');
-  const pedidosObjetos = n('listas') + n('conexoes') + Math.ceil(n('mensagens') / 20) + n('salas');
   const avisos = uso && uso.lembretes ? uso.lembretes : null;
   const enviadosHoje = avisos ? Math.max(0, ...Object.entries(avisos.enviados || {}).map(([, v]) => Number(v))) : 0;
   return `<div class="limites">
-      ${limiteHtml('Banco (Supabase)', s.banco_bytes, LIMITE_BANCO_GRATIS, `${tamanho(s.banco_bytes)} de 500 MB`)}
-      ${limiteHtml('Contas ativas no mês (Supabase)', s.usuarios_mes || 0, LIMITES.usuariosMes)}
-      ${uso ? `${limiteHtml('Pedidos hoje ao servidor de salas', pedidosWorker, LIMITES.pedidosDia)}
-      ${limiteHtml('Pedidos hoje às salas (Durable Objects)', pedidosObjetos, LIMITES.pedidosDia)}` : '<p class="note">O servidor de salas não respondeu agora; o uso dele aparece quando ele voltar.</p>'}
+      ${linhasDeLimite(s, uso).map(l => limiteHtml(l.nome, l.usado, l.limite, l.detalhe)).join('')}
+      ${uso ? '' : '<p class="note">O servidor de salas não respondeu agora; o uso dele aparece quando ele voltar.</p>'}
     </div>
     <div class="kpis">
       <div class="kpi"><b>${Number(s.visitas_hoje || 0).toLocaleString('pt-BR')}</b><span>aparelhos hoje · ${Number(s.visitas_mes || 0).toLocaleString('pt-BR')} em 30 dias</span></div>
