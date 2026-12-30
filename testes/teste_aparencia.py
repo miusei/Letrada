@@ -1021,8 +1021,7 @@ def teste_bloqueador_de_anuncios_avisa_uma_vez_e_depois_so_no_lugar_do_anuncio(t
     pg.evaluate("showStats()")
     pg.wait_for_timeout(100)
     t.confere("libere o jogo" in pg.inner_text("#mdAd") and not pg.query_selector("#mdAd ins"), "nas janelas: a linha, sem anúncio")
-    pg.click("#mdAd [data-ad-support]")
-    t.confere("Apoie o Letrada" in t.texto_modal(pg), "a linha leva ao apoio")
+    t.confere("apoi" not in pg.inner_text("#mdAd").lower(), "a linha não pede apoio para tirar anúncio")
 
 
 def teste_aviso_do_bloqueador_espera_a_partida_acabar(t):

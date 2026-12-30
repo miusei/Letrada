@@ -645,7 +645,8 @@ function supporterBadgeNote() {
       ? `<button class="pn-linha pn-toque pix-login" data-login><i class="pn-ic" aria-hidden="true">${GOOGLE_G}</i>`
         + `<span class="pn-tx"><b>Entrar com Google</b><small>Para o apoio chegar na sua conta</small></span>`
         + `<span class="pn-fim">${svgIcon(PANEL_ICONS.chevron, 'pn-seta')}</span></button>` : '';
-  return `<div class="pixbadge"><div class="pn-bloco"><p>${ask}: ganha a insígnia de Apoiador e, a partir de <b>${price}</b>, sua conta fica <b>sem anúncios para sempre</b> (liberado em até 1 dia).</p></div>${row}</div>`;
+  const oferta = adFreeOfferOn() ? ` e, a partir de <b>${price}</b>, sua conta fica <b>sem anúncios para sempre</b> (liberado em até 1 dia)` : '';
+  return `<div class="pixbadge"><div class="pn-bloco"><p>${ask}: ganha a insígnia de Apoiador${oferta}.</p></div>${row}</div>`;
 }
 
 /**

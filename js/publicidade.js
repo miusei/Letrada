@@ -55,7 +55,7 @@ const adsReady = () => !!ADS.client && (!!ADS.slot || Object.values(ADS.slots ||
 function adBlockedNote() {
   const box = document.createElement('div');
   box.className = 'ad-box ad-note';
-  box.innerHTML = `<p>Os anúncios ajudam a manter o Letrada gratuito. Se puder, libere o jogo no seu bloqueador${hasDonationMethods() ? ' ou <button class="linkish" data-ad-support>apoie pelo Pix</button>' : ''} ♥</p>`;
+  box.innerHTML = `<p>Os anúncios ajudam a manter o Letrada gratuito. Se puder, libere o jogo no seu bloqueador ♥</p>`;
   return box;
 }
 
@@ -248,11 +248,10 @@ function showAdBlockNotice(tries = 0) {
     <div class="adblock-icon" aria-hidden="true">♥</div>
     <h2>Uma ajudinha para o Letrada?</h2>
     <p>Parece que você usa um bloqueador de anúncios. Tudo bem, o jogo continua funcionando igual!</p>
-    <p>O Letrada é gratuito e feito por uma pessoa só. Os anúncios são poucos, ficam fora da partida e nunca abrem por cima do jogo. Se puder, libere o jogo no seu bloqueador${hasDonationMethods() ? ' ou apoie pelo Pix' + (adFreeOfferOn() ? ': quem apoia a partir de ' + formatPrice(adFreePrice().vale) + ' fica sem anúncios para sempre' : '') : ''}.</p>
+    <p>O Letrada é gratuito e feito por uma pessoa só. Os anúncios são poucos, ficam fora da partida e nunca abrem por cima do jogo. Se puder, libere o jogo no seu bloqueador.</p>
     <p class="note">Este aviso aparece só desta vez.</p>
-    <div class="btns">${hasDonationMethods() ? '<button class="btn" data-ad-support>Apoiar</button>' : ''}<button class="btn pri" data-close>Entendi</button></div>
+    <div class="btns"><button class="btn pri" data-close>Entendi</button></div>
   </div>`);
-  $('#md').onclick = event => { if (event.target.closest('[data-ad-support]')) showDonation(); };
 }
 
 /**
@@ -363,11 +362,6 @@ function startSideAd() {
   slot.append(box);
   requestAd(box);
 }
-
-/** "Apoie pelo Pix" na linha que fica no lugar do anúncio. */
-document.addEventListener('click', event => {
-  if (event.target.closest('#mdAd [data-ad-support], #sideAd [data-ad-support], #phoneAd [data-ad-support], [data-article-ad] [data-ad-support]')) showDonation();
-});
 
 /** A conta acabou de ficar "sem anúncios" (ou entrou com ela): tira o que estiver na tela. */
 function removeAds() {
