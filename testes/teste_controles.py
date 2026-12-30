@@ -139,6 +139,7 @@ def _promo_no_celular(t, largura=390, altura=844, cedo=True):
         pg.wait_for_function("!!store.get('precoApoio', {}).promo", timeout=5000)
     pg.reload()
     pg.wait_for_function(t.PRONTO, timeout=15000)
+    pg.evaluate("DONATION.ativo = true; renderSupportButton(); promoNaAbertura = !!promoParaMostrar(); syncPromo()")
     pg.wait_for_timeout(400)
     pg.evaluate("if (game.mode === 'daily') setMode('classic')")
     pg.wait_for_timeout(300)

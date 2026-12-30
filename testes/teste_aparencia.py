@@ -1406,3 +1406,17 @@ def teste_alvos_de_toque_de_pelo_menos_32_px(t):
     pequenos = [m for m in medidas if m[1] < 32 or m[2] < 32]
     t.igual(pequenos, [], "alvos menores que 32 px")
     t.igual(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--alvo-min').trim()"), "32px", "token --alvo-min")
+
+
+def teste_apoio_vem_desligado_e_nao_aparece(t):
+    """Como o jogo é entregue (config.js: DONATION.ativo false): sem coração no topo, sem apoio nas
+    Configurações e sem oferta de "sem anúncios" — até o dono ligar de novo."""
+    pg = t.contexto().new_page()
+    pg.goto(t.url)
+    pg.wait_for_function(t.PRONTO, timeout=15000)
+    pg.wait_for_timeout(400)
+    t.igual(pg.evaluate("DONATION.ativo"), False, "config: apoio desligado")
+    t.igual(pg.evaluate("hasDonationMethods()"), False, "nenhuma forma de apoio conta como ativa")
+    t.confere(pg.is_hidden("#bSupport"), "sem coração de apoio no topo")
+    pg.evaluate("closeModal(); showAppearance()")
+    t.igual(pg.locator("#md [data-look-donate]").count(), 0, "Configurações sem botão de apoio")

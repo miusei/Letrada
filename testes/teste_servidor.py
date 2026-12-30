@@ -926,6 +926,7 @@ def teste_apoio_registrado_no_painel_tira_os_anuncios(t):
     pg.reload()
     pg.wait_for_function(t.PRONTO, timeout=15000)
     pg.wait_for_timeout(800)
+    pg.evaluate("DONATION.ativo = true; renderSupportButton()")   # o reload volta à configuração entregue
     t.confere(pg.evaluate("accountAdFree()"), "a conta ficou sem anúncios")
     pg.evaluate("closeModal(); ADS.slot = '123'; window.adsbygoogle = {push() {}}; adState.last = {}; showStats()")
     pg.wait_for_timeout(100)

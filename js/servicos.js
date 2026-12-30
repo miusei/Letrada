@@ -606,7 +606,7 @@ const donationLinks = () => DONATION.links.filter(link => link.url && /^https?:\
 /** Há chave Pix configurada? */
 const hasPix = () => !!DONATION.pix.key.trim();
 /** Há alguma forma de apoio configurada? */
-const hasDonationMethods = () => hasPix() || donationLinks().length > 0;
+const hasDonationMethods = () => DONATION.ativo !== false && (hasPix() || donationLinks().length > 0);
 /** "Pix", "Pix ou Ko-fi", "Ko-fi ou Apoia.se": só o que está configurado de verdade. */
 const donationSummary = () => {
   const names = [...(hasPix() ? ['Pix'] : []), ...donationLinks().map(link => link.label || link.name || 'link')];

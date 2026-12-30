@@ -10,6 +10,11 @@
    "em breve" no lugar das formas de pagamento.
    ===================================================================== */
 const DONATION = {
+  /* ativo: false esconde toda a área de apoio (coração no topo, Configurações, fim de partida,
+     aviso do bloqueador) sem apagar os dados abaixo. Desligado até os anúncios funcionarem;
+     para voltar, troque para true. */
+  ativo: false,
+
   /* Texto que aparece no topo da janela de apoio. */
   message: 'O Letrada é gratuito e feito por uma pessoa só. Se você curte o jogo, pode ajudar a mantê-lo no ar e a criar novos modos.',
 

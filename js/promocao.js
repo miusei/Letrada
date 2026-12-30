@@ -23,7 +23,7 @@ let promoPrimeira = null;      // celular: a primeira partida começada nesta ab
 
 /** O que mostrar agora pelos dados guardados (ou nada). Confere as datas no aparelho também. */
 function promoParaMostrar(agora = Date.now()) {
-  if (accountAdFree() || !serverEnabled()) return null;
+  if (accountAdFree() || !serverEnabled() || !hasDonationMethods()) return null;   // sem área de apoio, sem oferta
   const p = store.get('precoApoio', {}), fechadas = store.get('promoFechada', []);
   const no = p.aviso && p.promo && new Date(p.aviso.fim) > agora ? { ...p.aviso, modo: 'no_ar', promo: p.promo, preco: p.preco } : null;
   const pre = !no && p.previa && new Date(p.previa.inicio) > agora ? { ...p.previa, modo: 'previa' } : null;
