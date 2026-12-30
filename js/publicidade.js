@@ -248,7 +248,7 @@ function showAdBlockNotice(tries = 0) {
     <div class="adblock-icon" aria-hidden="true">♥</div>
     <h2>Uma ajudinha para o Letrada?</h2>
     <p>Parece que você usa um bloqueador de anúncios. Tudo bem, o jogo continua funcionando igual!</p>
-    <p>O Letrada é gratuito e feito por uma pessoa só. Os anúncios são poucos, ficam fora da partida e nunca abrem por cima do jogo. Se puder, libere o jogo no seu bloqueador${hasDonationMethods() ? ' ou apoie pelo Pix: quem apoia a partir de ' + formatPrice(adFreePrice().vale) + ' fica sem anúncios para sempre' : ''}.</p>
+    <p>O Letrada é gratuito e feito por uma pessoa só. Os anúncios são poucos, ficam fora da partida e nunca abrem por cima do jogo. Se puder, libere o jogo no seu bloqueador${hasDonationMethods() ? ' ou apoie pelo Pix' + (adFreeOfferOn() ? ': quem apoia a partir de ' + formatPrice(adFreePrice().vale) + ' fica sem anúncios para sempre' : '') : ''}.</p>
     <p class="note">Este aviso aparece só desta vez.</p>
     <div class="btns">${hasDonationMethods() ? '<button class="btn" data-ad-support>Apoiar</button>' : ''}<button class="btn pri" data-close>Entendi</button></div>
   </div>`);

@@ -10,10 +10,10 @@
    "em breve" no lugar das formas de pagamento.
    ===================================================================== */
 const DONATION = {
-  /* ativo: false esconde toda a área de apoio (coração no topo, Configurações, fim de partida,
-     aviso do bloqueador) sem apagar os dados abaixo. Desligado até os anúncios funcionarem;
-     para voltar, troque para true. */
-  ativo: false,
+  /* semAnuncios: a oferta de pagar para tirar os anúncios (escolha "Sem anúncios" no Pix, faixa da
+     promoção, texto do bloqueador). Desligada até os anúncios funcionarem; o apoio livre segue ligado.
+     Para voltar, troque para true. */
+  semAnuncios: false,
 
   /* Texto que aparece no topo da janela de apoio. */
   message: 'O Letrada é gratuito e feito por uma pessoa só. Se você curte o jogo, pode ajudar a mantê-lo no ar e a criar novos modos.',
@@ -88,6 +88,7 @@ const SITE = {
      artigo2 (texto "Sobre o Letrada"), celular (abaixo do teclado, depois da partida) e janelas
      (só com modais: true).
    Quem apoiou com pelo menos o preço de "sem anúncios" (painel → Apoios) não vê anúncios.
+   (A oferta de "sem anúncios" fica desligada em DONATION.semAnuncios, no topo deste arquivo.)
    ===================================================================== */
 const ADS = {
   client: 'ca-pub-4063759559656648',

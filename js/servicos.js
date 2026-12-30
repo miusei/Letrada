@@ -606,7 +606,9 @@ const donationLinks = () => DONATION.links.filter(link => link.url && /^https?:\
 /** Há chave Pix configurada? */
 const hasPix = () => !!DONATION.pix.key.trim();
 /** Há alguma forma de apoio configurada? */
-const hasDonationMethods = () => DONATION.ativo !== false && (hasPix() || donationLinks().length > 0);
+const hasDonationMethods = () => hasPix() || donationLinks().length > 0;
+/** A oferta de pagar para tirar os anúncios está ligada? (config.js: DONATION.semAnuncios) */
+const adFreeOfferOn = () => DONATION.semAnuncios === true;
 /** "Pix", "Pix ou Ko-fi", "Ko-fi ou Apoia.se": só o que está configurado de verdade. */
 const donationSummary = () => {
   const names = [...(hasPix() ? ['Pix'] : []), ...donationLinks().map(link => link.label || link.name || 'link')];
@@ -652,7 +654,7 @@ function supporterBadgeNote() {
  */
 function showDonation(choice = donationChoice) {
   if (!hasDonationMethods()) return toast('Em breve');
-  const price = adFreePrice(), offer = serverEnabled() && hasPix() && !accountAdFree();
+  const price = adFreePrice(), offer = adFreeOfferOn() && serverEnabled() && hasPix() && !accountAdFree();
   donationChoice = offer ? choice : 'livre';
   const pixCode = hasPix() ? buildPixCode(DONATION.pix, donationChoice === 'sem' ? price.vale : 0) : '';
   const links = donationLinks().map(link => panelRow({ title: escapeHtml(link.label), href: escapeHtml(link.url), external: true }));
@@ -671,7 +673,7 @@ function showDonation(choice = donationChoice) {
   openPanel({
     id: 'apoio', title: 'Apoie o Letrada', keep: false,
     body: `<p class="pn-intro donate-msg">${escapeHtml(DONATION.message)}</p>`
-      + (pixCode ? panelSection('Insígnia e sem anúncios', [adFree, supporterBadgeNote()], 'insignia') : '')
+      + (pixCode ? panelSection(adFreeOfferOn() ? 'Insígnia e sem anúncios' : 'Insígnia', [adFree, supporterBadgeNote()], 'insignia') : '')
       + pix
       + (links.length ? panelSection(pixCode ? 'Outras formas' : 'Formas de apoio', links, 'links') : '')
       + '<p class="note donate-foot">Obrigado! Todo apoio vai para o desenvolvimento do jogo.</p>',

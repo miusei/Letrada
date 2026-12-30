@@ -121,7 +121,7 @@ def teste_aviso_e_promocao_flutuam_sem_mudar_o_tabuleiro(t):
         # já pronta ao abrir: uma linha no lugar logo abaixo do cabeçalho, sem cobrir nada (teste_controles)
         pg.reload()
         pg.wait_for_function(t.PRONTO, timeout=15000)
-        pg.evaluate("DONATION.ativo = true; renderSupportButton(); promoNaAbertura = !!promoParaMostrar(); syncPromo()")
+        pg.evaluate("DONATION.semAnuncios = true; renderSupportButton(); promoNaAbertura = !!promoParaMostrar(); syncPromo()")
         pg.evaluate("closeModal(); if (game.mode === 'daily') setMode('classic')")
         pg.wait_for_timeout(400)
         promo = pg.evaluate(CAIXA + "('#promo')")

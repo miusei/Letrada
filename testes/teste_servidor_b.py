@@ -687,7 +687,7 @@ def teste_apoio_pede_o_id_no_comentario_do_pix(t):
     """A janela de apoio explica a insígnia de Apoiador: só o ID do jogador no comentário do Pix."""
     ctx = t.contexto(data=DIA)
     pg = ctx.new_page(); pg.goto(t.url); pg.wait_for_timeout(1500)
-    pg.evaluate("DONATION.ativo = true; closeModal(); showDonation()")
+    pg.evaluate("DONATION.semAnuncios = true; closeModal(); showDonation()")
     texto = t.texto_modal(pg)
     t.confere("entre com google" in texto.lower() and "comentário do Pix" in texto, "sem conta: pede para entrar")
     t.confere(pg.locator("#md .pixbadge [data-login]").count() == 1, "sem conta: o pedido para entrar é um botão que leva a entrar")

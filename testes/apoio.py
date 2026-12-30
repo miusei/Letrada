@@ -214,7 +214,7 @@ class Teste:
             pg.wait_for_timeout(400)          # janelas que abrem logo depois (novidades, avisos)
         else:
             _esperar_relogio(pg, esperar)     # tempo fixo pedido pelo teste
-        pg.evaluate("DONATION.ativo = true; renderSupportButton()")   # a área de apoio fica desligada no jogo (config.js)
+        pg.evaluate("DONATION.semAnuncios = true; renderSupportButton()")   # a área de apoio fica desligada no jogo (config.js)
         if not inicio and pg.evaluate("typeof game !== 'undefined' && game && game.mode === 'daily' && !game.g.length"):
             pg.evaluate("setMode('classic')")
             pg.wait_for_timeout(200)

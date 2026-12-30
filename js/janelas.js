@@ -1234,7 +1234,7 @@ function showMoreMenu() {
     moreItemHtml('friends', MORE_ICONS.friends, 'Amigos e conta', signedIn() ? '' : 'Entre para jogar com amigos'),
     moreItemHtml('settings', MORE_ICONS.settings, 'Configurações'),
     hasDonationMethods() ? `<div class="mais-sep" role="separator"></div>${moreItemHtml('support', ICONS.heart, 'Apoiar o Letrada',
-      accountAdFree() ? 'Sua conta já está sem anúncios' : 'Sem anúncios para sempre').replace('class="mais-it"', 'class="mais-it mais-apoio"')}` : '',
+      accountAdFree() ? 'Sua conta já está sem anúncios' : adFreeOfferOn() ? 'Sem anúncios para sempre' : 'Apoie o desenvolvimento').replace('class="mais-it"', 'class="mais-it mais-apoio"')}` : '',
   ].join('');
   placeMoreMenu(opener && opener !== document.body ? opener : null);
   openModal(`<h2 class="u-sr-h">Mais opções</h2><div class="mais" role="menu" aria-label="Mais opções">${items}</div>`, false, 'menu');

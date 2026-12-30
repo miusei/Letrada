@@ -1408,15 +1408,18 @@ def teste_alvos_de_toque_de_pelo_menos_32_px(t):
     t.igual(pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--alvo-min').trim()"), "32px", "token --alvo-min")
 
 
-def teste_apoio_vem_desligado_e_nao_aparece(t):
-    """Como o jogo é entregue (config.js: DONATION.ativo false): sem coração no topo, sem apoio nas
-    Configurações e sem oferta de "sem anúncios" — até o dono ligar de novo."""
+def teste_entregue_tem_apoio_mas_sem_oferta_de_sem_anuncios(t):
+    """Como o jogo é entregue (config.js: DONATION.semAnuncios false): o apoio pelo Pix e pelos links
+    fica à vista, mas a escolha "Sem anúncios" e a faixa da promoção não aparecem."""
     pg = t.contexto().new_page()
     pg.goto(t.url)
     pg.wait_for_function(t.PRONTO, timeout=15000)
     pg.wait_for_timeout(400)
-    t.igual(pg.evaluate("DONATION.ativo"), False, "config: apoio desligado")
-    t.igual(pg.evaluate("hasDonationMethods()"), False, "nenhuma forma de apoio conta como ativa")
-    t.confere(pg.is_hidden("#bSupport"), "sem coração de apoio no topo")
-    pg.evaluate("closeModal(); showAppearance()")
-    t.igual(pg.locator("#md [data-look-donate]").count(), 0, "Configurações sem botão de apoio")
+    t.igual(pg.evaluate("DONATION.semAnuncios"), False, "config: oferta de sem anúncios desligada")
+    t.igual(pg.evaluate("hasDonationMethods()"), True, "o apoio segue ligado")
+    t.confere(pg.is_visible("#bSupport"), "coração de apoio no topo")
+    pg.evaluate("closeModal(); showDonation()")
+    pg.wait_for_timeout(300)
+    t.igual(pg.locator("#md [data-pix-choice='sem']").count(), 0, "sem a escolha \"Sem anúncios\" no Pix")
+    t.igual(pg.locator("#md [data-pix-choice='livre']").count(), 0, "sem a escolha de valor (oferta desligada)")
+    t.confere(pg.locator("#md [data-copy-pix]").count() == 1, "o Pix segue disponível")
