@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- Política de segurança: só carrega scripts do próprio site e das duas CDNs das bibliotecas, e só conversa com o servidor do jogo e o do modo online. Se trocar o servidor (SERVER em js/config.js), troque o endereço aqui também. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://zmusrjsmulrnkufqemjb.supabase.co wss://zmusrjsmulrnkufqemjb.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como jogar Letrada · regras, cores e dicas</title>
+<meta name="theme-color" content="#faf6ee">
+<meta name="description" content="Como jogar o Letrada: adivinhe a palavra em até 6 tentativas, leia as cores (verde, amarelo e cinza), use as dicas e escolha o modo de jogo.">
+<link rel="canonical" href="https://jogueletrada.com.br/como-jogar.html">
+<link rel="icon" href="icones/letrada-192.png">
+<link rel="stylesheet" href="css/privacidade.css">
+</head>
+<body>
+<main>
+  <a class="voltar" href="./">← Voltar ao jogo</a>
+  <h1>Como jogar o Letrada</h1>
+  <p class="sub">Um jogo de adivinhar palavras em português, grátis, no seu navegador.</p>
+
+  <p>Escreva uma palavra que exista e envie. Cada letra ganha uma cor, e as cores mostram o que falta descobrir.</p>
+
+  <h2>As cores</h2>
+  <ul>
+    <li><b>Verde:</b> a letra está na palavra e no lugar certo.</li>
+    <li><b>Amarelo:</b> a letra está na palavra, mas em outro lugar.</li>
+    <li><b>Cinza:</b> a letra não está na palavra.</li>
+  </ul>
+  <p>Use essas pistas no palpite seguinte. Por exemplo, se a primeira letra apareceu verde, mantenha-a no mesmo lugar e teste outras letras nas posições restantes.</p>
+
+  <h2>Quantas tentativas</h2>
+  <ul>
+    <li>Palavras de 4 e 5 letras: 6 tentativas.</li>
+    <li>Palavras de 6 e 7 letras: 7 tentativas.</li>
+    <li>Palavras de 8 letras: 8 tentativas.</li>
+  </ul>
+
+  <h2>Acentos</h2>
+  <p>Acentos e cedilha não precisam ser digitados. Escrever <i>acao</i> vale por <i>ação</i>, e a resposta aparece com os acentos no fim da partida.</p>
+
+  <h2>Dicas do jogo</h2>
+  <p>Se travar, há duas dicas por partida. Cada uma custa uma tentativa: revelar uma letra, eliminar letras que não estão na palavra ou, nos temas, uma pista sobre o assunto. No modo difícil, as letras já descobertas precisam aparecer nos palpites seguintes.</p>
+
+  <h2>Dicas para jogar melhor</h2>
+  <ul>
+    <li>Comece com uma palavra de letras diferentes e várias vogais. Em português, A, E e O aparecem em muitas palavras, e consoantes como R, S, T e N também são comuns.</li>
+    <li>No segundo palpite, pode valer a pena testar letras novas, mesmo sem usar as amarelas, para descartar mais possibilidades.</li>
+    <li>Pense no fim da palavra: muitas terminam em A, O, AR, ER, ÃO ou S.</li>
+    <li>Letras repetidas existem. Se sobrou pouca coisa, uma palavra com letra dobrada pode ser a resposta.</li>
+  </ul>
+
+  <h2>Modos de jogo</h2>
+  <ul>
+    <li><b>Palavra do dia:</b> a mesma palavra para todo mundo, trocada à meia-noite, no horário de Brasília. Com uma conta, o resultado entra no ranking do dia, das sequências e dos amigos.</li>
+    <li><b>Clássico:</b> partidas sem limite, com palavras de 4 a 8 letras.</li>
+    <li><b>Dupla e Quadra:</b> duas ou quatro palavras ao mesmo tempo, com os mesmos palpites valendo para todas.</li>
+    <li><b>Temas:</b> palavras de um assunto só, como comidas ou lugares.</li>
+    <li><b>Frase:</b> um ditado ou uma frase conhecida aparece com as palavras escondidas, e você descobre uma de cada vez. No fim, o jogo explica o que a frase quer dizer.</li>
+    <li><b>Speedrun:</b> corrida contra o relógio. Escolha 1, 5 ou 10 palavras (ou quantas acertar em 3 minutos) e o tamanho. Os recordes ficam guardados no seu aparelho.</li>
+    <li><b>Online:</b> crie uma sala e chame alguém pelo código ou pelo link, para jogar junto contra a palavra ou um contra o outro.</li>
+  </ul>
+
+  <h2>Compartilhar o resultado</h2>
+  <p>Ao terminar uma partida, você pode compartilhar o resultado em quadradinhos coloridos, sem revelar as letras de cada palpite, com o link para o jogo.</p>
+
+  <h2>Estatísticas</h2>
+  <p>O jogo guarda, no seu aparelho, os números de cada modo e as suas sequências. Em Configurações, na aba Dados, você pode apagar as estatísticas.</p>
+
+  <h2>Jogar sem conta</h2>
+  <p>Dá para jogar tudo sem criar conta, e o progresso fica no seu aparelho. A conta serve para aparecer nos rankings, ter amigos, ganhar insígnias e levar o progresso para outro aparelho.</p>
+
+  <h2>Perguntas frequentes</h2>
+  <p><b>Que horas sai a nova Palavra do dia?</b> À meia-noite, no horário de Brasília. Todo mundo joga a mesma palavra no mesmo dia.</p>
+  <p><b>Posso guardar meu progresso?</b> Sim. Em Configurações há a opção de guardar o progresso num arquivo ou num código, e de trazê-lo de volta em outro aparelho.</p>
+
+  <h2>Dúvidas?</h2>
+  <p>A <a href="privacidade.html">política de privacidade</a> explica quais dados o jogo usa e por quê.</p>
+</main>
+</body>
+</html>
